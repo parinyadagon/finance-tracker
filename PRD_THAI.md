@@ -1,0 +1,827 @@
+# Product Requirements Document (PRD): Finance Tracker
+
+| รายการ | รายละเอียด |
+|---|---|
+| ชื่อผลิตภัณฑ์ | Finance Tracker (working title) |
+| เวอร์ชันเอกสาร | 1.0 |
+| สถานะ | ยืนยันขอบเขต MVP แล้ว พร้อมสำหรับออกแบบและพัฒนา |
+| วันที่ | 27 สิงหาคม 2026 |
+| ผู้ใช้หลัก | เจ้าของระบบเพียงคนเดียว |
+| แพลตฟอร์ม | Responsive web application — Mobile/iPad-first และรองรับ Desktop |
+| ภาษาและสกุลเงิน | ภาษาไทย, THB, ปี ค.ศ., เขตเวลา Asia/Bangkok |
+
+## 1. บทสรุปผลิตภัณฑ์
+
+Finance Tracker คือเว็บแอปติดตามการเงินส่วนบุคคลแบบ private-first สำหรับเจ้าของระบบเพียงคนเดียวใน MVP ช่วยให้ผู้ใช้บันทึกรายรับ รายจ่าย การโอนเงินระหว่างหลายบัญชี และปรับยอดให้ตรงกับบัญชีจริงได้อย่างรวดเร็ว พร้อมตอบคำถามสำคัญในแต่ละเดือนว่า:
+
+- มีรายรับเท่าไร
+- มีรายจ่ายเท่าไร
+- เหลือเงินสุทธิเท่าไร
+- ยอดเงินอยู่ในบัญชีใดบ้าง
+- ใช้เงินกับหมวดหมู่ใดมากที่สุด
+- งบประมาณแต่ละหมวดเหลือเท่าไรหรือเกินแล้วหรือไม่
+
+ผลิตภัณฑ์เน้นการกรอกข้อมูลด้วยตนเอง ความถูกต้องของยอด ความเร็วในการบันทึก และการอ่านภาพรวมบนมือถือกับ iPad โดยไม่พยายามเป็นระบบบัญชีธุรกิจ ระบบลงทุน หรือระบบเชื่อมต่อธนาคารใน MVP
+
+## 2. ปัญหาที่ต้องแก้
+
+ผู้ใช้ต้องการบันทึกและทำความเข้าใจกระแสเงินสดส่วนตัว แต่การจดกระจัดกระจายหรือรวมเงินทุกบัญชีเป็นก้อนเดียวทำให้:
+
+- ไม่ทราบยอดเงินของแต่ละบัญชี ณ เวลาที่ต้องการ
+- ไม่ทราบว่าแต่ละเดือนเงินหมดไปกับหมวดใด
+- เปรียบเทียบรายรับและรายจ่ายระหว่างเดือนได้ยาก
+- ไม่รู้ว่างบรายเดือนใกล้เต็มหรือเกินแล้วหรือไม่
+- การแก้รายการย้อนหลังอาจทำให้ยอดสะสมคลาดเคลื่อน หากระบบเก็บยอดแบบ mutable
+
+## 3. วิสัยทัศน์และหลักการผลิตภัณฑ์
+
+### 3.1 วิสัยทัศน์
+
+ทำให้การติดตามการเงินส่วนบุคคลเป็นกิจวัตรที่รวดเร็ว เชื่อถือได้ และช่วยตัดสินใจได้จริง โดยผู้ใช้ไม่ต้องคำนวณยอดหรือประกอบข้อมูลเอง
+
+### 3.2 หลักการ
+
+1. **บันทึกเร็ว:** รายการทั่วไปควรบันทึกได้ภายในประมาณ 15 วินาที
+2. **ยอดตรวจสอบได้:** ยอดคงเหลือต้องอนุมานได้จากยอดตั้งต้นและประวัติธุรกรรมเสมอ
+3. **Mobile/iPad-first:** การสัมผัส การจัดวาง และลำดับข้อมูลต้องออกแบบจากหน้าจอขนาดเล็กก่อน
+4. **Private-first:** ไม่มีการสมัครสมาชิกสาธารณะและไม่มีการเชื่อมต่อธนาคาร
+5. **ภาพรวมก่อนรายละเอียด:** หน้าแรกตอบคำถามหลักได้ทันที ส่วนการวิเคราะห์เชิงลึกอยู่ใน Reports
+6. **ไม่ซับซ้อนเกิน MVP:** ฟีเจอร์ที่เพิ่ม domain rules จำนวนมากถูกย้ายไปหลัง MVP
+
+## 4. ผู้ใช้เป้าหมาย
+
+### 4.1 Primary persona
+
+เจ้าของระบบที่ต้องการติดตามการเงินส่วนบุคคลของตนเอง ใช้งานผ่านมือถือและ iPad เป็นหลัก และใช้ Desktop เป็นอุปกรณ์รอง
+
+### 4.2 ลักษณะการใช้งาน
+
+- มีเงินอยู่ในหลายแหล่ง เช่น เงินสด บัญชีธนาคาร และ e-Wallet
+- กรอกธุรกรรมด้วยตนเอง
+- เปิดแอปหลายครั้งต่อสัปดาห์
+- ต้องการดูภาพรวมรายเดือนและรายงานย้อนหลัง
+- ไม่ต้องการเปิดเผยเลขบัญชีเต็ม ข้อมูลบัตร หรือ credentials ของธนาคาร
+
+### 4.3 ขอบเขตผู้ใช้ใน MVP
+
+- มี owner account เพียงบัญชีเดียว
+- ไม่มี Sign Up สาธารณะ
+- ไม่มี invite, role, shared workspace หรือข้อมูลร่วมกัน
+- Schema ต้องมี `user_id` ในข้อมูลการเงินตั้งแต่แรก เพื่อบังคับ data ownership และรองรับผู้ใช้แบบข้อมูลแยกกันในอนาคต
+
+## 5. เป้าหมายและตัวชี้วัดความสำเร็จ
+
+### 5.1 เป้าหมาย MVP
+
+- บันทึกรายรับ รายจ่าย โอนเงิน และปรับยอดให้ตรงกับบัญชีจริงได้อย่างถูกต้องและรวดเร็ว
+- แสดงยอดปัจจุบันและยอดย้อนหลังของแต่ละบัญชีได้
+- สรุปรายรับ รายจ่าย และเงินเหลือสุทธิรายเดือนได้
+- แสดงรายจ่ายตามหมวดหมู่ได้
+- กำหนดและติดตามงบประมาณรายเดือนได้
+- วิเคราะห์แนวโน้มย้อนหลังและ drill down ไปยังรายการต้นทางได้
+
+### 5.2 Success criteria หลังใช้งานจริงหนึ่งเดือน
+
+- รายการทั่วไปบันทึกได้ภายในประมาณ 15 วินาที
+- ยอดในระบบสามารถทำให้ตรงกับยอดบัญชีจริงได้
+- ผู้ใช้เปิดหน้าแรกแล้วทราบรายรับ รายจ่าย และเงินเหลือของเดือนได้ทันที
+- ผู้ใช้ระบุหมวดรายจ่ายสูงสุดได้โดยไม่ต้องคำนวณเอง
+- ผู้ใช้เห็นสถานะงบแต่ละหมวดได้ทันที
+- ผู้ใช้กลับมาใช้งานอย่างน้อยสัปดาห์ละหลายครั้ง
+
+MVP ไม่จำเป็นต้องติดตั้ง third-party product analytics การประเมิน success criteria สามารถทำด้วยการใช้งานจริง การตรวจยอด และ feedback ของเจ้าของระบบ
+
+## 6. ขอบเขต MVP
+
+### 6.1 In scope
+
+- Owner authentication แบบ email/password
+- Onboarding และสร้างบัญชีการเงินแรก
+- หลายบัญชี: เงินสด บัญชีธนาคาร และ e-Wallet
+- ยอดตั้งต้นและวันที่เริ่มติดตาม
+- รายรับ รายจ่าย การโอนระหว่างบัญชี และการปรับยอดให้ตรงกับบัญชีจริง
+- หมวดหมู่รายรับ/รายจ่ายที่ปรับแต่งได้
+- Dashboard รายเดือน
+- Transaction list พร้อมค้นหา กรอง เรียง และแบ่งหน้า
+- งบประมาณรายเดือนแยกตามหมวด
+- Reports และ drill-down
+- Light/Dark theme
+- Account/category archive
+- Responsive UI สำหรับมือถือ, iPad และ Desktop
+- Docker-based local/deployment setup
+- Automated tests สำหรับ domain, API และ critical user journeys
+
+### 6.2 Out of scope
+
+- Invite, multi-user UI, role และข้อมูลร่วมกัน
+- บัตรเครดิต การติดตามหนี้ และการลงทุน
+- รายการประจำและคำสั่งทำรายการซ้ำ
+- การนำเข้า ส่งออก หรือกู้คืนข้อมูลผ่านหน้าแอป
+- Savings Goals
+- Refund ที่เชื่อมกับธุรกรรมเดิม
+- ช่องค่าธรรมเนียมในฟอร์มโอน
+- การเชื่อมต่อธนาคาร
+- หลายสกุลเงินและหลายภาษา
+- PWA, offline mode และ push notification
+- MFA, passkey, CAPTCHA และ password reset ผ่านอีเมล
+- ใบเสร็จ รูปภาพ และไฟล์แนบ
+- AI forecasting หรือคำแนะนำทางการเงิน
+- งบการเงินทางบัญชี เช่น งบดุลหรืองบกำไรขาดทุน
+
+## 7. Information architecture
+
+### 7.1 หน้าหลัก
+
+1. **หน้าแรก (Dashboard)**
+2. **รายการธุรกรรม (Transactions)**
+3. **เพิ่มรายการ (Add Transaction)**
+4. **งบประมาณ (Budget)**
+5. **รายงาน (Reports)**
+6. **การตั้งค่า (Settings)**
+
+### 7.2 Navigation
+
+- Mobile ใช้ bottom navigation และมีปุ่ม `+` ที่เข้าถึงได้จากทุกหน้าหลัก
+- iPad และ Desktop ใช้ sidebar โดยมีโครงสร้างเมนูเดียวกับ Mobile
+- Settings ครอบคลุมบัญชี หมวดหมู่ ธีม โปรไฟล์ และรหัสผ่าน
+- Add Transaction บน Mobile เปิดเป็น full-screen form และโฟกัสจำนวนเงินทันที
+
+## 8. Functional requirements
+
+ระดับความสำคัญของ requirement ในส่วนนี้เป็น `P0` ทั้งหมด เว้นแต่ระบุเป็นอย่างอื่น
+
+### 8.1 Authentication และ session
+
+| ID | Requirement |
+|---|---|
+| AUTH-01 | ระบบต้องมี owner account เพียงบัญชีเดียวใน MVP |
+| AUTH-02 | ต้องสร้าง owner ผ่าน CLI ฝั่งเซิร์ฟเวอร์ก่อนเปิดเว็บสู่สาธารณะ |
+| AUTH-03 | หน้าเว็บต้องไม่มี Sign Up หรือ first-user claim flow |
+| AUTH-04 | ผู้ใช้ต้องเข้าสู่ระบบด้วย email และ password |
+| AUTH-05 | Login failure ต้องใช้ข้อความกลางที่ไม่เปิดเผยว่า email มีอยู่หรือไม่ |
+| AUTH-06 | ระบบต้องใช้ server-side session ใน PostgreSQL และส่ง session ID ผ่าน secure cookie |
+| AUTH-07 | Session มี absolute lifetime สูงสุด 30 วันและ idle timeout 7 วัน |
+| AUTH-08 | Logout ต้องยกเลิก session ปัจจุบันทันที |
+| AUTH-09 | การเปลี่ยนหรือรีเซ็ตรหัสผ่านต้องยกเลิก session เดิมทั้งหมด |
+| AUTH-10 | หน้า Settings ต้องรองรับการเปลี่ยนรหัสผ่านเมื่อผู้ใช้ยัง login อยู่ |
+| AUTH-11 | CLI ต้องสร้าง password-reset link แบบใช้ครั้งเดียว อายุ 15 นาที โดยไม่รับรหัสผ่านผ่าน command argument |
+| AUTH-12 | Login endpoint ต้องมี rate limiting ขั้นต่ำแบบ configurable แยกตาม IP และบัญชี พร้อม progressive delay |
+| AUTH-13 | ระบบต้องบันทึก security event สำหรับ login success/failure, logout, password change และ reset โดยไม่ log credentials |
+
+#### Acceptance criteria
+
+- Owner ที่สร้างผ่าน CLI สามารถ login ได้
+- บุคคลทั่วไปไม่สามารถสร้างบัญชีผ่านเว็บหรือ API ได้
+- Session หมดอายุตาม absolute lifetime หรือ idle timeout
+- หลังเปลี่ยนรหัสผ่าน session ที่มีอยู่ทั้งหมดใช้ต่อไม่ได้
+- Reset token ใช้ได้ครั้งเดียวและใช้ไม่ได้หลังหมดอายุ
+- เมื่อเกิน rate limit ระบบตอบกลับแบบ generic และไม่เปิดเผย key หรือจำนวนที่เหลือ
+
+### 8.2 Onboarding
+
+| ID | Requirement |
+|---|---|
+| ONB-01 | หลัง login ครั้งแรก ระบบต้องสร้างหรือเตรียมหมวดหมู่เริ่มต้นให้ owner |
+| ONB-02 | ผู้ใช้ต้องสร้างบัญชีการเงินอย่างน้อยหนึ่งบัญชีก่อนเข้า Dashboard ปกติ |
+| ONB-03 | ขั้นตอนสร้างบัญชีแรกต้องขอชื่อ ประเภท ยอดตั้งต้น และวันที่เริ่มติดตาม |
+| ONB-04 | การตั้งงบประมาณและการแก้หมวดหมู่ต้องข้ามได้ |
+| ONB-05 | เมื่อ onboarding เสร็จ ระบบต้องนำผู้ใช้ไปยัง Dashboard |
+
+#### Acceptance criteria
+
+- ผู้ใช้ใหม่ไม่ต้องตั้งงบก่อนเริ่มบันทึก
+- Dashboard พร้อมใช้งานทันทีหลังสร้างบัญชีแรก
+- ยอดตั้งต้นไม่ปรากฏเป็นรายรับในรายงาน
+
+### 8.3 บัญชีการเงิน
+
+ประเภทบัญชีใน MVP:
+
+- `cash` — เงินสด
+- `bank` — บัญชีธนาคาร
+- `e_wallet` — e-Wallet
+
+| ID | Requirement |
+|---|---|
+| ACC-01 | ผู้ใช้ต้องสร้างบัญชีได้หลายบัญชี |
+| ACC-02 | บัญชีต้องมีชื่อ ประเภท ยอดตั้งต้น และวันที่เริ่มติดตาม |
+| ACC-03 | ยอดตั้งต้นต้องใช้คำนวณ balance แต่ไม่นับเป็น income |
+| ACC-04 | ระบบต้องไม่อนุญาตธุรกรรมที่เกิดก่อนวันที่เริ่มติดตามของบัญชีที่เกี่ยวข้อง |
+| ACC-05 | ระบบต้องคำนวณ balance จากยอดตั้งต้นและธุรกรรม ห้ามใช้ mutable `current_balance` เป็น source of truth |
+| ACC-06 | ระบบต้องคำนวณ balance ณ วันที่กำหนดได้ |
+| ACC-07 | บัญชีที่มีธุรกรรมแล้วต้อง archive ได้แต่ลบถาวรไม่ได้ |
+| ACC-08 | บัญชี archived ต้องไม่ปรากฏในฟอร์มรายการใหม่ แต่ยังแสดงในประวัติและรายงานย้อนหลัง |
+| ACC-09 | บัญชีที่ยังไม่มีธุรกรรมจึงลบถาวรได้ |
+
+#### Acceptance criteria
+
+- เมื่อเพิ่ม แก้ไข หรือลบธุรกรรม ยอดบัญชีที่เกี่ยวข้องคำนวณใหม่ถูกต้อง
+- เมื่อ archive บัญชี รายงานเดิมไม่เปลี่ยนและไม่สูญเสียชื่อบัญชี
+- ระบบไม่อนุญาตการโอนไปบัญชีเดียวกับต้นทาง
+
+### 8.4 หมวดหมู่
+
+หมวดหมู่รายรับเริ่มต้น:
+
+- เงินเดือน
+- โบนัส
+- งานเสริม
+- ผลตอบแทนจากการลงทุน
+- ของขวัญ
+- เงินคืน
+- อื่น ๆ
+
+หมวดหมู่รายจ่ายเริ่มต้น:
+
+- อาหาร
+- เดินทาง
+- ที่อยู่อาศัย
+- ค่าสาธารณูปโภค
+- ช้อปปิ้ง
+- ความบันเทิง
+- สุขภาพ
+- การศึกษา
+- หนี้สิน
+- ค่าธรรมเนียม
+- อื่น ๆ
+
+| ID | Requirement |
+|---|---|
+| CAT-01 | หมวดต้องแยกเป็น income หรือ expense และใช้ข้ามประเภทไม่ได้ |
+| CAT-02 | ผู้ใช้ต้องเพิ่ม แก้ชื่อ เลือกสีหรือไอคอน และปิดใช้งานหมวดได้ |
+| CAT-03 | MVP รองรับหมวดชั้นเดียว ไม่มี parent/child category |
+| CAT-04 | หมวดที่มีธุรกรรมแล้วต้อง archive ได้แต่ลบถาวรไม่ได้ |
+| CAT-05 | หมวด archived ต้องไม่ปรากฏในฟอร์มใหม่ แต่ยังแสดงในประวัติและรายงาน |
+| CAT-06 | หมวดที่ยังไม่เคยใช้จึงลบถาวรได้ |
+| CAT-07 | หมวด `อื่น ๆ` ของทั้ง income และ expense ต้องมีอยู่เสมอและลบไม่ได้ |
+| CAT-08 | Transfer ต้องไม่มีหมวดหมู่ |
+
+### 8.5 ธุรกรรม
+
+ประเภทธุรกรรม:
+
+- `income`
+- `expense`
+- `transfer`
+- `adjustment`
+
+ข้อมูลของธุรกรรม:
+
+- ประเภท
+- จำนวนเงิน
+- บัญชีต้นทางหรือปลายทางตามประเภท
+- หมวดหมู่สำหรับ income/expense
+- วันที่และเวลาเกิดรายการ
+- หมายเหตุแบบ optional สำหรับ income/expense/transfer และบังคับสำหรับ adjustment
+
+| ID | Requirement |
+|---|---|
+| TXN-01 | จำนวนเงินต้องมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง |
+| TXN-02 | Income ต้องมีบัญชีปลายทางหนึ่งบัญชีและ income category หนึ่งหมวด |
+| TXN-03 | Expense ต้องมีบัญชีต้นทางหนึ่งบัญชีและ expense category หนึ่งหมวด |
+| TXN-04 | Transfer ต้องมีบัญชีต้นทางและปลายทางที่ต่างกัน และไม่มี category |
+| TXN-05 | Transfer ต้องเป็น logical transaction เดียวและอัปเดตผลของทั้งสองบัญชีแบบ atomic |
+| TXN-06 | วันที่เริ่มต้นในฟอร์มต้องเป็นเวลาปัจจุบันตาม Asia/Bangkok |
+| TXN-07 | หมายเหตุไม่บังคับสำหรับ income/expense/transfer แต่บังคับสำหรับ adjustment |
+| TXN-08 | ผู้ใช้ต้องแก้ไขทุก field ของ income/expense/transfer ได้ โดยระบบคำนวณ balance, budget และ report ใหม่ ส่วน adjustment แก้ได้เฉพาะเหตุผล |
+| TXN-09 | การลบต้องมี confirmation ที่แสดงรายการและจำนวนเงินอย่างชัดเจน |
+| TXN-10 | หลังลบต้องมี `เลิกทำ` ชั่วคราว โดยไม่มี user-visible trash หรือ audit-history UI |
+| TXN-11 | หน้ารายการต้องค้นหาข้อความในหมายเหตุได้ |
+| TXN-12 | ต้องกรองตามช่วงวันที่ ประเภท บัญชี และหมวดหมู่ได้ |
+| TXN-13 | ค่าเริ่มต้นต้องเรียงรายการล่าสุดก่อน และเปลี่ยนเป็นเก่าสุดหรือจำนวนเงินมาก/น้อยได้ |
+| TXN-14 | รายการจำนวนมากต้องแบ่งหน้า |
+| TXN-15 | ฟอร์ม Mobile ต้องจำบัญชีที่ใช้ล่าสุดโดยแสดงค่าที่เลือกให้เห็นชัด |
+| TXN-16 | ฟอร์มต้องแสดงหมวดที่ใช้บ่อยก่อน |
+| TXN-17 | ผู้ใช้ต้องเริ่ม reconciliation โดยเลือกบัญชี ระบุยอดจริง ณ วันที่และเวลา และใส่เหตุผล |
+| TXN-18 | ระบบต้องคำนวณส่วนต่างจาก `ยอดจริง - ยอดที่คำนวณได้` และสร้าง adjustment เฉพาะเมื่อส่วนต่างไม่เท่ากับศูนย์ |
+| TXN-19 | Adjustment ต้องกระทบ balance ของบัญชี แต่ไม่ถูกรวมเป็น income, expense, budget หรือ monthly net |
+| TXN-20 | Adjustment ต้องสร้างผ่าน reconciliation flow เท่านั้น แก้ไขได้เฉพาะเหตุผล หากต้องเปลี่ยนบัญชี จำนวน หรือเวลา ต้องลบแล้ว reconcile ใหม่ |
+
+#### กฎเฉพาะ MVP
+
+- ค่าธรรมเนียมการโอนต้องบันทึกเป็น expense หมวด `ค่าธรรมเนียม` แยกจาก transfer
+- เงินคืนจากร้านค้าต้องบันทึกเป็น income หมวด `เงินคืน` และไม่หักออกจาก expense category เดิม
+- Adjustment ต้องไม่มี category และต้องแสดงในประวัติด้วยเครื่องหมายบวกหรือลบพร้อมเหตุผลอย่างชัดเจน
+- หากทราบสาเหตุของส่วนต่าง ผู้ใช้ควรเพิ่มหรือแก้ธุรกรรมจริงแทนการใช้ adjustment
+- ไม่มี recurring transaction หรือ duplicate-transaction action
+- ไม่มี receipt หรือ attachment
+
+#### Acceptance criteria
+
+- การเพิ่ม expense ลด balance ของบัญชีต้นทางและเพิ่มยอดใช้ของหมวดงบที่ตรงกัน
+- การเพิ่ม income เพิ่ม balance ของบัญชีปลายทางและไม่กระทบ expense budget
+- การโอนไม่เปลี่ยนรายรับ รายจ่าย หรือยอดเงินรวมทุกบัญชี
+- เมื่อยอดในระบบเป็น `฿10,000` และผู้ใช้ระบุยอดจริง `฿9,800` ระบบต้องสร้าง adjustment `-฿200` และทำให้ balance เป็น `฿9,800`
+- เมื่อยอดจริงเท่ากับยอดที่คำนวณได้ ระบบต้องแจ้งว่าไม่พบส่วนต่างและไม่สร้าง adjustment
+- Adjustment ต้องปรากฏใน Transaction list และค้นหา/กรองตามประเภทธุรกรรมได้
+- การแก้บัญชี จำนวน หมวด หรือวันที่ของ income/expense/transfer ต้องย้ายผลกระทบจากค่าเดิมไปค่าใหม่ครบถ้วน
+- การลบ transfer ต้องย้อนผลทั้งบัญชีต้นทางและปลายทางพร้อมกัน
+- การ submit ล้มเหลวจาก network หรือ validation ต้องไม่ล้างค่าที่ผู้ใช้กรอกโดยไม่แจ้งเตือน
+
+### 8.6 Dashboard
+
+| ID | Requirement |
+|---|---|
+| DASH-01 | Dashboard ต้องเปิดที่เดือนปัจจุบันเป็นค่าเริ่มต้น |
+| DASH-02 | ผู้ใช้ต้องเลื่อนไปเดือนก่อนหรือถัดไปได้ |
+| DASH-03 | ต้องแสดงการ์ดรายรับรวม รายจ่ายรวม และเงินเหลือสุทธิของเดือนที่เลือก |
+| DASH-04 | ต้องแสดงยอดเงินรวมและยอดแยกตามบัญชี |
+| DASH-05 | เดือนปัจจุบันแสดง balance ล่าสุด ส่วนเดือนเก่าแสดง balance ณ สิ้นเดือนพร้อมป้ายวันที่ |
+| DASH-06 | ต้องแสดงรายจ่ายตามหมวดด้วย horizontal bar chart พร้อมจำนวนและเปอร์เซ็นต์ |
+| DASH-07 | ต้องแสดงรายการล่าสุดของเดือนที่เลือกในรูปแบบ list/table ไม่ใช้กราฟ |
+| DASH-08 | สีของค่าบวก/ลบต้องมีข้อความหรือไอคอนประกอบ ไม่ใช้สีอย่างเดียว |
+| DASH-09 | ต้องมี empty states พร้อม action ที่นำไปเพิ่มบัญชี รายการ หรืองบได้ |
+
+เงินเหลือสุทธิของเดือนคำนวณจาก `income - expense` โดยไม่รวม opening balance และ transfer
+
+### 8.7 งบประมาณรายเดือน
+
+| ID | Requirement |
+|---|---|
+| BUD-01 | ผู้ใช้ต้องตั้งวงเงินรายเดือนแยกตาม expense category ได้ |
+| BUD-02 | งบรวมของเดือนต้องคำนวณจากผลรวมวงเงินทุกหมวด |
+| BUD-03 | ต้องแสดงจำนวนที่ใช้แล้ว จำนวนที่เหลือ และเปอร์เซ็นต์ของแต่ละหมวด |
+| BUD-04 | สถานะต้องเปลี่ยนเป็น warning เมื่อใช้ถึง 80% และ over-budget เมื่อเกิน 100% |
+| BUD-05 | การเกินงบต้องไม่บล็อกการเพิ่ม expense |
+| BUD-06 | งบที่ใช้ไม่หมดต้องไม่ทบไปเดือนถัดไป |
+| BUD-07 | ผู้ใช้ต้องคัดลอกงบจากเดือนก่อนมายังเดือนใหม่ได้ |
+| BUD-08 | ผู้ใช้แก้งบย้อนหลังได้ แต่ต้องได้รับคำเตือนก่อนยืนยัน |
+| BUD-09 | ต้องแสดงเวลาแก้ไขล่าสุดของงบย้อนหลัง |
+| BUD-10 | การแก้หรือลบ expense ต้องคำนวณสถานะงบใหม่ทันที |
+| BUD-11 | MVP แจ้งเตือนงบภายในแอปเท่านั้น ไม่มี email หรือ push notification |
+
+#### Acceptance criteria
+
+- Expense ที่ย้ายหมวดหรือเดือนต้องถูกหักออกจากงบเดิมและเพิ่มไปยังงบใหม่
+- Income, transfer, opening balance และ adjustment ไม่กระทบงบรายจ่าย
+- การคัดลอกงบต้องไม่คัดลอกยอดใช้จริง
+- หมวดที่ไม่มี budget ต้องแสดงได้ว่า “ไม่ได้ตั้งงบ” โดยไม่ถือว่าเกินงบ
+
+### 8.8 Reports
+
+| ID | Requirement |
+|---|---|
+| REP-01 | ผู้ใช้ต้องเลือกช่วงเวลา เช่น 3, 6, 12 เดือน หรือช่วงวันที่ที่กำหนดเองได้ |
+| REP-02 | ต้องแสดงรายรับรวม รายจ่ายรวม เงินเหลือสุทธิ และรายจ่ายเฉลี่ยต่อเดือนของช่วงที่เลือก |
+| REP-03 | ต้องมีกราฟเปรียบเทียบรายรับ รายจ่าย และเงินเหลือสุทธิรายเดือน |
+| REP-04 | ต้องมีกราฟรายจ่ายตามหมวดพร้อมจำนวนและเปอร์เซ็นต์ |
+| REP-05 | ผู้ใช้ต้องกดหมวดเพื่อ drill down ไปยังธุรกรรมที่เกี่ยวข้องได้ |
+| REP-06 | ต้องกรองตามช่วงวันที่ บัญชี หมวด และประเภทธุรกรรมได้ |
+| REP-07 | ตารางรายละเอียดต้องใช้ filter state เดียวกับตัวเลขและกราฟ |
+| REP-08 | Opening balance, transfer และ adjustment ต้องไม่ถูกรวมเป็น income หรือ expense |
+| REP-09 | เงินคืนใน MVP ถูกรวมเป็น income และไม่ลด expense category เดิม |
+
+### 8.9 Settings
+
+| ID | Requirement |
+|---|---|
+| SET-01 | จัดการบัญชีและบัญชี archived ได้ |
+| SET-02 | จัดการหมวดหมู่และหมวด archived ได้ |
+| SET-03 | เลือก Light, Dark หรือ System theme ได้ |
+| SET-04 | ดู email ของ owner และเปลี่ยนรหัสผ่านได้ |
+| SET-05 | ต้องไม่มีเมนู invite, export/import หรือ bank connection ใน MVP |
+
+## 9. Business rules และสูตรคำนวณ
+
+### 9.1 จำนวนเงิน
+
+- ฐานข้อมูลเก็บเงินเป็นจำนวนสตางค์ชนิด `BIGINT` เช่น `฿1,250.75` เก็บเป็น `125075`
+- Go domain ใช้ `int64` หรือ named type ที่มีฐานเป็น `int64`
+- API ส่ง `amountMinor` เป็น decimal string เพื่อไม่ชน JavaScript safe-integer limit
+- ห้ามใช้ `float32`, `float64`, `parseFloat` หรือ floating-point arithmetic ในเส้นทางคำนวณเงิน
+- UI แสดงรูปแบบ `฿1,250.00`
+- MVP รองรับ THB เท่านั้น
+
+### 9.2 สูตร balance
+
+สำหรับบัญชีหนึ่งบัญชี ณ เวลา `T`:
+
+```text
+balance(T)
+= opening_balance
++ income ที่เข้าบัญชีและ occurred_at <= T
+- expense ที่ออกจากบัญชีและ occurred_at <= T
+- transfer ที่ออกจากบัญชีและ occurred_at <= T
++ transfer ที่เข้าบัญชีและ occurred_at <= T
++ positive adjustment ของบัญชีและ occurred_at <= T
+- negative adjustment ของบัญชีและ occurred_at <= T
+```
+
+รายการที่นำมาคำนวณต้องไม่เกิดก่อน `tracking_start_date`
+
+### 9.3 สูตรรายเดือน
+
+```text
+monthly_net = total_income - total_expense
+```
+
+- Transfer, opening balance และ adjustment ไม่รวมในสูตร
+- ขอบเขตเดือนคำนวณตาม Asia/Bangkok
+- Refund ใน MVP นับเป็น income
+
+### 9.4 Source of truth
+
+- `accounts.current_balance` ต้องไม่มีหรือห้ามใช้เป็น source of truth
+- Opening balance และ transactions เป็น source of truth สำหรับ balance
+- Transaction queries เป็น source of truth สำหรับ Dashboard, Budget และ Reports
+- สามารถเพิ่ม summary table, cache หรือ materialized view ภายหลังได้ แต่ต้องสร้างใหม่ได้จาก source of truth เสมอ
+
+### 9.5 Atomicity
+
+- Create, update และ delete transfer ต้องสำเร็จหรือยกเลิกทั้งรายการภายใน database transaction เดียว
+- การแก้ transaction ที่กระทบหลายเดือน บัญชี หรือหมวด ต้องเห็นผลอย่างสอดคล้องหลัง commit
+
+## 10. UX/UI requirements
+
+### 10.1 Visual direction
+
+- เรียบ สะอาด และน่าเชื่อถือ
+- พื้นหลังโทนกลาง สีเขียวเป็น primary accent
+- ตัวเลขสำคัญมี visual hierarchy ชัดเจน
+- ไม่ใช้ gamification หรือภาพประกอบจำนวนมาก
+- รองรับ Light และ Dark ตาม system preference และ manual override
+
+### 10.2 Mobile/iPad-first
+
+- ปุ่มและพื้นที่สัมผัสต้องมีขนาดเหมาะสม อย่างน้อยตามเกณฑ์ WCAG 2.2 AA
+- ฟอร์มเพิ่มรายการต้องใช้แป้นตัวเลขที่เหมาะกับจำนวนเงิน
+- ขั้นตอนหลักต้องทำได้ด้วยมือเดียวบน Mobile เท่าที่เป็นไปได้
+- iPad ใช้พื้นที่เพิ่มด้วย two-column layout หรือ master-detail เมื่อเหมาะสม
+- Desktop ต้องใช้งานได้ครบและไม่ยืด content จนอ่านยาก
+
+### 10.3 ภาษาและรูปแบบข้อมูล
+
+- UI ใช้ภาษาไทย
+- วันที่แสดงแบบไทยและใช้ปี ค.ศ. เช่น `27 ส.ค. 2026`
+- เวลาแสดงตาม Asia/Bangkok
+- API ใช้ stable error codes ส่วนข้อความที่แสดงใน UI เป็นภาษาไทย
+
+### 10.4 Charts และ accessibility
+
+- Category comparison ใช้ horizontal bar chart เป็นหลัก
+- Trend report ใช้ grouped bars สำหรับ income/expense และ line สำหรับ net เมื่ออ่านได้ชัด
+- Chart ต้องมี text alternative, legend และค่าตัวเลขที่เข้าถึงได้โดยไม่พึ่ง hover
+- สีเขียว/แดงต้องมีเครื่องหมาย ข้อความ หรือ icon ประกอบ
+- Keyboard navigation และ visible focus ต้องใช้งานได้บน Desktop/iPad keyboard
+
+## 11. Data model ระดับสูง
+
+### 11.1 Auth entities
+
+- `users`
+- `sessions`
+- `password_reset_tokens`
+- `login_attempts` หรือ rate-limit state ที่เทียบเท่า
+
+### 11.2 Finance entities
+
+- `accounts`
+  - `user_id`
+  - `name`
+  - `type`
+  - `opening_balance_minor`
+  - `tracking_start_date`
+  - `archived_at`
+- `categories`
+  - `user_id`
+  - `type` (`income`/`expense`)
+  - `name`
+  - `color`
+  - `icon`
+  - `is_system_default`
+  - `archived_at`
+- `transactions`
+  - `user_id`
+  - `type`
+  - `amount_minor`
+  - `source_account_id`
+  - `destination_account_id`
+  - `category_id`
+  - `note`
+  - `occurred_at`
+  - `created_at`
+  - `updated_at`
+- `budgets`
+  - `user_id`
+  - `month`
+  - `created_at`
+  - `updated_at`
+- `budget_items`
+  - `user_id`
+  - `budget_id`
+  - `category_id`
+  - `limit_minor`
+  - `updated_at`
+
+### 11.3 Database constraints
+
+- `amount_minor > 0`
+- Income: destination required, source null, income category required
+- Expense: source required, destination null, expense category required
+- Transfer: source/destination required และต้องต่างกัน, category null
+- Positive adjustment: destination required, source null, category null และ note ต้องไม่ว่าง
+- Negative adjustment: source required, destination null, category null และ note ต้องไม่ว่าง
+- ทุก foreign key ต้องอ้าง entity ที่เป็นของ `user_id` เดียวกัน
+- Budget ต้อง unique ต่อ `user_id + month`
+- Budget item ต้อง unique ต่อ `budget_id + category_id`
+- ใช้ indexes ตาม `user_id`, `occurred_at`, account และ category สำหรับ transaction/report queries
+
+### 11.4 เวลา
+
+- `occurred_at`, `created_at`, `updated_at` เก็บเป็น `TIMESTAMPTZ` และ normalize เป็น UTC
+- `tracking_start_date` และ budget month ใช้ชนิด date ที่ไม่ต้องมีเวลา
+- การแบ่งวันและเดือนของผลิตภัณฑ์ใช้ Asia/Bangkok
+
+## 12. Technical architecture
+
+### 12.1 Stack
+
+- Frontend: Next.js App Router + TypeScript
+- Backend: Go + Echo
+- Styling/components: Tailwind CSS + shadcn/ui
+- Database: PostgreSQL
+- Database access: SQLx พร้อม parameterized queries
+- Contract generation: `tygo`
+- Deployment: Docker containers และ reverse proxy
+
+### 12.2 Monorepo
+
+```text
+finance-tracker/
+├─ apps/
+│  ├─ web/          # Next.js UI
+│  └─ api/          # Go/Echo API, auth, domain และ SQLx
+├─ infra/           # Docker, reverse proxy และ deployment config
+├─ docs/            # เอกสารประกอบเพิ่มเติม
+└─ PRD_THAI.md
+```
+
+Next.js และ Go เป็นสอง service ภายใน monorepo เดียว ไม่ใช่ process เดียว
+
+### 12.3 Request routing
+
+```text
+Browser ── HTTPS ── Reverse Proxy
+                       ├─ /api/* → Go/Echo
+                       └─ /*     → Next.js
+```
+
+- Web และ API ต้องอยู่ภายใต้ origin เดียวกัน
+- Go เป็นเจ้าของ auth, session และ finance business logic ทั้งหมด
+- Next.js ไม่เก็บ auth token ใน localStorage หรือ sessionStorage
+
+### 12.4 API contract
+
+- Go DTOs เป็น source of truth ของ request/response types
+- `tygo` สร้าง TypeScript types ไปยัง frontend
+- Frontend มี thin API client ที่เขียน endpoint functions เอง
+- Generated files ห้ามแก้ด้วยมือ
+- CI ต้องรัน code generation และ fail เมื่อ generated output ไม่ตรงกับ source
+- Amount fields ใช้ decimal string ใน JSON เช่น `{ "amountMinor": "125075" }`
+- Date/time ใช้ ISO 8601
+- Error response อย่างน้อยมี `code`, `message`, `fieldErrors` และ `requestId`
+
+### 12.5 Database migrations
+
+- Schema changes ต้องมี versioned migrations และทำงานได้ทั้ง local, test และ production
+- Tool สำหรับ migrations เป็น implementation choice ที่ไม่บล็อก PRD
+- Deployment ต้องรัน migration แบบควบคุมก่อนเปิด API version ใหม่
+
+## 13. Security และ privacy
+
+### 13.1 Password และ session
+
+- Password ต้อง hash ด้วย Argon2id พร้อม unique salt ห้ามเก็บ plaintext หรือ reversible encryption
+- Session ID ต้องสร้างด้วย cryptographically secure random generator และไม่มีข้อมูลผู้ใช้ฝังอยู่
+- ควรเก็บ hash ของ session token ฝั่งฐานข้อมูล เพื่อลดผลกระทบเมื่อ database รั่ว
+- Cookie ใช้ prefix `__Host-` เมื่อ deployment รองรับ และตั้ง `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`
+- Login สำเร็จต้อง rotate session ID
+- Response ที่มีข้อมูลส่วนตัวหรือ session ต้องใช้ cache-control ที่เหมาะสมและไม่ถูก public cache
+
+### 13.2 Request protection
+
+- HTTPS เท่านั้นใน production
+- ใช้ CSRF protection กับ POST, PUT/PATCH และ DELETE
+- ตรวจ `Origin`/Fetch Metadata ตามความสามารถของ Echo middleware
+- ใช้ parameterized SQL ผ่าน SQLx ห้ามประกอบ query จาก raw user input
+- Validate type, length, ownership และ business constraints ฝั่ง API เสมอ
+- ตั้ง security headers เช่น HSTS, CSP, frame protection และ content-type protection ตาม deployment
+
+### 13.3 Authorization
+
+- ทุก finance query ต้อง scope ด้วย authenticated `user_id`
+- ห้ามเชื่อถือ `user_id` จาก request body หรือ query string
+- ต้องมี integration tests ที่พิสูจน์ว่า user หนึ่งอ่านหรือแก้ entity ของ user อื่นไม่ได้ แม้ MVP มี user เดียว
+
+### 13.4 Rate limiting
+
+- Login endpoint ใช้ sliding-window/token-bucket หรือกลไกเทียบเท่า
+- ตรวจ limit แยกตาม IP และบัญชี ไม่ใช้เฉพาะคู่ IP+email อย่างเดียว
+- Threshold ต้อง configurable ตาม environment
+- MVP ไม่ต้องมี CAPTCHA, MFA, device fingerprinting หรือ security notification
+
+### 13.5 Logging
+
+อนุญาตให้ log:
+
+- request ID
+- เวลา, endpoint, method, status code และ latency
+- error code และ stack/context ที่จำเป็น
+- security events ที่ไม่เปิดเผย credentials
+
+ห้าม log:
+
+- password หรือ password hash
+- session ID, reset token หรือ cookie
+- จำนวนเงิน หมายเหตุ และ request body ที่มีข้อมูลการเงิน
+- เลขบัญชีเต็มหรือข้อมูลธนาคาร ซึ่งระบบไม่ควรเก็บอยู่แล้ว
+
+## 14. Non-functional requirements
+
+### 14.1 Performance
+
+- หน้าหลักควร usable ภายในประมาณ 2 วินาทีบนเครือข่ายมือถือทั่วไป
+- API ทั่วไปควรมี p95 response time ไม่เกินประมาณ 500 ms สำหรับข้อมูลไม่เกิน 10,000 ธุรกรรม
+- Report queries ต้อง aggregate ใน PostgreSQL ไม่โหลดธุรกรรมทั้งหมดมาคำนวณใน Go
+- Pagination และ indexes ต้องใช้กับ transaction list และ report drill-down
+
+### 14.2 Scale และ retention
+
+- รองรับประวัติอย่างน้อย 5 ปีโดยไม่ต้องล้างข้อมูล
+- การ archive ต้องรักษาประวัติและความสัมพันธ์ทั้งหมด
+- UI-level export/restore อยู่นอก MVP แต่ production PostgreSQL ต้องมี operational backups
+
+### 14.3 Reliability
+
+- ธุรกรรมที่มีผลหลาย entity ต้องใช้ database transaction
+- API ต้องไม่ตอบ success ก่อน commit สำเร็จ
+- Error ต้องมี request ID สำหรับตรวจสอบ log
+- Balance และ report ต้องสามารถสร้างใหม่จาก source-of-truth transactions ได้
+
+### 14.4 Accessibility
+
+- เป้าหมาย WCAG 2.2 ระดับ AA
+- รองรับ keyboard, visible focus, screen-reader labels และ contrast ที่เพียงพอ
+- Touch targets เหมาะกับ Mobile/iPad
+- Charts ต้องมีข้อมูลในรูปแบบข้อความหรือตารางที่เข้าถึงได้
+
+### 14.5 Compatibility
+
+- รองรับ modern Safari บน iPhone/iPad เป็นแพลตฟอร์มหลัก
+- รองรับ modern Chrome/Edge/Safari บน Desktop
+- Layout ต้องใช้งานได้ครบทั้ง portrait และ landscape บน iPad
+
+## 15. Testing strategy
+
+### 15.1 Unit tests
+
+- Money parsing/formatting และ conversion บาท ↔ สตางค์
+- Balance formula ทุก transaction type
+- Transfer ไม่เปลี่ยนยอดรวม
+- Reconciliation คำนวณส่วนต่างและสร้าง positive/negative adjustment ได้ถูกต้อง
+- Adjustment กระทบ balance แต่ไม่กระทบ income, expense, budget หรือ monthly net
+- Monthly net และ timezone boundary
+- Budget usage ที่ 80%, 100% และเกิน 100%
+- Refund-as-income rule ของ MVP
+- Archive/delete eligibility rules
+
+### 15.2 Integration tests
+
+- PostgreSQL migrations และ constraints
+- SQLx queries สำหรับ create/read/update/delete
+- Auth, session rotation, idle/absolute expiry และ password change
+- Reset token แบบ single-use/expiry
+- CSRF และ rate limiting
+- User ownership isolation
+- Atomic transfer และ rollback เมื่อเกิด error
+- Reconciliation และ adjustment constraints
+- Balance as-of และ report aggregates
+
+### 15.3 End-to-end tests
+
+- Login → onboarding → สร้างบัญชีแรก
+- เพิ่ม income และตรวจ Dashboard
+- เพิ่ม expense และตรวจ Budget
+- โอนเงินและตรวจยอดทั้งสองบัญชี
+- ระบุยอดจริงของบัญชี สร้าง adjustment และตรวจว่า Dashboard/Reports ไม่นับเป็นรายรับหรือรายจ่าย
+- แก้วันที่/บัญชี/หมวดและตรวจผลย้อนหลัง
+- ลบรายการ ยืนยัน และใช้ Undo
+- ค้นหา กรอง เรียง และแบ่งหน้า
+- ดู Dashboard เดือนเก่าและ balance ณ สิ้นเดือน
+- เปิด Reports, เปลี่ยนช่วงเวลา และ drill down
+- Archive account/category และตรวจประวัติ
+- เปลี่ยน Light/Dark theme
+
+### 15.4 Viewports ขั้นต่ำ
+
+- Mobile portrait
+- iPad portrait
+- iPad landscape
+- Desktop
+
+## 16. Observability และ operations
+
+- ใช้ structured logs พร้อม request ID
+- มี health endpoint แยก readiness และ liveness ตาม deployment ที่รองรับ
+- Database connection และ migration failure ต้องทำให้ readiness ไม่ผ่าน
+- ต้องสามารถระบุ API error จาก request ID โดยไม่ต้องเปิดเผย finance payload
+- Docker Compose สำหรับ local ต้องเปิด web, api และ PostgreSQL ได้ด้วยขั้นตอนที่บันทึกไว้
+- Production ใช้ PostgreSQL backup policy ของผู้ให้บริการหรือระบบสำรองที่ทดสอบ restore ได้ในระดับ operations
+
+## 17. ความเสี่ยงและแนวทางลดความเสี่ยง
+
+| ความเสี่ยง | ผลกระทบ | แนวทางลดความเสี่ยง |
+|---|---|---|
+| ผู้ใช้ไม่บันทึกต่อเนื่อง | ข้อมูลไม่ครบและรายงานไม่มีประโยชน์ | ลดขั้นตอน เพิ่มปุ่ม `+` ทุกหน้า จำบัญชีล่าสุด และแสดงหมวดที่ใช้บ่อย |
+| ยอดบัญชีเพี้ยนหลังแก้รายการ | สูญเสียความเชื่อถือ | ใช้ ledger-derived balance และทดสอบ create/update/delete/transfer อย่างเข้มงวด |
+| Custom auth มีช่องโหว่ | ข้อมูลการเงินรั่ว | Argon2id, secure server session, CSRF, rate limit, security tests และ HTTPS |
+| Next.js/Go contract ไม่ตรงกัน | Runtime error | Go DTO เป็น source of truth, `tygo` และ CI drift check |
+| Report ช้าเมื่อข้อมูลมากขึ้น | UX แย่ | SQL aggregates, indexes, pagination และตรวจ query plans |
+| ลบบัญชีหรือหมวดแล้วประวัติพัง | รายงานย้อนหลังผิด | Archive entity ที่ถูกใช้งานแล้ว และลบได้เฉพาะ entity ว่าง |
+| Refund แสดงรายจ่ายหมวดเดิมสูงกว่าสุทธิ | การวิเคราะห์หมวดไม่สมบูรณ์ | แสดงข้อจำกัดใน MVP และทำ linked refund ใน post-MVP |
+| Deploy สอง service ซับซ้อนขึ้น | ตั้งค่าหรือ debug ยาก | Monorepo, Docker Compose, same-origin reverse proxy และ health checks |
+
+## 18. ลำดับการพัฒนาที่แนะนำ
+
+### Phase 1 — Foundation
+
+- Monorepo, Docker และ PostgreSQL
+- Go/Echo service, migrations และ SQLx
+- Next.js, Tailwind, shadcn/ui และ theme
+- Owner CLI, login, session, CSRF และ rate limiting
+- `tygo` generation และ thin API client
+
+### Phase 2 — Core ledger
+
+- Default categories และ onboarding
+- Accounts, opening balance, reconciliation, adjustment และ archive rules
+- Income, expense, transfer และ transaction list
+- Derived balance และ as-of queries
+
+### Phase 3 — Planning and insights
+
+- Dashboard รายเดือน
+- Budget และ threshold states
+- Reports, filters, charts และ drill-down
+
+### Phase 4 — Hardening and release
+
+- Responsive/accessibility pass
+- Unit, integration และ end-to-end coverage
+- Performance/query validation
+- Security review และ log redaction
+- Production Docker/reverse proxy/backup documentation
+
+## 19. Definition of Done สำหรับ MVP
+
+MVP ถือว่าพร้อมใช้งานเมื่อ:
+
+- Requirement P0 และ acceptance criteria ในเอกสารนี้ผ่านครบ
+- Critical E2E flows ผ่านบน Mobile, iPad และ Desktop viewports
+- Balance, transfer, adjustment, budget และ report tests ผ่านโดยไม่มี known correctness defect
+- ไม่มี public Sign Up และ owner ถูกสร้างผ่าน CLI เท่านั้น
+- Auth/session/CSRF/rate-limit tests ผ่าน
+- ไม่มี password, token หรือ finance payload ปรากฏใน logs
+- Production ทำงานผ่าน HTTPS และ same-origin reverse proxy
+- Database migrations ทำงานบนฐานข้อมูลใหม่ได้
+- มี operational backup สำหรับ production PostgreSQL
+- หน้าใช้งานหลักผ่าน accessibility และ performance checks ตามเป้าหมาย
+- Known limitations และ post-MVP scope ถูกบันทึกไว้ชัดเจน
+
+## 20. Post-MVP backlog (ยังไม่จัดลำดับ)
+
+- Invite และผู้ใช้หลายคนแบบข้อมูลแยกกัน
+- Credit cards, statement cycle และ debt tracking
+- Recurring transactions และ duplicate action
+- CSV import/export และ full backup/restore UI
+- Linked refunds และ partial refunds
+- Transfer fee ในฟอร์มเดียว
+- Savings Goals และ investment tracking
+- PWA, offline queue และ push notification
+- Email password reset, MFA, passkey และ CAPTCHA
+- Receipts และ attachments
+- Bank integrations
+- Multi-currency และ localization
+- Forecasting หรือ AI-assisted insights
+
+## 21. Implementation choices ที่ยังไม่บล็อกการพัฒนา
+
+- ผู้ให้บริการ hosting และ managed PostgreSQL
+- Library สำหรับ database migrations
+- Chart library
+- ค่า threshold ที่แน่นอนของ login rate limit
+- ระยะเวลาที่ปุ่ม Undo แสดง โดยค่าเริ่มต้นแนะนำประมาณ 5 วินาที
+- รูปแบบ ID ภายใน ตราบใดที่ไม่เปิดช่อง object enumeration และรองรับ future user isolation
+
+## 22. เอกสารอ้างอิงทางเทคนิค
+
+- [Next.js App Router](https://nextjs.org/docs/app)
+- [Next.js installation defaults](https://nextjs.org/docs/app/getting-started/installation)
+- [Echo documentation](https://echo.labstack.com/docs/quick-start)
+- [Echo CSRF middleware](https://echo.labstack.com/middleware/csrf/)
+- [PostgreSQL numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html)
+- [PostgreSQL money type](https://www.postgresql.org/docs/current/datatype-money.html)
+- [tygo — Go to TypeScript type generation](https://github.com/gzuidhof/tygo)
+- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
