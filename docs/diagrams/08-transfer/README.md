@@ -1,0 +1,96 @@
+# 08 — Transfer
+
+## วัตถุประสงค์
+
+สร้างการโอนระหว่างสองบัญชีเป็น logical transaction เดียว โดยล็อกบัญชีตามลำดับคงที่และ commit/rollback ผลทั้งสองฝั่งพร้อมกัน
+
+**Requirements:** TXN-01, TXN-04–07, TXN-21–24, ACC-04, ACC-08, ACC-17, VAL-01–08, VAL-10, CON-07–08
+
+## Styled HTML
+
+- [User Flow](diagram.html)
+- [Atomicity Sequence](transfer-atomicity-sequence.html)
+
+## Actors และ Preconditions
+
+- Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`
+- มี active account อย่างน้อยสองบัญชี
+- Transfer ไม่มี category; ค่าธรรมเนียมต้องบันทึกเป็น Expense แยก
+
+## User Flow
+
+```mermaid
+flowchart TD
+    Start[User เลือกเพิ่ม Transfer] --> Form[กรอกจำนวน ต้นทาง ปลายทาง วันที่ และหมายเหตุ]
+    Form --> Different{บัญชีต้นทางและปลายทางต่างกันหรือไม่}
+    Different -- ไม่ใช่ --> SameError[แสดง validation error]
+    SameError --> Form
+    Different -- ใช่ --> DateValid{วันที่ผ่าน tracking start ของทั้งสองบัญชีหรือไม่}
+    DateValid -- ไม่ใช่ --> DateError[แสดง field error]
+    DateError --> Form
+    DateValid -- ใช่ --> Submit[สร้าง Idempotency-Key และส่ง request]
+    Submit --> Result{ผลลัพธ์}
+    Result -- Network error --> Retry[Retry ด้วย key และ payload เดิม]
+    Retry --> Submit
+    Result -- Validation/Conflict --> KeepForm[คงค่าฟอร์มและแสดง error]
+    KeepForm --> Form
+    Result -- Success หรือ replay --> Refresh[Refresh ยอดทั้งสองบัญชี]
+    Refresh --> Warning{บัญชีต้นทางติดลบหรือไม่}
+    Warning -- ใช่ --> NegativeWarning[แสดง warning โดยไม่บล็อก]
+    Warning -- ไม่ใช่ --> Done([เสร็จสิ้น])
+    NegativeWarning --> Done
+```
+
+## Technical Sequence
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Next.js Web
+    participant A as Go API
+    participant D as PostgreSQL
+
+    U->>W: Submit transfer
+    W->>A: Create request + Idempotency-Key
+    A->>A: Validate amount, accounts, occurred_at และ ownership
+    alt Validation ไม่ผ่าน
+        A-->>W: 422 VALIDATION_ERROR
+    else Validation ผ่าน
+        A->>D: BEGIN
+        A->>D: ตรวจ key และ request hash
+        A->>D: Lock account aggregates ตาม account_id จากน้อยไปมาก
+        Note over A,D: Lock ทั้ง source และ destination จน commit/rollback
+        A->>D: Insert logical transfer และ idempotency record
+        alt ทุก write สำเร็จ
+            A->>D: COMMIT
+            A-->>W: Success + transfer ID
+        else write ใดล้มเหลว
+            A->>D: ROLLBACK ทั้งรายการ
+            A-->>W: [Error] request ID
+        end
+    end
+    W->>A: Refresh account and aggregate views
+    A->>D: Derive balances จาก ledger
+    A-->>W: Updated source/destination balances
+```
+
+## กฎและ Error Paths
+
+- Transfer ใช้วันที่เริ่มติดตามที่ช้ากว่าของสองบัญชีเป็น lower boundary
+- Source และ destination ต้องเป็น active accounts และเป็นของ User เดียวกัน
+- Lock หลายบัญชีเรียง `account_id` จากน้อยไปมากเสมอเพื่อป้องกัน deadlock
+- Transfer ไม่เพิ่ม income, expense, monthly net หรือ budget usage และไม่เปลี่ยนยอดรวมทุกบัญชี
+- Lost response ใช้ idempotency replay เช่นเดียวกับ Income/Expense
+
+## Postconditions และผลกระทบข้อมูล
+
+- Derived source balance ลดและ destination balanceเพิ่มด้วย amount เท่ากัน
+- Transfer history มี logical transaction ID เดียว
+- Failure ใดก่อน commit ไม่ทิ้งผลเพียงฝั่งเดียว
+
+## Acceptance Checklist
+
+- [ ] เลือกบัญชีเดียวกันเป็นต้นทาง/ปลายทางไม่ได้
+- [ ] ผลสองบัญชี commit หรือ rollback พร้อมกัน
+- [ ] Transfer สวนทางพร้อมกันไม่ deadlock เพราะ lock ordering เดียวกัน
+- [ ] Transfer ไม่เปลี่ยนรายรับ รายจ่าย งบ หรือยอดรวมทุกบัญชี
