@@ -1,0 +1,103 @@
+# 10 — Delete และ Undo
+
+## วัตถุประสงค์
+
+ลบ transaction แบบ soft delete ให้ตัวเลขเปลี่ยนทันที เปิด Undo 10 วินาที และลบถาวรด้วย background cleanup หลังหมดเวลา
+
+**Requirements:** TXN-09–10, TXN-25–28, CON-01–05, CON-07–08, VAL-10
+
+## Styled HTML
+
+- [Delete / Undo Lifecycle](diagram.html)
+- [Delete Sequence](delete-sequence.html)
+- [Undo และ Cleanup Sequence](undo-cleanup-sequence.html)
+
+## Actors และ Preconditions
+
+- Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`, `Background Job`
+- Client มี transaction representation และ `version` ล่าสุด
+- Transfer ถูกลบ/กู้คืนเป็น logical transaction เดียว
+
+## Lifecycle State
+
+```mermaid
+stateDiagram-v2
+    state "Active" as Active
+    state "Soft-deleted: Undo ได้" as Undoable
+    state "Soft-deleted: หมดเวลา" as Expired
+    state "Purged ถาวร" as Purged
+
+    [*] --> Active
+    Active --> Undoable: Confirm delete และ commit
+    Undoable --> Active: Undo ภายใน 10 วินาที
+    Undoable --> Expired: ถึง undo_expires_at
+    Expired --> Expired: Undo ตอบ 410 UNDO_EXPIRED
+    Expired --> Purged: Background cleanup
+    Purged --> [*]
+```
+
+## Technical Sequence
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Next.js Web
+    participant A as Go API
+    participant D as PostgreSQL
+    participant J as Background Job
+
+    U->>W: กด Delete
+    W-->>U: แสดง confirmation พร้อมรายการและจำนวนเงิน
+    U->>W: ยืนยัน
+    W->>A: Delete request + version
+    A->>D: BEGIN
+    A->>D: ตรวจ version และ lock affected accounts ตามลำดับ
+    alt Version ไม่ตรง
+        A->>D: ROLLBACK
+        A-->>W: 409 RESOURCE_CONFLICT
+    else Version ตรง
+        A->>A: สุ่ม undo token และคำนวณ hash
+        A->>D: ตั้ง deleted_at, undo_expires_at, undo_token_hash และเพิ่ม version
+        A->>D: COMMIT
+        A-->>W: undoToken + undoExpiresAt
+        W-->>U: ตัดรายการ/ตัวเลขออกทันทีและแสดง Undo 10 วินาที
+    end
+
+    opt User กด Undo
+        W->>A: Undo request พร้อม raw token
+        A->>D: BEGIN + lookup token hash + lock affected accounts
+        alt Token valid และยังไม่หมดอายุ
+            A->>D: Clear delete metadata และเพิ่ม version
+            A->>D: COMMIT
+            A-->>W: Restored transaction
+        else Token invalid หรือหมดอายุ
+            A->>D: ROLLBACK
+            A-->>W: 410 UNDO_EXPIRED เมื่อพ้นเวลา
+        end
+    end
+
+    J->>D: Cleanup soft-deleted records หลัง Undo window
+    D-->>J: Hard-delete transaction และ undo metadata
+```
+
+## กฎและ Error Paths
+
+- หลัง Delete commit รายการมี `deleted_at` และถูกตัดออกจาก balance, budget, Dashboard, Reports และ list ทันที
+- Undo token raw ส่งให้ client; PostgreSQL เก็บเฉพาะ hash
+- Delete ส่ง version ล่าสุดและตรวจ optimistic lock; Undo ส่ง raw token ให้ API ตรวจเทียบ hash พร้อม account lock โดยไม่ต้องส่ง version จาก client
+- Transfer ต้องย้อนหรือคืนผลทั้งสองบัญชีพร้อมกันภายใต้ ordered locks
+- ไม่มี Trash หรือ audit-history UI และ User restore หลังหมดเวลาไม่ได้
+
+## Postconditions และผลกระทบข้อมูล
+
+- Soft-deleted transaction ไม่เป็น source of truth สำหรับ derived views
+- Undo success คืน transaction และผลกระทบทั้งหมด
+- Cleanup ลบ record และ token metadata ถาวรหลัง Undo window
+
+## Acceptance Checklist
+
+- [ ] Confirmation แสดงรายการและจำนวนเงินชัดเจน
+- [ ] ตัวเลขทุกหน้าเปลี่ยนหลัง Delete commit โดยไม่รอ cleanup
+- [ ] Undo ภายใน 10 วินาทีคืนรายการครบถ้วน
+- [ ] Undo หลังหมดอายุได้ `410 UNDO_EXPIRED`
+- [ ] Transfer delete/undo เป็น atomic logical transaction
