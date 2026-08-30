@@ -1,0 +1,112 @@
+# 02 — Authentication และ Session
+
+## วัตถุประสงค์
+
+อธิบาย Login, rate limiting, การสร้าง server-side session, การตรวจอายุ session และ Logout โดยไม่เปิดเผย credentials หรือ account existence
+
+**Requirements:** AUTH-04–08, AUTH-12–13, AUTH-15
+
+## Styled HTML
+
+- [User Flow](diagram.html)
+- [Rate-limit Gate Sequence](login-rate-limit-sequence.html)
+- [Login Session Creation Sequence](login-session-creation-sequence.html)
+- [Session Lifecycle Sequence](session-lifecycle-sequence.html)
+
+## Actors และ Preconditions
+
+- Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`
+- Owner ถูกสร้างผ่าน CLI และ password ถูก hash ด้วย Argon2id แล้ว
+- Production ใช้ HTTPS และ cookie ที่ตั้ง `Secure`, `HttpOnly` และ `SameSite=Strict`
+
+## User Flow
+
+```mermaid
+flowchart TD
+    LoginPage[เปิดหน้า Login] --> Submit[กรอก email และ password]
+    Submit --> Limited{เกิน rate limit หรือไม่}
+    Limited -- ใช่ --> Delayed[ตอบข้อความกลางและ progressive delay]
+    Delayed --> Submit
+    Limited -- ไม่ใช่ --> Valid{Credentials ถูกต้องหรือไม่}
+    Valid -- ไม่ใช่ --> RecordFailure[บันทึก login failure โดยไม่ log credentials]
+    RecordFailure --> GenericError[แสดงข้อความกลาง]
+    GenericError --> Submit
+    Valid -- ใช่ --> CreateSession[Rotate และสร้าง server-side session]
+    CreateSession --> Dashboard[ส่ง secure cookie และเปิด Dashboard]
+    Dashboard --> SessionValid{Session ยังไม่เกิน idle หรือ absolute lifetime}
+    SessionValid -- ใช่ --> Dashboard
+    SessionValid -- ไม่ใช่ --> Invalidate[ยกเลิก session]
+    Invalidate --> LoginPage
+    Dashboard --> Logout[User กด Logout]
+    Logout --> Invalidate
+```
+
+## Technical Sequence
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Next.js Web
+    participant A as Go API
+    participant D as PostgreSQL
+
+    U->>W: ส่ง email และ password
+    W->>A: Login request + request metadata
+    A->>D: ตรวจ rate-limit state แยกตาม IP และบัญชี
+    alt เกิน rate limit
+        D-->>A: limited
+        A->>D: บันทึก rate-limit security event โดยไม่ log credentials
+        A-->>W: [Error] generic response + progressive delay
+    else ยังร้องขอได้
+        A->>D: อ่าน owner password hash
+        A->>A: Verify ด้วย Argon2id
+        alt Credentials ไม่ถูกต้อง
+            A->>D: บันทึก security event และ login failure
+            A-->>W: [Error] generic login failure
+        else Credentials ถูกต้อง
+            A->>A: สุ่ม Session ID อย่างน้อย 32 bytes
+            A->>D: เก็บ SHA-256 hash และ expiry state
+            A-->>W: Set Secure HttpOnly SameSite=Strict cookie
+            W-->>U: เปิด Dashboard
+        end
+    end
+
+    U->>W: เปิด authenticated page
+    W->>A: Request พร้อม session cookie
+    A->>D: Lookup token hash และตรวจ idle/absolute expiry
+    alt Session valid
+        A->>D: อัปเดต last_seen_at ตาม policy
+        A-->>W: Protected response
+    else Session หมดอายุหรือถูกยกเลิก
+        A-->>W: [Error] unauthenticated
+        W-->>U: กลับหน้า Login
+    end
+
+    U->>W: Logout
+    W->>A: Logout request
+    A->>D: ยกเลิก session ปัจจุบัน
+    A-->>W: Clear cookie
+```
+
+## Error และ Security Paths
+
+- Login error ใช้ข้อความเดียวกันทั้ง email ไม่มีอยู่และ password ผิด
+- Rate limit ตรวจแยกตาม IP และบัญชี ไม่พึ่งเฉพาะคู่ IP+email
+- การปฏิเสธเพราะ rate limit บันทึก security event โดยไม่ log credentials
+- Database เก็บเฉพาะ session-token hash; raw token อยู่ใน cookie เท่าที่จำเป็น
+- Password, password hash, session ID และ cookie ห้ามปรากฏใน logs
+- การเปลี่ยนหรือ reset password จะยกเลิกทุก session ตาม workflow 03
+
+## Postconditions
+
+- Success: มี session ที่ตรวจ idle timeout 7 วันและ absolute lifetime 30 วัน
+- Failure: ไม่มี session ใหม่และมีเฉพาะ security metadata ที่ไม่เปิดเผย credentials
+- Logout/expiry: session ใช้ต่อไม่ได้ทันที แม้ record จะรอ background cleanup
+
+## Acceptance Checklist
+
+- [ ] Login success rotate Session ID และส่ง cookie ที่ตั้ง Secure, HttpOnly และ SameSite=Strict
+- [ ] Login failure และ rate limit ไม่เปิดเผย account existence
+- [ ] Rate-limit rejection บันทึก security event โดยไม่ log credentials
+- [ ] Idle และ absolute expiry ถูกตรวจทุก authenticated request
+- [ ] Logout ยกเลิก session ปัจจุบันและล้าง cookie
