@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance Tracker — First Account Onboarding</title>
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f5f5f5;
+      --ink: #2d3142;
+      --muted: #4f5d75;
+      --soft: #7a8399;
+      --accent: #eb6c36;
+      --accent-tint: rgba(235, 108, 54, 0.08);
+      --rule: rgba(45, 49, 66, 0.12);
+      --sans: "Geist", "Noto Sans Thai", "Leelawadee UI", sans-serif;
+      --serif: "Instrument Serif", "Noto Serif Thai", "Th Sarabun New", serif;
+      --mono: "Geist Mono", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 40px 24px;
+      display: flex;
+      justify-content: center;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+    }
+    .frame { width: min(100%, 1440px); }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--soft);
+      font: 500 8px/1.4 var(--mono);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font: 400 28px/1.15 var(--serif);
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      max-width: 1040px;
+      margin: 12px 0 24px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    .diagram-wrap { width: 100%; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 960px; height: auto; }
+    .node-name {
+      fill: var(--ink);
+      font: 600 12px var(--sans);
+      text-anchor: middle;
+    }
+    .node-sub {
+      fill: var(--muted);
+      font: 500 8px var(--sans);
+      text-anchor: middle;
+    }
+    .node-tech {
+      fill: var(--soft);
+      font: 500 8px var(--mono);
+      text-anchor: middle;
+      letter-spacing: 0.06em;
+    }
+    .edge-label {
+      fill: var(--muted);
+      font: 500 12px var(--sans);
+      text-anchor: middle;
+    }
+    .legend-title {
+      fill: var(--muted);
+      font: 500 8px var(--mono);
+      letter-spacing: 0.14em;
+    }
+    .legend-label {
+      fill: var(--muted);
+      font: 500 12px var(--sans);
+    }
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule);
+      color: var(--soft);
+      font: 500 8px/1.5 var(--mono);
+      letter-spacing: 0.04em;
+    }
+    @media (max-width: 720px) {
+      body { padding: 24px 16px; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <p class="eyebrow">Flowchart · Onboarding · ONB-01–05</p>
+    <h1>จาก Login ครั้งแรกสู่บัญชีการเงินที่พร้อมใช้งาน</h1>
+    <p class="subtitle">Owner ต้องมี default categories และ active account อย่างน้อยหนึ่งบัญชีก่อนเปิด Dashboard; opening balance ใช้คำนวณยอดคงเหลือ แต่ไม่สร้าง income transaction</p>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="onboarding-flow-title onboarding-flow-desc">
+        <title id="onboarding-flow-title">First Account Onboarding Flow</title>
+        <desc id="onboarding-flow-desc">Flowchart showing first login, idempotent default-category preparation, first-account validation with a retry loop, atomic account creation, optional setup, and navigation to the current-month Dashboard.</desc>
+        <defs>
+          <marker id="onboarding-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+          </marker>
+          <marker id="onboarding-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/>
+          </marker>
+          <marker id="onboarding-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <rect width="1280" height="720" fill="#f5f5f5"/>
+
+        <!-- Connectors are drawn before nodes so every node remains an opaque endpoint. -->
+        <line data-transition="login-categories" x1="760" y1="80" x2="760" y2="104" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="categories-account" x1="760" y1="160" x2="760" y2="184" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="account-validation" x1="760" y1="248" x2="760" y2="272" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="validation-errors" x1="640" y1="316" x2="480" y2="316" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <path data-transition="errors-account" d="M 300 284 V 224 Q 300 216 308 216 H 560" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="validation-create" x1="760" y1="360" x2="760" y2="384" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#onboarding-arrow-accent)"/>
+        <line data-transition="create-options" x1="760" y1="440" x2="760" y2="464" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="options-dashboard" x1="760" y1="552" x2="760" y2="576" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+
+        <!-- Branch labels keep an 8px visible gap from their connectors. -->
+        <rect x="516" y="292" width="88" height="16" rx="4" fill="#f5f5f5"/>
+        <text x="560" y="304" class="edge-label">ไม่ผ่าน</text>
+        <rect x="768" y="364" width="48" height="16" rx="4" fill="#f5f5f5"/>
+        <text x="792" y="376" class="edge-label">ผ่าน</text>
+
+        <!-- Start -->
+        <rect data-node="login" x="640" y="32" width="240" height="48" rx="24" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="760" y="52" class="node-tech">USER</text>
+        <text x="760" y="68" class="node-name">Login ครั้งแรกสำเร็จ</text>
+
+        <!-- Idempotent defaults -->
+        <rect x="600" y="104" width="320" height="56" rx="6" fill="#f5f5f5"/>
+        <rect data-node="ensure-categories" x="600" y="104" width="320" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="612" y="112" width="52" height="16" rx="4" fill="#f5f5f5" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="640" y="124" class="node-tech">GO API</text>
+        <text x="760" y="136" class="node-name">เตรียม default categories แบบไม่สร้างซ้ำ</text>
+        <text x="760" y="152" class="node-sub">income + expense · มีหมวด “อื่น ๆ” ทั้งคู่</text>
+
+        <!-- First account form and entry are merged into one user task. -->
+        <rect x="560" y="184" width="400" height="64" rx="6" fill="#f5f5f5"/>
+        <rect data-node="first-account" x="560" y="184" width="400" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+        <rect x="572" y="192" width="84" height="16" rx="4" fill="#f5f5f5" stroke="rgba(122,131,153,0.40)" stroke-width="0.8"/>
+        <text x="616" y="204" class="node-tech">USER + WEB</text>
+        <text x="760" y="220" class="node-name">กรอกข้อมูลบัญชีการเงินแรก</text>
+        <text x="760" y="236" class="node-sub">ชื่อ · ประเภท · opening balance · tracking start date</text>
+
+        <!-- Validation decision -->
+        <polygon data-node="validation" points="760,272 880,316 760,360 640,316" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="760" y="304" class="node-tech">WEB + API</text>
+        <text x="760" y="324" class="node-name">Validation ผ่านหรือไม่?</text>
+        <text x="760" y="340" class="node-sub">ชื่อ 1–80 ตัว · unique แบบ case-insensitive</text>
+
+        <!-- Validation failure -->
+        <rect x="120" y="284" width="360" height="64" rx="6" fill="#f5f5f5"/>
+        <rect data-node="field-errors" x="120" y="284" width="360" height="64" rx="6" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="132" y="292" width="40" height="16" rx="4" fill="#f5f5f5" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="152" y="304" class="node-tech">WEB</text>
+        <text x="300" y="320" class="node-name">แสดง fieldErrors และคงค่าฟอร์ม</text>
+        <text x="300" y="336" class="node-sub">อยู่ใน Onboarding · ไม่สร้าง account บางส่วน</text>
+
+        <!-- Required atomic account creation -->
+        <rect x="600" y="384" width="320" height="56" rx="6" fill="#f5f5f5"/>
+        <rect data-node="create-account" x="600" y="384" width="320" height="56" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+        <rect x="612" y="392" width="68" height="16" rx="4" fill="#f5f5f5" stroke="rgba(235,108,54,0.50)" stroke-width="0.8"/>
+        <text x="648" y="404" class="node-tech">API + DB</text>
+        <text x="760" y="416" class="node-name">สร้าง active account แบบ atomic</text>
+        <text x="760" y="432" class="node-sub">opening balance คิดใน balance · ไม่ใช่ income transaction</text>
+
+        <!-- Optional setup choices are one compact subprocess. -->
+        <rect x="560" y="464" width="400" height="88" rx="6" fill="#f5f5f5"/>
+        <rect data-node="optional-setup" x="560" y="464" width="400" height="88" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.24)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="572" y="472" width="64" height="16" rx="4" fill="#f5f5f5" stroke="rgba(45,49,66,0.24)" stroke-width="0.8"/>
+        <text x="604" y="484" class="node-tech">OPTIONAL</text>
+        <text x="760" y="500" class="node-name">ตั้งค่าเพิ่มเติม หรือข้าม</text>
+        <text x="760" y="520" class="node-sub">หมวด: ปรับชื่อ สี icon แล้วเลือกต่อ · งบ: ตั้งเดือนปัจจุบัน</text>
+        <text x="760" y="536" class="node-sub">ข้ามได้ และย้อนกลับมาทำภายหลังใน Settings</text>
+
+        <!-- End -->
+        <rect data-node="dashboard" x="600" y="576" width="320" height="48" rx="24" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="760" y="596" class="node-tech">COMPLETE</text>
+        <text x="760" y="612" class="node-name">เปิด Dashboard เดือนปัจจุบัน</text>
+
+        <!-- Legend -->
+        <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="672" class="legend-title">LEGEND · SHAPE CARRIES TYPE</text>
+
+        <rect x="40" y="680" width="48" height="16" rx="8" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="104" y="692" class="legend-label">เริ่ม / จบ</text>
+
+        <rect x="280" y="680" width="48" height="16" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="344" y="692" class="legend-label">ขั้นตอน</text>
+
+        <polygon points="544,680 568,688 544,696 520,688" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="584" y="692" class="legend-label">จุดตัดสินใจ</text>
+
+        <rect x="800" y="680" width="48" height="16" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.24)" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="864" y="692" class="legend-label">ขั้นตอน optional</text>
+      </svg>
+    </div>
+
+    <footer>
+      <span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span>
+      <span>SOURCE 12 nodes / 14 edges → DRAWN 8 nodes / 8 edges</span>
+      <span>FIDELITY · MERGED account form + data entry · COLLAPSED optional choice + category/budget loops + completion</span>
+      <span>README SCOPE · ONB-01–05 · ACC-01–05 · CAT-01 · CAT-07 · VAL-01–03 · VAL-10–11</span>
+    </footer>
+  </main>
+</body>
+</html>
