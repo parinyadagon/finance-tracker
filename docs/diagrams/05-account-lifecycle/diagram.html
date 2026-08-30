@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance Tracker — Account Lifecycle</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    :root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.state{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.sub{fill:var(--muted);font:500 8px var(--sans);text-anchor:middle}.tech{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.06em}.edge{fill:var(--muted);font:500 8px var(--mono);text-anchor:middle}.legend{fill:var(--muted);font:500 12px var(--sans)}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono)}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}
+  </style>
+</head>
+<body><main>
+  <p class="eyebrow">State Machine · Account Lifecycle · ACC-01–17</p>
+  <h1>สถานะบัญชีรักษา ledger ไว้เสมอ</h1>
+  <p class="subtitle">บัญชีเริ่มจาก active ที่ยังไม่มีรายการ; transaction แรกจะล็อก opening balance และ tracking start date ส่วน Archive ยังคงประวัติ และ Delete ทำได้เฉพาะบัญชีที่ไม่เคยมี transaction</p>
+  <div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc">
+    <title id="diagram-title">Account Lifecycle State Machine</title>
+    <desc id="diagram-desc">State machine showing account creation, the transition after a first transaction, permitted edits and reconciliation, archive and unarchive paths, and permanent deletion only before any transaction exists.</desc>
+    <defs>
+      <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker>
+      <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#eb6c36"/></marker>
+      <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2e5aa8"/></marker>
+    </defs>
+    <rect width="1280" height="720" fill="#f5f5f5"/>
+    <!-- transitions -->
+    <line data-transition="start-empty" x1="96" y1="288" x2="200" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line data-transition="empty-used" x1="440" y1="288" x2="520" y2="288" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+    <path data-transition="empty-delete" d="M 320 336 V 440 Q 320 448 328 448 H 520" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="empty-archive" d="M 360 240 V 184 Q 360 176 368 176 H 880 Q 888 176 888 184 V 240" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="used-archive" d="M 760 288 H 880" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="archive-empty" d="M 1000 264 V 120 Q 1000 112 992 112 H 288 Q 280 112 280 120 V 240" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="archive-used" d="M 1000 336 V 384 Q 1000 392 992 392 H 688 Q 680 392 680 336" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line data-transition="delete-end" x1="760" y1="448" x2="1160" y2="448" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="empty-self" d="M 240 244 V 216 Q 240 208 248 208 H 392 Q 400 208 400 216 V 244" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path data-transition="used-self" d="M 560 332 V 360 Q 560 368 568 368 H 712 Q 720 368 720 360 V 332" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <!-- transition labels -->
+    <rect x="108" y="260" width="80" height="16" rx="4" fill="#f5f5f5"/><text x="148" y="272" class="edge">CREATE</text>
+    <rect x="444" y="260" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="480" y="272" class="edge">FIRST TXN</text>
+    <rect x="352" y="420" width="128" height="16" rx="4" fill="#f5f5f5"/><text x="416" y="432" class="edge">DELETE · NO TXN</text>
+    <rect x="576" y="148" width="144" height="16" rx="4" fill="#f5f5f5"/><text x="648" y="160" class="edge">ARCHIVE · NOT LAST</text>
+    <rect x="772" y="260" width="96" height="16" rx="4" fill="#f5f5f5"/><text x="820" y="272" class="edge">ARCHIVE</text>
+    <rect x="576" y="84" width="128" height="16" rx="4" fill="#f5f5f5"/><text x="640" y="96" class="edge">UNARCHIVE · UNUSED</text>
+    <rect x="784" y="364" width="144" height="16" rx="4" fill="#f5f5f5"/><text x="856" y="376" class="edge">UNARCHIVE · HISTORY</text>
+    <rect x="868" y="420" width="144" height="16" rx="4" fill="#f5f5f5"/><text x="940" y="432" class="edge">PERMANENT DELETE</text>
+    <rect x="268" y="184" width="104" height="16" rx="4" fill="#f5f5f5"/><text x="320" y="196" class="edge">EDIT ALL FIELDS</text>
+    <rect x="592" y="340" width="96" height="16" rx="4" fill="#f5f5f5"/><text x="640" y="352" class="edge">EDIT / RECONCILE</text>
+    <!-- states -->
+    <circle data-state="start" cx="80" cy="288" r="8" fill="#2d3142"/>
+    <rect x="200" y="240" width="240" height="96" rx="8" fill="#f5f5f5"/><rect data-state="active-empty" x="200" y="240" width="240" height="96" rx="8" fill="#fff" stroke="#2d3142"/><text x="320" y="276" class="tech">ACTIVE · UNUSED</text><text x="320" y="296" class="state">ยังไม่มี transaction</text><text x="320" y="316" class="sub">แก้ opening balance / tracking date ได้</text>
+    <rect x="520" y="240" width="240" height="96" rx="8" fill="#f5f5f5"/><rect data-state="active-used" x="520" y="240" width="240" height="96" rx="8" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="276" class="tech">ACTIVE · LEDGER</text><text x="640" y="296" class="state">มี transaction แล้ว</text><text x="640" y="316" class="sub">opening / tracking ถูกล็อก</text>
+    <rect x="880" y="240" width="240" height="96" rx="8" fill="#f5f5f5"/><rect data-state="archived" x="880" y="240" width="240" height="96" rx="8" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="1000" y="276" class="tech">ARCHIVED</text><text x="1000" y="296" class="state">ซ่อนจากรายการใหม่</text><text x="1000" y="316" class="sub">ประวัติและ Reports ยังคงอยู่</text>
+    <rect x="520" y="416" width="240" height="64" rx="8" fill="#f5f5f5"/><rect data-state="deleted" x="520" y="416" width="240" height="64" rx="8" fill="rgba(45,49,66,.03)" stroke="rgba(45,49,66,.30)"/><text x="640" y="444" class="tech">DELETED</text><text x="640" y="464" class="state">ลบถาวร · ไม่มี ledger</text>
+    <circle data-state="end" cx="1176" cy="448" r="8" fill="none" stroke="#2d3142" stroke-width="1.2"/><circle cx="1176" cy="448" r="4" fill="#2d3142"/>
+    <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.10)" stroke-width=".8"/><text x="40" y="676" class="tech" text-anchor="start">LEGEND</text><circle cx="152" cy="684" r="8" fill="#2d3142"/><text x="172" y="688" class="legend">เริ่ม</text><rect x="320" y="676" width="48" height="16" rx="8" fill="#fff" stroke="#2d3142"/><text x="384" y="688" class="legend">state</text><path d="M 520 684 H 576" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/><text x="592" y="688" class="legend">จุดเปลี่ยนสำคัญ</text><rect x="824" y="676" width="48" height="16" rx="8" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="888" y="688" class="legend">เก็บประวัติ</text>
+  </svg></div>
+  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 6 states / 11 transitions → DRAWN 6 states / 10 transitions</span><span>FIDELITY · MERGED ActiveUsed edit + reconcile self-transitions</span><span>README SCOPE · ACC-01–17 · CON-01–05 · VAL-01 · VAL-03 · VAL-08 · VAL-10–11</span></footer>
+</main></body></html>
