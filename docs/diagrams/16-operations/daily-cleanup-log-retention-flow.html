@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Daily Cleanup and Log Retention</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--link:#2e5aa8;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}.frame{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.diagram-wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.node-sub{fill:var(--muted);font:500 8px var(--sans);text-anchor:middle}.node-tech,.legend-title{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.08em}.edge-label,.legend-label{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono);letter-spacing:.04em}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}</style>
+</head>
+<body><main class="frame">
+  <p class="eyebrow">Flowchart · Operations · Cleanup + Retention</p>
+  <h1>ลบข้อมูลที่หมดอายุ โดยไม่ทิ้ง token หรือ finance payload ไว้ใน log</h1>
+  <p class="subtitle">Daily cleanup ครอบคลุม auth state, idempotency, login attempts และ soft-deleted transactions ที่พ้น undo window; log retention ลบ security/application logs ที่เกิน 30 วันแยกเป็นอีกสายงาน</p>
+  <div class="diagram-wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="daily-cleanup-log-retention-flow-title daily-cleanup-log-retention-flow-desc">
+    <title id="daily-cleanup-log-retention-flow-title">Daily Cleanup and Log Retention Flow</title>
+    <desc id="daily-cleanup-log-retention-flow-desc">Flowchart showing daily discovery and purge of expired operational records and undo-expired soft-deleted transactions, monitored success or failure, and a separate thirty-day log-retention path.</desc>
+    <defs><marker id="clean-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker><marker id="clean-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker><marker id="clean-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker></defs>
+    <rect width="1280" height="720" fill="#f5f5f5"/>
+
+    <!-- Connectors: cleanup lane and log-retention lane. -->
+    <path d="M 360 104 V 136" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#clean-arrow)"/>
+    <path d="M 360 232 V 264" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#clean-arrow-accent)"/>
+    <path d="M 360 328 V 360" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#clean-arrow)"/>
+    <path d="M 240 400 H 208 Q 200 400 200 408 V 480" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#clean-arrow)"/>
+    <path d="M 480 400 H 512 Q 520 400 520 408 V 480" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#clean-arrow-accent)"/>
+    <path d="M 960 144 V 208" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#clean-arrow)"/>
+    <path d="M 960 272 V 336" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#clean-arrow)"/>
+
+    <!-- Labels. -->
+    <rect x="120" y="420" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="152" y="432" class="edge-label">สำเร็จ</text>
+    <rect x="536" y="420" width="80" height="16" rx="2" fill="#f5f5f5"/><text x="576" y="432" class="edge-label">ล้มเหลว</text>
+    <rect x="664" y="80" width="128" height="16" rx="2" fill="#f5f5f5"/><text x="728" y="92" class="node-tech">SEPARATE POLICY</text>
+
+    <!-- Nodes. -->
+    <rect x="200" y="40" width="320" height="64" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="360" y="68" class="node-name">Background Job ทำงานทุกวัน</text><text x="360" y="88" class="node-tech">DAILY CLEANUP</text>
+    <rect x="200" y="136" width="320" height="96" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="360" y="160" class="node-name">หา records ที่หมดอายุ</text><text x="360" y="180" class="node-sub">sessions · reset tokens · idempotency · login attempts</text><text x="360" y="200" class="node-sub">soft-deleted transactions หลัง undo_expires_at</text><text x="360" y="220" class="node-tech">INCLUDE UNDO METADATA</text>
+    <rect x="240" y="264" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="360" y="292" class="node-name">Purge แบบ atomic</text><text x="360" y="312" class="node-tech">APPROPRIATE DB TRANSACTION</text>
+    <polygon points="360,360 480,400 360,440 240,400" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="360" y="396" class="node-name">Cleanup สำเร็จ?</text><text x="360" y="416" class="node-tech">MONITORED</text>
+    <rect x="80" y="480" width="240" height="64" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="200" y="508" class="node-name">บันทึก operational result</text><text x="200" y="528" class="node-tech">NO TOKEN / PAYLOAD</text>
+    <rect x="400" y="480" width="240" height="64" rx="6" fill="rgba(235,108,54,.05)" stroke="rgba(235,108,54,.55)" stroke-dasharray="4,4"/><text x="520" y="508" class="node-name">Error + monitoring alert</text><text x="520" y="528" class="node-tech">ACTIONABLE FAILURE</text>
+    <rect x="840" y="80" width="240" height="64" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="960" y="108" class="node-name">Log retention policy</text><text x="960" y="128" class="node-tech">SECURITY + APPLICATION</text>
+    <rect x="840" y="208" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="960" y="236" class="node-name">เก็บ logs 30 วัน</text><text x="960" y="256" class="node-tech">SAFE CONTEXT ONLY</text>
+    <rect x="840" y="336" width="240" height="64" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="960" y="364" class="node-name">ลบ logs ที่เกิน retention</text><text x="960" y="384" class="node-tech">AUTOMATED PURGE</text>
+
+    <!-- Legend. -->
+    <line x1="40" y1="648" x2="1240" y2="648" stroke="rgba(45,49,66,.12)" stroke-width="0.8"/><text x="40" y="676" class="legend-title" text-anchor="start">LEGEND</text>
+    <rect x="160" y="660" width="40" height="24" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36"/><text x="216" y="676" class="legend-label" text-anchor="start">expiry scan</text>
+    <rect x="432" y="660" width="40" height="24" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="488" y="676" class="legend-label" text-anchor="start">database purge</text>
+    <rect x="720" y="660" width="40" height="24" rx="6" fill="rgba(235,108,54,.05)" stroke="rgba(235,108,54,.55)" stroke-dasharray="4,4"/><text x="776" y="676" class="legend-label" text-anchor="start">alert</text>
+    <path d="M 1000 672 H 1056" stroke="#4f5d75" fill="none" marker-end="url(#clean-arrow)"/><text x="1072" y="676" class="legend-label" text-anchor="start">scheduled path</text>
+  </svg></div>
+  <footer><span>SOURCE · 16-operations/README.md · CLEANUP</span><span>DETAIL · BALANCED · 13 → 9 NODES · 11 → 7 TRANSITIONS</span><span>TXN-27–28 · 30-DAY LOG RETENTION</span></footer>
+</main></body></html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Backup and Restore</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--link:#2e5aa8;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}.frame{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.diagram-wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.node-sub{fill:var(--muted);font:500 8px var(--sans);text-anchor:middle}.node-tech,.legend-title{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.08em}.edge-label,.legend-label{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono);letter-spacing:.04em}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}</style>
+</head>
+<body><main class="frame">
+  <p class="eyebrow">Flowchart · Operations · Backup + Restore</p>
+  <h1>Backup ไม่นับว่าพร้อม จนกว่า restore test จะพิสูจน์ยอดได้</h1>
+  <p class="subtitle">สำรอง PostgreSQL อย่างน้อยวันละครั้ง เข้ารหัสระหว่างส่งและจัดเก็บ รักษา 30 วัน; ทดสอบ restore ก่อน production และทุก 3 เดือนภายใต้ RPO 24 ชั่วโมง / RTO 8 ชั่วโมง</p>
+  <div class="diagram-wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="backup-restore-flow-title backup-restore-flow-desc">
+    <title id="backup-restore-flow-title">Backup and Restore Verification Flow</title>
+    <desc id="backup-restore-flow-desc">Flowchart showing encrypted daily backups, periodic restore testing into an empty database, login and entity checks, balance reconstruction, RTO validation, and RPO evidence.</desc>
+    <defs><marker id="bak-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker><marker id="bak-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker><marker id="bak-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker></defs>
+    <rect width="1280" height="720" fill="#f5f5f5"/>
+
+    <!-- Connectors. -->
+    <path d="M 640 120 V 144" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 760 184 H 832 Q 840 184 840 176 V 88 Q 840 80 832 80 H 760" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 640 224 V 256" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#bak-arrow-accent)"/>
+    <path d="M 640 320 V 344" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 640 408 V 432" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 640 496 V 520" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 520 560 H 360" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#bak-arrow)"/>
+    <path d="M 760 560 H 920" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#bak-arrow-accent)"/>
+
+    <!-- Labels. -->
+    <rect x="856" y="120" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="888" y="132" class="edge-label">ยัง</text>
+    <rect x="660" y="228" width="80" height="16" rx="2" fill="#f5f5f5"/><text x="700" y="240" class="edge-label">ถึงรอบ</text>
+    <rect x="400" y="532" width="80" height="16" rx="2" fill="#f5f5f5"/><text x="440" y="544" class="edge-label">ไม่ผ่าน</text>
+    <rect x="808" y="532" width="48" height="16" rx="2" fill="#f5f5f5"/><text x="832" y="544" class="edge-label">ผ่าน</text>
+
+    <!-- Nodes. -->
+    <rect x="520" y="40" width="240" height="80" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="64" class="node-name">Backup PostgreSQL ทุกวัน</text><text x="640" y="84" class="node-sub">เข้ารหัส transit + at rest · เก็บ 30 วัน</text><text x="640" y="104" class="node-tech">MONITOR JOB FAILURE</text>
+    <polygon points="640,144 760,184 640,224 520,184" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="180" class="node-name">ถึงรอบ restore test?</text><text x="640" y="200" class="node-tech">PRE-PROD · EVERY 3 MONTHS</text>
+    <rect x="520" y="256" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="640" y="284" class="node-name">Restore ลงฐานข้อมูลว่าง</text><text x="640" y="304" class="node-tech">ISOLATED TEST TARGET</text>
+    <rect x="520" y="344" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="640" y="372" class="node-name">ตรวจ Owner + entity counts</text><text x="640" y="392" class="node-tech">LOGIN · ACCOUNTS · TRANSACTIONS</text>
+    <rect x="520" y="432" width="240" height="64" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="640" y="460" class="node-name">Rebuild balances</text><text x="640" y="480" class="node-tech">OPENING + SOURCE-OF-TRUTH TXNS</text>
+    <polygon points="640,520 760,560 640,600 520,560" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="556" class="node-name">ยอดตรงภายใน RTO 8h?</text><text x="640" y="576" class="node-tech">RECOVERY CHECK</text>
+    <rect x="120" y="528" width="240" height="64" rx="6" fill="rgba(235,108,54,.05)" stroke="rgba(235,108,54,.55)" stroke-dasharray="4,4"/><text x="240" y="556" class="node-name">Incident</text><text x="240" y="576" class="node-sub">แก้ก่อนถือว่าพร้อม production</text>
+    <rect x="920" y="528" width="240" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="1040" y="552" class="node-name">บันทึกหลักฐาน</text><text x="1040" y="572" class="node-sub">วัน · ระยะเวลา · counts · ยอดตรวจ</text><text x="1040" y="588" class="node-tech">RPO ≤ 24 HOURS</text>
+
+    <!-- Legend. -->
+    <line x1="40" y1="648" x2="1240" y2="648" stroke="rgba(45,49,66,.12)" stroke-width="0.8"/><text x="40" y="676" class="legend-title" text-anchor="start">LEGEND</text>
+    <rect x="160" y="660" width="40" height="24" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36"/><text x="216" y="676" class="legend-label" text-anchor="start">evidence path</text>
+    <polygon points="464,660 496,672 464,684 432,672" fill="#ffffff" stroke="#2d3142"/><text x="512" y="676" class="legend-label" text-anchor="start">verification gate</text>
+    <rect x="768" y="660" width="40" height="24" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="824" y="676" class="legend-label" text-anchor="start">reconstructed state</text>
+    <rect x="1080" y="660" width="40" height="24" rx="6" fill="rgba(235,108,54,.05)" stroke="rgba(235,108,54,.55)" stroke-dasharray="4,4"/><text x="1136" y="676" class="legend-label" text-anchor="start">incident</text>
+  </svg></div>
+  <footer><span>SOURCE · 16-operations/README.md · BACKUP</span><span>DETAIL · BALANCED · 14 → 8 NODES · 14 → 8 TRANSITIONS</span><span>RPO 24H · RTO 8H · RESTORE EVERY 3 MONTHS</span></footer>
+</main></body></html>
