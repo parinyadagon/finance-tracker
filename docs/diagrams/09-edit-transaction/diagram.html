@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance Tracker — Edit Transaction Flow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    :root { --paper:#f5f5f5; --ink:#2d3142; --muted:#4f5d75; --soft:#7a8399; --accent:#eb6c36; --rule:rgba(45,49,66,.12); --sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif; --serif:"Instrument Serif","Noto Serif Thai","Th Sarabun New",serif; --mono:"Geist Mono",ui-monospace,monospace; }
+    *,*::before,*::after{box-sizing:border-box} body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}
+    .frame{width:min(100%,1440px)} .eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase} h1{margin:0;font:400 28px/1.15 var(--serif)} .subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}
+    .diagram-wrap{width:100%;overflow-x:auto} svg{display:block;width:100%;min-width:960px;height:auto}.node-name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.node-sub{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.node-tech{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.06em}.edge-label{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.legend-title{fill:var(--muted);font:500 8px var(--mono);letter-spacing:.14em}.legend-label{fill:var(--muted);font:500 12px var(--sans)}
+    footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono);letter-spacing:.04em}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <p class="eyebrow">Flowchart · Optimistic Update · TXN-08</p>
+    <h1>แก้ Transaction โดยไม่ทำค่าที่กรอกหาย</h1>
+    <p class="subtitle">โหลด representation และ version ล่าสุด ตรวจ archived references ก่อนส่ง และ refresh balance, budget, Dashboard และ Reports เฉพาะหลัง update สำเร็จเท่านั้น</p>
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc">
+        <title id="diagram-title">Edit Transaction Flow</title>
+        <desc id="diagram-desc">Flowchart showing transaction editing, archived-reference validation, optimistic version submission, conflict-safe form preservation, and post-success refresh of derived views.</desc>
+        <defs>
+          <marker id="edit-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="edit-flow-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="edit-flow-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+        <rect width="1280" height="720" fill="#f5f5f5"/>
+
+        <!-- Connectors first; every off-axis route uses rounded orthogonal elbows. -->
+        <line data-transition="open-edit" x1="640" y1="80" x2="640" y2="112" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-flow-arrow)"/>
+        <line data-transition="edit-validate" x1="640" y1="184" x2="640" y2="232" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-flow-arrow)"/>
+        <line data-transition="validate-error" x1="496" y1="288" x2="400" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-flow-arrow)"/>
+        <path data-transition="error-edit" d="M 240 248 V 220 Q 240 212 248 212 H 416 Q 424 212 424 204 V 160 Q 424 152 432 152 H 440" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#edit-flow-arrow)"/>
+        <line data-transition="validate-submit" x1="640" y1="344" x2="640" y2="376" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#edit-flow-arrow-accent)"/>
+        <line data-transition="submit-result" x1="640" y1="440" x2="640" y2="456" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-flow-arrow)"/>
+        <line data-transition="result-refresh" x1="760" y1="500" x2="840" y2="500" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#edit-flow-arrow-accent)"/>
+        <line data-transition="result-preserve" x1="520" y1="500" x2="440" y2="500" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-flow-arrow)"/>
+        <path data-transition="preserve-edit" d="M 280 464 V 420 Q 280 412 288 412 H 400 Q 408 412 408 404 V 148 Q 408 140 416 140 H 440" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#edit-flow-arrow)"/>
+
+        <rect x="412" y="264" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="448" y="276" class="edge-label">ไม่ผ่าน</text>
+        <rect x="648" y="348" width="48" height="16" rx="4" fill="#f5f5f5"/><text x="672" y="360" class="edge-label">ผ่าน</text>
+        <rect x="772" y="476" width="56" height="16" rx="4" fill="#f5f5f5"/><text x="800" y="488" class="edge-label">สำเร็จ</text>
+        <rect x="448" y="476" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="480" y="488" class="edge-label">409 / Error</text>
+
+        <rect data-node="open" x="520" y="32" width="240" height="48" rx="24" fill="rgba(45,49,66,.03)" stroke="rgba(45,49,66,.30)" stroke-width="1"/>
+        <text x="640" y="52" class="node-tech">LATEST REPRESENTATION</text><text x="640" y="68" class="node-name">เปิดรายการพร้อม version ล่าสุด</text>
+
+        <rect x="440" y="112" width="400" height="72" rx="6" fill="#f5f5f5"/><rect data-node="edit" x="440" y="112" width="400" height="72" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399" stroke-width="1"/>
+        <text x="640" y="136" class="node-name">แก้จำนวน · บัญชี · หมวด · วันที่ · หมายเหตุ</text><text x="640" y="156" class="node-sub">Adjustment แก้ได้เฉพาะเหตุผล</text><text x="640" y="176" class="node-tech">PRESERVE FORM VALUES</text>
+
+        <polygon data-node="validate" points="640,232 784,288 640,344 496,288" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="640" y="276" class="node-name">Validation และ archived reference ผ่าน?</text><text x="640" y="300" class="node-sub">คงของเดิมได้ · ห้ามเลือก archived ใหม่</text><text x="640" y="320" class="node-tech">OWNERSHIP · TRACKING DATE</text>
+
+        <rect x="80" y="248" width="320" height="80" rx="6" fill="#f5f5f5"/><rect data-node="errors" x="80" y="248" width="320" height="80" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="240" y="276" class="node-name">แสดง fieldErrors และคงฟอร์ม</text><text x="240" y="296" class="node-sub">แก้ข้อมูลแล้วตรวจใหม่</text><text x="240" y="316" class="node-tech">422 VALIDATION_ERROR</text>
+
+        <rect x="520" y="376" width="240" height="64" rx="6" fill="#f5f5f5"/><rect data-node="submit" x="520" y="376" width="240" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/>
+        <text x="640" y="404" class="node-name">ส่ง Update + version ที่อ่าน</text><text x="640" y="424" class="node-tech">OPTIMISTIC LOCK</text>
+
+        <polygon data-node="result" points="640,456 760,500 640,544 520,500" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="640" y="492" class="node-name">ผลลัพธ์?</text><text x="640" y="516" class="node-tech">SUCCESS · 409 · ERROR</text>
+
+        <rect x="120" y="464" width="320" height="88" rx="6" fill="#f5f5f5"/><rect data-node="preserve" x="120" y="464" width="320" height="88" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="280" y="492" class="node-name">คงค่าฟอร์มและข้อมูลล่าสุด</text><text x="280" y="512" class="node-sub">409: เปรียบเทียบแล้วโหลด version ล่าสุด</text><text x="280" y="532" class="node-sub">Network/Error: แสดง request ID เมื่อมี</text><text x="280" y="548" class="node-tech">NO PARTIAL WRITE</text>
+
+        <rect data-node="refresh" x="840" y="464" width="320" height="72" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/>
+        <text x="1000" y="492" class="node-name">Refresh affected views หลัง success</text><text x="1000" y="512" class="node-sub">balance · budget · Dashboard · Reports</text><text x="1000" y="528" class="node-tech">SOURCE-OF-TRUTH RE-AGGREGATION</text>
+
+        <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.10)" stroke-width="0.8"/>
+        <text x="40" y="676" class="legend-title">LEGEND · SHAPE CARRIES TYPE</text>
+        <rect x="280" y="664" width="48" height="24" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="344" y="680" class="legend-label">ขั้นตอน</text>
+        <polygon points="536,664 568,676 536,688 504,676" fill="#ffffff" stroke="#2d3142"/><text x="584" y="680" class="legend-label">จุดตัดสินใจ</text>
+        <path d="M 824 676 H 880" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#edit-flow-arrow-accent)"/><text x="896" y="680" class="legend-label">success path</text>
+      </svg>
+    </div>
+    <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 13 nodes / 16 edges → DRAWN 8 nodes / 9 transitions</span><span>FIDELITY · MERGED open + load · COLLAPSED archived-reference guard into validation · MERGED 409/network outcomes → PRESERVE</span><span>README SCOPE · TXN-08 · ACC-04 · ACC-08 · ACC-16 · CAT-05 · CAT-10 · BUD-10 · CON-01–05 · CON-07–08 · VAL-01–11</span></footer>
+  </main>
+</body>
+</html>
