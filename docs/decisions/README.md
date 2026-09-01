@@ -25,6 +25,11 @@ Decision ที่ `accepted` แล้วแก้ได้เฉพาะ typo
 
 | ID | Date | Status | Category | Decision |
 |---|---|---|---|---|
+| `DEC-0001` | `2026-08-27` | `accepted` | `product` | [จำกัด MVP เป็น private single-owner](0001-single-owner-private-first-mvp.md) |
+| `DEC-0002` | `2026-08-27` | `accepted` | `architecture` | [ใช้ Next.js และ Go เป็นสอง services ใน monorepo](0002-nextjs-go-monorepo.md) |
+| `DEC-0003` | `2026-08-27` | `accepted` | `database` | [คำนวณ balance จาก ledger](0003-ledger-derived-balances.md) |
+| `DEC-0004` | `2026-08-27` | `accepted` | `security` | [ใช้ server-side owner sessions](0004-server-side-owner-sessions.md) |
+| `DEC-0005` | `2026-08-27` | `accepted` | `architecture` | [ใช้ Go DTOs เป็น API contract source](0005-go-dtos-as-api-contract.md) |
 
 ## การเพิ่ม Decision Record
 
