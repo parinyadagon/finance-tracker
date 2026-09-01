@@ -53,22 +53,39 @@ Repository อยู่ในช่วงออกแบบผลิตภัณ
 
 ใช้ actor และคำศัพท์ตาม workflow index เดิม รักษา database transaction boundaries ให้ชัดเจน และอย่าใช้สีเพียงอย่างเดียวในการสื่อสถานะ Success, Warning หรือ Error
 
-## Commit Convention
+## Convention การ Commit
 
-- ใช้รูปแบบ Conventional Commits: `type(scope): summary`
-- หนึ่ง commit ต้องมีเจตนาเดียวและ review ได้โดยอิสระ แยกงานที่ไม่เกี่ยวข้องกันเป็นคนละ commit
-- รวมการเปลี่ยนแปลงที่จำเป็นต้องเกิดพร้อมกันไว้ใน commit เดียว เช่น rename ไฟล์พร้อมแก้ references เพื่อไม่ให้ commit ใดมี broken links
-- ใช้ `docs` สำหรับเอกสาร, `feat` สำหรับความสามารถใหม่, `fix` สำหรับแก้ defect, `refactor` สำหรับปรับโครงสร้างโดยไม่เปลี่ยนพฤติกรรม, `test` สำหรับ tests และ `chore` สำหรับงานดูแล repository
-- ใช้ scope แบบ lowercase kebab-case ตามพื้นที่งาน เช่น `repository`, `product`, `diagrams`, `architecture` หรือ `database`
-- เขียน summary ภาษาอังกฤษแบบ imperative, เริ่มด้วยตัวพิมพ์เล็ก, ไม่ลงท้ายด้วยจุด และให้ subject line ยาวไม่เกิน 72 ตัวอักษร
-- ห้ามใช้ข้อความกว้างที่ไม่บอกเจตนา เช่น `update files`, `misc changes` หรือ `fix docs`
+### Atomic Commits
+
+- หนึ่ง commit ต้องเป็นหนึ่ง logical change ที่สมบูรณ์ มีเจตนาเดียว และ review หรือ revert ได้โดยอิสระ
+- แยกงานที่มีวัตถุประสงค์ต่างกัน เช่น rename, เปลี่ยน requirement และจัด format เป็นคนละ commit
+- รวมไฟล์ที่ต้องสอดคล้องกันไว้ใน commit เดียว เช่น Mermaid source, Styled HTML, index และ references ที่เกี่ยวข้อง เพื่อไม่ให้ commit ใดทิ้ง broken links หรือเอกสารที่ขัดกัน
+- Tests, generated output และเอกสารที่จำเป็นต่อ logical change ต้องอยู่ใน commit เดียวกับการเปลี่ยนแปลงนั้นเมื่อแยกแล้วจะทำให้ commit ไม่สมบูรณ์
+- Stage เฉพาะไฟล์ของงานย่อย ตรวจ `git diff --staged` และรัน validation ที่เกี่ยวข้องก่อนสร้างแต่ละ commit
+- ห้ามรวมการเปลี่ยนแปลงเดิมของผู้ใช้หรืองานอื่นที่ไม่เกี่ยวข้องเพียงเพราะอยู่ใน working tree เดียวกัน
+
+### รูปแบบ Commit Message
+
+ใช้ Conventional Commits โดยเขียน subject เป็นภาษาอังกฤษ:
+
+```text
+<type>(<scope>): <summary>
+```
+
+- `scope` ไม่บังคับ หากใช้ให้เป็น lowercase kebab-case ตามพื้นที่งาน เช่น `prd`, `diagrams`, `architecture`, `database`, `web`, `api` หรือ `infra`
+- ใช้ `feat` สำหรับความสามารถใหม่, `fix` สำหรับ defect, `docs` สำหรับเอกสาร, `refactor` สำหรับปรับโครงสร้างโดยไม่เปลี่ยนพฤติกรรม, `test` สำหรับ tests, `build` สำหรับระบบ build หรือ dependency, `ci` สำหรับ CI, `chore` สำหรับงานดูแล repository, `perf` สำหรับ performance และ `revert` สำหรับย้อน commit
+- เขียน summary แบบ imperative, เริ่มด้วยตัวพิมพ์เล็ก, ไม่ลงท้ายด้วยจุด และให้ subject line ทั้งบรรทัดยาวไม่เกิน 72 ตัวอักษร
+- ห้ามใช้ข้อความกว้างที่ไม่บอกเจตนา เช่น `update files`, `misc changes` หรือ `fix stuff`
+- เพิ่ม body หลังบรรทัดว่างเมื่อจำเป็นต้องอธิบายเหตุผล ผลกระทบ หรือข้อจำกัดของการเปลี่ยนแปลง
+- หากเป็น breaking change ให้เติม `!` หลัง type/scope และเพิ่ม footer `BREAKING CHANGE: <description>`
 
 ตัวอย่าง:
 
 ```text
-docs(product): rename PRD using kebab-case
-docs(diagrams): refine transfer atomicity sequence
-fix(database): preserve ledger balance constraints
+docs(prd): clarify transaction validation rules
+docs(diagrams): align transfer flow with atomicity rules
+docs: add repository contribution guidance
+fix(api): prevent duplicate transaction retries
 ```
 
 ## การตรวจสอบก่อนส่งมอบ
