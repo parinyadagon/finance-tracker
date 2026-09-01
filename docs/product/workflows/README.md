@@ -1,6 +1,6 @@
 # Finance Tracker Workflow Diagrams
 
-ชุดเอกสารนี้แปลง workflow จาก [PRD ภาษาไทย](../../PRD_THAI.md) เป็น Mermaid diagrams สำหรับใช้ร่วมกันระหว่าง Product และ Developer โดย `PRD_THAI.md` ยังคงเป็น source of truth หากข้อความใน diagram ขัดกับ PRD ให้ยึด PRD เป็นหลัก
+ชุดเอกสารนี้แปลง workflow จาก [PRD ภาษาไทย](../PRD_THAI.md) เป็น Mermaid diagrams สำหรับใช้ร่วมกันระหว่าง Product และ Developer โดย `PRD_THAI.md` ยังคงเป็น source of truth หากข้อความใน diagram ขัดกับ PRD ให้ยึด PRD เป็นหลัก
 
 ## Actors และสัญลักษณ์
 
@@ -35,8 +35,6 @@
 | 12 | [Budget](12-budget/README.md) | Flowchart | [เปิด HTML](12-budget/diagram.html) |
 | 13 | [Transaction List](13-transaction-list/README.md) | Flowchart | [เปิด HTML](13-transaction-list/diagram.html) |
 | 14 | [Dashboard และ Reports](14-dashboard-reports/README.md) | Flowcharts | [Dashboard](14-dashboard-reports/dashboard-flow.html) · [Reports](14-dashboard-reports/reports-flow.html) |
-| 15 | [Idempotency และ Concurrency](15-idempotency-concurrency/README.md) | Sequence diagrams | [Retry](15-idempotency-concurrency/idempotency-retry-sequence.html) · [Conflict/Rollback](15-idempotency-concurrency/idempotency-conflict-rollback-sequence.html) · [Optimistic Locking](15-idempotency-concurrency/optimistic-locking-sequence.html) · [Lock Ordering](15-idempotency-concurrency/account-lock-ordering-sequence.html) |
-| 16 | [Operations](16-operations/README.md) | Activity flowcharts | [Deployment/Health](16-operations/deployment-health-flow.html) · [Cleanup/Retention](16-operations/daily-cleanup-log-retention-flow.html) · [Backup/Restore](16-operations/backup-restore-flow.html) |
 
 ## ลำดับการอ่านที่แนะนำ
 
@@ -44,10 +42,11 @@
 2. อ่าน 02–06 สำหรับ access และ lifecycle ของข้อมูลอ้างอิง
 3. อ่าน 07–11 สำหรับ ledger correctness
 4. อ่าน 12–14 สำหรับ planning และ insights
-5. อ่าน 15–16 สำหรับ failure handling และ production operations
+
+รายละเอียดด้าน failure handling, concurrency และ production operations อยู่ใน [Architecture](../../architecture/README.md)
 
 ## ขอบเขต
 
 - Diagrams อธิบายเฉพาะ MVP ไม่มี Invite, multi-user UI, import/export UI, bank connection, MFA หรือ offline mode
 - Settings theme เป็นการตั้งค่า UI ธรรมดาและแสดงเฉพาะใน overall journey
-- ERD และ deployment architecture ไม่อยู่ในชุด workflow นี้
+- ERD และ technical architecture ไม่อยู่ในชุด workflow นี้

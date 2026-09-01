@@ -659,8 +659,10 @@ finance-tracker/
 │  ├─ web/          # Next.js UI
 │  └─ api/          # Go/Echo API, auth, domain และ SQLx
 ├─ infra/           # Docker, reverse proxy และ deployment config
-├─ docs/            # เอกสารประกอบเพิ่มเติม
-└─ PRD_THAI.md
+└─ docs/
+   ├─ product/      # PRD และ product workflows
+   ├─ architecture/ # Technical architecture และ operations
+   └─ database/     # Data model, schema และ ERD
 ```
 
 Next.js และ Go เป็นสอง service ภายใน monorepo เดียว ไม่ใช่ process เดียว
