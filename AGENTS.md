@@ -18,6 +18,7 @@ Repository อยู่ในช่วงออกแบบผลิตภัณ
 |---|---|
 | `docs/product/` | PRD, product requirements และ business rules |
 | `docs/product/workflows/` | User flows, Mermaid diagrams, styled HTML และ acceptance checklists |
+| `docs/decisions/` | Decision records สำหรับเหตุผลและ trade-off ของการตัดสินใจสำคัญ |
 | `docs/architecture/` | Technical architecture, concurrency, failure handling และ operations |
 | `docs/database/` | Data model, schema, constraints, migrations และ ERD |
 
@@ -30,7 +31,15 @@ Repository อยู่ในช่วงออกแบบผลิตภัณ
 1. `docs/product/prd-thai.md` เป็น source of truth ของ product requirements, business rules, acceptance criteria และขอบเขต MVP
 2. Product workflows และ architecture diagrams เป็นเอกสารสนับสนุน ต้องอธิบายพฤติกรรมให้สอดคล้องกับ PRD
 3. เอกสารใน `docs/database/` เป็นจุดรวมข้อมูลด้านฐานข้อมูล ปัจจุบันรายละเอียดหลักยังอ้างอิงจาก PRD
-4. หากเอกสารขัดกัน ให้ยึด PRD และแก้เอกสารสนับสนุนที่เกี่ยวข้องตามขอบเขตของงาน อย่าสร้างกฎใหม่จากการคาดเดา
+4. Decision records อธิบายเหตุผลของการตัดสินใจ แต่ไม่แทน PRD, database migrations หรือ implementation source of truth
+5. หากเอกสารขัดกัน ให้ยึด PRD และแก้เอกสารสนับสนุนที่เกี่ยวข้องตามขอบเขตของงาน อย่าสร้างกฎใหม่จากการคาดเดา
+
+## การบันทึก Decision
+
+- ใช้เกณฑ์และรูปแบบใน `docs/decisions/README.md` และบันทึกเฉพาะเรื่องที่ย้อนกลับยาก, คนภายหลังอาจสงสัยเหตุผล และมี trade-off จริงครบทั้งสามข้อ
+- Agent ต้องสร้าง decision ใหม่เป็น `proposed`; เปลี่ยนเป็น `accepted` เมื่อเจ้าของยืนยันเท่านั้น
+- ห้ามแก้สาระของ decision ที่ accepted แล้วย้อนหลัง หากแนวทางเปลี่ยนให้สร้าง record ใหม่และ mark ของเดิมว่า superseded
+- เมื่อเพิ่มหรือเปลี่ยน decision ให้อัปเดต decision index และ source documents หรือ diagrams ที่ได้รับผลใน atomic commit เดียวกัน
 
 ## แนวทางการทำงาน
 

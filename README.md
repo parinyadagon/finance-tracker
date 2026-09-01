@@ -15,6 +15,7 @@ Repository นี้อยู่ในช่วงออกแบบผลิต
 | [Documentation Index](docs/README.md) | สารบัญเอกสารทั้งหมดและลำดับการอ่านที่แนะนำ |
 | [Product Requirements Document](docs/product/prd-thai.md) | เป้าหมาย ขอบเขต requirements, business rules และ acceptance criteria ของ MVP |
 | [Product Workflows](docs/product/workflows/README.md) | User flows, Mermaid diagrams และ styled diagrams ของ workflow หลัก |
+| [Decision Log](docs/decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้าม product และ technical concerns |
 | [Architecture](docs/architecture/README.md) | เอกสารด้าน concurrency, failure handling และ operations |
 | [Database](docs/database/README.md) | จุดรวมเอกสาร data model, constraints, migrations และ ERD |
 
