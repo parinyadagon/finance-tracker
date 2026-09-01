@@ -4,13 +4,13 @@
 
 | หมวด | เนื้อหา |
 |---|---|
-| [Product](product/PRD_THAI.md) | PRD, requirements และ [product workflows](product/workflows/README.md) |
+| [Product](product/prd-thai.md) | PRD, requirements และ [product workflows](product/workflows/README.md) |
 | [Architecture](architecture/README.md) | Technical architecture, concurrency และ operations |
 | [Database](database/README.md) | Data model, schema, constraints และ ERD |
 
 ## ลำดับการอ่านที่แนะนำ
 
-1. เริ่มจาก [PRD ภาษาไทย](product/PRD_THAI.md)
+1. เริ่มจาก [PRD ภาษาไทย](product/prd-thai.md)
 2. ดู [Product Workflows](product/workflows/README.md) เพื่อเข้าใจ user flow
 3. อ่าน [Architecture](architecture/README.md) สำหรับรายละเอียดเชิงเทคนิค
 4. อ่าน [Database](database/README.md) สำหรับโครงสร้างและกฎของข้อมูล

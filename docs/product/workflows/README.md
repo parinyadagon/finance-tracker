@@ -1,6 +1,6 @@
 # Finance Tracker Workflow Diagrams
 
-ชุดเอกสารนี้แปลง workflow จาก [PRD ภาษาไทย](../PRD_THAI.md) เป็น Mermaid diagrams สำหรับใช้ร่วมกันระหว่าง Product และ Developer โดย `PRD_THAI.md` ยังคงเป็น source of truth หากข้อความใน diagram ขัดกับ PRD ให้ยึด PRD เป็นหลัก
+ชุดเอกสารนี้แปลง workflow จาก [PRD ภาษาไทย](../prd-thai.md) เป็น Mermaid diagrams สำหรับใช้ร่วมกันระหว่าง Product และ Developer โดย `prd-thai.md` ยังคงเป็น source of truth หากข้อความใน diagram ขัดกับ PRD ให้ยึด PRD เป็นหลัก
 
 ## Actors และสัญลักษณ์
 

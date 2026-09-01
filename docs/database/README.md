@@ -2,7 +2,7 @@
 
 หมวดนี้ใช้รวบรวมเอกสารเกี่ยวกับ data model, schema, constraints และ migrations ของ Finance Tracker
 
-ข้อมูลปัจจุบันยังรวมอยู่ใน [PRD ภาษาไทย](../product/PRD_THAI.md):
+ข้อมูลปัจจุบันยังรวมอยู่ใน [PRD ภาษาไทย](../product/prd-thai.md):
 
 - Section 9: Business rules และสูตรคำนวณ
 - Section 11: Data model ระดับสูงและ database constraints
