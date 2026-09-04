@@ -25,11 +25,13 @@ Decision ที่ `accepted` แล้วแก้ได้เฉพาะ typo
 
 | ID | Date | Status | Category | Decision |
 |---|---|---|---|---|
-| `DEC-0001` | `2026-08-27` | `accepted` | `product` | [จำกัด MVP เป็น private single-owner](0001-single-owner-private-first-mvp.md) |
+| `DEC-0001` | `2026-08-27` | `superseded by DEC-0006` | `product` | [จำกัด MVP เป็น private single-owner](0001-single-owner-private-first-mvp.md) |
 | `DEC-0002` | `2026-08-27` | `accepted` | `architecture` | [ใช้ Next.js และ Go เป็นสอง services ใน monorepo](0002-nextjs-go-monorepo.md) |
 | `DEC-0003` | `2026-08-27` | `accepted` | `database` | [คำนวณ balance จาก ledger](0003-ledger-derived-balances.md) |
-| `DEC-0004` | `2026-08-27` | `accepted` | `security` | [ใช้ server-side owner sessions](0004-server-side-owner-sessions.md) |
+| `DEC-0004` | `2026-08-27` | `superseded by DEC-0007` | `security` | [ใช้ server-side owner sessions](0004-server-side-owner-sessions.md) |
 | `DEC-0005` | `2026-08-27` | `accepted` | `architecture` | [ใช้ Go DTOs เป็น API contract source](0005-go-dtos-as-api-contract.md) |
+| `DEC-0006` | `2026-09-02` | `accepted` | `product` | [เปิด public registration โดยแยกข้อมูลต่อผู้ใช้](0006-public-registration-with-isolated-data.md) |
+| `DEC-0007` | `2026-09-02` | `accepted` | `security` | [ใช้ server-side user sessions โดยยังไม่มี recovery](0007-server-side-user-sessions-without-recovery.md) |
 
 ## การเพิ่ม Decision Record
 

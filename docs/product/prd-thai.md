@@ -3,16 +3,16 @@
 | รายการ | รายละเอียด |
 |---|---|
 | ชื่อผลิตภัณฑ์ | Finance Tracker (working title) |
-| เวอร์ชันเอกสาร | 1.0 |
+| เวอร์ชันเอกสาร | 1.1 |
 | สถานะ | ยืนยันขอบเขต MVP แล้ว พร้อมสำหรับออกแบบและพัฒนา |
-| วันที่ | 27 สิงหาคม 2026 |
-| ผู้ใช้หลัก | เจ้าของระบบเพียงคนเดียว |
+| วันที่ | 2 กันยายน 2026 |
+| ผู้ใช้หลัก | บุคคลทั่วไปที่ต้องการติดตามการเงินของตนเอง โดยข้อมูลแยกต่อผู้ใช้ |
 | แพลตฟอร์ม | Responsive web application — Mobile/iPad-first และรองรับ Desktop |
 | ภาษาและสกุลเงิน | ภาษาไทย, THB, ปี ค.ศ., เขตเวลา Asia/Bangkok |
 
 ## 1. บทสรุปผลิตภัณฑ์
 
-Finance Tracker คือเว็บแอปติดตามการเงินส่วนบุคคลแบบ private-first สำหรับเจ้าของระบบเพียงคนเดียวใน MVP ช่วยให้ผู้ใช้บันทึกรายรับ รายจ่าย การโอนเงินระหว่างหลายบัญชี และปรับยอดให้ตรงกับบัญชีจริงได้อย่างรวดเร็ว พร้อมตอบคำถามสำคัญในแต่ละเดือนว่า:
+Finance Tracker คือเว็บแอปติดตามการเงินส่วนบุคคลที่เปิดให้ผู้ใช้ลงทะเบียนเอง โดยแยกข้อมูลการเงินของแต่ละคนออกจากกัน ช่วยให้ผู้ใช้บันทึกรายรับ รายจ่าย การโอนเงินระหว่างหลายบัญชี และปรับยอดให้ตรงกับบัญชีจริงได้อย่างรวดเร็ว พร้อมตอบคำถามสำคัญในแต่ละเดือนว่า:
 
 - มีรายรับเท่าไร
 - มีรายจ่ายเท่าไร
@@ -44,7 +44,7 @@ Finance Tracker คือเว็บแอปติดตามการเง�
 1. **บันทึกเร็ว:** รายการทั่วไปควรบันทึกได้ภายในประมาณ 15 วินาที
 2. **ยอดตรวจสอบได้:** ยอดคงเหลือต้องอนุมานได้จากยอดตั้งต้นและประวัติธุรกรรมเสมอ
 3. **Mobile/iPad-first:** การสัมผัส การจัดวาง และลำดับข้อมูลต้องออกแบบจากหน้าจอขนาดเล็กก่อน
-4. **Private-first:** ไม่มีการสมัครสมาชิกสาธารณะและไม่มีการเชื่อมต่อธนาคาร
+4. **ข้อมูลส่วนตัวแยกจากกัน:** ผู้ใช้แต่ละคนเข้าถึงได้เฉพาะข้อมูลของตนเอง และไม่มีการเชื่อมต่อธนาคาร
 5. **ภาพรวมก่อนรายละเอียด:** หน้าแรกตอบคำถามหลักได้ทันที ส่วนการวิเคราะห์เชิงลึกอยู่ใน Reports
 6. **ไม่ซับซ้อนเกิน MVP:** ฟีเจอร์ที่เพิ่ม domain rules จำนวนมากถูกย้ายไปหลัง MVP
 
@@ -52,7 +52,7 @@ Finance Tracker คือเว็บแอปติดตามการเง�
 
 ### 4.1 Primary persona
 
-เจ้าของระบบที่ต้องการติดตามการเงินส่วนบุคคลของตนเอง ใช้งานผ่านมือถือและ iPad เป็นหลัก และใช้ Desktop เป็นอุปกรณ์รอง
+บุคคลทั่วไปที่ต้องการติดตามการเงินส่วนบุคคลของตนเอง ใช้งานผ่านมือถือและ iPad เป็นหลัก และใช้ Desktop เป็นอุปกรณ์รอง
 
 ### 4.2 ลักษณะการใช้งาน
 
@@ -64,10 +64,10 @@ Finance Tracker คือเว็บแอปติดตามการเง�
 
 ### 4.3 ขอบเขตผู้ใช้ใน MVP
 
-- มี owner account เพียงบัญชีเดียว
-- ไม่มี Sign Up สาธารณะ
+- ผู้ใช้ทั่วไปลงทะเบียนบัญชีผ่านหน้าเว็บได้เอง
+- ผู้ใช้แต่ละคนมีข้อมูลการเงิน หมวดหมู่ งบประมาณ และการตั้งค่าแยกจากกัน
 - ไม่มี invite, role, shared workspace หรือข้อมูลร่วมกัน
-- Schema ต้องมี `user_id` ในข้อมูลการเงินตั้งแต่แรก เพื่อบังคับ data ownership และรองรับผู้ใช้แบบข้อมูลแยกกันในอนาคต
+- ทุก finance entity ต้องมี `user_id` เพื่อบังคับ data ownership ตั้งแต่ฐานข้อมูลถึง API
 
 ## 5. เป้าหมายและตัวชี้วัดความสำเร็จ
 
@@ -89,13 +89,14 @@ Finance Tracker คือเว็บแอปติดตามการเง�
 - ผู้ใช้เห็นสถานะงบแต่ละหมวดได้ทันที
 - ผู้ใช้กลับมาใช้งานอย่างน้อยสัปดาห์ละหลายครั้ง
 
-MVP ไม่จำเป็นต้องติดตั้ง third-party product analytics การประเมิน success criteria สามารถทำด้วยการใช้งานจริง การตรวจยอด และ feedback ของเจ้าของระบบ
+MVP ไม่จำเป็นต้องติดตั้ง third-party product analytics การประเมิน success criteria สามารถทำด้วยการใช้งานจริง การตรวจยอด และ feedback ของผู้ใช้
 
 ## 6. ขอบเขต MVP
 
 ### 6.1 In scope
 
-- Owner authentication แบบ email/password
+- Public Sign Up ด้วย username, email และ password
+- Login ด้วย email หรือ username และ password
 - Onboarding และสร้างบัญชีการเงินแรก
 - หลายบัญชี: เงินสด บัญชีธนาคาร และ e-Wallet
 - ยอดตั้งต้นและวันที่เริ่มติดตาม
@@ -113,7 +114,7 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 
 ### 6.2 Out of scope
 
-- Invite, multi-user UI, role และข้อมูลร่วมกัน
+- Invite, role, shared workspace และข้อมูลร่วมกัน
 - บัตรเครดิต การติดตามหนี้ และการลงทุน
 - รายการประจำและคำสั่งทำรายการซ้ำ
 - การนำเข้า ส่งออก หรือกู้คืนข้อมูลผ่านหน้าแอป
@@ -123,7 +124,8 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 - การเชื่อมต่อธนาคาร
 - หลายสกุลเงินและหลายภาษา
 - PWA, offline mode และ push notification
-- MFA, passkey, CAPTCHA และ password reset ผ่านอีเมล
+- Email verification, password reset/recovery, MFA, passkey และ CAPTCHA
+- การเปลี่ยน username/email, การลบบัญชีผู้ใช้ และการบันทึก Terms/Privacy consent
 - ใบเสร็จ รูปภาพ และไฟล์แนบ
 - AI forecasting หรือคำแนะนำทางการเงิน
 - งบการเงินทางบัญชี เช่น งบดุลหรืองบกำไรขาดทุน
@@ -131,6 +133,8 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 ## 7. Information architecture
 
 ### 7.1 หน้าหลัก
+
+ก่อนเข้าสู่ระบบมี **Login** และ **Sign Up** จากนั้นพื้นที่ที่ต้องยืนยันตัวตนมี:
 
 1. **หน้าแรก (Dashboard)**
 2. **รายการธุรกรรม (Transactions)**
@@ -154,41 +158,46 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 
 | ID | Requirement |
 |---|---|
-| AUTH-01 | ระบบต้องมี owner account เพียงบัญชีเดียวใน MVP |
-| AUTH-02 | ต้องสร้าง owner ผ่าน CLI ฝั่งเซิร์ฟเวอร์ก่อนเปิดเว็บสู่สาธารณะ |
-| AUTH-03 | หน้าเว็บต้องไม่มี Sign Up หรือ first-user claim flow |
-| AUTH-04 | ผู้ใช้ต้องเข้าสู่ระบบด้วย email และ password |
-| AUTH-05 | Login failure ต้องใช้ข้อความกลางที่ไม่เปิดเผยว่า email มีอยู่หรือไม่ |
+| AUTH-01 | ระบบต้องเปิดให้ผู้ใช้ทั่วไปลงทะเบียนผ่านหน้าเว็บได้ และต้องแยกข้อมูลของผู้ใช้แต่ละคนด้วย `user_id` |
+| AUTH-02 | Public Sign Up ต้องเปิดหรือปิดได้ด้วย environment setting; เมื่อปิดต้องไม่สร้างผู้ใช้ใหม่ แต่ผู้ใช้เดิมยัง Login ได้ |
+| AUTH-03 | หน้า Sign Up ต้องขอ username, email, password และ confirm password; confirm password ใช้ตรวจใน UI เท่านั้นและห้ามจัดเก็บเป็น field แยก |
+| AUTH-04 | ผู้ใช้ต้องเข้าสู่ระบบด้วยช่อง “อีเมลหรือชื่อผู้ใช้” ช่องเดียวและ password |
+| AUTH-05 | Login failure ต้องใช้ข้อความกลางที่ไม่เปิดเผยว่า email หรือ username มีอยู่หรือไม่ |
 | AUTH-06 | ระบบต้องใช้ server-side session ใน PostgreSQL และส่ง session ID ผ่าน secure cookie |
 | AUTH-07 | Session มี absolute lifetime สูงสุด 30 วันและ idle timeout 7 วัน |
 | AUTH-08 | Logout ต้องยกเลิก session ปัจจุบันทันที |
-| AUTH-09 | การเปลี่ยนหรือรีเซ็ตรหัสผ่านต้องยกเลิก session เดิมทั้งหมด |
+| AUTH-09 | การเปลี่ยนรหัสผ่านต้องยกเลิก session เดิมทั้งหมด |
 | AUTH-10 | หน้า Settings ต้องรองรับการเปลี่ยนรหัสผ่านเมื่อผู้ใช้ยัง login อยู่ |
-| AUTH-11 | CLI ต้องสร้าง password-reset link แบบใช้ครั้งเดียว อายุ 15 นาที โดยไม่รับรหัสผ่านผ่าน command argument |
-| AUTH-12 | Login endpoint ต้องมี rate limiting ขั้นต่ำแบบ configurable แยกตาม IP และบัญชี พร้อม progressive delay |
-| AUTH-13 | ระบบต้องบันทึก security event สำหรับ login success/failure, logout, password change และ reset โดยไม่ log credentials |
-| AUTH-14 | Password ที่ใช้สร้าง owner, เปลี่ยน password หรือ reset password ต้องยาวอย่างน้อย 8 ตัวอักษร |
-| AUTH-15 | Session ID และ reset token ต้องสร้างจาก cryptographically secure random อย่างน้อย 32 bytes; ฐานข้อมูลต้องเก็บเฉพาะ SHA-256 hash และห้ามเก็บ raw token |
-| AUTH-16 | การสร้าง reset token ใหม่ต้องยกเลิก reset token เดิมที่ยังใช้ได้ทั้งหมดของ owner |
-| AUTH-17 | การตรวจและใช้ reset token, เปลี่ยน password, ทำเครื่องหมาย token ว่าใช้แล้ว และยกเลิก session เดิมทั้งหมดต้องสำเร็จหรือ rollback ภายใน database transaction เดียว |
+| AUTH-11 | Username ต้อง normalize เป็น lowercase ก่อนตรวจและบันทึก, ยาว 3–30 ตัวอักษร, ตรงกับรูปแบบ `[a-z][a-z0-9_]{2,29}`, unique แบบ case-insensitive และห้ามใช้ชื่อสงวนอย่างน้อย `admin`, `root`, `support`, `api` |
+| AUTH-12 | Login endpoint ต้องมี rate limiting แบบ configurable แยกตาม IP และบัญชีพร้อม progressive delay; Sign Up ต้องมี rate limiting แบบ configurable แยกตาม IP |
+| AUTH-13 | ระบบต้องบันทึก security event สำหรับ Sign Up success/failure/rate-limit, Login success/failure/rate-limit, Logout และ password change โดยไม่ log credentials |
+| AUTH-14 | Password สำหรับ Sign Up และเปลี่ยน password ต้องยาว 12–128 ตัวอักษร รองรับ Unicode และช่องว่าง โดยไม่บังคับ composition rule, common-password blocklist หรือ strength meter |
+| AUTH-15 | Session ID ต้องสร้างจาก cryptographically secure random อย่างน้อย 32 bytes; ฐานข้อมูลต้องเก็บเฉพาะ SHA-256 hash และห้ามเก็บ raw token |
+| AUTH-16 | Email ต้อง trim ช่องว่างหัวท้ายและ unique แบบ case-insensitive โดยห้าม normalize `+tag` หรือจุดตามกฎเฉพาะของผู้ให้บริการ |
+| AUTH-17 | หาก email หรือ username ซ้ำ Sign Up ต้องตอบ field error ที่ระบุ field นั้นอย่างชัดเจนโดยไม่สร้างผู้ใช้บางส่วน |
+| AUTH-18 | Email ใน MVP ยังไม่ verified และห้ามใช้เป็นหลักฐานยืนยันตัวตน |
+| AUTH-19 | MVP ต้องไม่มี password reset/recovery ผ่าน Web, API, email, recovery code หรือ CLI |
+| AUTH-20 | การสร้าง user และ session จาก Sign Up ต้องสำเร็จหรือ rollback ใน database transaction เดียว และส่ง cookie หลัง commit สำเร็จเท่านั้น |
+| AUTH-21 | Username และ email แก้ไขไม่ได้ใน MVP; Settings ต้องแสดงทั้งสองค่าแบบ read-only |
 
 #### Acceptance criteria
 
-- Owner ที่สร้างผ่าน CLI สามารถ login ได้
-- บุคคลทั่วไปไม่สามารถสร้างบัญชีผ่านเว็บหรือ API ได้
+- เมื่อเปิด Sign Up ผู้ใช้ลงทะเบียนด้วยข้อมูลที่ valid แล้วได้รับ session และถูกนำไป Onboarding โดยไม่ต้อง Login ซ้ำ
+- เมื่อปิด Sign Up ระบบไม่สร้างผู้ใช้ใหม่และผู้ใช้เดิมยัง Login ได้
+- Email และ username ที่ซ้ำต้องแสดง field error ที่ถูกต้อง โดยไม่มี user หรือ session บางส่วน
+- ผู้ใช้ Login ได้ทั้ง email และ username ผ่านช่อง identifier เดียว โดย username ไม่แยกตัวพิมพ์เล็ก–ใหญ่
 - Session หมดอายุตาม absolute lifetime หรือ idle timeout
 - หลังเปลี่ยนรหัสผ่าน session ที่มีอยู่ทั้งหมดใช้ต่อไม่ได้
-- Reset token ใช้ได้ครั้งเดียวและใช้ไม่ได้หลังหมดอายุ
 - เมื่อเกิน rate limit ระบบตอบกลับแบบ generic และไม่เปิดเผย key หรือจำนวนที่เหลือ
-- CLI, Settings และ reset flow ต้องปฏิเสธ password ที่สั้นกว่า 8 ตัวอักษรด้วย validation error ที่ไม่บันทึก password ลง log
-- ฐานข้อมูลรั่วต้องไม่เปิดเผย raw session ID หรือ reset token จากตาราง auth
-- หลังสร้าง reset link ใหม่ link เดิมต้องใช้ไม่ได้ และหลัง reset สำเร็จ token เดิมกับ session ทุกตัวต้องใช้ต่อไม่ได้
+- Sign Up และ Settings ต้องปฏิเสธ password ที่สั้นกว่า 12 หรือยาวกว่า 128 ตัวอักษรด้วย validation error ที่ไม่บันทึก password ลง log
+- ฐานข้อมูลรั่วต้องไม่เปิดเผย raw session ID จากตาราง auth
+- ไม่มีหน้า endpoint, CLI หรือตาราง token สำหรับ password reset/recovery ใน MVP
 
 ### 8.2 Onboarding
 
 | ID | Requirement |
 |---|---|
-| ONB-01 | หลัง login ครั้งแรก ระบบต้องสร้างหรือเตรียมหมวดหมู่เริ่มต้นให้ owner |
+| ONB-01 | หลัง Sign Up สำเร็จหรือ Login ครั้งแรก ระบบต้องสร้างหรือเตรียมหมวดหมู่เริ่มต้นแยกให้ผู้ใช้นั้น |
 | ONB-02 | ผู้ใช้ต้องสร้างบัญชีการเงินอย่างน้อยหนึ่งบัญชีก่อนเข้า Dashboard ปกติ |
 | ONB-03 | ขั้นตอนสร้างบัญชีแรกต้องขอชื่อ ประเภท ยอดตั้งต้น และวันที่เริ่มติดตาม |
 | ONB-04 | การตั้งงบประมาณและการแก้หมวดหมู่ต้องข้ามได้ |
@@ -416,7 +425,7 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 | SET-01 | จัดการบัญชีและบัญชี archived ได้ |
 | SET-02 | จัดการหมวดหมู่และหมวด archived ได้ |
 | SET-03 | เลือก Light, Dark หรือ System theme ได้ |
-| SET-04 | ดู email ของ owner และเปลี่ยนรหัสผ่านได้ |
+| SET-04 | ดู username และ email ของผู้ใช้แบบ read-only และเปลี่ยนรหัสผ่านได้ |
 | SET-05 | ต้องไม่มีเมนู invite, export/import หรือ bank connection ใน MVP |
 
 ### 8.10 การแก้ข้อมูลพร้อมกันหลายอุปกรณ์
@@ -546,18 +555,16 @@ monthly_net = total_income - total_expense
 ### 11.1 Auth และ system entities
 
 - `users`
+  - `username`
+  - `email`
+  - `password_hash`
+  - `created_at`
 - `sessions`
   - `user_id`
   - `token_hash`
   - `last_seen_at`
   - `expires_at`
-- `password_reset_tokens`
-  - `user_id`
-  - `token_hash`
-  - `created_at`
-  - `expires_at`
-  - `used_at`
-- `login_attempts` หรือ rate-limit state ที่เทียบเท่า
+- `auth_rate_limits` หรือ rate-limit state ที่เทียบเท่าสำหรับ Login และ Sign Up
 - `idempotency_records`
   - `user_id`
   - `operation`
@@ -622,6 +629,8 @@ monthly_net = total_income - total_expense
 - Positive adjustment: destination required, source null, category null และ note ต้องไม่ว่าง
 - Negative adjustment: source required, destination null, category null และ note ต้องไม่ว่าง
 - `version >= 1` สำหรับ mutable aggregate และ update ต้องเพิ่ม version ทีละ 1
+- Username ต้องเก็บเป็น lowercase, unique และผ่านรูปแบบกับ reserved-name rule ใน AUTH-11
+- Email ต้อง unique แบบ case-insensitive ตาม AUTH-16 โดยไม่ใช้ provider-specific normalization
 - Active account name ต้อง unique แบบ case-insensitive ต่อ user ด้วย partial unique index ที่ `archived_at IS NULL`
 - Active category name ต้อง unique แบบ case-insensitive ต่อ `user_id + type` ด้วย partial unique index ที่ `archived_at IS NULL`
 - Note ต้องยาวไม่เกิน 500 ตัวอักษร และชื่อบัญชี/หมวดต้องเป็นไปตาม VAL-03/VAL-04
@@ -676,7 +685,7 @@ Browser ── HTTPS ── Reverse Proxy
 ```
 
 - Web และ API ต้องอยู่ภายใต้ origin เดียวกัน
-- Go เป็นเจ้าของ auth, session และ finance business logic ทั้งหมด
+- Go เป็นผู้รับผิดชอบ auth, session และ finance business logic ทั้งหมด
 - Next.js ไม่เก็บ auth token ใน localStorage หรือ sessionStorage
 
 ### 12.4 API contract
@@ -708,10 +717,9 @@ Browser ── HTTPS ── Reverse Proxy
 ### 13.1 Password และ session
 
 - Password ต้อง hash ด้วย Argon2id พร้อม unique salt ห้ามเก็บ plaintext หรือ reversible encryption
-- Session ID และ reset token ต้องไม่มีข้อมูลผู้ใช้ฝังอยู่ และ raw token ต้องแสดงเฉพาะจุดที่จำเป็นต่อการส่งให้ผู้ใช้ครั้งเดียว
-- ต้องเก็บ SHA-256 hash ของ session ID และ reset token ฝั่งฐานข้อมูล และใช้ raw token จาก request เพื่อคำนวณ hash ก่อน lookup
+- Session ID ต้องไม่มีข้อมูลผู้ใช้ฝังอยู่ และต้องเก็บเฉพาะ SHA-256 hash ฝั่งฐานข้อมูล โดยใช้ raw token จาก cookie เพื่อคำนวณ hash ก่อน lookup
 - Cookie ใช้ prefix `__Host-` เมื่อ deployment รองรับ และตั้ง `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`
-- Login สำเร็จต้อง rotate session ID
+- Login สำเร็จต้อง rotate session ID และ Sign Up ต้องสร้าง session ใหม่หลัง commit user สำเร็จ
 - Response ที่มีข้อมูลส่วนตัวหรือ session ต้องใช้ cache-control ที่เหมาะสมและไม่ถูก public cache
 
 ### 13.2 Request protection
@@ -727,13 +735,15 @@ Browser ── HTTPS ── Reverse Proxy
 
 - ทุก finance query ต้อง scope ด้วย authenticated `user_id`
 - ห้ามเชื่อถือ `user_id` จาก request body หรือ query string
-- ต้องมี integration tests ที่พิสูจน์ว่า user หนึ่งอ่านหรือแก้ entity ของ user อื่นไม่ได้ แม้ MVP มี user เดียว
+- Administrator ไม่มีสิทธิ์อ่านข้อมูลการเงินของผู้ใช้ผ่าน product UI/API
+- ต้องมี integration tests ที่พิสูจน์ว่า user หนึ่งอ่านหรือแก้ entity ของ user อื่นไม่ได้
 
 ### 13.4 Rate limiting
 
-- Login endpoint ใช้ sliding-window/token-bucket หรือกลไกเทียบเท่า
-- ตรวจ limit แยกตาม IP และบัญชี ไม่ใช้เฉพาะคู่ IP+email อย่างเดียว
+- Login endpoint ใช้ sliding-window/token-bucket หรือกลไกเทียบเท่า และตรวจ limit แยกตาม IP กับบัญชี ไม่ใช้เฉพาะคู่ IP+identifier อย่างเดียว
+- Sign Up endpoint ต้องตรวจ limit แยกตาม IP
 - Threshold ต้อง configurable ตาม environment
+- การเปิดหรือปิด Sign Up ต้องควบคุมด้วย environment setting โดยไม่กระทบการ Login
 - MVP ไม่ต้องมี CAPTCHA, MFA, device fingerprinting หรือ security notification
 
 ### 13.5 Logging
@@ -748,7 +758,7 @@ Browser ── HTTPS ── Reverse Proxy
 ห้าม log:
 
 - password หรือ password hash
-- session ID, reset token, undo token หรือ cookie
+- session ID, undo token หรือ cookie
 - จำนวนเงิน หมายเหตุ และ request body ที่มีข้อมูลการเงิน
 - เลขบัญชีเต็มหรือข้อมูลธนาคาร ซึ่งระบบไม่ควรเก็บอยู่แล้ว
 
@@ -765,7 +775,7 @@ Browser ── HTTPS ── Reverse Proxy
 ### 14.1 Performance
 
 - หน้าหลักควร usable ภายในประมาณ 2 วินาทีบนเครือข่ายมือถือทั่วไป
-- API ทั่วไปควรมี p95 response time ไม่เกินประมาณ 500 ms สำหรับข้อมูลไม่เกิน 10,000 ธุรกรรม
+- API ทั่วไปควรมี p95 response time ไม่เกินประมาณ 500 ms สำหรับข้อมูลไม่เกิน 10,000 ธุรกรรมต่อผู้ใช้
 - Report queries ต้อง aggregate ใน PostgreSQL ไม่โหลดธุรกรรมทั้งหมดมาคำนวณใน Go
 - Pagination และ indexes ต้องใช้กับ transaction list และ report drill-down
 
@@ -809,17 +819,18 @@ Browser ── HTTPS ── Reverse Proxy
 - Refund-as-income rule ของ MVP
 - Archive/delete eligibility rules
 - Validation boundary สำหรับจำนวนเงิน ชื่อ หมายเหตุ เวลา และ Unicode normalization
-- Password boundary ที่ 7 และ 8 ตัวอักษร
+- Password boundary ที่ 11, 12, 128 และ 129 ตัวอักษร รวม Unicode และช่องว่าง
+- Username normalization, pattern, reserved names และ email case-insensitive uniqueness
 - สูตรรายจ่ายเฉลี่ยของ preset, เดือนที่ไม่มีรายการ และ custom range แบบ inclusive
 
 ### 15.2 Integration tests
 
 - PostgreSQL migrations และ constraints
 - SQLx queries สำหรับ create/read/update/delete
-- Auth, session rotation, idle/absolute expiry และ password change
-- Session/reset token generation อย่างน้อย 32 bytes, hash-only storage และ lookup ด้วย hash
-- Reset token แบบ single-use/expiry, การยกเลิก token เดิม และ atomic password/session invalidation
-- CSRF และ rate limiting
+- Public Sign Up, environment toggle, duplicate-field errors และ atomic user/session creation
+- Login ด้วย email หรือ username, session rotation, idle/absolute expiry และ password change
+- Session ID generation อย่างน้อย 32 bytes, hash-only storage และ lookup ด้วย hash
+- CSRF และ rate limiting แยกสำหรับ Login/Sign Up
 - User ownership isolation
 - Atomic transfer และ rollback เมื่อเกิด error
 - Reconciliation และ adjustment constraints
@@ -834,7 +845,9 @@ Browser ── HTTPS ── Reverse Proxy
 
 ### 15.3 End-to-end tests
 
-- Login → onboarding → สร้างบัญชีแรก
+- Sign Up → auto-login → onboarding → สร้างบัญชีแรก
+- Login ด้วย email และ username รวมทั้ง generic failure path
+- ปิด Sign Up ด้วย environment setting แล้วตรวจว่าผู้ใช้เดิมยัง Login ได้
 - เพิ่ม income และตรวจ Dashboard
 - เพิ่ม expense และตรวจ Budget
 - โอนเงินและตรวจยอดทั้งสองบัญชี
@@ -867,7 +880,7 @@ Browser ── HTTPS ── Reverse Proxy
 - Production ต้องสำรอง PostgreSQL อัตโนมัติอย่างน้อยวันละครั้ง โดยเข้ารหัสทั้งระหว่างส่งและขณะจัดเก็บ และเก็บ backup อย่างน้อย 30 วัน
 - เป้าหมายการกู้คืนคือ `RPO` ไม่เกิน 24 ชั่วโมงและ `RTO` ไม่เกิน 8 ชั่วโมง
 - ต้องทดสอบ restore ลงฐานข้อมูลว่างก่อนเปิด production และอย่างน้อยทุก 3 เดือน พร้อมบันทึกวัน ผลลัพธ์ ระยะเวลาที่ใช้ จำนวนบัญชี จำนวนธุรกรรม และผลการตรวจยอดที่สร้างใหม่จาก source-of-truth transactions
-- Background cleanup ต้องทำงานอย่างน้อยวันละครั้งเพื่อลบ expired sessions, reset token ที่ใช้แล้วหรือหมดอายุ, idempotency records ที่พ้น `expires_at` และ login-attempt state ที่พ้น rate-limit window
+- Background cleanup ต้องทำงานอย่างน้อยวันละครั้งเพื่อลบ expired sessions, idempotency records ที่พ้น `expires_at` และ auth rate-limit state ที่พ้น window
 - Security/application logs ใน production ต้องเก็บ 30 วันแล้วลบอัตโนมัติ โดยยังต้องปฏิบัติตามกฎห้าม log ข้อมูลอ่อนไหว
 - Cleanup failure ต้องถูกบันทึกเป็น operational error และตรวจพบได้ผ่าน monitoring โดยไม่เปิดเผย token หรือ finance payload
 
@@ -878,6 +891,8 @@ Browser ── HTTPS ── Reverse Proxy
 | ผู้ใช้ไม่บันทึกต่อเนื่อง | ข้อมูลไม่ครบและรายงานไม่มีประโยชน์ | ลดขั้นตอน เพิ่มปุ่ม `+` ทุกหน้า จำบัญชีล่าสุด และแสดงหมวดที่ใช้บ่อย |
 | ยอดบัญชีเพี้ยนหลังแก้รายการ | สูญเสียความเชื่อถือ | ใช้ ledger-derived balance และทดสอบ create/update/delete/transfer อย่างเข้มงวด |
 | Custom auth มีช่องโหว่ | ข้อมูลการเงินรั่ว | Argon2id, secure server session, CSRF, rate limit, security tests และ HTTPS |
+| Public Sign Up ถูกใช้สร้างบัญชีจำนวนมาก | ใช้ทรัพยากรเกินจำเป็น | Rate limit ตาม IP, threshold ที่ปรับได้ และ environment setting สำหรับปิด Sign Up ชั่วคราว |
+| ผู้ใช้กรอก email ที่ไม่ได้เป็นเจ้าของ | Email ถูกจองโดยไม่มีหลักฐาน ownership | ระบุว่า email ยังไม่ verified, ห้ามใช้ยืนยันตัวตน และเพิ่ม verification หลัง MVP |
 | Next.js/Go contract ไม่ตรงกัน | Runtime error | Go DTO เป็น source of truth, `tygo` และ CI drift check |
 | Report ช้าเมื่อข้อมูลมากขึ้น | UX แย่ | SQL aggregates, indexes, pagination และตรวจ query plans |
 | ลบบัญชีหรือหมวดแล้วประวัติพัง | รายงานย้อนหลังผิด | Archive entity ที่ถูกใช้งานแล้ว และลบได้เฉพาะ entity ว่าง |
@@ -891,7 +906,7 @@ Browser ── HTTPS ── Reverse Proxy
 - Monorepo, Docker และ PostgreSQL
 - Go/Echo service, migrations และ SQLx
 - Next.js, Tailwind, shadcn/ui และ theme
-- Owner CLI, login, session, CSRF และ rate limiting
+- Public Sign Up, login ด้วย email/username, session, CSRF และ rate limiting
 - `tygo` generation และ thin API client
 
 ### Phase 2 — Core ledger
@@ -924,9 +939,9 @@ MVP ถือว่าพร้อมใช้งานเมื่อ:
 - Balance, transfer, adjustment, budget และ report tests ผ่านโดยไม่มี known correctness defect
 - Idempotency และ reconciliation tests ผ่านโดยไม่มี duplicate transaction หรือยอดคลาดเคลื่อน
 - Concurrency, Undo, archive/unarchive และ validation tests ผ่านครบทั้ง success/error paths
-- ไม่มี public Sign Up และ owner ถูกสร้างผ่าน CLI เท่านั้น
-- Auth/session/CSRF/rate-limit tests ผ่าน
-- Session/reset token ถูกสร้างอย่างปลอดภัย เก็บเฉพาะ hash และ reset flow ผ่าน atomicity กับ token/session invalidation tests
+- Public Sign Up สร้าง user/session แบบ atomic, เปิด–ปิดได้ด้วย environment setting และพาไป Onboarding โดยไม่ต้อง Login ซ้ำ
+- Login ด้วย email หรือ username, Auth/session/CSRF/rate-limit tests และ user-isolation tests ผ่าน
+- Session ID ถูกสร้างอย่างปลอดภัยและเก็บเฉพาะ hash; MVP ไม่มี password reset/recovery หรือ reset token
 - ไม่มี password, token หรือ finance payload ปรากฏใน logs
 - ไม่มี production secret ใน Git-tracked files หรือ Docker image และ production injects secrets ตอน runtime
 - Background cleanup และ log retention policy ถูกตั้งเวลาและทดสอบ success/failure path แล้ว
@@ -938,7 +953,7 @@ MVP ถือว่าพร้อมใช้งานเมื่อ:
 
 ## 20. Post-MVP backlog (ยังไม่จัดลำดับ)
 
-- Invite และผู้ใช้หลายคนแบบข้อมูลแยกกัน
+- Invite, role, shared workspace และข้อมูลร่วมกัน
 - Credit cards, statement cycle และ debt tracking
 - Recurring transactions และ duplicate action
 - CSV import/export และ full backup/restore UI
@@ -946,7 +961,8 @@ MVP ถือว่าพร้อมใช้งานเมื่อ:
 - Transfer fee ในฟอร์มเดียว
 - Savings Goals และ investment tracking
 - PWA, offline queue และ push notification
-- Email password reset, MFA, passkey และ CAPTCHA
+- Email verification, password reset/recovery, recovery code, MFA, passkey และ CAPTCHA
+- การเปลี่ยน username/email, การลบบัญชีผู้ใช้ และ Terms/Privacy consent tracking
 - Receipts และ attachments
 - Bank integrations
 - Multi-currency และ localization
@@ -957,8 +973,8 @@ MVP ถือว่าพร้อมใช้งานเมื่อ:
 - ผู้ให้บริการ hosting และ managed PostgreSQL
 - Library สำหรับ database migrations
 - Chart library
-- ค่า threshold ที่แน่นอนของ login rate limit
-- รูปแบบ ID ภายใน ตราบใดที่ไม่เปิดช่อง object enumeration และรองรับ future user isolation
+- ค่า threshold ที่แน่นอนของ Login และ Sign Up rate limit
+- รูปแบบ ID ภายใน ตราบใดที่ไม่เปิดช่อง object enumeration และคง user isolation
 
 ## 22. เอกสารอ้างอิงทางเทคนิค
 

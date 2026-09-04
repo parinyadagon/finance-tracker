@@ -4,7 +4,7 @@
 
 อธิบาย production startup, runtime secrets, health checks, scheduled cleanup, log retention และ backup/restore ที่ทำให้ระบบพร้อมกู้คืนโดยไม่เปิดเผยข้อมูลการเงิน
 
-**Requirements:** AUTH-07, AUTH-11, TXN-24, TXN-27–28 และ PRD §§13.5–13.6, 14.2–14.3, 16, 19
+**Requirements:** AUTH-02, AUTH-07, AUTH-12, TXN-24, TXN-27–28 และ PRD §§13.5–13.6, 14.2–14.3, 16, 19
 
 ## Styled HTML
 
@@ -40,9 +40,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     Schedule[Background Job ทำงานอย่างน้อยวันละครั้ง] --> Sessions[หา expired sessions]
-    Sessions --> ResetTokens[หา used/expired reset tokens]
-    ResetTokens --> Idempotency[หา idempotency records ที่พ้น expires_at]
-    Idempotency --> Attempts[หา login-attempt state ที่พ้น rate-limit window]
+    Sessions --> Idempotency[หา idempotency records ที่พ้น expires_at]
+    Idempotency --> Attempts[หา Login/Sign Up rate-limit state ที่พ้น window]
     Attempts --> Transactions[หา soft-deleted transactions ที่พ้น undo_expires_at]
     Transactions --> Delete[ลบ records และ undo metadata ที่หมดอายุภายใน database transaction ที่เหมาะสม]
     Delete --> Success{Cleanup สำเร็จหรือไม่}
@@ -63,7 +62,7 @@ flowchart TD
     RestoreDue -- ยัง --> BackupSchedule
     RestoreDue -- ถึงกำหนด --> EmptyDB[เตรียมฐานข้อมูลว่างสำหรับ restore test]
     EmptyDB --> Restore[Restore backup]
-    Restore --> LoginCheck[ตรวจ Owner login]
+    Restore --> LoginCheck[ตรวจ User login และ data isolation]
     LoginCheck --> CountCheck[ตรวจจำนวน accounts และ transactions]
     CountCheck --> Rebuild[สร้าง balances ใหม่จาก opening balance และ source-of-truth transactions]
     Rebuild --> Match{ยอดตรงและเสร็จภายใน RTO 8 ชั่วโมงหรือไม่}
@@ -79,7 +78,7 @@ flowchart TD
 - Secret ต้อง rotate/revoke ได้โดยไม่แก้ source code
 - Readiness ไม่ผ่านเมื่อ database connection หรือ migration ไม่พร้อม; liveness แยกจาก readiness
 - Logs เก็บ request ID, method, endpoint, status, latency และ safe error context เท่านั้น
-- ห้าม log password/hash, session/reset/undo token, cookie, amount, note หรือ finance request body
+- ห้าม log password/hash, session/undo token, cookie, amount, note หรือ finance request body
 - Cleanup ต้อง purge soft-deleted transactions และ undo metadata ที่พ้น `undo_expires_at`
 - Cleanup/backup/restore failure ต้องตรวจพบได้ผ่าน monitoring
 
@@ -93,7 +92,7 @@ flowchart TD
 
 - [ ] Production injects secrets ตอน runtime และไม่มี production secret ใน tracked files/image
 - [ ] Readiness/liveness แยกกันและ migration failure ไม่รับ traffic
-- [ ] Cleanup daily ครอบคลุม session, reset token, idempotency, login attempts และ soft-deleted transactions/undo metadata ที่หมดอายุ
+- [ ] Cleanup daily ครอบคลุม session, idempotency, auth rate limits และ soft-deleted transactions/undo metadata ที่หมดอายุ
 - [ ] Logs ถูกลบหลัง 30 วันและไม่เก็บ sensitive payload
 - [ ] Encrypted daily backup เก็บ 30 วัน
-- [ ] Restore test ก่อน productionและทุก 3 เดือนผ่าน RPO/RTO พร้อมหลักฐานตรวจยอด
+- [ ] Restore test ก่อน production และทุก 3 เดือนผ่าน RPO/RTO พร้อมหลักฐานตรวจยอด

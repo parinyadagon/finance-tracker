@@ -103,13 +103,13 @@
 <body>
   <main class="frame">
     <p class="eyebrow">Flowchart · Onboarding · ONB-01–05</p>
-    <h1>จาก Login ครั้งแรกสู่บัญชีการเงินที่พร้อมใช้งาน</h1>
-    <p class="subtitle">Owner ต้องมี default categories และ active account อย่างน้อยหนึ่งบัญชีก่อนเปิด Dashboard; opening balance ใช้คำนวณยอดคงเหลือ แต่ไม่สร้าง income transaction</p>
+    <h1>จาก Sign Up หรือ Login สู่บัญชีการเงินที่พร้อมใช้งาน</h1>
+    <p class="subtitle">User ต้องมี default categories ของตนเองและ active account อย่างน้อยหนึ่งบัญชีก่อนเปิด Dashboard; opening balance ใช้คำนวณยอดคงเหลือ แต่ไม่สร้าง income transaction</p>
 
     <div class="diagram-wrap">
       <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="onboarding-flow-title onboarding-flow-desc">
         <title id="onboarding-flow-title">First Account Onboarding Flow</title>
-        <desc id="onboarding-flow-desc">Flowchart showing first login, idempotent default-category preparation, first-account validation with a retry loop, atomic account creation, optional setup, and navigation to the current-month Dashboard.</desc>
+        <desc id="onboarding-flow-desc">Flowchart showing entry after Sign Up or Login without a financial account, per-user idempotent default-category preparation, first-account validation with a retry loop, atomic account creation, optional setup, and navigation to the current-month Dashboard.</desc>
         <defs>
           <marker id="onboarding-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
             <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
@@ -125,7 +125,7 @@
         <rect width="1280" height="720" fill="#f5f5f5"/>
 
         <!-- Connectors are drawn before nodes so every node remains an opaque endpoint. -->
-        <line data-transition="login-categories" x1="760" y1="80" x2="760" y2="104" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="auth-categories" x1="760" y1="80" x2="760" y2="104" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
         <line data-transition="categories-account" x1="760" y1="160" x2="760" y2="184" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
         <line data-transition="account-validation" x1="760" y1="248" x2="760" y2="272" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
         <line data-transition="validation-errors" x1="640" y1="316" x2="480" y2="316" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
@@ -141,16 +141,16 @@
         <text x="792" y="376" class="edge-label">ผ่าน</text>
 
         <!-- Start -->
-        <rect data-node="login" x="640" y="32" width="240" height="48" rx="24" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
-        <text x="760" y="52" class="node-tech">USER</text>
-        <text x="760" y="68" class="node-name">Login ครั้งแรกสำเร็จ</text>
+        <rect data-node="auth" x="600" y="32" width="320" height="48" rx="24" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="760" y="52" class="node-name">หลัง Sign Up หรือ Login</text>
+        <text x="760" y="68" class="node-name">ยังไม่มีบัญชีการเงิน</text>
 
         <!-- Idempotent defaults -->
         <rect x="600" y="104" width="320" height="56" rx="6" fill="#f5f5f5"/>
         <rect data-node="ensure-categories" x="600" y="104" width="320" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
         <rect x="612" y="112" width="52" height="16" rx="4" fill="#f5f5f5" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
         <text x="640" y="124" class="node-tech">GO API</text>
-        <text x="760" y="136" class="node-name">เตรียม default categories แบบไม่สร้างซ้ำ</text>
+        <text x="760" y="136" class="node-name">เตรียม default categories ต่อ user แบบไม่สร้างซ้ำ</text>
         <text x="760" y="152" class="node-sub">income + expense · มีหมวด “อื่น ๆ” ทั้งคู่</text>
 
         <!-- First account form and entry are merged into one user task. -->

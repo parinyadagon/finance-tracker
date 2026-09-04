@@ -1,14 +1,15 @@
-# 02 — Authentication และ Session
+# 02 — Registration, Authentication และ Session
 
 ## วัตถุประสงค์
 
-อธิบาย Login, rate limiting, การสร้าง server-side session, การตรวจอายุ session และ Logout โดยไม่เปิดเผย credentials หรือ account existence
+อธิบาย Sign Up, Login ด้วย email หรือ username, rate limiting, การสร้าง server-side session, การตรวจอายุ session และ Logout โดยไม่เปิดเผย credentials
 
-**Requirements:** AUTH-04–08, AUTH-12–13, AUTH-15
+**Requirements:** AUTH-01–08, AUTH-11–20
 
 ## Styled HTML
 
 - [User Flow](diagram.html)
+- [Registration Session Creation Sequence](registration-session-creation-sequence.html)
 - [Rate-limit Gate Sequence](login-rate-limit-sequence.html)
 - [Login Session Creation Sequence](login-session-creation-sequence.html)
 - [Session Lifecycle Sequence](session-lifecycle-sequence.html)
@@ -16,14 +17,28 @@
 ## Actors และ Preconditions
 
 - Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`
-- Owner ถูกสร้างผ่าน CLI และ password ถูก hash ด้วย Argon2id แล้ว
+- Public Sign Up ควบคุมด้วย environment setting และไม่มี email verification หรือ password recovery ใน MVP
+- Username/email ต้อง unique ตาม normalization rules และ password hash ใช้ Argon2id
 - Production ใช้ HTTPS และ cookie ที่ตั้ง `Secure`, `HttpOnly` และ `SameSite=Strict`
 
 ## User Flow
 
 ```mermaid
 flowchart TD
-    LoginPage[เปิดหน้า Login] --> Submit[กรอก email และ password]
+    Start{มีบัญชีผู้ใช้แล้วหรือยัง}
+    Start -- ยังไม่มี --> Enabled{Sign Up เปิดอยู่หรือไม่}
+    Enabled -- ไม่เปิด --> Unavailable[แจ้งว่ายังลงทะเบียนไม่ได้]
+    Unavailable --> LoginPage
+    Enabled -- เปิด --> Signup[กรอก username, email, password และ confirm password]
+    Signup --> SignupLimited{เกิน Sign Up rate limit ตาม IP หรือไม่}
+    SignupLimited -- ใช่ --> SignupError[ปฏิเสธแบบไม่สร้าง user]
+    SignupLimited -- ไม่ใช่ --> SignupValid{Validation และ uniqueness ผ่านหรือไม่}
+    SignupValid -- ไม่ผ่าน --> FieldErrors[แสดง field error ที่ email หรือ username]
+    FieldErrors --> Signup
+    SignupValid -- ผ่าน --> CreateUserSession[สร้าง user และ session แบบ atomic]
+    CreateUserSession --> Onboarding[ส่ง secure cookie และเปิด Onboarding]
+    Start -- มีแล้ว --> LoginPage[เปิดหน้า Login]
+    LoginPage --> Submit[กรอก email หรือ username และ password]
     Submit --> Limited{เกิน rate limit หรือไม่}
     Limited -- ใช่ --> Delayed[ตอบข้อความกลางและ progressive delay]
     Delayed --> Submit
@@ -32,16 +47,16 @@ flowchart TD
     RecordFailure --> GenericError[แสดงข้อความกลาง]
     GenericError --> Submit
     Valid -- ใช่ --> CreateSession[Rotate และสร้าง server-side session]
-    CreateSession --> Dashboard[ส่ง secure cookie และเปิด Dashboard]
-    Dashboard --> SessionValid{Session ยังไม่เกิน idle หรือ absolute lifetime}
-    SessionValid -- ใช่ --> Dashboard
+    CreateSession --> ProtectedPage[ส่ง secure cookie และเปิดหน้าที่เหมาะสม]
+    ProtectedPage --> SessionValid{Session ยังไม่เกิน idle หรือ absolute lifetime}
+    SessionValid -- ใช่ --> ProtectedPage
     SessionValid -- ไม่ใช่ --> Invalidate[ยกเลิก session]
     Invalidate --> LoginPage
-    Dashboard --> Logout[User กด Logout]
+    ProtectedPage --> Logout[User กด Logout]
     Logout --> Invalidate
 ```
 
-## Technical Sequence
+## Sign Up Technical Sequence
 
 ```mermaid
 sequenceDiagram
@@ -50,7 +65,34 @@ sequenceDiagram
     participant A as Go API
     participant D as PostgreSQL
 
-    U->>W: ส่ง email และ password
+    U->>W: ส่ง username, email, password และ confirm password
+    W->>W: ตรวจ confirm password และ validation ฝั่ง UI
+    W->>A: Sign Up request + request metadata
+    A->>A: ตรวจว่า Sign Up เปิดและ rate limit ตาม IP
+    A->>A: Normalize username/email และ validate password
+    A->>D: BEGIN และตรวจ uniqueness
+    alt ข้อมูลซ้ำหรือ mutation ล้มเหลว
+        D-->>A: conflict/error แล้ว ROLLBACK
+        A->>D: บันทึก Sign Up failure event ที่ไม่มี credentials
+        A-->>W: field error หรือ safe error โดยไม่มี user/session บางส่วน
+    else สำเร็จ
+        A->>D: Insert user ด้วย Argon2id password hash
+        A->>D: Insert SHA-256 session-token hash และ success event แล้ว COMMIT
+        A-->>W: Set Secure HttpOnly SameSite=Strict cookie
+        W-->>U: เปิด Onboarding
+    end
+```
+
+## Login และ Session Technical Sequence
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Next.js Web
+    participant A as Go API
+    participant D as PostgreSQL
+
+    U->>W: ส่ง email หรือ username และ password
     W->>A: Login request + request metadata
     A->>D: ตรวจ rate-limit state แยกตาม IP และบัญชี
     alt เกิน rate limit
@@ -58,7 +100,7 @@ sequenceDiagram
         A->>D: บันทึก rate-limit security event โดยไม่ log credentials
         A-->>W: [Error] generic response + progressive delay
     else ยังร้องขอได้
-        A->>D: อ่าน owner password hash
+        A->>D: อ่าน user password hash จาก normalized identifier
         A->>A: Verify ด้วย Argon2id
         alt Credentials ไม่ถูกต้อง
             A->>D: บันทึก security event และ login failure
@@ -90,23 +132,29 @@ sequenceDiagram
 
 ## Error และ Security Paths
 
-- Login error ใช้ข้อความเดียวกันทั้ง email ไม่มีอยู่และ password ผิด
-- Rate limit ตรวจแยกตาม IP และบัญชี ไม่พึ่งเฉพาะคู่ IP+email
-- การปฏิเสธเพราะ rate limit บันทึก security event โดยไม่ log credentials
+- Sign Up ที่ถูกปิดหรือเกิน rate limit ต้องไม่สร้าง user/session บางส่วน
+- Sign Up แจ้ง email/username ซ้ำเป็น field error แต่ Login error ใช้ข้อความเดียวกันเมื่อ identifier ไม่มีอยู่หรือ password ผิด
+- Login rate limit ตรวจแยกตาม IP และบัญชี ไม่พึ่งเฉพาะคู่ IP+identifier; Sign Up ตรวจแยกตาม IP
+- Sign Up/Login success, failure และ rate-limit rejection ต้องบันทึก security event โดยไม่ log credentials
 - Database เก็บเฉพาะ session-token hash; raw token อยู่ใน cookie เท่าที่จำเป็น
 - Password, password hash, session ID และ cookie ห้ามปรากฏใน logs
-- การเปลี่ยนหรือ reset password จะยกเลิกทุก session ตาม workflow 03
+- Email ยังไม่ verified และห้ามใช้เป็นหลักฐานยืนยันตัวตน
+- ไม่มี password reset/recovery ใน MVP; การเปลี่ยน password จะยกเลิกทุก session ตาม workflow 03
 
 ## Postconditions
 
-- Success: มี session ที่ตรวจ idle timeout 7 วันและ absolute lifetime 30 วัน
+- Sign Up success: มี user และ session ที่ commit พร้อมกันก่อนส่ง cookie แล้วเปิด Onboarding
+- Login success: มี session ที่ตรวจ idle timeout 7 วันและ absolute lifetime 30 วัน
 - Failure: ไม่มี session ใหม่และมีเฉพาะ security metadata ที่ไม่เปิดเผย credentials
 - Logout/expiry: session ใช้ต่อไม่ได้ทันที แม้ record จะรอ background cleanup
 
 ## Acceptance Checklist
 
+- [ ] Sign Up ตรวจ environment toggle, rate limit, validation และ uniqueness ก่อนสร้าง user
+- [ ] Sign Up success สร้าง user/session แบบ atomic ส่ง secure cookie และเปิด Onboarding
+- [ ] Sign Up failure ไม่มี user หรือ session บางส่วน และ duplicate error ชี้ field ที่ถูกต้อง
 - [ ] Login success rotate Session ID และส่ง cookie ที่ตั้ง Secure, HttpOnly และ SameSite=Strict
-- [ ] Login failure และ rate limit ไม่เปิดเผย account existence
-- [ ] Rate-limit rejection บันทึก security event โดยไม่ log credentials
+- [ ] Login ด้วย email หรือ username ได้ และ failure/rate limit ไม่เปิดเผย account existence
+- [ ] Sign Up/Login success, failure และ rate-limit rejection บันทึก security event โดยไม่ log credentials
 - [ ] Idle และ absolute expiry ถูกตรวจทุก authenticated request
 - [ ] Logout ยกเลิก session ปัจจุบันและล้าง cookie

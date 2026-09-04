@@ -6,7 +6,7 @@
 
 | Actor | ความหมาย |
 |---|---|
-| `User` | Owner ผู้ใช้งานระบบผ่าน browser หรือสั่ง owner CLI |
+| `User` | ผู้ใช้งานระบบผ่าน browser โดยเห็นเฉพาะข้อมูลที่ผูกกับ `user_id` ของตน |
 | `Next.js Web` | UI, client-side validation และ thin API client |
 | `Go API` | Authentication, authorization, validation และ domain rules |
 | `PostgreSQL` | Source-of-truth transactions, auth state และ database transactions |
@@ -22,8 +22,8 @@
 | # | Workflow | Diagram หลัก | Styled Diagram |
 |---:|---|---|---|
 | 01 | [Overall Application Journey](01-overall-application-journey/README.md) | Flowchart | [เปิด HTML](01-overall-application-journey/diagram.html) |
-| 02 | [Authentication และ Session](02-authentication-session/README.md) | Flowchart + Sequence | [User Flow](02-authentication-session/diagram.html) · [Rate-limit](02-authentication-session/login-rate-limit-sequence.html) · [Session Creation](02-authentication-session/login-session-creation-sequence.html) · [Session Lifecycle](02-authentication-session/session-lifecycle-sequence.html) |
-| 03 | [Password Change และ Reset](03-password-change-reset/README.md) | Flowchart + Sequence | [User Flow](03-password-change-reset/diagram.html) · [Change Password](03-password-change-reset/change-password-sequence.html) · [Reset Password](03-password-change-reset/reset-password-sequence.html) |
+| 02 | [Registration, Authentication และ Session](02-authentication-session/README.md) | Flowchart + Sequence | [User Flow](02-authentication-session/diagram.html) · [Registration](02-authentication-session/registration-session-creation-sequence.html) · [Login Rate-limit](02-authentication-session/login-rate-limit-sequence.html) · [Login Session](02-authentication-session/login-session-creation-sequence.html) · [Session Lifecycle](02-authentication-session/session-lifecycle-sequence.html) |
+| 03 | [Password Change](03-password-change/README.md) | Flowchart + Sequence | [User Flow](03-password-change/diagram.html) · [Change Password](03-password-change/change-password-sequence.html) |
 | 04 | [Onboarding](04-onboarding/README.md) | Flowchart | [เปิด HTML](04-onboarding/diagram.html) |
 | 05 | [Account Lifecycle](05-account-lifecycle/README.md) | State + Flowchart | [Lifecycle](05-account-lifecycle/diagram.html) · [Decision Flow](05-account-lifecycle/account-decision-flow.html) |
 | 06 | [Category Lifecycle](06-category-lifecycle/README.md) | State + Flowchart | [Lifecycle](06-category-lifecycle/diagram.html) · [Decision Flow](06-category-lifecycle/category-decision-flow.html) |
@@ -47,6 +47,6 @@
 
 ## ขอบเขต
 
-- Diagrams อธิบายเฉพาะ MVP ไม่มี Invite, multi-user UI, import/export UI, bank connection, MFA หรือ offline mode
+- Diagrams อธิบายเฉพาะ MVP ที่ผู้ใช้ลงทะเบียนเองและข้อมูลแยกต่อผู้ใช้ โดยไม่มี Invite, role, shared workspace, import/export UI, bank connection, password recovery, MFA หรือ offline mode
 - Settings theme เป็นการตั้งค่า UI ธรรมดาและแสดงเฉพาะใน overall journey
 - ERD และ technical architecture ไม่อยู่ในชุด workflow นี้

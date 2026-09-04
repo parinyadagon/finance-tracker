@@ -2,7 +2,7 @@
 
 ## วัตถุประสงค์
 
-นำ owner ที่ Login ครั้งแรกจากระบบว่างไปสู่ Dashboard โดยมี default categories และบัญชีการเงินแรกที่พร้อมคำนวณ balance
+นำผู้ใช้หลัง Sign Up หรือ Login โดยยังไม่มีบัญชีการเงินไปสู่ Dashboard โดยมี default categories และบัญชีการเงินแรกที่พร้อมคำนวณ balance
 
 **Requirements:** ONB-01–05, ACC-01–05, CAT-01, CAT-07, VAL-01–03, VAL-10–11
 
@@ -16,7 +16,7 @@
 
 ```mermaid
 flowchart TD
-    Login[Login ครั้งแรกสำเร็จ] --> EnsureCategories[Go API เตรียม default income และ expense categories]
+    Auth[Sign Up สำเร็จ หรือ Login แล้วยังไม่มีบัญชีการเงิน] --> EnsureCategories[Go API เตรียม default income และ expense categories แยกตาม user_id]
     EnsureCategories --> AccountForm[แสดงฟอร์มสร้างบัญชีแรก]
     AccountForm --> EnterData[กรอกชื่อ ประเภท ยอดตั้งต้น และวันที่เริ่มติดตาม]
     EnterData --> Validate{Frontend และ API validation ผ่านหรือไม่}
@@ -45,11 +45,11 @@ flowchart TD
 
 - มี default categories พร้อมใช้งาน
 - มี active account อย่างน้อยหนึ่งบัญชีพร้อม opening balance และ tracking start date
-- Owner ถูกนำไป Dashboard; ไม่มี transaction ถูกสร้างจาก opening balance
+- User ถูกนำไป Dashboard; ไม่มี transaction ถูกสร้างจาก opening balance
 
 ## Acceptance Checklist
 
-- [ ] Owner ที่ไม่มีบัญชีเข้า Dashboard ปกติไม่ได้
+- [ ] User ที่ไม่มีบัญชีเข้า Dashboard ปกติไม่ได้
 - [ ] Default categories ถูกเตรียมแบบไม่สร้างซ้ำ
 - [ ] Account validation failure ไม่สร้างข้อมูลบางส่วน
 - [ ] ข้าม Budget/Category setup แล้วจบ Onboarding ได้
