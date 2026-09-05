@@ -16,12 +16,12 @@
 <body>
   <main class="frame">
     <p class="eyebrow">Flowchart · Optimistic Update · TXN-08</p>
-    <h1>แก้ Transaction โดยไม่ทำค่าที่กรอกหาย</h1>
-    <p class="subtitle">โหลด representation และ version ล่าสุด ตรวจ archived references ก่อนส่ง และ refresh balance, budget, Dashboard และ Reports เฉพาะหลัง update สำเร็จเท่านั้น</p>
+    <h1>แก้หรือเปลี่ยน Transaction type แบบ atomic</h1>
+    <p class="subtitle">Income, Expense และ Transfer เปลี่ยน type หากันได้โดยคง Transaction ID; ระบบตรวจ version และ archived references ถอดผลเดิมก่อนใช้ผลใหม่ ส่วน Adjustment เปลี่ยน type ไม่ได้</p>
     <div class="diagram-wrap">
       <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc">
         <title id="diagram-title">Edit Transaction Flow</title>
-        <desc id="diagram-desc">Flowchart showing transaction editing, archived-reference validation, optimistic version submission, conflict-safe form preservation, and post-success refresh of derived views.</desc>
+        <desc id="diagram-desc">Flowchart showing transaction editing and type changes among income, expense, and transfer, rejection of adjustment type transitions, archived-reference validation, optimistic version submission, atomic replacement of old effects, conflict-safe form preservation, and post-success refresh of derived views.</desc>
         <defs>
           <marker id="edit-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
           <marker id="edit-flow-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
@@ -49,16 +49,16 @@
         <text x="640" y="52" class="node-tech">LATEST REPRESENTATION</text><text x="640" y="68" class="node-name">เปิดรายการพร้อม version ล่าสุด</text>
 
         <rect x="440" y="112" width="400" height="72" rx="6" fill="#f5f5f5"/><rect data-node="edit" x="440" y="112" width="400" height="72" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399" stroke-width="1"/>
-        <text x="640" y="136" class="node-name">แก้จำนวน · บัญชี · หมวด · วันที่ · หมายเหตุ</text><text x="640" y="156" class="node-sub">Adjustment แก้ได้เฉพาะเหตุผล</text><text x="640" y="176" class="node-tech">PRESERVE FORM VALUES</text>
+        <text x="640" y="136" class="node-name">แก้ type · จำนวน · บัญชี · หมวด · วันที่ · หมายเหตุ</text><text x="640" y="156" class="node-sub">Income / Expense / Transfer เท่านั้น</text><text x="640" y="176" class="node-tech">ADJUSTMENT TYPE LOCKED · PRESERVE ID</text>
 
         <polygon data-node="validate" points="640,232 784,288 640,344 496,288" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
-        <text x="640" y="276" class="node-name">Validation และ archived reference ผ่าน?</text><text x="640" y="300" class="node-sub">คงของเดิมได้ · ห้ามเลือก archived ใหม่</text><text x="640" y="320" class="node-tech">OWNERSHIP · TRACKING DATE</text>
+        <text x="640" y="276" class="node-name">Type transition และ validation ผ่าน?</text><text x="640" y="300" class="node-sub">คง archived เดิมได้ · ห้ามเลือก archived ใหม่</text><text x="640" y="320" class="node-tech">OWNERSHIP · TRACKING DATE · FIELD SHAPE</text>
 
         <rect x="80" y="248" width="320" height="80" rx="6" fill="#f5f5f5"/><rect data-node="errors" x="80" y="248" width="320" height="80" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75" stroke-width="1"/>
         <text x="240" y="276" class="node-name">แสดง fieldErrors และคงฟอร์ม</text><text x="240" y="296" class="node-sub">แก้ข้อมูลแล้วตรวจใหม่</text><text x="240" y="316" class="node-tech">422 VALIDATION_ERROR</text>
 
         <rect x="520" y="376" width="240" height="64" rx="6" fill="#f5f5f5"/><rect data-node="submit" x="520" y="376" width="240" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/>
-        <text x="640" y="404" class="node-name">ส่ง Update + version ที่อ่าน</text><text x="640" y="424" class="node-tech">OPTIMISTIC LOCK</text>
+        <text x="640" y="404" class="node-name">ส่ง Update + version ที่อ่าน</text><text x="640" y="424" class="node-tech">LOCK OLD ∪ NEW ACCOUNTS</text>
 
         <polygon data-node="result" points="640,456 760,500 640,544 520,500" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
         <text x="640" y="492" class="node-name">ผลลัพธ์?</text><text x="640" y="516" class="node-tech">SUCCESS · 409 · ERROR</text>
@@ -76,7 +76,7 @@
         <path d="M 824 676 H 880" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#edit-flow-arrow-accent)"/><text x="896" y="680" class="legend-label">success path</text>
       </svg>
     </div>
-    <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 13 nodes / 16 edges → DRAWN 8 nodes / 9 transitions</span><span>FIDELITY · MERGED open + load · COLLAPSED archived-reference guard into validation · MERGED 409/network outcomes → PRESERVE</span><span>README SCOPE · TXN-08 · ACC-04 · ACC-08 · ACC-16 · CAT-05 · CAT-10 · BUD-10 · CON-01–05 · CON-07–08 · VAL-01–11</span></footer>
+    <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 15 nodes / 19 edges → DRAWN 8 nodes / 9 transitions</span><span>FIDELITY · MERGED open + load · COLLAPSED type-transition + archived-reference guards into validation · MERGED 409/network outcomes → PRESERVE</span><span>README SCOPE · TXN-01–08 · TXN-20 · ACC-04 · ACC-08 · ACC-16 · CAT-05 · CAT-10 · BUD-10 · CON-01–05 · CON-07–08 · VAL-01–11</span></footer>
   </main>
 </body>
 </html>

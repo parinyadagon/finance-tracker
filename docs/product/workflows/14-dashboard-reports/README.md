@@ -4,7 +4,7 @@
 
 แสดงภาพรวมรายเดือนและการวิเคราะห์ย้อนหลังจาก source-of-truth transactions ด้วย filter state ที่สอดคล้องกันและ drill down กลับไปยังรายการต้นทาง
 
-**Requirements:** ACC-05–06, DASH-01–09, REP-01–11, TXN-19, TXN-25, BUD-03–04
+**Requirements:** ACC-05–06, ACC-08, ACC-14, DASH-01–09, REP-01–11, TXN-19, TXN-25, BUD-03–04
 
 ## Styled HTML
 
@@ -26,8 +26,9 @@ flowchart TD
     Query --> MonthType{เป็นเดือนปัจจุบันหรือไม่}
     MonthType -- ใช่ --> LatestBalance[แสดง balance ล่าสุด]
     MonthType -- ไม่ใช่ --> EndBalance[แสดง balance ณ สิ้นเดือนพร้อมป้ายวันที่]
-    LatestBalance --> Render
-    EndBalance --> Render[แสดง Income, Expense, Net, account totals, category bars และ latest transactions]
+    LatestBalance --> GroupAccounts
+    EndBalance --> GroupAccounts[รวมยอด Active และ Archived ด้วย timestamp เดียวกัน]
+    GroupAccounts --> Render[แยกกลุ่ม Active/Archived พร้อมป้าย แล้วแสดง Income, Expense, Net, account totals, category bars และ latest transactions]
     Render --> Select[User เลื่อนไปเดือนก่อนหรือถัดไป]
     Select --> Query
     Render --> HasData{มีข้อมูลหรือไม่}
@@ -65,6 +66,8 @@ flowchart TD
 - `monthly_net = total_income - total_expense`
 - Opening balance, Transfer และ Adjustment ไม่รวมเป็น Income/Expense; Refund ใน MVP นับเป็น Income
 - Dashboard เดือนเก่าใช้ balance ณ สิ้นเดือน ไม่ใช้ current balance
+- Dashboard รวม balance ของบัญชี active และ archived ในยอดเงินรวม โดยแยกแสดงบัญชี archived เป็นอีกกลุ่มพร้อมป้ายสถานะ; ยอดรายบัญชีทุกกลุ่มต้องรวมได้เท่ากับ total ของ timestamp เดียวกัน
+- Reports ต้องรักษาชื่อและเปิดให้กรองบัญชี archived ที่มีประวัติได้ พร้อมแสดงสถานะว่า archived
 - Category chart แสดงจำนวนและเปอร์เซ็นต์; positive/negative values มีข้อความหรือ icon ไม่ใช้สีอย่างเดียว
 - Report table, KPI และ charts ต้องมาจาก filter state เดียวกัน
 - Chart ทุกตัวมี textual/table alternative สำหรับ accessibility
@@ -78,11 +81,14 @@ flowchart TD
 ## Postconditions
 
 - Dashboard/Reports เป็น read-only และไม่เปลี่ยน ledger
+- การแสดงบัญชี archived ไม่เปลี่ยน balance หรือ report history
 - Drill-down ส่ง filter state ที่ทำให้รายการรวมตรงกับ KPI/chart ต้นทาง
 
 ## Acceptance Checklist
 
 - [ ] Dashboard current/past month ใช้ balance timestamp ถูกต้อง
+- [ ] ยอดบัญชี active และ archived รวมกันได้เท่ากับ total และแสดงคนละกลุ่ม
+- [ ] Reports ยังกรองและระบุบัญชี archived ที่มีประวัติได้
 - [ ] Preset และ custom average ใช้สูตรตาม REP-10/REP-11
 - [ ] Transfer, opening balance และ Adjustment ถูกตัดจาก Income/Expense
 - [ ] Drill-down rows รวมกลับได้เท่ากับตัวเลข/หมวดที่เลือก

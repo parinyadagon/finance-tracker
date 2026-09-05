@@ -1,0 +1,208 @@
+# Backend Architecture
+
+เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** โดยยังไม่มี source code ที่ยืนยันว่าแนวทางนี้ถูก implement แล้ว และแนวทางนี้ได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md)
+
+[PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements และ business rules ส่วน [คำศัพท์กลางของโดเมน](../product/domain-glossary.md) เป็นแหล่งอ้างอิงชื่อและความหมายที่ใช้ใน architecture และ source code
+
+## ขอบเขตระบบ
+
+Next.js Web และ Go API ยังคงเป็นสอง services ภายใน monorepo เดียวตาม [DEC-0002](../decisions/0002-nextjs-go-monorepo.md) โดยคำว่า Modular Monolith ในเอกสารนี้หมายถึงโครงสร้างภายใน Go API ซึ่งรันเป็น process เดียวและใช้ PostgreSQL เดียว ไม่ได้หมายความว่าทั้งระบบรวมเป็น process เดียว
+
+Go API ใช้แนวทางต่อไปนี้ร่วมกัน:
+
+- **Pragmatic DDD** — ใช้ domain model กับกฎที่มีผลต่อความถูกต้องของการเงิน โดยไม่สร้าง abstraction ที่ยังไม่มีความจำเป็น
+- **Hexagonal Architecture** — แยก business rules ออกจาก HTTP, SQLx, PostgreSQL และรายละเอียดภายนอก
+- **Modular Monolith** — แบ่งความรับผิดชอบตาม business capability แต่ประกอบและ deploy เป็น Go service เดียว
+
+## Strategic Domain Model
+
+Domain หลักของระบบคือ **Finance Tracking** โดยแบ่งปัญหาและภาษาตาม Bounded Context ดังนี้:
+
+| Bounded Context | Subdomain classification | ความรับผิดชอบหลัก |
+|---|---|---|
+| **Ledger** | Core — Ledger Accuracy | รักษาความถูกต้องของบัญชีการเงิน หมวดหมู่ ธุรกรรม การโอน การกระทบยอด รายการปรับยอด และ balance |
+| **Budgeting** | Supporting | เก็บวงเงินรายเดือนตามหมวดและคำนวณสถานะเทียบกับรายจ่ายจริงจาก Ledger |
+| **Reporting & Insights** | Supporting | สร้าง Dashboard, Reports, aggregates และ drill-down แบบ read-only |
+| **Authentication** | Generic | จัดการผู้ใช้ การเข้าสู่ระบบ session และ password โดยไม่เป็นเจ้าของข้อมูลการเงิน |
+
+Ledger Accuracy เป็น Core Subdomain เพราะความถูกต้องของผลกระทบทางการเงิน การโอน การกระทบยอด และ balance เป็นความสามารถที่ระบบต้องรักษาอย่างเข้มงวด ส่วน Context อื่นสนับสนุนการวางแผน การอ่านข้อมูล และการควบคุมการเข้าถึง
+
+```mermaid
+flowchart LR
+    Auth["Authentication<br/>Generic Context"]
+    Ledger["Ledger<br/>Core Context<br/>Ledger Accuracy"]
+    Budget["Budgeting<br/>Supporting Context"]
+    Reporting["Reporting & Insights<br/>Supporting Context"]
+
+    Auth -->|Authenticated UserID| Ledger
+    Auth -->|Authenticated UserID| Budget
+    Auth -->|Authenticated UserID| Reporting
+    Ledger -->|Expense totals via Query Port| Budget
+    Ledger -.->|Read-only SQL read model| Reporting
+    Budget -.->|Read-only SQL read model| Reporting
+
+    classDef core fill:#fff3ed,stroke:#eb6c36,color:#2d3142,stroke-width:2px;
+    classDef supporting fill:#f2f5fa,stroke:#4f5d75,color:#2d3142;
+    classDef generic fill:#f5f5f5,stroke:#7a8399,color:#2d3142;
+    class Ledger core;
+    class Budget,Reporting supporting;
+    class Auth generic;
+```
+
+ความสัมพันธ์ใน Context Map มีความหมายดังนี้:
+
+- Authentication เป็น upstream ด้านตัวตน แต่ Context การเงินรับเฉพาะ `UserID` ที่ผ่านการยืนยันแล้ว ไม่ import หรือแชร์ `User` domain model
+- Ledger เป็น upstream ของ Budgeting ผ่าน Ledger query port ที่ใช้ภาษาของ use case เช่นยอด Expense จริงของหมวดและเดือน
+- Reporting เป็น downstream read model ที่อ่านข้อมูลจาก Context เจ้าของข้อมูลโดยไม่ส่งคำสั่งกลับไปแก้ business state
+- ไม่มี Shared Kernel ระหว่าง Context ใน MVP; type ที่มีชื่อคล้ายกันต้องมีเจ้าของและความหมายชัดเจน
+
+## Bounded Context และ Module Boundaries
+
+เมื่อเริ่ม implementation แต่ละ Bounded Context จะเป็น capability module ภายใน Go API ส่วน Platform เป็นโครงสร้างพื้นฐานร่วมและไม่ใช่ Bounded Context
+
+| Module | Context | ข้อมูลที่เป็นเจ้าของ |
+|---|---|---|
+| `auth` | Authentication | Users, sessions และ auth rate-limit state |
+| `ledger` | Ledger | Financial accounts, categories และ transactions |
+| `budget` | Budgeting | Monthly budgets และ budget items |
+| `reporting` | Reporting & Insights | ไม่มี write model ในช่วงเริ่มต้น |
+| `platform` | ไม่ใช่ Bounded Context | Idempotency records และ technical state ที่ไม่ใช่ business entity |
+
+Onboarding เป็น application workflow ที่ประสาน Authentication กับ Ledger ส่วน Settings เป็น UI/application composition และ theme เป็น frontend concern ใน MVP ทั้งสองอย่างไม่เป็น Bounded Context หรือ domain module แยก เว้นแต่ภายหลังจะมีกฎและ lifecycle ของตนเองชัดเจน
+
+## Hexagonal Dependency Rules
+
+~~~text
+Inbound Adapter ──> Application ──> Domain
+                         │
+                         └──> Output Port <── Outbound Adapter
+~~~
+
+- `domain` เก็บ entity, value object, policy และ invariant โดยไม่ import Echo, SQLx, HTTP DTO หรือ PostgreSQL type
+- `application` จัดลำดับ use case, กำหนด transaction boundary และประกาศ ports ที่ use case ต้องใช้
+- `adapter/http` แปลง HTTP request/response กับ application commands และ results
+- `adapter/postgres` ใช้ SQLx และ PostgreSQL เพื่อ implement output ports
+- `cmd/api` เป็น composition root สำหรับสร้าง concrete adapters และเชื่อม dependencies
+- Module อื่นเรียกผ่าน application API ที่เปิดเผยเท่านั้น ห้าม import domain internals หรือ adapters ของอีก module
+- ห้ามสร้าง dependency cycle ระหว่าง modules
+- ไม่สร้าง generic repository ต่อทุก table; ใช้ port ตาม capability ที่ application use case ต้องการจริง
+
+## Data Ownership และการสื่อสารระหว่าง Module
+
+- ทุก business module เขียนเฉพาะ table ที่ตนเป็นเจ้าของ แม้ทุก module ใช้ PostgreSQL เดียวกัน ส่วน Platform เขียน technical state ผ่าน ports ที่ application use case เรียกใช้
+- Foreign key ระหว่างข้อมูลต่าง module ใช้ได้เมื่อจำเป็นต่อ constraints ใน PRD แต่ foreign key ไม่ได้ให้สิทธิ์อีก module เขียนข้อมูลนั้น
+- การเรียกข้าม module ใช้ in-process application interface ไม่ใช้ HTTP ภายใน Go process
+- Context การเงินเก็บเพียง `user_id`/`UserID` สำหรับ ownership และไม่แชร์ `User` entity จาก Authentication
+- `budget` ขอ Actual Budget Usage จาก Ledger query port แทนการอ่าน table ของ Ledger โดยตรงหรือบันทึก mutable usage ซ้ำ
+- `reporting` เป็นข้อยกเว้นด้านการอ่าน โดยใช้ parameterized optimized SQL อ่านข้าม table เพื่อสร้าง read model ได้เฉพาะใน PostgreSQL adapter และห้ามใช้เส้นทางนี้แก้ business state
+- ทุก Reporting query ต้องกรอง `user_id`, ตัด soft-deleted records และรักษาความหมายของ Balance, Income, Expense, Transfer, Adjustment และ Refund ตาม Ledger
+- การเปลี่ยน schema หรือความหมายที่ Reporting อ้างต้องปรับ migration และ PostgreSQL integration tests ของ query ที่เกี่ยวข้องพร้อมกัน
+- `platform` ต้องไม่กลายเป็นที่รวม business rules หรือ type ทั่วไปที่ไม่มีเจ้าของ
+
+## Domain และ Consistency Boundaries
+
+Aggregate เริ่มต้นอ้างอิง mutable aggregates ที่ PRD ระบุ:
+
+| Aggregate | ขอบเขตหลัก |
+|---|---|
+| `FinancialAccount` | ชื่อ ประเภท ยอดตั้งต้น วันที่เริ่มติดตาม version และ archive lifecycle |
+| `Category` | ประเภท ชื่อ การเป็นหมวดระบบ version และ archive lifecycle |
+| `Transaction` | ประเภท จำนวน บัญชี หมวด เวลา note version และ delete/Undo lifecycle |
+| `MonthlyBudget` | เดือน version และ Budget Items ของเดือนนั้น |
+
+- Budget Item เป็นส่วนหนึ่งของ Monthly Budget ไม่ใช่ aggregate แยก
+- Transfer เป็น Transaction เดียว ไม่แยกเป็นสอง aggregates ตามบัญชีต้นทางและปลายทาง
+- Adjustment เป็น Transaction ที่สร้างผ่าน Reconciliation เท่านั้น
+- Reconciliation เป็น Ledger application use case ไม่ใช่ aggregate ที่จัดเก็บแยก
+- Category เป็น aggregate แยกจาก Transaction; Transaction อ้าง Category ด้วย ID และไม่แก้ lifecycle ของ Category
+- FinancialAccount ไม่ถือ collection ของ Transaction ทั้งหมด เพราะประวัติสามารถโตได้โดยไม่มีขอบเขต
+- Balance มาจาก Opening Balance และ Transactions ที่ยังมีผลตาม [DEC-0003](../decisions/0003-ledger-derived-balances.md) จึงไม่มี mutable current balance เป็น source of truth
+- Budgeting เก็บเฉพาะวงเงินที่วางแผนไว้ ส่วน Actual Budget Usage คำนวณจาก Ledger และไม่เป็น mutable field ของ MonthlyBudget
+- Mutable aggregates ใช้ optimistic concurrency ด้วย version ตาม PRD
+- Ledger ใช้ strong synchronous consistency สำหรับ Transfer, Reconciliation และคำสั่งแก้ธุรกรรม การทำงานเหล่านี้คง Transaction เป็น consistency boundary หลัก พร้อมล็อกและอ่าน FinancialAccount ที่ได้รับผลภายใน PostgreSQL transaction เดียวเพื่อป้องกันยอดล้าสมัย ไม่ใช้ event bus หรือ eventual consistency ในเส้นทางนี้
+
+## Command Flow และ Transaction Boundary
+
+สำหรับคำสั่งที่แก้ข้อมูล:
+
+1. HTTP adapter แปลง Go DTO เป็น application command และส่งตัวตนของผู้ใช้ที่ผ่าน authentication แล้ว
+2. Application service ตรวจ ownership และ validation ที่เกี่ยวข้องกับ use case
+3. Application service เปิด database transaction ผ่าน port และล็อก FinancialAccount ที่ได้รับผลตาม `account_id` จากน้อยไปมาก
+4. Domain model ตรวจ invariant และคำนวณ state transition โดย Transaction type เปลี่ยนได้เฉพาะระหว่าง Income, Expense และ Transfer; Adjustment เปลี่ยน type ไม่ได้
+5. Ledger adapter บันทึก business mutation กับ version และเมื่อ PRD กำหนด idempotency ให้ Platform idempotency adapter บันทึก record ภายใน transaction เดียวกัน
+6. API ตอบ success หลัง commit สำเร็จเท่านั้น และ rollback ทุกส่วนเมื่อเกิด error
+
+Update และ delete ของ mutable aggregate ต้องตรวจ version และคืน `409 RESOURCE_CONFLICT` โดยไม่มี partial write เมื่อ version ไม่ตรง ส่วน retry ด้วย Idempotency-Key เดิมต้องยึดกฎใน PRD และ diagrams ด้าน concurrency
+
+## Query Flow
+
+- Ledger query ports คำนวณ balance ปัจจุบันและ balance ณ เวลาที่กำหนดจาก source-of-truth transactions
+- Budget ใช้ Ledger query port เพื่อคำนวณยอดใช้จริง โดยไม่บันทึกยอดใช้เป็น state ซ้ำ
+- Reporting adapters ใช้ parameterized aggregate queries ใน PostgreSQL และคืน read models โดยไม่บังคับโหลด aggregates
+- Dashboard, Budget และ Reports ต้องตัด soft-deleted transactions และใช้ timezone Asia/Bangkok ตาม PRD
+- Dashboard รวม balance ของบัญชี archived ไว้ในยอดเงินรวม แต่คืน read model ที่แยกบัญชี active และ archived เพื่อให้ UI แสดงคนละกลุ่มพร้อมสถานะ
+
+## Target Directory Blueprint
+
+โครงสร้างนี้เป็นเป้าหมายเมื่อเริ่ม scaffold source code และยังไม่มี directory เหล่านี้ใน repository:
+
+~~~text
+apps/api/
+├─ cmd/api/
+│  └─ main.go
+├─ internal/
+│  ├─ auth/
+│  │  ├─ domain/
+│  │  ├─ application/
+│  │  │  └─ port/
+│  │  └─ adapter/
+│  │     ├─ http/
+│  │     └─ postgres/
+│  ├─ ledger/
+│  │  ├─ domain/
+│  │  ├─ application/
+│  │  │  └─ port/
+│  │  └─ adapter/
+│  │     ├─ http/
+│  │     └─ postgres/
+│  ├─ budget/
+│  │  ├─ domain/
+│  │  ├─ application/
+│  │  │  └─ port/
+│  │  └─ adapter/
+│  │     ├─ http/
+│  │     └─ postgres/
+│  ├─ reporting/
+│  │  ├─ application/
+│  │  └─ adapter/
+│  │     ├─ http/
+│  │     └─ postgres/
+│  └─ platform/
+│     ├─ clock/
+│     ├─ idempotency/
+│     ├─ observability/
+│     └─ postgres/
+└─ migrations/
+~~~
+
+ไม่สร้าง `common`, `utils` หรือ `shared` ล่วงหน้า ให้ย้ายเฉพาะ concept ที่มีการใช้ร่วมกันจริงและมีความหมายเดียวกันหลังเริ่ม implementation
+
+## แนวทางที่ยังไม่ใช้ใน MVP
+
+- Microservices ภายใน Go backend
+- Event Sourcing
+- Event bus หรือ transactional outbox
+- CQRS infrastructure แบบแยกระบบ
+- Generic repository หรือ base aggregate framework
+- Domain event สำหรับทุก state change
+
+Read/write paths แยกเชิงความรับผิดชอบได้ แต่ยังใช้ process และ PostgreSQL เดียวกัน การเพิ่มแนวทางข้างต้นภายหลังต้องมี use case และ trade-off ที่ตรวจสอบได้ก่อน
+
+## Testing Boundaries
+
+- Domain unit tests ครอบคลุม Money, transaction invariants, balance formula, Reconciliation และ budget status โดยไม่ใช้ database
+- Application tests ครอบคลุม orchestration, ownership, conflict, idempotency และ rollback ผ่าน test doubles ของ ports
+- PostgreSQL integration tests ครอบคลุม SQLx queries, constraints, transaction boundaries, account locking, Reporting cross-context queries และ aggregate queries
+- Contract tests ของ Ledger query port ครอบคลุม Actual Budget Usage ที่ Budgeting ใช้ โดยไม่ผูก Budgeting เข้ากับ schema ของ Ledger
+- End-to-end tests ครอบคลุม critical user journeys ตาม PRD ผ่าน Next.js, Go API และ PostgreSQL
+- Go DTOs ยังคงเป็น API contract source ตาม [DEC-0005](../decisions/0005-go-dtos-as-api-contract.md)

@@ -11,11 +11,11 @@
 <body><main class="frame">
   <p class="eyebrow">Sequence · Atomic Update · Optimistic Lock</p>
   <h1>ย้ายผลกระทบจากค่าเดิมไปค่าใหม่แบบ atomic</h1>
-  <p class="subtitle">API ตรวจ field, ownership, archived-reference rule และ version ก่อนล็อก old/new accounts ตาม account_id; refresh เกิดเฉพาะใน success region หลัง COMMIT</p>
+  <p class="subtitle">API ตรวจ type transition, field, ownership, archived-reference rule และ version ก่อนล็อก union ของบัญชีเดิม/ใหม่ตาม account_id; ถอดผลเดิมและใช้ผลใหม่ภายใน transaction เดียวก่อน COMMIT</p>
   <div class="diagram-wrap">
     <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="edit-transaction-sequence-title edit-transaction-sequence-desc">
       <title id="edit-transaction-sequence-title">Edit Transaction Sequence</title>
-      <desc id="edit-transaction-sequence-desc">Sequence showing validation and optimistic locking, rollback with preserved form data on failure, ordered account locks and atomic update on success, then refresh of consistent derived views.</desc>
+      <desc id="edit-transaction-sequence-desc">Sequence showing validation of type changes among income, expense, and transfer, rejection of adjustment transitions, optimistic locking, rollback with preserved form data on failure, ordered locks for all old and new accounts, atomic replacement of effects on success, then refresh of consistent derived views.</desc>
       <defs>
         <marker id="edit-seq-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
         <marker id="edit-seq-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
@@ -40,7 +40,7 @@
       <line data-message="2" x1="452" y1="184" x2="768" y2="184" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#edit-seq-arrow-link)"/>
       <rect x="500" y="160" width="220" height="16" rx="4" fill="#f5f5f5"/><text x="608" y="172" class="message">Update request + version</text>
       <line data-message="3" x1="772" y1="224" x2="1088" y2="224" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#edit-seq-arrow-link)"/>
-      <rect x="808" y="200" width="244" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="212" class="message">Validate แล้ว BEGIN + ตรวจ version</text>
+      <rect x="808" y="200" width="244" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="212" class="message">Validate type แล้ว BEGIN + ตรวจ version</text>
 
       <line data-message="4" x1="1084" y1="312" x2="772" y2="312" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#edit-seq-arrow)"/>
       <rect x="836" y="288" width="184" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="300" class="message">ROLLBACK เมื่อเริ่ม transaction</text>
@@ -48,9 +48,9 @@
       <rect x="504" y="324" width="208" height="16" rx="4" fill="#f5f5f5"/><text x="608" y="336" class="message">422 หรือ 409 + latest data</text>
 
       <line data-message="6" x1="772" y1="440" x2="1088" y2="440" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#edit-seq-arrow-link)"/>
-      <rect x="808" y="416" width="244" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="428" class="message">Lock old/new accounts จากน้อยไปมาก</text>
+      <rect x="808" y="416" width="244" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="428" class="message">Lock old ∪ new accounts ตาม account_id</text>
       <line data-message="7" x1="772" y1="476" x2="1088" y2="476" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#edit-seq-arrow-link)"/>
-      <rect x="820" y="452" width="220" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="464" class="message">Update transaction + version +1</text>
+      <rect x="820" y="452" width="220" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="464" class="message">แทนผลเดิม + คง ID + version +1</text>
       <line data-message="8" x1="772" y1="512" x2="1088" y2="512" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#edit-seq-arrow)"/>
       <rect x="884" y="488" width="88" height="16" rx="4" fill="#f5f5f5"/><text x="928" y="500" class="message">COMMIT</text>
       <line data-message="9" x1="764" y1="548" x2="452" y2="548" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#edit-seq-arrow)"/>
@@ -76,5 +76,5 @@
       <path d="M 1000 672 H 1056" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#edit-seq-arrow-accent)"/><text x="1072" y="676" class="legend-label">consistent result</text>
     </svg>
   </div>
-  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 4 lifelines / 15 messages / 2 ALT → DRAWN 4 lifelines / 11 messages / 1 ALT</span><span>FIDELITY · MERGED validation + version failure ALTs; refresh remains inside success region</span><span>README SCOPE · TXN-08 · ACC-04 · ACC-08 · ACC-16 · CAT-05 · CAT-10 · BUD-10 · CON-01–05 · CON-07–08 · VAL-01–11</span></footer>
+  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 4 lifelines / 15 messages / 2 ALT → DRAWN 4 lifelines / 11 messages / 1 ALT</span><span>FIDELITY · MERGED type/field/version failures · MERGED old-effect removal + new-effect write including budget usage; refresh remains inside success region</span><span>README SCOPE · TXN-01–08 · TXN-20 · ACC-04 · ACC-08 · ACC-16 · CAT-05 · CAT-10 · BUD-10 · CON-01–05 · CON-07–08 · VAL-01–11</span></footer>
 </main></body></html>

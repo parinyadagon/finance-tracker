@@ -24,7 +24,7 @@ stateDiagram-v2
     [*] --> ActiveEmpty: Create account
     state "Active: ยังไม่มีธุรกรรม" as ActiveEmpty
     state "Active: มีธุรกรรมแล้ว" as ActiveUsed
-    state "Archived" as Archived
+    state "Archived: เก็บประวัติและ balance" as Archived
     state "Deleted ถาวร" as Deleted
 
     ActiveEmpty --> ActiveEmpty: Edit name/type/opening balance/tracking date
@@ -55,7 +55,7 @@ flowchart TD
     NonZero -- ใช่ --> Warn[แสดงยอดและคำเตือน]
     NonZero -- ไม่ใช่ --> ConfirmArchive[ยืนยัน Archive]
     Warn --> ConfirmArchive
-    ConfirmArchive --> Archived[ซ่อนจากฟอร์มใหม่ แต่เก็บประวัติ]
+    ConfirmArchive --> Archived[ซ่อนจากฟอร์มใหม่ แต่เก็บประวัติและ balance]
     Action -- Unarchive --> NameConflict{ชื่อชน active account หรือไม่}
     NameConflict -- ใช่ --> RenameFirst[ให้เปลี่ยนชื่อก่อน]
     NameConflict -- ไม่ใช่ --> Reactivate[กลับเป็น Active]
@@ -69,13 +69,14 @@ flowchart TD
 - Balance คำนวณจาก opening balance และ non-deleted transactions ห้ามใช้ mutable `current_balance`
 - หลังมี transaction แล้ว opening balance และ tracking start date ถูกล็อกทั้ง UI และ API
 - Archived account ยังปรากฏในประวัติและรายงาน แต่เลือกให้รายการใหม่ไม่ได้
+- Archive ไม่เปลี่ยน balance; ยอดของ archived account ยังรวมในยอดเงินรวมและ Dashboard แสดงแยกกลุ่มพร้อมป้ายสถานะ
 - การแก้รายการเก่าคง archived account เดิมได้ แต่เปลี่ยนไปหา archived account อื่นไม่ได้
 - Negative balance เป็นข้อมูล valid; UI แสดง warning แต่ไม่บล็อก
 - Version mismatch ไม่เขียนทับข้อมูลและคืน representation ล่าสุดที่ User อ่านได้
 
 ## Postconditions
 
-- Active/Archived รักษา transactions และ report history เดิม
+- Active/Archived รักษา transactions, balance และ report history เดิม
 - Delete เกิดได้เฉพาะ account ที่ไม่มี transaction จึงไม่ทำลาย ledger history
 - Unarchive สำเร็จเมื่อผ่าน active-name uniqueness
 
@@ -84,5 +85,6 @@ flowchart TD
 - [ ] บัญชีมี transaction แล้วแก้ opening balance/tracking date ไม่ได้
 - [ ] Archive active account สุดท้ายไม่ได้
 - [ ] Archive balance ไม่เป็นศูนย์ต้องเตือนแต่ไม่บล็อก
+- [ ] หลัง Archive ยอดบัญชีไม่เปลี่ยนและยังรวมอยู่ในยอดเงินรวม
 - [ ] Archived account ไม่อยู่ในตัวเลือกใหม่แต่ยังแสดงย้อนหลัง
 - [ ] Conflict ไม่ทำให้ค่าฟอร์มหายหรือเพิ่ม version

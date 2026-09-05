@@ -15,10 +15,10 @@
 <body><main class="frame">
   <p class="eyebrow">Flowchart · Dashboard · DASH-01–09</p>
   <h1>เปิดเดือนปัจจุบันทันที แล้วค่อย re-query เมื่อเลื่อนเดือน</h1>
-  <p class="subtitle">Dashboard ใช้ non-deleted source of truth; aggregates ตัด opening balance, transfer และ adjustment ออก และนับ refund เป็น income ส่วน query error คง filter state พร้อม retry/request ID โดยไม่ log finance payload</p>
+  <p class="subtitle">Dashboard ใช้ non-deleted source of truth; total รวม balance ของบัญชี active และ archived ด้วย timestamp เดียวกัน โดยแยกบัญชี archived เป็นอีกกลุ่มพร้อมป้ายสถานะ</p>
   <div class="diagram-wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dashboard-flow-title dashboard-flow-desc">
     <title id="dashboard-flow-title">Dashboard Monthly Flow</title>
-    <desc id="dashboard-flow-desc">Flowchart showing an immediate current-month query, current versus historical balance handling, dashboard rendering that excludes opening balances, transfers, and adjustments from income, expense, and net while treating refunds as income, empty and exploration outcomes, and re-query when the user changes month. Query or validation errors preserve filter state, offer retry with a request ID, and never log the finance payload.</desc>
+    <desc id="dashboard-flow-desc">Flowchart showing an immediate current-month query, current versus historical balance handling, total balance that includes active and archived accounts at the same timestamp, a separate labeled archived account group, dashboard rendering that excludes opening balances, transfers, and adjustments from income, expense, and net while treating refunds as income, empty and exploration outcomes, and re-query when the user changes month. Query or validation errors preserve filter state, offer retry with a request ID, and never log the finance payload.</desc>
     <defs>
       <marker id="dash-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
       <marker id="dash-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
@@ -49,7 +49,7 @@
     <rect data-node="open" x="520" y="40" width="240" height="48" rx="20" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="640" y="64" class="node-name">เปิด Dashboard</text><text x="640" y="80" class="node-tech">CURRENT MONTH DEFAULT</text>
     <rect data-node="query" x="520" y="120" width="240" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="148" class="node-name">Query ทันที</text><text x="640" y="168" class="node-tech">AGGREGATES · ACCOUNT BALANCES</text>
     <polygon data-node="month-type" points="640,208 760,244 640,288 520,244" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="240" class="node-name">เดือนปัจจุบัน?</text><text x="640" y="260" class="node-tech">MONTH TYPE</text>
-    <rect data-node="balance" x="520" y="320" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="640" y="348" class="node-name">เลือก balance timestamp</text><text x="640" y="368" class="node-tech">LATEST · END OF MONTH</text>
+    <rect data-node="balance" x="520" y="320" width="240" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="640" y="344" class="node-name">เลือก timestamp และรวม total</text><text x="640" y="362" class="node-sub">แยกกลุ่ม Active / Archived พร้อมป้าย</text><text x="640" y="378" class="node-tech">LATEST · END OF MONTH</text>
     <rect data-node="render" x="520" y="416" width="240" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="438" class="node-name">แสดงภาพรวมรายเดือน</text><text x="640" y="456" class="node-sub">REFUND → INCOME</text><text x="640" y="472" class="node-tech">EXCLUDE OPENING · TRANSFER · ADJUSTMENT</text>
     <polygon data-node="has-data" points="640,512 760,552 640,592 520,552" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="548" class="node-name">มีข้อมูล?</text><text x="640" y="568" class="node-tech">DISPLAY STATE</text>
     <rect data-node="empty" x="120" y="520" width="240" height="64" rx="6" fill="rgba(45,49,66,.03)" stroke="rgba(45,49,66,.30)"/><text x="240" y="548" class="node-name">Empty state</text><text x="240" y="568" class="node-sub">เพิ่มบัญชี · รายการ · งบ</text>
@@ -64,5 +64,5 @@
     <polygon points="812,660 844,672 812,684 780,672" fill="#ffffff" stroke="#2d3142"/><text x="860" y="676" class="legend-label" text-anchor="start">decision</text>
     <rect x="1056" y="660" width="40" height="24" rx="6" fill="rgba(45,49,66,.03)" stroke="rgba(45,49,66,.30)"/><text x="1112" y="676" class="legend-label" text-anchor="start">empty</text>
   </svg></div>
-  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 14 nodes / 15 edges → DRAWN 9 nodes / 10 transitions</span><span>FIDELITY · MERGED open + current default · MERGED latest/end balance branches · COLLAPSED action routes → OPEN MORE; error note is non-node</span><span>README SCOPE · ACC-05–06 · DASH-01–09 · REP-01–11 · TXN-19 · TXN-25 · BUD-03–04</span></footer>
+  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 15 nodes / 16 edges → DRAWN 9 nodes / 10 transitions</span><span>FIDELITY · MERGED timestamp + Active/Archived grouping · COLLAPSED action routes → OPEN MORE; error note is non-node</span><span>README SCOPE · ACC-05–06 · ACC-08 · ACC-14 · DASH-01–09 · REP-01–11 · TXN-19 · TXN-25 · BUD-03–04</span></footer>
 </main></body></html>

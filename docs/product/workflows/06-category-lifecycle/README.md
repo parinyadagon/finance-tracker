@@ -29,7 +29,7 @@ stateDiagram-v2
     state "System Other ใช้งานเสมอ" as SystemOther
 
     [*] --> SystemOther: Default category
-    SystemOther --> SystemOther: Edit เฉพาะ field ที่อนุญาต
+    SystemOther --> SystemOther: Edit color/icon เท่านั้น
     ActiveUnused --> ActiveUnused: Edit name/color/icon
     ActiveUnused --> ActiveUsed: ถูกอ้างโดย transaction แรก
     ActiveUnused --> Archived: Archive
@@ -46,7 +46,12 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     Action{User เลือก action}
-    Action -- Create/Edit --> Validate[Normalize NFC, trim, ตรวจชื่อ สี และ icon]
+    Action -- Create --> Validate[Normalize NFC, trim, ตรวจชื่อ สี และ icon]
+    Action -- Edit --> IsOtherEdit{เป็นหมวดระบบ อื่น ๆ หรือไม่}
+    IsOtherEdit -- ใช่และแก้ชื่อ --> ProtectedName[422 ห้ามเปลี่ยนชื่อ]
+    IsOtherEdit -- ใช่และแก้เฉพาะสี/icon --> ValidateVisual[ตรวจสีและ icon]
+    IsOtherEdit -- ไม่ใช่ --> Validate
+    ValidateVisual --> VersionOK
     Validate --> NameUnique{ชื่อ unique ใน user + type หรือไม่}
     NameUnique -- ไม่ใช่ --> FieldError[422 พร้อม fieldErrors]
     NameUnique -- ใช่ --> VersionOK{version ตรงหรือไม่}
@@ -65,6 +70,7 @@ flowchart TD
 ## กฎและ Error Paths
 
 - Income category ใช้กับ Expense ไม่ได้ และกลับกัน
+- หมวดระบบ `อื่น ๆ` ของทั้งสอง type เปลี่ยนชื่อไม่ได้ แต่แก้ color และ icon ได้
 - Active name unique แบบ case-insensitive ภายใน `user_id + transaction type`
 - Archived category ไม่อยู่ในฟอร์มใหม่ แต่ยังแสดงชื่อ สี และ icon ในประวัติ/รายงาน
 - รายการเก่าคง archived category เดิมได้ แต่เปลี่ยน reference ไปหา archived category ไม่ได้
@@ -82,4 +88,5 @@ flowchart TD
 - [ ] ชื่อ active ซ้ำแบบต่างตัวพิมพ์ถูกปฏิเสธ
 - [ ] Category ที่ถูกใช้แล้ว Delete ไม่ได้
 - [ ] หมวด `อื่น ๆ` Archive/Delete ไม่ได้
+- [ ] การแก้ชื่อหมวด `อื่น ๆ` ถูกปฏิเสธ แต่การแก้สีหรือ icon ที่ valid สำเร็จได้
 - [ ] Archived category ยังแสดงย้อนหลังแต่เลือกในรายการใหม่ไม่ได้

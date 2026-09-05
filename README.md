@@ -1,6 +1,6 @@
 # Finance Tracker
 
-Finance Tracker คือโครงการออกแบบเว็บแอปติดตามการเงินส่วนบุคคลแบบ private-first สำหรับเจ้าของระบบเพียงคนเดียวในขอบเขต MVP โดยเน้นการบันทึกข้อมูลด้วยตนเอง ความถูกต้องของยอด และการดูภาพรวมได้สะดวกบนมือถือ, iPad และ Desktop
+Finance Tracker คือโครงการออกแบบเว็บแอปติดตามการเงินที่เปิดให้ผู้ใช้ทั่วไปลงทะเบียนเอง โดยแยกข้อมูลการเงินของแต่ละผู้ใช้ออกจากกัน และเน้นการบันทึกข้อมูลด้วยตนเอง ความถูกต้องของยอด และการดูภาพรวมได้สะดวกบนมือถือ, iPad และ Desktop
 
 ## สถานะโครงการ
 
@@ -14,9 +14,11 @@ Repository นี้อยู่ในช่วงออกแบบผลิต
 |---|---|
 | [Documentation Index](docs/README.md) | สารบัญเอกสารทั้งหมดและลำดับการอ่านที่แนะนำ |
 | [Product Requirements Document](docs/product/prd-thai.md) | เป้าหมาย ขอบเขต requirements, business rules และ acceptance criteria ของ MVP |
+| [Domain Glossary](docs/product/domain-glossary.md) | คำศัพท์กลางทางธุรกิจที่ใช้ร่วมกันในเอกสาร API และ source code |
 | [Product Workflows](docs/product/workflows/README.md) | User flows, Mermaid diagrams และ styled diagrams ของ workflow หลัก |
 | [Decision Log](docs/decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้าม product และ technical concerns |
-| [Architecture](docs/architecture/README.md) | เอกสารด้าน concurrency, failure handling และ operations |
+| [Architecture](docs/architecture/README.md) | Context Map, concurrency, failure handling และ operations |
+| [Backend Architecture](docs/architecture/backend-architecture.md) | Strategic Domain Model และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith สำหรับ Go API |
 | [Database](docs/database/README.md) | จุดรวมเอกสาร data model, constraints, migrations และ ERD |
 
 ## ลำดับการอ่านที่แนะนำ
@@ -31,5 +33,8 @@ Repository นี้อยู่ในช่วงออกแบบผลิต
 
 1. อ่าน [Documentation Index](docs/README.md) เพื่อดูโครงสร้างเอกสาร
 2. ใช้ [PRD](docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
-3. อ่าน workflow ที่เกี่ยวข้องก่อนลงรายละเอียดด้าน architecture และ database
-4. อ่าน [AGENTS.md](AGENTS.md) สำหรับกติกาการทำงานภายใน repository
+3. อ่าน [Domain Glossary](docs/product/domain-glossary.md) เพื่อใช้คำศัพท์ทางธุรกิจให้ตรงกัน
+4. อ่าน [Backend Architecture](docs/architecture/backend-architecture.md) เพื่อดู Strategic Domain Model, Context Map และ package boundaries
+5. อ่าน [Decision Log](docs/decisions/README.md) เพื่อเข้าใจเหตุผลและ trade-off ที่กำหนดแนวทาง
+6. อ่าน workflow ที่เกี่ยวข้องก่อนลงรายละเอียดด้าน database
+7. อ่าน [AGENTS.md](AGENTS.md) สำหรับกติกาการทำงานภายใน repository

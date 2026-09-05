@@ -2,6 +2,12 @@
 
 หมวดนี้รวบรวมภาพรวมและ diagrams เชิงเทคนิคของ Finance Tracker โดยรายละเอียดสถาปัตยกรรมหลักยังอ้างอิงจาก [PRD ภาษาไทย](../product/prd-thai.md)
 
+## เอกสารหลัก
+
+| หัวข้อ | เนื้อหา |
+|---|---|
+| [Backend Architecture](backend-architecture.md) | Strategic Domain Model, Context Map และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith ภายใน Go API |
+
 ## Diagrams
 
 | หัวข้อ | เนื้อหา |

@@ -32,6 +32,7 @@ Decision ที่ `accepted` แล้วแก้ได้เฉพาะ typo
 | `DEC-0005` | `2026-08-27` | `accepted` | `architecture` | [ใช้ Go DTOs เป็น API contract source](0005-go-dtos-as-api-contract.md) |
 | `DEC-0006` | `2026-09-02` | `accepted` | `product` | [เปิด public registration โดยแยกข้อมูลต่อผู้ใช้](0006-public-registration-with-isolated-data.md) |
 | `DEC-0007` | `2026-09-02` | `accepted` | `security` | [ใช้ server-side user sessions โดยยังไม่มี recovery](0007-server-side-user-sessions-without-recovery.md) |
+| `DEC-0008` | `2026-09-04` | `accepted` | `architecture` | [ใช้ Pragmatic DDD และ Hexagonal Modular Monolith ตาม Finance Tracking Context Map](0008-pragmatic-ddd-hexagonal-modular-monolith.md) |
 
 ## การเพิ่ม Decision Record
 
