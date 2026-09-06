@@ -1,25 +1,211 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Account Decisions</title>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet"><style>
-:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.sub{fill:var(--muted);font:500 8px var(--sans);text-anchor:middle}.tech{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.06em}.edge{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.legend{fill:var(--muted);font:500 12px var(--sans)}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono)}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}
-</style></head><body><main><p class="eyebrow">Flowchart · Account Guardrails</p><h1>ตัดสินใจ Edit, Archive และ Lifecycle อย่างปลอดภัย</h1><p class="subtitle">API บังคับ ledger immutability, optimistic locking, last-active-account invariant และ active-name uniqueness; balance ติดลบหรือไม่เป็นศูนย์เป็น warning ไม่ใช่ validation error และ Archive ไม่เปลี่ยน balance หรือยอดรวม</p><div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-decision-flow-title account-decision-flow-desc">
-<title id="account-decision-flow-title">Account Decision Flow</title><desc id="account-decision-flow-desc">Flowchart showing guarded edits, version conflict handling, archive protection for the last active account, archive that preserves balance and total calculations, and compact lifecycle rules for unarchive and permanent deletion.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker><marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#eb6c36"/></marker><marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2e5aa8"/></marker></defs><rect width="1280" height="720" fill="#f5f5f5"/>
-<style>text[text-anchor="start"]{text-anchor:start}</style>
-<!-- connectors -->
-<path data-transition="action-edit" d="M 544 160 H 320 Q 312 160 312 168 V 208" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><line data-transition="action-archive" x1="640" y1="208" x2="640" y2="232" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/><path data-transition="action-life" d="M 736 160 H 960 Q 968 160 968 168 V 232" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<line data-transition="txn-version" x1="312" y1="296" x2="312" y2="336" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><path data-transition="txn-reconcile" d="M 216 252 H 120 Q 112 252 112 260 V 488 Q 112 496 120 496 H 216" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><path data-transition="version-save" d="M 312 424 V 488" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/><path data-transition="version-conflict" d="M 408 380 H 456 Q 464 380 464 388 V 488" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path data-transition="archive-block" d="M 544 276 H 496 Q 488 276 488 284 V 488" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><line data-transition="archive-ok" x1="640" y1="320" x2="640" y2="488" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
-<!-- labels -->
-<rect x="392" y="132" width="96" height="16" rx="4" fill="#f5f5f5"/><text x="440" y="144" class="edge">แก้ field</text><rect x="648" y="184" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="684" y="196" class="edge">Archive</text><rect x="784" y="132" width="120" height="16" rx="4" fill="#f5f5f5"/><text x="844" y="144" class="edge">Unarchive / Delete</text>
-<rect x="320" y="304" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="352" y="316" class="edge">ไม่มี</text><rect x="120" y="224" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="152" y="236" class="edge">มีแล้ว</text><rect x="320" y="448" width="48" height="16" rx="4" fill="#f5f5f5"/><text x="344" y="460" class="edge">ตรง</text><rect x="420" y="352" width="56" height="16" rx="4" fill="#f5f5f5"/><text x="448" y="364" class="edge">ไม่ตรง</text><rect x="500" y="248" width="48" height="16" rx="4" fill="#f5f5f5"/><text x="524" y="260" class="edge">ใช่</text><rect x="648" y="344" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="680" y="356" class="edge">ไม่ใช่</text>
-<!-- nodes -->
-<polygon data-node="action" points="640,112 736,160 640,208 544,160" fill="#fff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="152" class="tech">ACTION</text><text x="640" y="172" class="name">User เลือกอะไร?</text>
-<polygon data-node="has-txn" points="312,208 408,252 312,296 216,252" fill="#fff" stroke="#2d3142"/><text x="312" y="244" class="tech">EDIT GUARD</text><text x="312" y="264" class="name">มี transaction แล้ว?</text>
-<polygon data-node="version" points="312,336 408,380 312,424 216,380" fill="#fff" stroke="#2d3142"/><text x="312" y="372" class="tech">OPTIMISTIC LOCK</text><text x="312" y="392" class="name">version ตรง?</text>
-<polygon data-node="last-active" points="640,232 736,276 640,320 544,276" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="268" class="tech">ARCHIVE GUARD</text><text x="640" y="288" class="name">เป็น active สุดท้าย?</text>
-<rect x="848" y="232" width="240" height="88" rx="6" fill="#f5f5f5"/><rect data-node="lifecycle" x="848" y="232" width="240" height="88" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="968" y="256" class="tech">LIFECYCLE RULES</text><text x="968" y="276" class="name">ตรวจชื่อก่อน Unarchive</text><text x="968" y="296" class="sub">Delete เฉพาะบัญชีที่ไม่เคยมี transaction</text><text x="968" y="312" class="sub">ไม่ผ่าน → rename หรือ Archive เท่านั้น</text>
-<rect data-node="reconcile" x="216" y="488" width="192" height="72" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="312" y="516" class="tech">LOCKED</text><text x="312" y="536" class="name">ไป Reconciliation</text><text x="312" y="552" class="sub">opening / tracking แก้ตรง ๆ ไม่ได้</text>
-<rect data-node="save-conflict" x="416" y="488" width="192" height="72" rx="6" fill="#fff" stroke="#2d3142"/><text x="512" y="516" class="tech">SAVE / CONFLICT</text><text x="512" y="536" class="name">เพิ่ม version หรือ 409</text><text x="512" y="552" class="sub">Conflict คงค่าฟอร์ม + คืน latest</text>
-<rect data-node="archive-block" x="616" y="488" width="192" height="72" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="712" y="516" class="tech">BLOCK / WARN</text><text x="712" y="536" class="name">ห้ามสุดท้าย · เตือนยอด</text><text x="712" y="552" class="sub">Archive ได้ · balance และ total ไม่เปลี่ยน</text>
-<line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.10)" stroke-width=".8"/><text x="40" y="676" class="tech" text-anchor="start">LEGEND · SHAPE CARRIES TYPE</text><rect x="280" y="676" width="48" height="16" rx="6" fill="#fff" stroke="#2d3142"/><text x="344" y="688" class="legend">ขั้นตอน</text><polygon points="528,676 552,684 528,692 504,684" fill="#fff" stroke="#2d3142"/><text x="568" y="688" class="legend">decision</text><path d="M 792 684 H 848" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/><text x="864" y="688" class="legend">protected path</text>
-</svg></div><footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 18 nodes / 18 edges → DRAWN 8 nodes / 9 transitions</span><span>FIDELITY · MERGED save/conflict outcomes · COLLAPSED archive warning/confirm + Unarchive/Delete guards</span><span>README SCOPE · ACC-01–17 · CON-01–05 · VAL-01 · VAL-03 · VAL-08 · VAL-10–11</span></footer></main></body></html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Account: แยกการบันทึก การปฏิเสธ และการเตือน</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai&amp;display=swap" rel="stylesheet"><style>
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",monospace}
+*{box-sizing:border-box}body{margin:0;padding:40px 24px;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{max-width:1440px;margin:auto}h1{font:400 28px/1.3 var(--serif);margin:8px 0 12px}h2{font-size:20px;font-weight:500;margin:32px 0 8px}.eyebrow{font:500 12px var(--mono);color:var(--muted)}.subtitle,.panel-note{font-size:16px;line-height:1.8;max-width:1120px}.panel-note{font-size:14px;color:var(--muted)}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name,.edge-label,.message{font:500 12px var(--sans);fill:var(--ink);text-anchor:middle}.node-name{font-weight:600}.node-sub{font:400 12px var(--sans);fill:var(--muted);text-anchor:middle}.legend,.guard{font:400 12px var(--sans);fill:var(--muted)}.tag{font:500 12px var(--mono);fill:var(--muted)}footer{border-top:1px solid var(--rule);margin-top:24px;padding:16px 0;font-size:12px;line-height:1.8;color:var(--muted)}a{color:#2e5aa8}@media(max-width:720px){body{padding:24px 16px}}
+</style></head><body><main><p class="eyebrow">FINANCE TRACKER · WORKFLOW</p><h1>Account: แยกการบันทึก การปฏิเสธ และการเตือน</h1><p class="subtitle">Create เริ่ม version 1; ทุกคำสั่งแก้ไขตรวจ version และ state ภายใต้ locks โดย Archive/Delete ต้องรักษา active account อย่างน้อยหนึ่งบัญชี</p><section><h2>Version gate ของคำสั่งแก้ไข</h2><p class="panel-note">Edit/Archive/Unarchive/Delete Account ใช้ gate นี้ภายใน transaction เดียวกับ business rules และ write; Create เริ่ม version 1 โดยไม่ผ่าน gate นี้</p><div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-version-title account-version-desc">
+<title id="account-version-title">Version gate ของคำสั่งแก้ไข</title><desc id="account-version-desc">Edit/Archive/Unarchive/Delete Account ใช้ gate นี้ภายใน transaction เดียวกับ business rules และ write; Create เริ่ม version 1 โดยไม่ผ่าน gate นี้</desc>
+<defs><marker id="account-version-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<path data-from="request" data-to="lock" data-label="" d="M 640 120.0 L 640 184.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-version-arrow)"/>
+<path data-from="lock" data-to="version" data-label="" d="M 640 264.0 L 640 336.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-version-arrow)"/>
+<path data-from="version" data-to="conflict" data-label="ไม่ตรง" d="M 480.0 400 L 400.0 400" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-version-arrow)"/>
+<g data-edge-label="version-conflict"><rect x="408.0" y="360" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="376" class="edge-label">ไม่ตรง</text></g>
+<path data-from="version" data-to="continue" data-label="ตรง" d="M 640 464.0 L 640 536.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-version-arrow)"/>
+<g data-edge-label="version-continue"><rect x="664.0" y="504" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="520" class="edge-label">ตรง</text></g>
+<g data-node="request" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">ส่ง action + version ที่อ่าน</text>
+</g>
+<g data-node="lock" data-kind="step">
+<rect data-shape="true" x="480.0" y="184.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="208.0" class="node-name">BEGIN → ordered account locks</text>
+<text x="640" y="228.0" class="node-sub">target + active accounts ของ User</text>
+<text x="640" y="248.0" class="node-sub">fresh read state และจำนวน active</text>
+</g>
+<g data-node="version" data-kind="decision">
+<polygon data-shape="true" points="640,336.0 800.0,400 640,464.0 480.0,400" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="404.0" class="node-name">version ตรงหรือไม่</text>
+</g>
+<g data-node="conflict" data-kind="end">
+<rect data-shape="true" x="80.0" y="360.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="384.0" class="node-name">[Error] 409 RESOURCE_CONFLICT</text>
+<text x="240" y="404.0" class="node-sub">ROLLBACK · currentVersion + latest</text>
+<text x="240" y="424.0" class="node-sub">คงค่าฟอร์ม</text>
+</g>
+<g data-node="continue" data-kind="step">
+<rect data-shape="true" x="480.0" y="536.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="570.0" class="node-name">ผ่าน gate → ตรวจ business rules</text>
+<text x="640" y="590.0" class="node-sub">ทำ flow ย่อยใน transaction เดิม</text>
+</g>
+<line x1="40" y1="664" x2="1240" y2="664" stroke="#bfc0c0"/><text x="40" y="692" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Edit</h2><p class="panel-note">หลังผ่าน version gate ตรวจเฉพาะ field ที่ User ขอแก้; field failure หรือ write failure ต้อง ROLLBACK</p><div class="wrap"><svg viewBox="0 0 1280 960" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-edit-title account-edit-desc">
+<title id="account-edit-title">Edit</title><desc id="account-edit-desc">หลังผ่าน version gate ตรวจเฉพาะ field ที่ User ขอแก้; field failure หรือ write failure ต้อง ROLLBACK</desc>
+<defs><marker id="account-edit-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="960" fill="#f5f5f5"/>
+<path data-from="entry" data-to="opening" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<path data-from="opening" data-to="used" data-label="ใช่" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="opening-used"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ใช่</text></g>
+<path data-from="opening" data-to="validate" data-label="ไม่ใช่" d="M 640 320.0 L 640 424.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="opening-validate"><rect x="656.0" y="360" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="376" class="edge-label">ไม่ใช่</text></g>
+<path data-from="used" data-to="blocked" data-label="เคย" d="M 240 320.0 L 240 424.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="used-blocked"><rect x="264.0" y="368" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="288" y="384" class="edge-label">เคย</text></g>
+<path data-from="used" data-to="validate" data-label="ไม่เคย" d="M 80.0 256 L 48 256 Q 40 256 40 264 L 40 552 Q 40 560 48 560 L 432 560 Q 440 560 440 552 L 440 472 Q 440 464 448 464 L 480.0 464" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="used-validate"><rect x="112.0" y="532" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="144" y="548" class="edge-label">ไม่เคย</text></g>
+<path data-from="validate" data-to="valid" data-label="" d="M 640 504.0 L 640 576.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<path data-from="valid" data-to="error" data-label="ไม่ผ่าน" d="M 800.0 640 L 880.0 640" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="valid-error"><rect x="804.0" y="600" width="72" height="24" rx="4" fill="#f5f5f5"/><text x="840" y="616" class="edge-label">ไม่ผ่าน</text></g>
+<path data-from="valid" data-to="save" data-label="ผ่าน" d="M 640 704.0 L 640 776.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-edit-arrow)"/>
+<g data-edge-label="valid-save"><rect x="664.0" y="736" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="752" class="edge-label">ผ่าน</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Edit ผ่าน gate แล้ว</text>
+</g>
+<g data-node="opening" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">แก้ opening / tracking?</text>
+</g>
+<g data-node="used" data-kind="decision">
+<polygon data-shape="true" points="240,192.0 400.0,256 240,320.0 80.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="240" y="260.0" class="node-name">เคยมี transaction?</text>
+</g>
+<g data-node="blocked" data-kind="end">
+<rect data-shape="true" x="80.0" y="424.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="458.0" class="node-name">[Error] แก้สองค่านี้ไม่ได้</text>
+<text x="240" y="478.0" class="node-sub">ROLLBACK → ไป Reconciliation</text>
+</g>
+<g data-node="validate" data-kind="step">
+<rect data-shape="true" x="480.0" y="424.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="468.0" class="node-name">ตรวจ field และชื่อ active</text>
+</g>
+<g data-node="valid" data-kind="decision">
+<polygon data-shape="true" points="640,576.0 800.0,640 640,704.0 480.0,640" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="644.0" class="node-name">Validation ผ่าน?</text>
+</g>
+<g data-node="error" data-kind="end">
+<rect data-shape="true" x="880.0" y="600.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="1040" y="634.0" class="node-name">[Error] 422 + fieldErrors</text>
+<text x="1040" y="654.0" class="node-sub">ROLLBACK · คงฟอร์ม</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="776.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="810.0" class="node-name">บันทึกแบบตรวจ version · เพิ่ม 1</text>
+<text x="640" y="830.0" class="node-sub">COMMIT → Success</text>
+</g>
+<line x1="40" y1="904" x2="1240" y2="904" stroke="#bfc0c0"/><text x="40" y="932" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Archive</h2><p class="panel-note">แสดง warning และขอการยืนยันก่อนถือ database lock; หากข้อมูลล่าสุดต้องให้ยืนยันใหม่ ให้ ROLLBACK แล้วกลับไปแสดงข้อมูลใหม่</p><div class="wrap"><svg viewBox="0 0 1280 1072" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-archive-title account-archive-desc">
+<title id="account-archive-title">Archive</title><desc id="account-archive-desc">แสดง warning และขอการยืนยันก่อนถือ database lock; หากข้อมูลล่าสุดต้องให้ยืนยันใหม่ ให้ ROLLBACK แล้วกลับไปแสดงข้อมูลใหม่</desc>
+<defs><marker id="account-archive-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="1072" fill="#f5f5f5"/>
+<path data-from="entry" data-to="balance" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<path data-from="balance" data-to="warn" data-label="ใช่" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<g data-edge-label="balance-warn"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ใช่</text></g>
+<path data-from="balance" data-to="confirm" data-label="ไม่ใช่" d="M 640 320.0 L 640 392.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<g data-edge-label="balance-confirm"><rect x="660.0" y="356" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="372" class="edge-label">ไม่ใช่</text></g>
+<path data-from="warn" data-to="confirm" data-label="" d="M 240 296.0 L 240 424 Q 240 432 248 432 L 480.0 432" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<path data-from="confirm" data-to="gate" data-label="" d="M 640 472.0 L 640 536.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<path data-from="gate" data-to="last" data-label="" d="M 640 616.0 L 640 688.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<path data-from="last" data-to="block" data-label="ใช่" d="M 480.0 752 L 400.0 752" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<g data-edge-label="last-block"><rect x="416.0" y="712" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="728" class="edge-label">ใช่</text></g>
+<path data-from="last" data-to="save" data-label="ไม่ใช่" d="M 640 816.0 L 640 888.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-archive-arrow)"/>
+<g data-edge-label="last-save"><rect x="660.0" y="852" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="868" class="edge-label">ไม่ใช่</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">User เลือก Archive</text>
+</g>
+<g data-node="balance" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">ยอดไม่เป็นศูนย์?</text>
+</g>
+<g data-node="warn" data-kind="warn">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="8" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Warning] แสดงยอดและคำเตือน</text>
+<text x="240" y="270.0" class="node-sub">เตือนก่อนยืนยัน · ไม่บล็อก</text>
+</g>
+<g data-node="confirm" data-kind="step">
+<rect data-shape="true" x="480.0" y="392.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="436.0" class="node-name">User ยืนยัน Archive</text>
+</g>
+<g data-node="gate" data-kind="step">
+<rect data-shape="true" x="480.0" y="536.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="580.0" class="node-name">ผ่าน version gate และอ่าน state ล่าสุด</text>
+</g>
+<g data-node="last" data-kind="decision">
+<polygon data-shape="true" points="640,688.0 800.0,752 640,816.0 480.0,752" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="756.0" class="node-name">เป็น active สุดท้าย?</text>
+</g>
+<g data-node="block" data-kind="end">
+<rect data-shape="true" x="80.0" y="712.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="746.0" class="node-name">[Error] ห้าม Archive</text>
+<text x="240" y="766.0" class="node-sub">ROLLBACK</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="888.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="922.0" class="node-name">Archive · version + 1 · COMMIT</text>
+<text x="640" y="942.0" class="node-sub">balance และยอดรวมไม่เปลี่ยน</text>
+</g>
+<line x1="40" y1="1016" x2="1240" y2="1016" stroke="#bfc0c0"/><text x="40" y="1044" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Delete</h2><p class="panel-note">ตรวจประวัติการใช้งานและ references แม้ Transaction เดิมถูก purge แล้ว; Delete ต้องผ่าน version gate เช่นเดียวกับ Update</p><div class="wrap"><svg viewBox="0 0 1280 768" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-delete-title account-delete-desc">
+<title id="account-delete-title">Delete</title><desc id="account-delete-desc">ตรวจประวัติการใช้งานและ references แม้ Transaction เดิมถูก purge แล้ว; Delete ต้องผ่าน version gate เช่นเดียวกับ Update</desc>
+<defs><marker id="account-delete-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="768" fill="#f5f5f5"/>
+<path data-from="entry" data-to="used" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-delete-arrow)"/>
+<path data-from="used" data-to="blocked" data-label="มี" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-delete-arrow)"/>
+<g data-edge-label="used-blocked"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">มี</text></g>
+<path data-from="used" data-to="last" data-label="ไม่มี" d="M 640 320.0 L 640 384.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-delete-arrow)"/>
+<g data-edge-label="used-last"><rect x="660.0" y="348" width="56" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="364" class="edge-label">ไม่มี</text></g>
+<path data-from="last" data-to="last-block" data-label="ใช่" d="M 480.0 448 L 400.0 448" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-delete-arrow)"/>
+<g data-edge-label="last-last-block"><rect x="416.0" y="408" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="424" class="edge-label">ใช่</text></g>
+<path data-from="last" data-to="purge" data-label="ไม่ใช่" d="M 640 512.0 L 640 584.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-delete-arrow)"/>
+<g data-edge-label="last-purge"><rect x="660.0" y="548" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="564" class="edge-label">ไม่ใช่</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Delete ผ่าน gate แล้ว</text>
+</g>
+<g data-node="used" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">เคยใช้ / มี reference?</text>
+</g>
+<g data-node="blocked" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Error] ลบถาวรไม่ได้</text>
+<text x="240" y="270.0" class="node-sub">ROLLBACK</text>
+</g>
+<g data-node="last" data-kind="decision">
+<polygon data-shape="true" points="640,384.0 800.0,448 640,512.0 480.0,448" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="452.0" class="node-name">เป็น active สุดท้าย?</text>
+</g>
+<g data-node="last-block" data-kind="end">
+<rect data-shape="true" x="80.0" y="408.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="442.0" class="node-name">[Error] ต้องเหลือ active อย่างน้อย 1</text>
+<text x="240" y="462.0" class="node-sub">ROLLBACK</text>
+</g>
+<g data-node="purge" data-kind="save">
+<rect data-shape="true" x="480.0" y="584.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="618.0" class="node-name">Delete แบบตรวจ version · COMMIT</text>
+<text x="640" y="638.0" class="node-sub">ไม่ลบ ledger history</text>
+</g>
+<line x1="40" y1="712" x2="1240" y2="712" stroke="#bfc0c0"/><text x="40" y="740" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Unarchive</h2><p class="panel-note">Account ผ่าน lock/version gate แล้ว; uniqueness ใช้เฉพาะชื่อ active ภายในขอบเขตของ User และ type สำหรับ Category</p><div class="wrap"><svg viewBox="0 0 1280 576" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="account-unarchive-title account-unarchive-desc">
+<title id="account-unarchive-title">Unarchive</title><desc id="account-unarchive-desc">Account ผ่าน lock/version gate แล้ว; uniqueness ใช้เฉพาะชื่อ active ภายในขอบเขตของ User และ type สำหรับ Category</desc>
+<defs><marker id="account-unarchive-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="576" fill="#f5f5f5"/>
+<path data-from="entry" data-to="name" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-unarchive-arrow)"/>
+<path data-from="name" data-to="rename" data-label="ชน" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-unarchive-arrow)"/>
+<g data-edge-label="name-rename"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ชน</text></g>
+<path data-from="name" data-to="save" data-label="ไม่ชน" d="M 640 320.0 L 640 392.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#account-unarchive-arrow)"/>
+<g data-edge-label="name-save"><rect x="664.0" y="356" width="56" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="372" class="edge-label">ไม่ชน</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Unarchive ผ่าน gate แล้ว</text>
+</g>
+<g data-node="name" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">ชื่อชน active หรือไม่</text>
+</g>
+<g data-node="rename" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Error] ROLLBACK</text>
+<text x="240" y="270.0" class="node-sub">ให้เปลี่ยนชื่อก่อน</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="392.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="426.0" class="node-name">กลับ Active · version + 1</text>
+<text x="640" y="446.0" class="node-sub">COMMIT ก่อนตอบ Success</text>
+</g>
+<line x1="40" y1="520" x2="1240" y2="520" stroke="#bfc0c0"/><text x="40" y="548" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><footer><a href="README.md">Mermaid source และ acceptance checklist</a> · <a href="../README.md">Workflow index</a><br>FORMAT html · SIZE fit · DETAIL faithful · AUDIENCE mixed<br>แยกเป็น version gate และ 4 action panels; เก็บ guard ของ Edit/Archive/Delete/Unarchive ครบ ผลสำเร็จและ conflict เป็นคนละ node</footer></main></body></html>

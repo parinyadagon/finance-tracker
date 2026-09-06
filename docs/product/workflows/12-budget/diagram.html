@@ -1,39 +1,125 @@
 <!doctype html>
-<html lang="th"><head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Monthly Budget Workflow</title>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
-  <style>:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai","Th Sarabun New",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}.frame{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.diagram-wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.node-sub{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.node-tech{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.06em}.edge-label{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.legend-title{fill:var(--muted);font:500 8px var(--mono);letter-spacing:.14em}.legend-label{fill:var(--muted);font:500 12px var(--sans)}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono);letter-spacing:.04em}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}</style>
-</head><body><main class="frame">
-  <p class="eyebrow">Flowchart · Monthly Budget · BUD-01–12</p><h1>สร้าง แก้ และติดตาม Budget รายเดือน</h1>
-  <p class="subtitle">Budget แสดง limit, used, remaining, percent และเวลาแก้ล่าสุดสำหรับเดือนย้อนหลัง; used คำนวณจาก non-deleted Expenses เท่านั้น และ over-budget ไม่บล็อกการเพิ่ม Expense</p>
-  <div class="diagram-wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc">
-    <title id="diagram-title">Monthly Budget Workflow</title><desc id="diagram-desc">Flowchart showing monthly budget selection, manual or copied limit creation, historical-budget visibility and warning, optimistic validation, atomic save, expense aggregation, and normal, warning, or over-budget status.</desc>
-    <defs><marker id="budget-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker><marker id="budget-flow-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker><marker id="budget-flow-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker></defs>
-    <rect width="1280" height="720" fill="#f5f5f5"/>
-    <line data-transition="month-exists" x1="640" y1="80" x2="640" y2="104" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <path data-transition="exists-create" d="M 520 152 H 408 Q 400 152 400 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <path data-transition="exists-review" d="M 760 152 H 872 Q 880 152 880 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <path data-transition="create-edit" d="M 240 208 V 284 Q 240 292 248 292 H 440" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <path data-transition="review-edit" d="M 1040 208 V 284 Q 1040 292 1032 292 H 840" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <line data-transition="edit-validate" x1="640" y1="336" x2="640" y2="376" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <line data-transition="validate-error" x1="496" y1="420" x2="400" y2="420" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-flow-arrow)"/>
-    <path data-transition="error-edit" d="M 240 384 V 360 Q 240 352 248 352 H 424 Q 432 352 432 344 V 312 Q 432 304 440 304" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#budget-flow-arrow)"/>
-    <line data-transition="validate-save" x1="640" y1="464" x2="640" y2="488" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#budget-flow-arrow-accent)"/>
-    <line data-transition="save-status" x1="800" y1="524" x2="840" y2="524" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#budget-flow-arrow-accent)"/>
-    <path data-transition="status-review" d="M 1020 560 V 592 Q 1020 600 1028 600 H 1216 Q 1224 600 1224 592 V 160 Q 1224 152 1216 152 H 1200" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#budget-flow-arrow)"/>
-    <rect x="432" y="128" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="468" y="140" class="edge-label">ไม่มี</text><rect x="776" y="128" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="812" y="140" class="edge-label">มี</text>
-    <rect x="412" y="396" width="72" height="16" rx="4" fill="#f5f5f5"/><text x="448" y="408" class="edge-label">ไม่ผ่าน</text><rect x="648" y="468" width="48" height="16" rx="4" fill="#f5f5f5"/><text x="672" y="480" class="edge-label">ผ่าน</text>
-
-    <rect data-node="month" x="520" y="32" width="240" height="48" rx="24" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="640" y="52" class="node-name">เลือกเดือน Asia/Bangkok</text><text x="640" y="72" class="node-tech">MONTHLY AGGREGATE</text>
-    <polygon data-node="exists" points="640,104 760,152 640,200 520,152" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="144" class="node-name">มี Budget แล้ว?</text><text x="640" y="168" class="node-tech">USER_ID + MONTH</text>
-    <rect x="80" y="112" width="320" height="96" rx="6" fill="#f5f5f5"/><rect data-node="create" x="80" y="112" width="320" height="96" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="240" y="140" class="node-name">สร้างวงเงิน: กำหนดเอง หรือ Copy</text><text x="240" y="160" class="node-sub">Copy เฉพาะ limits · ไม่คัดลอก used</text><text x="240" y="180" class="node-sub">ข้าม archived categories พร้อมจำนวนที่ข้าม</text><text x="240" y="200" class="node-tech">ACTIVE EXPENSE CATEGORIES</text>
-    <rect x="880" y="112" width="320" height="96" rx="6" fill="#f5f5f5"/><rect data-node="review" x="880" y="112" width="320" height="96" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="1040" y="140" class="node-name">ดู limit · used · remaining · percent</text><text x="1040" y="160" class="node-sub">เดือนย้อนหลังแสดงเวลาแก้ล่าสุด</text><text x="1040" y="180" class="node-sub">หมวดไม่มี item = “ไม่ได้ตั้งงบ”</text><text x="1040" y="200" class="node-tech">UPDATED_AT VISIBLE</text>
-    <rect x="440" y="248" width="400" height="88" rx="6" fill="#f5f5f5"/><rect data-node="edit" x="440" y="248" width="400" height="88" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="640" y="276" class="node-name">กรอกหรือแก้วงเงินรายหมวด</text><text x="640" y="296" class="node-sub">ถ้าเป็นเดือนย้อนหลัง ต้องเตือนก่อนยืนยัน</text><text x="640" y="316" class="node-sub">แก้ limit เท่านั้น · ไม่แก้ transactions</text><text x="640" y="332" class="node-tech">PRESERVE FORM VALUES</text>
-    <polygon data-node="validate" points="640,376 784,420 640,464 496,420" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="412" class="node-name">จำนวนเงินและ version ถูกต้อง?</text><text x="640" y="436" class="node-tech">VALIDATION + OPTIMISTIC LOCK</text>
-    <rect x="80" y="384" width="320" height="72" rx="6" fill="#f5f5f5"/><rect data-node="error" x="80" y="384" width="320" height="72" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="240" y="412" class="node-name">422 หรือ 409 · คงค่าฟอร์ม</text><text x="240" y="432" class="node-sub">Conflict คืน currentVersion + latest data</text><text x="240" y="448" class="node-tech">NO PARTIAL WRITE</text>
-    <rect x="480" y="488" width="320" height="72" rx="6" fill="#f5f5f5"/><rect data-node="save" x="480" y="488" width="320" height="72" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="516" class="node-name">บันทึก aggregate + version +1</text><text x="640" y="536" class="node-sub">อัปเดต updated_at แล้ว commit</text><text x="640" y="552" class="node-tech">ATOMIC BUDGET MUTATION</text>
-    <rect x="840" y="488" width="360" height="72" rx="6" fill="#f5f5f5"/><rect data-node="status" x="840" y="488" width="360" height="72" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="1020" y="516" class="node-name">Aggregate non-deleted Expenses</text><text x="1020" y="536" class="node-sub">&lt;80% Normal · 80–100% Warning · &gt;100% Over</text><text x="1020" y="552" class="node-tech">OVER BUDGET NEVER BLOCKS EXPENSE</text>
-    <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.12)" stroke-width="0.8"/><text x="40" y="676" class="legend-title">LEGEND · SHAPE CARRIES TYPE</text><rect x="320" y="664" width="48" height="24" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="384" y="680" class="legend-label">ขั้นตอน</text><polygon points="560,664 592,676 560,688 528,676" fill="#ffffff" stroke="#2d3142"/><text x="608" y="680" class="legend-label">decision</text><path d="M 800 676 H 856" stroke="#eb6c36" marker-end="url(#budget-flow-arrow-accent)"/><text x="872" y="680" class="legend-label">save + recalculate</text>
-  </svg></div>
-  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 19 nodes / 25 edges → DRAWN 9 nodes / 11 transitions</span><span>FIDELITY · MERGED open + month · COLLAPSED copy/load/skip · COLLAPSED action/history warning · MERGED calculate + 3 status outcomes</span><span>README SCOPE · BUD-01–12 · CAT-05 · CAT-12 · CON-01–05 · VAL-01–02 · VAL-10</span></footer>
-</main></body></html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Budget: Create เริ่ม 1 ส่วน Update ตรวจและเพิ่ม version</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai&amp;display=swap" rel="stylesheet"><style>
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",monospace}
+*{box-sizing:border-box}body{margin:0;padding:40px 24px;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{max-width:1440px;margin:auto}h1{font:400 28px/1.3 var(--serif);margin:8px 0 12px}h2{font-size:20px;font-weight:500;margin:32px 0 8px}.eyebrow{font:500 12px var(--mono);color:var(--muted)}.subtitle,.panel-note{font-size:16px;line-height:1.8;max-width:1120px}.panel-note{font-size:14px;color:var(--muted)}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name,.edge-label,.message{font:500 12px var(--sans);fill:var(--ink);text-anchor:middle}.node-name{font-weight:600}.node-sub{font:400 12px var(--sans);fill:var(--muted);text-anchor:middle}.legend,.guard{font:400 12px var(--sans);fill:var(--muted)}.tag{font:500 12px var(--mono);fill:var(--muted)}footer{border-top:1px solid var(--rule);margin-top:24px;padding:16px 0;font-size:12px;line-height:1.8;color:var(--muted)}a{color:#2e5aa8}@media(max-width:720px){body{padding:24px 16px}}
+</style></head><body><main><p class="eyebrow">FINANCE TRACKER · WORKFLOW</p><h1>Budget: Create เริ่ม 1 ส่วน Update ตรวจและเพิ่ม version</h1><p class="subtitle">เลือกเดือน Asia/Bangkok: ยังไม่มี Budget ใช้แผงสร้างใหม่; มีแล้วดูสถานะหรือใช้แผงแก้ไข งบย้อนหลังต้องได้รับคำเตือนก่อนยืนยัน และ write failure ต้อง rollback โดยไม่แสดง success</p><section><h2>สร้าง Budget เดือนใหม่</h2><p class="panel-note">User เลือกเดือนที่ยังไม่มี Budget; ค่าเริ่มต้นของ resource version คือ 1 และไม่ต้องส่ง version ของ resource ที่ยังไม่มี</p><div class="wrap"><svg viewBox="0 0 1280 960" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="budget-create-title budget-create-desc">
+<title id="budget-create-title">สร้าง Budget เดือนใหม่</title><desc id="budget-create-desc">User เลือกเดือนที่ยังไม่มี Budget; ค่าเริ่มต้นของ resource version คือ 1 และไม่ต้องส่ง version ของ resource ที่ยังไม่มี</desc>
+<defs><marker id="budget-create-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="960" fill="#f5f5f5"/>
+<path data-from="choice" data-to="copy" data-label="Copy" d="M 480.0 128 L 400.0 128" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<g data-edge-label="choice-copy"><rect x="416.0" y="88" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="104" class="edge-label">Copy</text></g>
+<path data-from="choice" data-to="fields" data-label="กำหนดเอง" d="M 640 192.0 L 640 280.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<g data-edge-label="choice-fields"><rect x="668.0" y="224" width="80" height="24" rx="4" fill="#f5f5f5"/><text x="708" y="240" class="edge-label">กำหนดเอง</text></g>
+<path data-from="copy" data-to="fields" data-label="" d="M 240 168.0 L 240 312 Q 240 320 248 320 L 480.0 320" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<path data-from="fields" data-to="confirm" data-label="" d="M 640 360.0 L 640 424.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<path data-from="confirm" data-to="valid" data-label="" d="M 640 504.0 L 640 576.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<path data-from="valid" data-to="error" data-label="ไม่ผ่าน" d="M 480.0 640 L 400.0 640" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<g data-edge-label="valid-error"><rect x="404.0" y="600" width="72" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="616" class="edge-label">ไม่ผ่าน</text></g>
+<path data-from="valid" data-to="save" data-label="ผ่าน" d="M 640 704.0 L 640 776.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-create-arrow)"/>
+<g data-edge-label="valid-save"><rect x="664.0" y="732" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="748" class="edge-label">ผ่าน</text></g>
+<g data-node="choice" data-kind="decision">
+<polygon data-shape="true" points="640,64.0 800.0,128 640,192.0 480.0,128" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="132.0" class="node-name">วิธีสร้าง?</text>
+</g>
+<g data-node="copy" data-kind="step">
+<rect data-shape="true" x="80.0" y="88.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="240" y="112.0" class="node-name">Copy limits เดือนก่อน</text>
+<text x="240" y="132.0" class="node-sub">ข้าม archived categories และแจ้งจำนวน</text>
+<text x="240" y="152.0" class="node-sub">ไม่คัดลอก used amount</text>
+</g>
+<g data-node="fields" data-kind="step">
+<rect data-shape="true" x="480.0" y="280.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="324.0" class="node-name">กรอกวงเงิน active Expense categories</text>
+</g>
+<g data-node="confirm" data-kind="step">
+<rect data-shape="true" x="480.0" y="424.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="468.0" class="node-name">เดือนย้อนหลัง: เตือนและยืนยันก่อนส่ง</text>
+</g>
+<g data-node="valid" data-kind="decision">
+<polygon data-shape="true" points="640,576.0 800.0,640 640,704.0 480.0,640" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="644.0" class="node-name">API validation ผ่าน?</text>
+</g>
+<g data-node="error" data-kind="end">
+<rect data-shape="true" x="80.0" y="600.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="634.0" class="node-name">[Error] 422 + fieldErrors</text>
+<text x="240" y="654.0" class="node-sub">คงฟอร์ม · ไม่สร้าง Budget</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="776.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="810.0" class="node-name">สร้าง Budget / Items · version = 1</text>
+<text x="640" y="830.0" class="node-sub">COMMIT → คำนวณสถานะ</text>
+</g>
+<line x1="40" y1="904" x2="1240" y2="904" stroke="#bfc0c0"/><text x="40" y="932" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>แก้ Budget ที่มีอยู่</h2><p class="panel-note">ดู limit, used, remaining, percent และ updated_at ของงบย้อนหลัง; Update ส่ง version ล่าสุดที่อ่าน โดย failure ต้อง rollback ทั้ง Budget และ Items</p><div class="wrap"><svg viewBox="0 0 1280 880" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="budget-update-title budget-update-desc">
+<title id="budget-update-title">แก้ Budget ที่มีอยู่</title><desc id="budget-update-desc">ดู limit, used, remaining, percent และ updated_at ของงบย้อนหลัง; Update ส่ง version ล่าสุดที่อ่าน โดย failure ต้อง rollback ทั้ง Budget และ Items</desc>
+<defs><marker id="budget-update-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="880" fill="#f5f5f5"/>
+<path data-from="form" data-to="confirm" data-label="" d="M 640 120.0 L 640 184.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-update-arrow)"/>
+<path data-from="confirm" data-to="validate" data-label="" d="M 640 264.0 L 640 328.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-update-arrow)"/>
+<path data-from="validate" data-to="version" data-label="" d="M 640 408.0 L 640 480.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-update-arrow)"/>
+<path data-from="version" data-to="conflict" data-label="ไม่ตรง" d="M 480.0 544 L 400.0 544" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-update-arrow)"/>
+<g data-edge-label="version-conflict"><rect x="408.0" y="504" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="520" class="edge-label">ไม่ตรง</text></g>
+<path data-from="version" data-to="save" data-label="ตรง" d="M 640 608.0 L 640 696.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-update-arrow)"/>
+<g data-edge-label="version-save"><rect x="664.0" y="640" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="656" class="edge-label">ตรง</text></g>
+<g data-node="form" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">แก้วงเงินพร้อม version ที่อ่าน</text>
+</g>
+<g data-node="confirm" data-kind="step">
+<rect data-shape="true" x="480.0" y="184.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="228.0" class="node-name">เดือนย้อนหลัง: เตือนและยืนยันก่อนส่ง</text>
+</g>
+<g data-node="validate" data-kind="step">
+<rect data-shape="true" x="480.0" y="328.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="362.0" class="node-name">API ตรวจ fields · BEGIN · lock Budget</text>
+<text x="640" y="382.0" class="node-sub">field ไม่ผ่าน → 422 โดยคงฟอร์ม</text>
+</g>
+<g data-node="version" data-kind="decision">
+<polygon data-shape="true" points="640,480.0 800.0,544 640,608.0 480.0,544" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="548.0" class="node-name">version ตรง?</text>
+</g>
+<g data-node="conflict" data-kind="end">
+<rect data-shape="true" x="80.0" y="504.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="538.0" class="node-name">[Error] 409 · ROLLBACK</text>
+<text x="240" y="558.0" class="node-sub">currentVersion + latest · คงฟอร์ม</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="696.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="730.0" class="node-name">Update แบบตรวจ version · เพิ่ม 1</text>
+<text x="640" y="750.0" class="node-sub">COMMIT → คำนวณสถานะ</text>
+</g>
+<line x1="40" y1="824" x2="1240" y2="824" stroke="#bfc0c0"/><text x="40" y="852" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>สถานะจาก source-of-truth Expenses</h2><p class="panel-note">แสดงสถานะเมื่อเปิดดูและหลังบันทึกสำเร็จ; Income, Transfer, opening balance และ Adjustment ไม่กระทบ used amount และหมวดไม่มี item แสดงว่า “ไม่ได้ตั้งงบ”</p><div class="wrap"><svg viewBox="0 0 1280 592" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="budget-status-title budget-status-desc">
+<title id="budget-status-title">สถานะจาก source-of-truth Expenses</title><desc id="budget-status-desc">แสดงสถานะเมื่อเปิดดูและหลังบันทึกสำเร็จ; Income, Transfer, opening balance และ Adjustment ไม่กระทบ used amount และหมวดไม่มี item แสดงว่า “ไม่ได้ตั้งงบ”</desc>
+<defs><marker id="budget-status-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="592" fill="#f5f5f5"/>
+<path data-from="aggregate" data-to="percent" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-status-arrow)"/>
+<path data-from="percent" data-to="normal" data-label="&lt;80%" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-status-arrow)"/>
+<g data-edge-label="percent-normal"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">&lt;80%</text></g>
+<path data-from="percent" data-to="over" data-label="&gt;100%" d="M 800.0 256 L 880.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-status-arrow)"/>
+<g data-edge-label="percent-over"><rect x="812.0" y="216" width="56" height="24" rx="4" fill="#f5f5f5"/><text x="840" y="232" class="edge-label">&gt;100%</text></g>
+<path data-from="percent" data-to="warning" data-label="80–100%" d="M 640 320.0 L 640 408.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#budget-status-arrow)"/>
+<g data-edge-label="percent-warning"><rect x="664.0" y="356" width="72" height="24" rx="4" fill="#f5f5f5"/><text x="700" y="372" class="edge-label">80–100%</text></g>
+<g data-node="aggregate" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="74.0" class="node-name">Aggregate non-deleted Expenses</text>
+<text x="640" y="94.0" class="node-sub">ของเดือนและหมวดที่ตรงกัน</text>
+</g>
+<g data-node="percent" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">ใช้ไปกี่เปอร์เซ็นต์?</text>
+</g>
+<g data-node="normal" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">Normal</text>
+<text x="240" y="270.0" class="node-sub">ต่ำกว่า 80%</text>
+</g>
+<g data-node="over" data-kind="end">
+<rect data-shape="true" x="880.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="1040" y="250.0" class="node-name">Over budget</text>
+<text x="1040" y="270.0" class="node-sub">มากกว่า 100% · ไม่บล็อก Expense</text>
+</g>
+<g data-node="warning" data-kind="warn">
+<rect data-shape="true" x="480.0" y="408.0" width="320" height="80" rx="8" fill="#ececec" stroke="#2d3142"/>
+<text x="640" y="442.0" class="node-name">Warning</text>
+<text x="640" y="462.0" class="node-sub">80% ถึง 100%</text>
+</g>
+<line x1="40" y1="536" x2="1240" y2="536" stroke="#bfc0c0"/><text x="40" y="564" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><footer><a href="README.md">Mermaid source และ acceptance checklist</a> · <a href="../README.md">Workflow index</a><br>FORMAT html · SIZE fit · DETAIL faithful · AUDIENCE mixed<br>แยก Create/Copy, Update และ read-only status; เก็บ version และ historical confirmation ครบ ไม่รวม Create เข้า optimistic version check</footer></main></body></html>

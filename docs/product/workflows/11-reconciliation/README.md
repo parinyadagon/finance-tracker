@@ -48,19 +48,23 @@ sequenceDiagram
 
     U->>W: Submit actual balance, occurred_at และ reason
     W->>A: Reconciliation request + Idempotency-Key
-    A->>A: Validate amount, time, reason และ ownership
+    A->>A: Authenticate และตรวจ DTO ของ actual balance, time และ reason
+    Note over W,A: DTO ไม่ผ่านตอบ 422 ก่อนเริ่ม transaction
     A->>D: BEGIN READ COMMITTED + atomic idempotency claim
+    Note over A,D: เฉพาะ claim owner ไปต่อ / ผู้แพ้ fresh read result แล้ว replay หรือ 409 ก่อน lock
     A->>D: Lock account aggregate
+    A->>D: Fresh read account state ตรวจ active, ownership และ tracking/clock rules
     Note over A,D: Create/update/delete/Undo ในบัญชีเดียวกันต้องใช้ lock เดียวกัน
     A->>D: Fresh SELECT: opening balance + non-deleted transactions ถึง occurred_at
     D-->>A: Calculated balance
     A->>A: difference = actual - calculated
+    Note over A,D: State/amount/write failure ต้อง ROLLBACK ทั้ง claim และ mutation แล้วตอบ error
     alt difference เท่ากับ 0
         A->>D: บันทึก idempotent no-op result ตาม contract
         A->>D: COMMIT
         A-->>W: No difference, no adjustment
     else difference ไม่เท่ากับ 0
-        A->>D: Insert signed adjustment + finalize idempotency result
+        A->>D: Insert adjustment ด้วย amount บวกและ source/destination ตามทิศทาง + finalize result
         A->>D: COMMIT
         A-->>W: Adjustment ID และ updated balance
     end
@@ -87,3 +91,4 @@ sequenceDiagram
 - [ ] Difference เป็นศูนย์ไม่สร้าง transaction
 - [ ] Concurrent mutation ที่ commit ระหว่างรอ lock ถูกเห็นโดย fresh balance statement และไม่ทำให้ Adjustment มาจาก stale balance
 - [ ] Retry หรือ request พร้อมกันด้วย key/payload เดิมไม่สร้าง Adjustment ซ้ำ
+- [ ] ตรวจ active/tracking state ล่าสุดหลังได้ account lock และ rollback claim หาก business rules ไม่ผ่าน

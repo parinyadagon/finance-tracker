@@ -22,26 +22,21 @@
 
 ```mermaid
 flowchart TD
-    Start[User กดเพิ่มรายการ] --> Type{เลือกประเภท}
-    Type -- Income --> IncomeFields[จำนวน บัญชีปลายทาง Income category วันที่ หมายเหตุ]
-    Type -- Expense --> ExpenseFields[จำนวน บัญชีต้นทาง Expense category วันที่ หมายเหตุ]
-    IncomeFields --> Defaults[แสดงบัญชีล่าสุดและหมวดที่ใช้บ่อย]
-    ExpenseFields --> Defaults
-    Defaults --> Validate{Frontend validation ผ่านหรือไม่}
-    Validate -- ไม่ผ่าน --> FieldErrors[แสดง field errors และคงค่าฟอร์ม]
-    FieldErrors --> Type
-    Validate -- ผ่าน --> CreateKey[สร้าง Idempotency-Key ใหม่สำหรับ user intent]
-    CreateKey --> Submit[ส่ง request]
+    Start[เลือก Income หรือ Expense และกรอก fields ตามประเภท] --> Validate{Frontend validation ผ่านหรือไม่}
+    Validate -- ไม่ผ่าน --> Fields[แสดง fieldErrors และคงฟอร์มพร้อมประเภทเดิม]
+    Fields --> Start
+    Validate -- ผ่าน --> Key[สร้าง key ใหม่และเก็บ payload สำหรับ intent นี้]
+    Key --> Submit[ส่ง request ด้วย key และ payload ที่เก็บไว้]
     Submit --> Result{ผลลัพธ์}
-    Result -- 422 --> ApiErrors[แสดง API fieldErrors และไม่เปลี่ยนข้อมูล]
-    ApiErrors --> Type
-    Result -- Network error --> Retry[คงฟอร์มและ retry ด้วย key เดิม]
-    Retry --> Submit
-    Result -- Success หรือ replay --> Refresh[ปิดฟอร์มและ refresh ledger-derived views]
-    Refresh --> Negative{Expense ทำให้ balance ติดลบหรือไม่}
-    Negative -- ใช่ --> Warning[แสดง warning โดยไม่ย้อนรายการ]
-    Negative -- ไม่ใช่ --> Done([เสร็จสิ้น])
-    Warning --> Done
+    Result -- Success หรือ replay --> Refresh[ปิดฟอร์มและ refresh derived views]
+    Refresh --> Warning[หาก balance ติดลบแสดง Warning โดยไม่ย้อนรายการ]
+    Result -- 422 หรือ 409 --> Error[แสดง error และคงฟอร์ม ไม่เขียนจาก request นี้]
+    Error --> Start
+    Result -- Network --> Unknown[ยังไม่ทราบผลการบันทึก คงฟอร์ม key และ payload]
+    Unknown --> Retry{User เลือกทำอะไร}
+    Retry -- Retry intent เดิม --> Submit
+    Retry -- ต้องการแก้ payload --> Resolve[ตรวจผล intent เดิมก่อนเริ่ม intent ใหม่]
+    Resolve --> Start
 ```
 
 ## Technical Sequence
@@ -65,19 +60,24 @@ sequenceDiagram
         D-->>A: Claim owner หรือ key conflict หลัง request เจ้าของ key จบ
         alt Claim owner
             A->>D: Lock account aggregate
+            A->>D: Lock Category ที่อ้างเพื่อ serialize กับ Category lifecycle
+            A->>D: Fresh read account/category state และตรวจ business rules
+            Note over A,D: State/constraint failure ให้ ROLLBACK ทั้ง claim และ mutation แล้วตอบ error
             A->>D: Insert transaction + finalize replay metadata
             A->>D: COMMIT
             A-->>W: Success + transaction ID
         else Key มีอยู่แล้ว
             A->>D: Fresh SELECT committed request hash + response metadata
             A->>D: ROLLBACK read-only path
-            A-->>W: Hash ตรง replay ผลเดิม; hash ต่างตอบ 409 IDEMPOTENCY_CONFLICT
+            A-->>W: Hash ตรง replay ผลเดิม / hash ต่างตอบ 409 IDEMPOTENCY_CONFLICT
         end
     end
-    W->>A: Query balance, Dashboard, Budget หรือ Reports ที่ต้อง refresh
-    A->>D: Aggregate non-deleted source-of-truth transactions
-    D-->>A: Derived values
-    A-->>W: Updated views
+    opt Success หรือ replay เท่านั้น
+        W->>A: Query balance, Dashboard, Budget หรือ Reports ที่ต้อง refresh
+        A->>D: Aggregate non-deleted source-of-truth transactions
+        D-->>A: Derived values
+        A-->>W: Updated views
+    end
 ```
 
 ## กฎและ Error Paths
@@ -85,7 +85,9 @@ sequenceDiagram
 - Amount อยู่ระหว่าง ฿0.01 ถึง ฿999,999,999,999.99 และ API รับ `amountMinor` เป็น decimal string
 - `occurred_at` ห้ามก่อน tracking start date และห้ามเกิน server clock มากกว่า 5 นาที
 - Income ต้องมี destination account และ income category; Expense ต้องมี source account และ expense category
-- Network failure หลัง server commit ต้อง retry ด้วย key เดิมและได้ transaction ID เดิม
+- Network failure อาจเกิดหลัง server commit จึงยังสรุปไม่ได้ว่าไม่มี mutation; retry ด้วย key และ payload เดิมต้องได้ transaction ID เดิม
+- การแก้ payload เป็น intent ใหม่และใช้ key ใหม่; หากผล intent เดิมยังไม่ทราบ ต้องตรวจผลเดิมก่อนเพื่อป้องกันการบันทึกซ้ำ
+- หลังได้ account lock ต้องอ่าน state ล่าสุดและตรวจ active references, tracking date และ business rules ก่อนเขียน ตาม [ข้อตกลงร่วม](../README.md#ข้อตกลงร่วมของ-mutation-diagrams)
 - Key เดิมกับ payload ต่างตอบ `409 IDEMPOTENCY_CONFLICT`
 - Atomic claim ต้องเกิดก่อน Account lock; request พร้อมกันที่แพ้ claim รอเจ้าของ key จบแล้วอ่านผลด้วย statement ใหม่โดยไม่ทำ business mutation
 - หาก business mutation ล้มเหลว ต้อง rollback ทั้ง Transaction และ idempotency claim เพื่อให้ retry สามารถจอง key ใหม่ได้
@@ -104,3 +106,6 @@ sequenceDiagram
 - [ ] Submit พร้อมกันด้วย key/payload เดียวกันได้ transaction ID เดียวกัน
 - [ ] Validation/idempotency conflict ไม่เขียนข้อมูลบางส่วน
 - [ ] Expense refresh balance, budget, Dashboard และ Reports อย่างสอดคล้องหลัง commit
+- [ ] Expense validation error คงประเภท Expense และค่าฟอร์มเดิม
+- [ ] Network retry ไม่ผ่านขั้นสร้าง key ใหม่ และส่ง payload เดิมทุกครั้ง
+- [ ] บัญชีที่ถูก archive หรือเปลี่ยน tracking date ระหว่างรอ lock ถูกตรวจจาก state ล่าสุดก่อนสร้างรายการ

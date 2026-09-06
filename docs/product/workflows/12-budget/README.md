@@ -20,31 +20,27 @@
 
 ```mermaid
 flowchart TD
-    Open[เปิด Budget] --> SelectMonth[เลือกเดือน Asia/Bangkok]
-    SelectMonth --> Exists{มี Budget เดือนนี้หรือยัง}
-    Exists -- ไม่มี --> CreateChoice{สร้างแบบใด}
-    CreateChoice -- กำหนดเอง --> EditLimits[กรอกวงเงินรายหมวด]
-    CreateChoice -- คัดลอกเดือนก่อน --> LoadPrevious[โหลดวงเงินเดือนก่อน]
-    LoadPrevious --> SkipArchived[ข้าม archived categories และนับจำนวนที่ข้าม]
-    SkipArchived --> EditLimits
-    Exists -- มี --> Show[แสดง limit, used, remaining, percent และเวลาแก้ล่าสุดเมื่อเป็นงบย้อนหลัง]
-    Show --> Action{User เลือก action}
-    Action -- แก้วงเงิน --> Historical{เป็นเดือนย้อนหลังหรือไม่}
-    Historical -- ใช่ --> Warn[เตือนก่อนยืนยัน]
-    Historical -- ไม่ใช่ --> EditLimits
-    Warn --> EditLimits
-    EditLimits --> Validate{จำนวนเงินและ version ถูกต้องหรือไม่}
-    Validate -- ไม่ผ่าน --> Error[422 หรือ 409 และคงค่าฟอร์ม]
-    Error --> EditLimits
-    Validate -- ผ่าน --> Save[บันทึก Budget aggregate และเพิ่ม version]
-    Save --> Calculate[Aggregate non-deleted Expenses ของเดือน/หมวด]
-    Calculate --> Status{ใช้ไปกี่เปอร์เซ็นต์}
-    Status -- ต่ำกว่า 80% --> Normal[Normal]
-    Status -- 80% ถึง 100% --> Warning[Warning]
-    Status -- มากกว่า 100% --> Over[Over budget แต่ไม่บล็อก Expense]
-    Normal --> Show
-    Warning --> Show
-    Over --> Show
+    Open[เลือกเดือน Asia/Bangkok] --> Exists{มี Budget เดือนนี้หรือยัง}
+    Exists -- ไม่มี --> Create{วิธีสร้าง Budget}
+    Create -- Copy --> Skip[โหลด limits เดือนก่อน ข้าม archived และแจ้งจำนวน ไม่คัดลอก used]
+    Create -- กำหนดเอง --> Fields[กรอกวงเงินของ active Expense categories]
+    Skip --> Fields
+    Exists -- มี --> Show[แสดง limit used remaining percent และ updated_at ของงบย้อนหลัง]
+    Show --> Edit[แก้วงเงินพร้อม version ล่าสุดที่อ่าน]
+    Fields --> History
+    Edit --> History{เป็นการบันทึกเดือนย้อนหลังหรือไม่}
+    History -- ใช่ --> Warn[เตือนและให้ User ยืนยันก่อนส่ง]
+    History -- ไม่ใช่ --> Submit
+    Warn --> Submit[ส่ง request และตรวจ fields ฝั่ง API]
+    Submit --> Operation{Create หรือ Update}
+    Operation -- Create --> New[สร้าง aggregate ด้วย version 1 และ COMMIT]
+    Operation -- Update --> Version{Lock Budget แล้ว version ตรงหรือไม่}
+    Version -- ไม่ตรง --> Conflict[409 พร้อม currentVersion และ latest คงค่าฟอร์ม]
+    Version -- ตรง --> Save[บันทึกแบบตรวจ version เพิ่ม 1 และ COMMIT]
+    New --> Calculate
+    Save --> Calculate[Aggregate non-deleted Expenses ของเดือนและหมวด]
+    Calculate --> Status[ต่ำกว่า 80 Normal; 80 ถึง 100 Warning; เกิน 100 Over budget]
+    Status --> Show
 ```
 
 ## กฎและ Error Paths
@@ -56,10 +52,13 @@ flowchart TD
 - Copy ข้าม archived category และแจ้งจำนวนที่ข้าม
 - Expense เพิ่ม/แก้/ลบต้องคำนวณ status ใหม่ทันทีหลัง commit
 - Version conflict คืนข้อมูลล่าสุดและไม่ล้างค่าที่ User กรอก
+- Create ไม่ต้องส่ง resource version; Update ตรวจ version พร้อมเขียนภายใน transaction เดียว
+- API validation failure ตอบ 422 พร้อม fieldErrors; write failure rollback ทั้ง aggregate/items และไม่ refresh เป็น success
+- เมื่อ Copy ยังไม่ได้ถูกเลือก การกำหนดวงเงินเองข้ามขั้นโหลดเดือนก่อน; ทั้งสองวิธีสร้างเฉพาะ budget items ที่ผ่าน active-category rules
 
 ## Postconditions และผลกระทบข้อมูล
 
-- Budget mutation เพิ่ม aggregate version และบันทึกเวลาแก้ล่าสุด
+- Create เริ่ม aggregate version ที่ 1; Update เพิ่ม version ทีละ 1 และบันทึกเวลาแก้ล่าสุด
 - การแก้งบย้อนหลังเปลี่ยนเฉพาะ limit/status ของเดือนนั้น ไม่แก้ transaction
 - Over-budget เป็นสถานะในแอป ไม่บล็อกการบันทึกและไม่มี email/push ใน MVP
 
@@ -69,3 +68,6 @@ flowchart TD
 - [ ] Copy ไม่คัดลอก used amount และข้าม archived categories
 - [ ] Expense ย้ายหมวด/เดือนถอด usage เดิมและเพิ่ม usage ใหม่
 - [ ] Income, Transfer และ Adjustment ไม่กระทบ Budget
+- [ ] Create และ Copy ไปเดือนใหม่ได้ version 1 โดยไม่ต้องส่ง version ของ resource ที่ยังไม่มี
+- [ ] Update version ตรงเพิ่ม 1; version ไม่ตรงได้ 409 และไม่เปลี่ยน Budget Items
+- [ ] การบันทึกเดือนย้อนหลังผ่านคำเตือนและการยืนยันทั้งกรณี Create และ Update

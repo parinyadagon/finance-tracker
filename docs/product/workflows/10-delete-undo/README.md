@@ -51,14 +51,17 @@ sequenceDiagram
     W-->>U: แสดง confirmation พร้อมรายการและจำนวนเงิน
     U->>W: ยืนยัน
     W->>A: Delete request + version
-    A->>D: BEGIN
-    A->>D: ตรวจ version และ lock affected accounts ตามลำดับ
+    A->>A: Authenticate และตรวจ DTO
+    A->>D: BEGIN READ COMMITTED และอ่าน account IDs เพื่อวางแผน locks
+    A->>D: Lock affected accounts ตามลำดับ แล้ว fresh read transaction/version
+    Note over A,D: หาก version/account set เปลี่ยนให้ ROLLBACK และตอบ 409
     alt Version ไม่ตรง
         A->>D: ROLLBACK
-        A-->>W: 409 RESOURCE_CONFLICT
+        A-->>W: 409 RESOURCE_CONFLICT + currentVersion + latest representation
     else Version ตรง
         A->>A: สุ่ม undo token และคำนวณ hash
-        A->>D: ตั้ง deleted_at, undo_expires_at, undo_token_hash และเพิ่ม version
+        A->>D: ตั้ง deleted_at, undo_expires_at, undo_token_hash แบบตรวจ version และเพิ่ม version
+        Note over A,D: ไม่ match version หรือ write failure ให้ ROLLBACK และตอบ conflict/error
         A->>D: COMMIT
         A-->>W: undoToken + undoExpiresAt
         W-->>U: ตัดรายการ/ตัวเลขออกทันทีและแสดง Undo 10 วินาที
@@ -66,9 +69,12 @@ sequenceDiagram
 
     opt User กด Undo
         W->>A: Undo request พร้อม raw token
-        A->>D: BEGIN + lookup token hash + lock affected accounts
+        A->>A: Authenticate และ validate token รูปแบบไม่ผ่านตอบ 422
+        A->>D: BEGIN READ COMMITTED + lookup user-scoped token เพื่อหา account IDs
+        A->>D: Lock affected accounts แล้ว fresh read token, delete state และ expiry
+        Note over A,D: Lookup ไม่พบตอบ 410 / ตรวจ capability จาก state ล่าสุดหลังรอ lock
         alt พบ Undo และยังไม่หมดอายุ
-            A->>D: Clear delete metadata และเพิ่ม version
+            A->>D: Conditional restore token/delete state/version ปัจจุบัน และเพิ่ม version
             A->>D: COMMIT
             A-->>W: Restored transaction
         else ไม่พบ Undo ที่ยังใช้งานได้
@@ -77,7 +83,7 @@ sequenceDiagram
         end
     end
 
-    J->>D: Cleanup soft-deleted records หลัง Undo window
+    J->>D: Conditional cleanup เฉพาะ row ที่ยัง soft-deleted และหมด Undo window
     D-->>J: Hard-delete transaction และ undo metadata
 ```
 
@@ -90,6 +96,9 @@ sequenceDiagram
 - Token ที่ไม่ผ่าน request validation ตอบ `422 VALIDATION_ERROR`; token ที่ผ่าน validation แต่ไม่พบ Undo ที่ใช้งานได้ตอบ `410 UNDO_EXPIRED` โดยไม่แยก expired, purged, already-used, unknown หรือ token ของ User อื่น
 - Cleanup ไม่เก็บ tombstone; `410 UNDO_EXPIRED` หมายถึง Undo capability นี้ใช้ไม่ได้แล้ว ไม่ใช่การยืนยันว่า token เคยมีอยู่
 - ไม่มี Trash หรือ audit-history UI และ User restore หลังหมดเวลาไม่ได้
+- Undo ไม่ใช้ version จาก client แต่ conditional restore ต้องตรวจ token, delete state, expiry และ version ปัจจุบันแบบ atomic; หากไม่ match ให้ ROLLBACK และตอบ 410 โดยไม่คืนรายการซ้ำ
+- Cleanup ต้องตรวจ delete state และ expiry ตอนลบจริงด้วย เพื่อไม่ purge row ที่ Undo สำเร็จแล้ว
+- ทุก write failure ก่อน commit ต้อง rollback; ไม่ตอบ success หรือ refresh จาก failure path
 
 ## Postconditions และผลกระทบข้อมูล
 
@@ -105,3 +114,6 @@ sequenceDiagram
 - [ ] Token ที่ไม่ผ่าน validation ได้ `422 VALIDATION_ERROR`
 - [ ] Token ที่ไม่มี Undo ใช้งานได้ตอบ `410 UNDO_EXPIRED` เหมือนกันทั้งก่อนและหลัง cleanup
 - [ ] Transfer delete/undo เป็น atomic logical transaction
+- [ ] Delete ที่อ่าน account IDs ก่อนรอ lock ต้องตรวจ transaction/version ซ้ำหลังได้ lock
+- [ ] Undo ซ้ำพร้อมกันสำเร็จเพียงครั้งเดียว อีก request ได้ 410
+- [ ] Undo ที่รอ lock จนหมดอายุได้ 410 และ cleanup ไม่ลบ row ที่ restore สำเร็จแล้ว

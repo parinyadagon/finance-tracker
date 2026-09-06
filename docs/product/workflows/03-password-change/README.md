@@ -26,7 +26,10 @@ flowchart TD
     ChangeValid -- ไม่ถูกต้อง --> FormError[แสดง field error โดยไม่ล้างค่าที่จำเป็น]
     FormError --> ChangeForm
     ChangeValid -- ถูกต้อง --> ChangeAtomic[เปลี่ยน password และยกเลิกทุก session แบบ atomic]
-    ChangeAtomic --> LoginAgain[กลับ Login ใหม่]
+    ChangeAtomic --> Result{ผลลัพธ์}
+    Result -- COMMIT สำเร็จ --> LoginAgain[ล้าง cookie แล้วกลับ Login ใหม่]
+    Result -- Error --> Failure[Write failure ให้ ROLLBACK / Network ยังไม่ทราบผล]
+    Result -- Session ใช้ไม่ได้ --> LoginAgain
 ```
 
 ## Technical Sequence
@@ -45,8 +48,13 @@ sequenceDiagram
     A->>D: Update Argon2id password hash
     A->>D: Invalidate sessions ทั้งหมด
     A->>D: บันทึก security event
-    A->>D: COMMIT หรือ ROLLBACK ทั้งหมด
-    A-->>W: Success แล้วบังคับ Login ใหม่
+    alt Write หรือ commit failure
+        A->>D: ROLLBACK ทั้งหมด
+        A-->>W: Safe error ไม่แจ้ง success
+    else ทุก write สำเร็จ
+        A->>D: COMMIT สำเร็จ
+        A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
+    end
 ```
 
 ## Error และ Security Paths
@@ -68,3 +76,4 @@ sequenceDiagram
 - [ ] Validation หรือ transaction failure ไม่สร้าง partial update
 - [ ] Change password สำเร็จยกเลิก session เดิมทุกตัวและบังคับ Login ใหม่
 - [ ] ไม่มีหน้า endpoint, token table หรือ CLI สำหรับ password reset/recovery
+- [ ] Rollback ไม่ผ่านเส้นทาง Success; network error ไม่ยืนยันว่า server ไม่ได้ commit

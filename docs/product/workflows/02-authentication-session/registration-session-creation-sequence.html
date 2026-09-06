@@ -1,93 +1,74 @@
 <!doctype html>
-<html lang="th">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Finance Tracker — Registration Session Creation</title>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
-  <style>
-    :root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--link:#2e5aa8;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}.frame{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1080px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.diagram-wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.actor-name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.actor-sub,.fragment-op,.guard,.legend-title{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.08em}.message{fill:var(--ink);font:500 12px var(--sans);text-anchor:middle}.legend-label{fill:var(--muted);font:500 12px var(--sans)}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono);letter-spacing:.04em}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}
-  </style>
-</head>
-<body><main class="frame">
-  <p class="eyebrow">Sequence · Registration Session Creation · AUTH-01–03 · AUTH-11–20</p>
-  <h1>สร้าง user และ session พร้อมกันก่อนส่ง cookie</h1>
-  <p class="subtitle">Frontend ตรวจ confirm password ก่อนส่งเฉพาะ username, email และ password; API ตรวจ toggle, rate limit, normalization และ validation แล้วเขียน user กับ session-token hash ใน transaction เดียว ความล้มเหลวต้องไม่ทิ้ง user หรือ session บางส่วน</p>
-  <div class="diagram-wrap">
-    <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="registration-session-sequence-title registration-session-sequence-desc">
-      <title id="registration-session-sequence-title">Registration Session Creation Sequence</title>
-      <desc id="registration-session-sequence-desc">Sequence showing frontend confirmation, server-side registration controls, atomic user and session creation, duplicate or write failure rollback, secure cookie delivery, and navigation to onboarding.</desc>
-      <defs>
-        <marker id="registration-session-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker>
-        <marker id="registration-session-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#eb6c36"/></marker>
-        <marker id="registration-session-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2e5aa8"/></marker>
-      </defs>
-      <rect width="1280" height="720" fill="#f5f5f5"/>
-
-      <!-- Lifelines -->
-      <line x1="160" y1="104" x2="160" y2="640" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/>
-      <line x1="480" y1="104" x2="480" y2="640" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/>
-      <line x1="800" y1="104" x2="800" y2="640" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/>
-      <line x1="1120" y1="104" x2="1120" y2="640" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/>
-
-      <!-- One alternate outcome fragment. -->
-      <rect x="440" y="316" width="720" height="252" rx="4" fill="rgba(45,49,66,.02)" stroke="rgba(45,49,66,.22)"/>
-      <rect x="440" y="316" width="40" height="16" rx="4" fill="#f5f5f5" stroke="rgba(45,49,66,.22)"/><text x="460" y="328" class="fragment-op">ALT</text>
-      <text x="504" y="344" class="guard">[duplicate หรือ write failure]</text>
-      <line x1="448" y1="448" x2="1152" y2="448" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="4,3"/>
-      <text x="480" y="472" class="guard">[success]</text>
-
-      <!-- Messages -->
-      <line data-message="1" x1="164" y1="132" x2="480" y2="132" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-session-arrow)"/>
-      <rect x="200" y="108" width="240" height="16" rx="4" fill="#f5f5f5"/><text x="320" y="120" class="message">กรอกข้อมูล Sign Up และ submit</text>
-
-      <path data-message="2" d="M 484 164 H 552 Q 560 164 560 172 V 180 Q 560 188 552 188 H 484" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-session-arrow)"/>
-      <rect x="576" y="164" width="232" height="16" rx="4" fill="#f5f5f5"/><text x="692" y="176" class="message">ตรวจ confirm password + UI rules</text>
-
-      <line data-message="3" x1="484" y1="216" x2="800" y2="216" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#registration-session-arrow-link)"/>
-      <rect x="532" y="192" width="220" height="16" rx="4" fill="#f5f5f5"/><text x="640" y="204" class="message">Sign Up request + metadata</text>
-
-      <path data-message="4" d="M 804 248 H 872 Q 880 248 880 256 V 264 Q 880 272 872 272 H 804" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-session-arrow)"/>
-      <rect x="896" y="248" width="280" height="16" rx="4" fill="#f5f5f5"/><text x="1036" y="260" class="message">toggle + IP limit + normalize + validate</text>
-
-      <line data-message="5" x1="804" y1="300" x2="1120" y2="300" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#registration-session-arrow-link)"/>
-      <rect x="856" y="276" width="212" height="16" rx="4" fill="#f5f5f5"/><text x="960" y="288" class="message">BEGIN + ตรวจ uniqueness</text>
-
-      <line data-message="6" x1="1116" y1="384" x2="804" y2="384" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#registration-session-arrow)"/>
-      <rect x="860" y="360" width="200" height="16" rx="4" fill="#f5f5f5"/><text x="960" y="372" class="message">Conflict/error · ROLLBACK</text>
-      <line data-message="7" x1="796" y1="416" x2="484" y2="416" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#registration-session-arrow)"/>
-      <rect x="520" y="392" width="240" height="16" rx="4" fill="#f5f5f5"/><text x="640" y="404" class="message">Field/safe error · ไม่มี partial state</text>
-
-      <line data-message="8" x1="804" y1="508" x2="1120" y2="508" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#registration-session-arrow-link)"/>
-      <rect x="812" y="484" width="296" height="16" rx="4" fill="#f5f5f5"/><text x="960" y="496" class="message">Insert user + session hash + success event</text>
-      <line data-message="9" x1="804" y1="540" x2="1120" y2="540" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#registration-session-arrow-link)"/>
-      <rect x="904" y="516" width="112" height="16" rx="4" fill="#f5f5f5"/><text x="960" y="528" class="message">COMMIT</text>
-
-      <line data-message="10" x1="796" y1="592" x2="484" y2="592" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#registration-session-arrow-accent)"/>
-      <rect x="520" y="568" width="240" height="16" rx="4" fill="#f5f5f5"/><text x="640" y="580" class="message">Set Secure HttpOnly cookie</text>
-      <line data-message="11" x1="476" y1="624" x2="164" y2="624" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#registration-session-arrow)"/>
-      <rect x="216" y="600" width="208" height="16" rx="4" fill="#f5f5f5"/><text x="320" y="612" class="message">เปิด Onboarding</text>
-
-      <!-- Activation bars -->
-      <rect x="476" y="128" width="8" height="504" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width=".8"/>
-      <rect x="796" y="212" width="8" height="388" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width=".8"/>
-      <rect x="1116" y="296" width="8" height="252" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width=".8"/>
-
-      <!-- Actors -->
-      <rect x="80" y="40" width="160" height="64" rx="6" fill="rgba(79,93,117,.10)" stroke="#7a8399"/><text x="160" y="68" class="actor-name">User</text><text x="160" y="88" class="actor-sub">NEW USER</text>
-      <rect x="400" y="40" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142"/><text x="480" y="68" class="actor-name">Next.js Web</text><text x="480" y="88" class="actor-sub">SIGN UP FORM</text>
-      <rect x="720" y="40" width="160" height="64" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="800" y="68" class="actor-name">Go API</text><text x="800" y="88" class="actor-sub">AUTH · VALIDATE</text>
-      <rect x="1040" y="40" width="160" height="64" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="1120" y="68" class="actor-name">PostgreSQL</text><text x="1120" y="88" class="actor-sub">ATOMIC USER + SESSION</text>
-
-      <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.12)" stroke-width=".8"/>
-      <text x="40" y="680" class="legend-title" style="text-anchor:start">LEGEND</text>
-      <path d="M 176 680 H 232" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#registration-session-arrow-link)"/><text x="248" y="684" class="legend-label">sync call</text>
-      <path d="M 448 680 H 504" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#registration-session-arrow)"/><text x="520" y="684" class="legend-label">error / return</text>
-      <path d="M 760 680 H 816" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#registration-session-arrow-accent)"/><text x="832" y="684" class="legend-label">committed session</text>
-      <rect x="1080" y="668" width="48" height="24" rx="4" fill="rgba(45,49,66,.02)" stroke="rgba(45,49,66,.22)"/><text x="1144" y="684" class="legend-label">alt outcome</text>
-    </svg>
-  </div>
-  <footer><span>FORMAT html · SIZE doc-wide · DETAIL faithful · AUDIENCE engineer</span><span>SOURCE SIGN UP BRANCH 4 lifelines / 11 messages → DRAWN 4 / 11</span><span>FIDELITY · MERGED USER + SESSION INSERT · KEPT FAILURE ROLLBACK AND SUCCESS COMMIT</span><span>AUTH-01–03 · AUTH-11–20</span></footer>
-</main></body>
-</html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — สร้าง user และ session ก่อนส่ง cookie</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai&amp;display=swap" rel="stylesheet"><style>
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",monospace}
+*{box-sizing:border-box}body{margin:0;padding:40px 24px;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{max-width:1440px;margin:auto}h1{font:400 28px/1.3 var(--serif);margin:8px 0 12px}h2{font-size:20px;font-weight:500;margin:32px 0 8px}.eyebrow{font:500 12px var(--mono);color:var(--muted)}.subtitle,.panel-note{font-size:16px;line-height:1.8;max-width:1120px}.panel-note{font-size:14px;color:var(--muted)}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name,.edge-label,.message{font:500 12px var(--sans);fill:var(--ink);text-anchor:middle}.node-name{font-weight:600}.node-sub{font:400 12px var(--sans);fill:var(--muted);text-anchor:middle}.legend,.guard{font:400 12px var(--sans);fill:var(--muted)}.tag{font:500 12px var(--mono);fill:var(--muted)}footer{border-top:1px solid var(--rule);margin-top:24px;padding:16px 0;font-size:12px;line-height:1.8;color:var(--muted)}a{color:#2e5aa8}@media(max-width:720px){body{padding:24px 16px}}
+</style></head><body><main><p class="eyebrow">FINANCE TRACKER · WORKFLOW</p><h1>สร้าง user และ session ก่อนส่ง cookie</h1><p class="subtitle">Failure และ success เป็นคนละ branch; การส่ง cookie และเปิด Onboarding อยู่ภายใน branch ที่ COMMIT สำเร็จเท่านั้น</p><section><h2>Sign Up: COMMIT ก่อน cookie</h2><p class="panel-note">API ตรวจ toggle, rate limit, normalization และ DTO ก่อน BEGIN; user/session/success event เขียนแบบ atomic และไม่เก็บ raw session token ในฐานข้อมูล</p><div class="wrap"><svg viewBox="0 0 1280 1048" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="registration-atomic-title registration-atomic-desc">
+<title id="registration-atomic-title">Sign Up: COMMIT ก่อน cookie</title><desc id="registration-atomic-desc">API ตรวจ toggle, rate limit, normalization และ DTO ก่อน BEGIN; user/session/success event เขียนแบบ atomic และไม่เก็บ raw session token ในฐานข้อมูล</desc>
+<defs><marker id="registration-atomic-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="1048" fill="#f5f5f5"/>
+<rect data-fragment="alt" x="112" y="424" width="1056" height="504" rx="4" fill="#ececec" stroke="#bfc0c0"/>
+<text x="128" y="444" class="tag">ALT</text>
+<text x="128" y="456" class="guard">[duplicate / write / commit failure]</text>
+<line x1="120" y1="672" x2="1160" y2="672" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<text x="128" y="720" class="guard">[ทุก write และ COMMIT สำเร็จ]</text>
+<line x1="160" y1="96" x2="160" y2="968" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<line x1="480" y1="96" x2="480" y2="968" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<line x1="800" y1="96" x2="800" y2="968" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<line x1="1120" y1="96" x2="1120" y2="968" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<g data-message="1" data-region="" data-from="0" data-to="1">
+<line x1="160" y1="152" x2="480" y2="152" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="172.0" y="112" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="320.0" y="128" class="message">กรอก username/email/password/confirm</text>
+</g>
+<g data-message="2" data-region="" data-from="1" data-to="2">
+<line x1="480" y1="224" x2="800" y2="224" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="492.0" y="184" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="640.0" y="200" class="message">ตรวจ confirm แล้วส่ง Sign Up request</text>
+</g>
+<g data-message="3" data-region="" data-from="2" data-to="2">
+<path d="M 800 280 L 856 280 Q 864 280 864 288 L 864 304 Q 864 312 856 312 L 800 312" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="896.0" y="268" width="304" height="20" rx="4" fill="#f5f5f5"/>
+<text x="1048" y="284" class="message">ตรวจ toggle / IP limit / fields</text>
+</g>
+<g data-message="4" data-region="" data-from="2" data-to="3">
+<line x1="800" y1="368" x2="1120" y2="368" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="812.0" y="312" width="296" height="36" rx="4" fill="#f5f5f5"/>
+<text x="960.0" y="328" class="message">BEGIN · insert user + session hash</text>
+<text x="960.0" y="344" class="message">Argon2id · SHA-256 · success event</text>
+</g>
+<g data-message="5" data-region="first" data-from="2" data-to="3">
+<line x1="800" y1="488" x2="1120" y2="488" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="812.0" y="448" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="960.0" y="464" class="message">ROLLBACK user / session / event</text>
+</g>
+<g data-message="6" data-region="first" data-from="2" data-to="3">
+<line x1="800" y1="560" x2="1120" y2="560" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="812.0" y="520" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="960.0" y="536" class="message">บันทึก failure event โดยไม่มี credentials</text>
+</g>
+<g data-message="7" data-region="first" data-from="2" data-to="1">
+<line x1="800" y1="632" x2="480" y2="632" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="492.0" y="576" width="296" height="36" rx="4" fill="#f5f5f5"/>
+<text x="640.0" y="592" class="message">Field error / safe error</text>
+<text x="640.0" y="608" class="message">ไม่มี cookie และไม่เปิด Onboarding</text>
+</g>
+<g data-message="8" data-region="second" data-from="2" data-to="3">
+<line x1="800" y1="752" x2="1120" y2="752" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="812.0" y="712" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="960.0" y="728" class="message">COMMIT สำเร็จ</text>
+</g>
+<g data-message="9" data-region="second" data-from="2" data-to="1">
+<line x1="800" y1="824" x2="480" y2="824" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="492.0" y="784" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="640.0" y="800" class="message">Set Secure HttpOnly SameSite=Strict cookie</text>
+</g>
+<g data-message="10" data-region="second" data-from="1" data-to="0">
+<line x1="480" y1="896" x2="160" y2="896" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#registration-atomic-arrow)"/>
+<rect x="172.0" y="856" width="296" height="20" rx="4" fill="#f5f5f5"/>
+<text x="320.0" y="872" class="message">เปิด Onboarding</text>
+</g>
+<g data-actor="User"><rect x="48" y="32" width="224" height="64" rx="8" fill="#fff" stroke="#2d3142"/><text x="160" y="68" class="node-name">User</text></g>
+<g data-actor="Next.js Web"><rect x="368" y="32" width="224" height="64" rx="8" fill="#fff" stroke="#2d3142"/><text x="480" y="68" class="node-name">Next.js Web</text></g>
+<g data-actor="Go API"><rect x="688" y="32" width="224" height="64" rx="8" fill="#fff" stroke="#2d3142"/><text x="800" y="68" class="node-name">Go API</text></g>
+<g data-actor="PostgreSQL"><rect x="1008" y="32" width="224" height="64" rx="8" fill="#fff" stroke="#2d3142"/><text x="1120" y="68" class="node-name">PostgreSQL</text></g>
+<line x1="40" y1="992" x2="1240" y2="992" stroke="#bfc0c0"/><text x="40" y="1020" class="legend">เส้นทึบ = call · เส้นประ = response · ALT = เลือกเพียงหนึ่งทาง · Success อยู่ในเงื่อนไข COMMIT สำเร็จ</text></svg></div></section><footer><a href="README.md">Mermaid source และ acceptance checklist</a> · <a href="../README.md">Workflow index</a><br>FORMAT html · SIZE fit · DETAIL faithful · AUDIENCE mixed<br>รวม UI validation และ request; เก็บ failure event, rollback, committed cookie และ Onboarding ครบ ไม่มี success หลังจบ ALT</footer></main></body></html>

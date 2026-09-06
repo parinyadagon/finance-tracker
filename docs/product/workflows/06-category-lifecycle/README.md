@@ -41,30 +41,52 @@ stateDiagram-v2
     Deleted --> [*]
 ```
 
-## Decision Flow
+## Decision Flows
+
+Create ไม่รับ version ของ resource ที่ยังไม่มี และเริ่มที่ `version = 1` ส่วน Edit, Archive, Unarchive และ Delete ต้องส่ง version ล่าสุดที่ client อ่าน โดย API ล็อก Category แล้วอ่าน state และตรวจ version ภายใน transaction เดียวก่อนใช้กฎด้านล่าง Version ไม่ตรงให้ ROLLBACK และตอบ `409 RESOURCE_CONFLICT` พร้อม `currentVersion` และข้อมูลล่าสุด โดยคงค่าฟอร์ม
+
+### Create
 
 ```mermaid
 flowchart TD
-    Action{User เลือก action}
-    Action -- Create --> Validate[Normalize NFC, trim, ตรวจชื่อ สี และ icon]
-    Action -- Edit --> IsOtherEdit{เป็นหมวดระบบ อื่น ๆ หรือไม่}
-    IsOtherEdit -- ใช่และแก้ชื่อ --> ProtectedName[422 ห้ามเปลี่ยนชื่อ]
-    IsOtherEdit -- ใช่และแก้เฉพาะสี/icon --> ValidateVisual[ตรวจสีและ icon]
-    IsOtherEdit -- ไม่ใช่ --> Validate
-    ValidateVisual --> VersionOK
-    Validate --> NameUnique{ชื่อ unique ใน user + type หรือไม่}
-    NameUnique -- ไม่ใช่ --> FieldError[422 พร้อม fieldErrors]
-    NameUnique -- ใช่ --> VersionOK{version ตรงหรือไม่}
-    VersionOK -- ไม่ใช่ --> Conflict[409 RESOURCE_CONFLICT]
-    VersionOK -- ใช่ --> Save[บันทึกและเพิ่ม version]
-    Action -- Archive/Delete --> IsOther{เป็นหมวด อื่น ๆ หรือไม่}
-    IsOther -- ใช่ --> Protected[ห้าม Archive และ Delete]
-    IsOther -- ไม่ใช่ --> HasTxn{เคยถูกใช้หรือไม่}
-    HasTxn -- มี --> ArchiveOnly[อนุญาตเฉพาะ Archive]
-    HasTxn -- ไม่มี --> Choose[เลือก Archive หรือ Delete]
-    Action -- Unarchive --> ActiveConflict{ชื่อชน active category ใน type เดียวกันหรือไม่}
-    ActiveConflict -- ใช่ --> Rename[ให้เปลี่ยนชื่อก่อน]
-    ActiveConflict -- ไม่ใช่ --> Reactivate[กลับเป็น Active]
+    Create[กรอก type ชื่อ สี และ icon] --> Validate[Normalize NFC และ trim แล้วตรวจ fields]
+    Validate --> Valid{Fields และ active-name uniqueness ผ่านหรือไม่}
+    Valid -- ไม่ผ่าน --> Error[422 VALIDATION_ERROR ไม่สร้าง category]
+    Valid -- ผ่าน --> Save[สร้าง Category ด้วย version 1 และ COMMIT]
+```
+
+### Edit
+
+```mermaid
+flowchart TD
+    Edit[Edit ผ่าน lock และ version gate แล้ว] --> Other{เป็นหมวดระบบ อื่น ๆ และแก้ชื่อหรือไม่}
+    Other -- ใช่ --> Protected[422 ห้ามแก้ชื่อและ ROLLBACK]
+    Other -- ไม่ใช่ --> Validate[ตรวจสี icon และชื่อที่อนุญาตให้แก้]
+    Validate --> Valid{Fields และ active-name uniqueness ผ่านหรือไม่}
+    Valid -- ไม่ผ่าน --> Error[422 VALIDATION_ERROR และ ROLLBACK]
+    Valid -- ผ่าน --> Save[บันทึกแบบตรวจ version เพิ่ม 1 และ COMMIT]
+```
+
+### Archive และ Delete
+
+```mermaid
+flowchart TD
+    Action[Archive หรือ Delete ผ่าน lock และ version gate แล้ว] --> Other{เป็นหมวดระบบ อื่น ๆ หรือไม่}
+    Other -- ใช่ --> Protected[ปฏิเสธทั้ง Archive และ Delete แล้ว ROLLBACK]
+    Other -- ไม่ใช่ --> Delete{คำสั่งเป็น Delete หรือไม่}
+    Delete -- ไม่ใช่ --> Archive[Archive เพิ่ม version 1 และ COMMIT แม้เคยใช้]
+    Delete -- ใช่ --> Used{เคยใช้หรือมี reference คงอยู่หรือไม่}
+    Used -- มี --> Block[ปฏิเสธ Delete และ ROLLBACK]
+    Used -- ไม่มี --> Purge[Delete แบบตรวจ version แล้ว COMMIT]
+```
+
+### Unarchive
+
+```mermaid
+flowchart TD
+    Unarchive[Unarchive ผ่าน lock และ version gate แล้ว] --> Name{ชื่อชน active category ใน type เดิมหรือไม่}
+    Name -- ชน --> Rename[ROLLBACK และให้เปลี่ยนชื่อก่อน]
+    Name -- ไม่ชน --> Save[กลับ Active เพิ่ม version 1 และ COMMIT]
 ```
 
 ## กฎและ Error Paths
@@ -80,7 +102,7 @@ flowchart TD
 ## Postconditions
 
 - Archive/Unarchive ไม่เปลี่ยน transaction หรือ report history
-- Delete เกิดเฉพาะ category ที่ไม่มี transaction reference
+- Delete เกิดเฉพาะ category ที่ไม่เคยใช้และไม่มี reference คงอยู่ รวมถึง Budget Item ตาม [Database Design](../../../database/database-design.md#lifecycle-และ-delete-policy)
 - หมวด `อื่น ๆ` ของทั้งสอง type ยังคง active เสมอ
 
 ## Acceptance Checklist
@@ -90,3 +112,6 @@ flowchart TD
 - [ ] หมวด `อื่น ๆ` Archive/Delete ไม่ได้
 - [ ] การแก้ชื่อหมวด `อื่น ๆ` ถูกปฏิเสธ แต่การแก้สีหรือ icon ที่ valid สำเร็จได้
 - [ ] Archived category ยังแสดงย้อนหลังแต่เลือกในรายการใหม่ไม่ได้
+- [ ] หมวดทั่วไปที่เคยใช้ Archive สำเร็จได้ แต่ Delete ถูกปฏิเสธ
+- [ ] Create ไม่ต้องส่ง version และได้ version 1
+- [ ] Edit/Archive/Unarchive/Delete ด้วย stale version ได้ 409 พร้อมข้อมูลล่าสุดและไม่เขียนข้อมูล

@@ -1,22 +1,196 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Category Decisions</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet"><style>
-:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",ui-monospace,monospace}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:40px 24px;display:flex;justify-content:center;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{width:min(100%,1440px)}.eyebrow{margin:0 0 8px;color:var(--soft);font:500 8px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}h1{margin:0;font:400 28px/1.15 var(--serif)}.subtitle{max-width:1040px;margin:12px 0 24px;color:var(--muted);font-size:16px;line-height:1.7}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.name{fill:var(--ink);font:600 12px var(--sans);text-anchor:middle}.sub{fill:var(--muted);font:500 8px var(--sans);text-anchor:middle}.tech{fill:var(--soft);font:500 8px var(--mono);text-anchor:middle;letter-spacing:.06em}.edge{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}.legend{fill:var(--muted);font:500 12px var(--sans)}footer{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);color:var(--soft);font:500 8px/1.5 var(--mono)}@media(max-width:720px){body{padding:24px 16px}h1{font-size:24px}}
-</style></head><body><main><p class="eyebrow">Flowchart · Category Guardrails</p><h1>Validate ก่อนแก้ และคุ้มครองหมวดระบบ</h1><p class="subtitle">ชื่อถูก normalize และตรวจ unique ภายใน user + transaction type; update ใช้ version ล่าสุด ส่วนหมวดระบบ “อื่น ๆ” ปฏิเสธการแก้ชื่อและอนุญาตเฉพาะสี/icon โดยยังห้าม Archive/Delete</p><div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-decision-flow-title category-decision-flow-desc"><title id="category-decision-flow-title">Category Decision Flow</title><desc id="category-decision-flow-desc">Flowchart showing create and edit validation outcomes, system Other categories rejecting name changes while allowing color and icon edits, protected archive and delete rules, and unarchive requiring an available active name within the category type.</desc><defs><marker id="category-decision-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker><marker id="category-decision-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#eb6c36"/></marker><marker id="category-decision-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2e5aa8"/></marker></defs><rect width="1280" height="720" fill="#f5f5f5"/>
-<style>text[text-anchor="start"]{text-anchor:start}</style>
-<!-- connectors -->
-<path data-transition="action-edit" d="M 544 148 H 288 Q 280 148 280 156 V 208" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/><line data-transition="action-delete" x1="640" y1="196" x2="640" y2="232" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#category-decision-arrow-accent)"/><path data-transition="action-unarchive" d="M 736 148 H 992 Q 1000 148 1000 156 V 232" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/>
-<line data-transition="validate-outcome" x1="280" y1="264" x2="280" y2="304" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/><path data-transition="outcome-save" d="M 280 392 V 472" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#category-decision-arrow-accent)"/><path data-transition="outcome-error" d="M 376 348 H 424 Q 432 348 432 356 V 472" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/>
-<path data-transition="protected-block" d="M 544 276 H 496 Q 488 276 488 284 V 472" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/><line data-transition="ordinary-change" x1="640" y1="320" x2="640" y2="472" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#category-decision-arrow-accent)"/><line data-transition="unarchive-result" x1="1000" y1="320" x2="1000" y2="472" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-decision-arrow)"/>
-<!-- labels -->
-<rect x="380" y="120" width="104" height="16" rx="4" fill="#f5f5f5"/><text x="432" y="132" class="edge">Create / Edit</text><rect x="648" y="200" width="112" height="16" rx="4" fill="#f5f5f5"/><text x="704" y="212" class="edge">Archive / Delete</text><rect x="796" y="120" width="88" height="16" rx="4" fill="#f5f5f5"/><text x="840" y="132" class="edge">Unarchive</text><rect x="288" y="416" width="56" height="16" rx="4" fill="#f5f5f5"/><text x="316" y="428" class="edge">ผ่าน</text><rect x="388" y="320" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="420" y="332" class="edge">ไม่ผ่าน</text><rect x="500" y="248" width="48" height="16" rx="4" fill="#f5f5f5"/><text x="524" y="260" class="edge">ใช่</text><rect x="648" y="344" width="64" height="16" rx="4" fill="#f5f5f5"/><text x="680" y="356" class="edge">ไม่ใช่</text>
-<!-- nodes -->
-<polygon data-node="action" points="640,100 736,148 640,196 544,148" fill="#fff" stroke="#2d3142" stroke-width="1.2"/><text x="640" y="140" class="tech">ACTION</text><text x="640" y="160" class="name">User เลือกอะไร?</text>
-<rect data-node="normalize" x="160" y="208" width="240" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="280" y="232" class="tech">NORMALIZE + VALIDATE</text><text x="280" y="252" class="name">“อื่น ๆ”: สี/icon เท่านั้น</text>
-<polygon data-node="save-ready" points="280,304 376,348 280,392 184,348" fill="#fff" stroke="#2d3142"/><text x="280" y="340" class="tech">UNIQUE + VERSION</text><text x="280" y="360" class="name">บันทึกได้?</text>
-<polygon data-node="protected" points="640,232 736,276 640,320 544,276" fill="rgba(235,108,54,.08)" stroke="#eb6c36" stroke-width="1.2"/><text x="640" y="268" class="tech">PROTECTION</text><text x="640" y="288" class="name">“อื่น ๆ” หรือถูกใช้งาน?</text>
-<rect data-node="unarchive" x="880" y="232" width="240" height="88" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="1000" y="256" class="tech">UNARCHIVE</text><text x="1000" y="276" class="name">ตรวจชื่อ active ใน type เดิม</text><text x="1000" y="296" class="sub">ชื่อว่าง → Active · ชื่อชน → rename ก่อน</text><text x="1000" y="312" class="sub">history ไม่เปลี่ยน</text>
-<rect data-node="saved" x="184" y="472" width="192" height="72" rx="6" fill="rgba(235,108,54,.08)" stroke="#eb6c36"/><text x="280" y="500" class="tech">SAVED</text><text x="280" y="520" class="name">บันทึก + เพิ่ม version</text><text x="280" y="536" class="sub">คง transaction type เดิม</text>
-<rect data-node="error" x="384" y="472" width="192" height="72" rx="6" fill="#fff" stroke="#2d3142"/><text x="480" y="500" class="tech">422 / 409</text><text x="480" y="520" class="name">ชื่อ “อื่น ๆ” / field / version</text><text x="480" y="536" class="sub">ไม่เขียนทับข้อมูลล่าสุด</text>
-<rect data-node="archive-delete" x="584" y="472" width="240" height="72" rx="6" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="704" y="500" class="tech">PROTECTED OUTCOME</text><text x="704" y="520" class="name">ใช้แล้ว → Archive เท่านั้น</text><text x="704" y="536" class="sub">“อื่น ๆ” ห้ามทั้งคู่ · ไม่เคยใช้เลือกได้</text>
-<rect data-node="reactivate" x="880" y="472" width="240" height="72" rx="6" fill="#fff" stroke="#2d3142"/><text x="1000" y="500" class="tech">REACTIVATE / RENAME</text><text x="1000" y="520" class="name">กลับ Active หรือแก้ชื่อก่อน</text><text x="1000" y="536" class="sub">unique ต่อ user + type</text>
-<line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.10)" stroke-width=".8"/><text x="40" y="676" class="tech" text-anchor="start">LEGEND · SHAPE CARRIES TYPE</text><rect x="280" y="676" width="48" height="16" rx="6" fill="#fff" stroke="#2d3142"/><text x="344" y="688" class="legend">ขั้นตอน</text><polygon points="528,676 552,684 528,692 504,684" fill="#fff" stroke="#2d3142"/><text x="568" y="688" class="legend">decision</text><path d="M 792 684 H 848" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#category-decision-arrow-accent)"/><text x="864" y="688" class="legend">protected path</text>
-</svg></div><footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 18 nodes / 19 edges → DRAWN 9 nodes / 9 transitions</span><span>FIDELITY · MERGED name uniqueness + version · COLLAPSED system edit/reference guards + outcomes · MERGED Unarchive outcomes</span><span>README SCOPE · CAT-01–12 · CON-01–05 · VAL-01 · VAL-04 · VAL-09–11</span></footer></main></body></html>
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finance Tracker — Category: Create แยกจาก Update และ lifecycle guards</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai&amp;display=swap" rel="stylesheet"><style>
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#7a8399;--accent:#eb6c36;--rule:rgba(45,49,66,.12);--sans:"Geist","Noto Sans Thai","Leelawadee UI",sans-serif;--serif:"Instrument Serif","Noto Serif Thai",serif;--mono:"Geist Mono",monospace}
+*{box-sizing:border-box}body{margin:0;padding:40px 24px;background:var(--paper);color:var(--ink);font-family:var(--sans)}main{max-width:1440px;margin:auto}h1{font:400 28px/1.3 var(--serif);margin:8px 0 12px}h2{font-size:20px;font-weight:500;margin:32px 0 8px}.eyebrow{font:500 12px var(--mono);color:var(--muted)}.subtitle,.panel-note{font-size:16px;line-height:1.8;max-width:1120px}.panel-note{font-size:14px;color:var(--muted)}.wrap{overflow-x:auto}svg{display:block;width:100%;min-width:960px;height:auto}.node-name,.edge-label,.message{font:500 12px var(--sans);fill:var(--ink);text-anchor:middle}.node-name{font-weight:600}.node-sub{font:400 12px var(--sans);fill:var(--muted);text-anchor:middle}.legend,.guard{font:400 12px var(--sans);fill:var(--muted)}.tag{font:500 12px var(--mono);fill:var(--muted)}footer{border-top:1px solid var(--rule);margin-top:24px;padding:16px 0;font-size:12px;line-height:1.8;color:var(--muted)}a{color:#2e5aa8}@media(max-width:720px){body{padding:24px 16px}}
+</style></head><body><main><p class="eyebrow">FINANCE TRACKER · WORKFLOW</p><h1>Category: Create แยกจาก Update และ lifecycle guards</h1><p class="subtitle">Category ผูกกับ type เดิม; หมวด “อื่น ๆ” ต้อง active เสมอ ส่วน Archive/Delete ของหมวดทั่วไปตรวจประวัติและ references ตามกฎ</p><section><h2>Create</h2><p class="panel-note">Create ไม่มี resource version ให้เปรียบเทียบ; ตรวจ active-name uniqueness ภายใน user_id + type</p><div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-create-title category-create-desc">
+<title id="category-create-title">Create</title><desc id="category-create-desc">Create ไม่มี resource version ให้เปรียบเทียบ; ตรวจ active-name uniqueness ภายใน user_id + type</desc>
+<defs><marker id="category-create-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<path data-from="form" data-to="validate" data-label="" d="M 640 120.0 L 640 184.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-create-arrow)"/>
+<path data-from="validate" data-to="valid" data-label="" d="M 640 264.0 L 640 336.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-create-arrow)"/>
+<path data-from="valid" data-to="error" data-label="ไม่ผ่าน" d="M 480.0 400 L 400.0 400" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-create-arrow)"/>
+<g data-edge-label="valid-error"><rect x="404.0" y="360" width="72" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="376" class="edge-label">ไม่ผ่าน</text></g>
+<path data-from="valid" data-to="save" data-label="ผ่าน" d="M 640 464.0 L 640 536.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-create-arrow)"/>
+<g data-edge-label="valid-save"><rect x="664.0" y="496" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="512" class="edge-label">ผ่าน</text></g>
+<g data-node="form" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">กรอก type ชื่อ สี และ icon</text>
+</g>
+<g data-node="validate" data-kind="step">
+<rect data-shape="true" x="480.0" y="184.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="228.0" class="node-name">Normalize NFC · trim · ตรวจ fields</text>
+</g>
+<g data-node="valid" data-kind="decision">
+<polygon data-shape="true" points="640,336.0 800.0,400 640,464.0 480.0,400" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="404.0" class="node-name">Fields และชื่อผ่าน?</text>
+</g>
+<g data-node="error" data-kind="end">
+<rect data-shape="true" x="80.0" y="360.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="394.0" class="node-name">[Error] 422 + fieldErrors</text>
+<text x="240" y="414.0" class="node-sub">ไม่สร้าง Category</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="536.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="570.0" class="node-name">สร้าง Category · version = 1</text>
+<text x="640" y="590.0" class="node-sub">COMMIT → Success</text>
+</g>
+<line x1="40" y1="664" x2="1240" y2="664" stroke="#bfc0c0"/><text x="40" y="692" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Version gate ของคำสั่งแก้ไข</h2><p class="panel-note">Edit/Archive/Unarchive/Delete Category ใช้ gate นี้ภายใน transaction เดียวกับ business rules และ write; Create เริ่ม version 1 โดยไม่ผ่าน gate นี้</p><div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-version-title category-version-desc">
+<title id="category-version-title">Version gate ของคำสั่งแก้ไข</title><desc id="category-version-desc">Edit/Archive/Unarchive/Delete Category ใช้ gate นี้ภายใน transaction เดียวกับ business rules และ write; Create เริ่ม version 1 โดยไม่ผ่าน gate นี้</desc>
+<defs><marker id="category-version-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<path data-from="request" data-to="lock" data-label="" d="M 640 120.0 L 640 184.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-version-arrow)"/>
+<path data-from="lock" data-to="version" data-label="" d="M 640 264.0 L 640 336.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-version-arrow)"/>
+<path data-from="version" data-to="conflict" data-label="ไม่ตรง" d="M 480.0 400 L 400.0 400" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-version-arrow)"/>
+<g data-edge-label="version-conflict"><rect x="408.0" y="360" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="376" class="edge-label">ไม่ตรง</text></g>
+<path data-from="version" data-to="continue" data-label="ตรง" d="M 640 464.0 L 640 536.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-version-arrow)"/>
+<g data-edge-label="version-continue"><rect x="664.0" y="504" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="520" class="edge-label">ตรง</text></g>
+<g data-node="request" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">ส่ง action + version ที่อ่าน</text>
+</g>
+<g data-node="lock" data-kind="step">
+<rect data-shape="true" x="480.0" y="184.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="218.0" class="node-name">BEGIN → ล็อก resource ที่เกี่ยวข้อง</text>
+<text x="640" y="238.0" class="node-sub">อ่าน state ล่าสุดหลังได้ lock</text>
+</g>
+<g data-node="version" data-kind="decision">
+<polygon data-shape="true" points="640,336.0 800.0,400 640,464.0 480.0,400" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="404.0" class="node-name">version ตรงหรือไม่</text>
+</g>
+<g data-node="conflict" data-kind="end">
+<rect data-shape="true" x="80.0" y="360.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="384.0" class="node-name">[Error] 409 RESOURCE_CONFLICT</text>
+<text x="240" y="404.0" class="node-sub">ROLLBACK · currentVersion + latest</text>
+<text x="240" y="424.0" class="node-sub">คงค่าฟอร์ม</text>
+</g>
+<g data-node="continue" data-kind="step">
+<rect data-shape="true" x="480.0" y="536.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="570.0" class="node-name">ผ่าน gate → ตรวจ business rules</text>
+<text x="640" y="590.0" class="node-sub">ทำ flow ย่อยใน transaction เดิม</text>
+</g>
+<line x1="40" y1="664" x2="1240" y2="664" stroke="#bfc0c0"/><text x="40" y="692" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Edit</h2><p class="panel-note">หลังผ่าน version gate: หมวดระบบ “อื่น ๆ” แก้ได้เฉพาะสี/icon; หมวดทั่วไปแก้ชื่อ สี และ icon ตาม validation rules</p><div class="wrap"><svg viewBox="0 0 1280 928" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-edit-title category-edit-desc">
+<title id="category-edit-title">Edit</title><desc id="category-edit-desc">หลังผ่าน version gate: หมวดระบบ “อื่น ๆ” แก้ได้เฉพาะสี/icon; หมวดทั่วไปแก้ชื่อ สี และ icon ตาม validation rules</desc>
+<defs><marker id="category-edit-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="928" fill="#f5f5f5"/>
+<path data-from="entry" data-to="other" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<path data-from="other" data-to="protected" data-label="ใช่" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<g data-edge-label="other-protected"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ใช่</text></g>
+<path data-from="other" data-to="fields" data-label="ไม่ใช่" d="M 640 320.0 L 640 392.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<g data-edge-label="other-fields"><rect x="660.0" y="356" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="372" class="edge-label">ไม่ใช่</text></g>
+<path data-from="fields" data-to="valid" data-label="" d="M 640 472.0 L 640 544.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<path data-from="valid" data-to="error" data-label="ไม่ผ่าน" d="M 480.0 608 L 400.0 608" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<g data-edge-label="valid-error"><rect x="404.0" y="568" width="72" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="584" class="edge-label">ไม่ผ่าน</text></g>
+<path data-from="valid" data-to="save" data-label="ผ่าน" d="M 640 672.0 L 640 744.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-edit-arrow)"/>
+<g data-edge-label="valid-save"><rect x="664.0" y="708" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="724" class="edge-label">ผ่าน</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Edit ผ่าน gate แล้ว</text>
+</g>
+<g data-node="other" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">แก้ชื่อหมวดระบบ อื่น ๆ?</text>
+</g>
+<g data-node="protected" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Error] ห้ามแก้ชื่อ</text>
+<text x="240" y="270.0" class="node-sub">422 · ROLLBACK</text>
+</g>
+<g data-node="fields" data-kind="step">
+<rect data-shape="true" x="480.0" y="392.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="436.0" class="node-name">ตรวจ field และ active-name uniqueness</text>
+</g>
+<g data-node="valid" data-kind="decision">
+<polygon data-shape="true" points="640,544.0 800.0,608 640,672.0 480.0,608" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="612.0" class="node-name">ผ่านหรือไม่?</text>
+</g>
+<g data-node="error" data-kind="end">
+<rect data-shape="true" x="80.0" y="568.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="602.0" class="node-name">[Error] 422 + fieldErrors</text>
+<text x="240" y="622.0" class="node-sub">ROLLBACK</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="744.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="778.0" class="node-name">บันทึกแบบตรวจ version · เพิ่ม 1</text>
+<text x="640" y="798.0" class="node-sub">COMMIT → Success</text>
+</g>
+<line x1="40" y1="872" x2="1240" y2="872" stroke="#bfc0c0"/><text x="40" y="900" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Archive และ Delete</h2><p class="panel-note">หลังผ่าน version gate แยกข้อห้ามของหมวดระบบออกจากกฎหมวดที่เคยใช้; หมวดทั่วไปที่เคยใช้ยัง Archive ได้</p><div class="wrap"><svg viewBox="0 0 1280 960" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-archive-delete-title category-archive-delete-desc">
+<title id="category-archive-delete-title">Archive และ Delete</title><desc id="category-archive-delete-desc">หลังผ่าน version gate แยกข้อห้ามของหมวดระบบออกจากกฎหมวดที่เคยใช้; หมวดทั่วไปที่เคยใช้ยัง Archive ได้</desc>
+<defs><marker id="category-archive-delete-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="960" fill="#f5f5f5"/>
+<path data-from="entry" data-to="other" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<path data-from="other" data-to="protected" data-label="ใช่" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="other-protected"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ใช่</text></g>
+<path data-from="other" data-to="action" data-label="ไม่ใช่" d="M 640 320.0 L 640 384.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="other-action"><rect x="660.0" y="348" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="364" class="edge-label">ไม่ใช่</text></g>
+<path data-from="action" data-to="archive" data-label="ไม่ใช่" d="M 480.0 448 L 400.0 448" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="action-archive"><rect x="408.0" y="408" width="64" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="424" class="edge-label">ไม่ใช่</text></g>
+<path data-from="action" data-to="used" data-label="ใช่" d="M 640 512.0 L 640 576.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="action-used"><rect x="664.0" y="544" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="560" class="edge-label">ใช่</text></g>
+<path data-from="used" data-to="used-block" data-label="มี" d="M 480.0 640 L 400.0 640" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="used-used-block"><rect x="416.0" y="600" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="616" class="edge-label">มี</text></g>
+<path data-from="used" data-to="delete" data-label="ไม่มี" d="M 640 704.0 L 640 776.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-archive-delete-arrow)"/>
+<g data-edge-label="used-delete"><rect x="660.0" y="736" width="56" height="24" rx="4" fill="#f5f5f5"/><text x="688" y="752" class="edge-label">ไม่มี</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Archive / Delete ผ่าน gate แล้ว</text>
+</g>
+<g data-node="other" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">เป็นหมวดระบบ อื่น ๆ?</text>
+</g>
+<g data-node="protected" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Error] ห้ามทั้ง Archive และ Delete</text>
+<text x="240" y="270.0" class="node-sub">ROLLBACK</text>
+</g>
+<g data-node="action" data-kind="decision">
+<polygon data-shape="true" points="640,384.0 800.0,448 640,512.0 480.0,448" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="452.0" class="node-name">คำสั่งเป็น Delete?</text>
+</g>
+<g data-node="archive" data-kind="save">
+<rect data-shape="true" x="80.0" y="408.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="240" y="442.0" class="node-name">Archive · version + 1 · COMMIT</text>
+<text x="240" y="462.0" class="node-sub">ทำได้แม้เคยใช้ · history คงเดิม</text>
+</g>
+<g data-node="used" data-kind="decision">
+<polygon data-shape="true" points="640,576.0 800.0,640 640,704.0 480.0,640" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="644.0" class="node-name">เคยใช้ / มี reference?</text>
+</g>
+<g data-node="used-block" data-kind="end">
+<rect data-shape="true" x="80.0" y="600.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="634.0" class="node-name">[Error] ห้าม Delete</text>
+<text x="240" y="654.0" class="node-sub">ROLLBACK · ใช้ Archive ได้</text>
+</g>
+<g data-node="delete" data-kind="save">
+<rect data-shape="true" x="480.0" y="776.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="810.0" class="node-name">Delete แบบตรวจ version · COMMIT</text>
+<text x="640" y="830.0" class="node-sub">เฉพาะหมวดที่ยังไม่เคยใช้</text>
+</g>
+<line x1="40" y1="904" x2="1240" y2="904" stroke="#bfc0c0"/><text x="40" y="932" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><section><h2>Unarchive</h2><p class="panel-note">Category ผ่าน lock/version gate แล้ว; uniqueness ใช้เฉพาะชื่อ active ภายในขอบเขตของ User และ type สำหรับ Category</p><div class="wrap"><svg viewBox="0 0 1280 576" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="category-unarchive-title category-unarchive-desc">
+<title id="category-unarchive-title">Unarchive</title><desc id="category-unarchive-desc">Category ผ่าน lock/version gate แล้ว; uniqueness ใช้เฉพาะชื่อ active ภายในขอบเขตของ User และ type สำหรับ Category</desc>
+<defs><marker id="category-unarchive-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#4f5d75"/></marker></defs>
+<rect width="1280" height="576" fill="#f5f5f5"/>
+<path data-from="entry" data-to="name" data-label="" d="M 640 120.0 L 640 192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-unarchive-arrow)"/>
+<path data-from="name" data-to="rename" data-label="ชน" d="M 480.0 256 L 400.0 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-unarchive-arrow)"/>
+<g data-edge-label="name-rename"><rect x="416.0" y="216" width="48" height="24" rx="4" fill="#f5f5f5"/><text x="440" y="232" class="edge-label">ชน</text></g>
+<path data-from="name" data-to="save" data-label="ไม่ชน" d="M 640 320.0 L 640 392.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#category-unarchive-arrow)"/>
+<g data-edge-label="name-save"><rect x="664.0" y="356" width="56" height="24" rx="4" fill="#f5f5f5"/><text x="692" y="372" class="edge-label">ไม่ชน</text></g>
+<g data-node="entry" data-kind="step">
+<rect data-shape="true" x="480.0" y="40.0" width="320" height="80" rx="8" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="84.0" class="node-name">Unarchive ผ่าน gate แล้ว</text>
+</g>
+<g data-node="name" data-kind="decision">
+<polygon data-shape="true" points="640,192.0 800.0,256 640,320.0 480.0,256" fill="#fff" stroke="#2d3142"/>
+<text x="640" y="260.0" class="node-name">ชื่อชน active หรือไม่</text>
+</g>
+<g data-node="rename" data-kind="end">
+<rect data-shape="true" x="80.0" y="216.0" width="320" height="80" rx="24" fill="#ececec" stroke="#2d3142"/>
+<text x="240" y="250.0" class="node-name">[Error] ROLLBACK</text>
+<text x="240" y="270.0" class="node-sub">ให้เปลี่ยนชื่อก่อน</text>
+</g>
+<g data-node="save" data-kind="save">
+<rect data-shape="true" x="480.0" y="392.0" width="320" height="80" rx="8" fill="#fff" stroke="#eb6c36"/>
+<text x="640" y="426.0" class="node-name">กลับ Active · version + 1</text>
+<text x="640" y="446.0" class="node-sub">COMMIT ก่อนตอบ Success</text>
+</g>
+<line x1="40" y1="520" x2="1240" y2="520" stroke="#bfc0c0"/><text x="40" y="548" class="legend">สี่เหลี่ยม = ขั้นตอน · ข้าวหลามตัด = เงื่อนไข · ทุกทางออกมีข้อความกำกับ</text></svg></div></section><footer><a href="README.md">Mermaid source และ acceptance checklist</a> · <a href="../README.md">Workflow index</a><br>FORMAT html · SIZE fit · DETAIL faithful · AUDIENCE mixed<br>แยก Create, version gate, Edit, Archive/Delete และ Unarchive; ไม่รวม “หมวดระบบ” กับ “เคยใช้” เป็น error เดียว</footer></main></body></html>

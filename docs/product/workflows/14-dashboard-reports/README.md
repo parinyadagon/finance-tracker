@@ -57,7 +57,8 @@ flowchart TD
     CustomFormula --> Charts[Monthly comparison และ Expense by category]
     Charts --> Accessible[มีข้อมูลข้อความหรือตารางเทียบเท่ากราฟ]
     Accessible --> Category{User กด category หรือไม่}
-    Category -- ใช่ --> Drilldown[เปิด Transaction List ด้วย filter state เดิม]
+    Category -- ใช่ --> DrillFilter[คงช่วงเวลาและบัญชี เพิ่ม categoryId ที่กดและ type expense]
+    DrillFilter --> Drilldown[เปิด Transaction List ด้วย filter ใหม่และเริ่มหน้าแรก]
     Category -- ไม่ใช่ --> Done([ดูรายงานต่อ])
 ```
 
@@ -82,7 +83,7 @@ flowchart TD
 
 - Dashboard/Reports เป็น read-only และไม่เปลี่ยน ledger
 - การแสดงบัญชี archived ไม่เปลี่ยน balance หรือ report history
-- Drill-down ส่ง filter state ที่ทำให้รายการรวมตรงกับ KPI/chart ต้นทาง
+- Drill-down จาก Expense category chart คงช่วงเวลาและบัญชีเดิม เพิ่ม `categoryId` ที่กดและ `type = expense` แล้ว reset pagination เพื่อให้รายการรวมตรงกับแท่งกราฟที่เลือก
 
 ## Acceptance Checklist
 
@@ -92,3 +93,4 @@ flowchart TD
 - [ ] Preset และ custom average ใช้สูตรตาม REP-10/REP-11
 - [ ] Transfer, opening balance และ Adjustment ถูกตัดจาก Income/Expense
 - [ ] Drill-down rows รวมกลับได้เท่ากับตัวเลข/หมวดที่เลือก
+- [ ] กดหมวดจากกราฟที่เดิมดูทุกหมวดแล้ว list แสดงเฉพาะ Expense ของหมวดนั้น โดยคงช่วงเวลา/บัญชีและเริ่มหน้าแรก

@@ -4,7 +4,7 @@
 
 อธิบาย Sign Up, Login ด้วย email หรือ username, rate limiting, การสร้าง server-side session, การตรวจอายุ session และ Logout โดยไม่เปิดเผย credentials
 
-**Requirements:** AUTH-01–08, AUTH-11–20
+**Requirements:** AUTH-01–08, AUTH-11–20, ONB-01–02
 
 ## Styled HTML
 
@@ -33,7 +33,7 @@ flowchart TD
     Signup --> SignupLimited{เกิน Sign Up rate limit ตาม IP หรือไม่}
     SignupLimited -- ใช่ --> SignupError[ปฏิเสธแบบไม่สร้าง user]
     SignupLimited -- ไม่ใช่ --> SignupValid{Validation และ uniqueness ผ่านหรือไม่}
-    SignupValid -- ไม่ผ่าน --> FieldErrors[แสดง field error ที่ email หรือ username]
+    SignupValid -- ไม่ผ่าน --> FieldErrors[แสดง fieldErrors ของ field ที่ผิด]
     FieldErrors --> Signup
     SignupValid -- ผ่าน --> CreateUserSession[สร้าง user และ session แบบ atomic]
     CreateUserSession --> Onboarding[ส่ง secure cookie และเปิด Onboarding]
@@ -107,9 +107,10 @@ sequenceDiagram
             A-->>W: [Error] generic login failure
         else Credentials ถูกต้อง
             A->>A: สุ่ม Session ID อย่างน้อย 32 bytes
-            A->>D: เก็บ SHA-256 hash และ expiry state
+            A->>D: Rotate session เก็บ SHA-256 hash, expiry state และ success event
+            A->>D: ตรวจว่ามีบัญชีการเงินของ User หรือยัง
             A-->>W: Set Secure HttpOnly SameSite=Strict cookie
-            W-->>U: เปิด Dashboard
+            W-->>U: ไม่มีบัญชีการเงินเปิด Onboarding / มีแล้วเปิด Dashboard
         end
     end
 
@@ -158,3 +159,5 @@ sequenceDiagram
 - [ ] Sign Up/Login success, failure และ rate-limit rejection บันทึก security event โดยไม่ log credentials
 - [ ] Idle และ absolute expiry ถูกตรวจทุก authenticated request
 - [ ] Logout ยกเลิก session ปัจจุบันและล้าง cookie
+- [ ] Sign Up rollback ไม่ส่ง auth cookie และไม่เปิด Onboarding
+- [ ] ผู้ใช้ที่ Login หลังหยุด Onboarding กลางทางต้องกลับ Onboarding จนสร้างบัญชีแรกสำเร็จ

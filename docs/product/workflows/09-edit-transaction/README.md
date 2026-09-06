@@ -22,25 +22,21 @@
 
 ```mermaid
 flowchart TD
-    Open[เปิด Transaction] --> Load[โหลดข้อมูลและ version ล่าสุด]
-    Load --> Edit[แก้ type จำนวน บัญชี หมวด วันที่ หรือหมายเหตุ]
-    Edit --> TypeAllowed{เป็นการเปลี่ยนระหว่าง Income Expense Transfer หรือไม่}
-    TypeAllowed -- ไม่ใช่ --> TypeError[ปฏิเสธการเปลี่ยนเป็นหรือออกจาก Adjustment]
-    TypeError --> Edit
-    TypeAllowed -- ใช่ --> ArchivedRef{รายการเดิมอ้าง archived entity หรือไม่}
-    ArchivedRef -- ใช่ --> KeepOnly[คง reference เดิมได้ แต่เลือก archived entity อื่นไม่ได้]
-    ArchivedRef -- ไม่ใช่ --> Validate
-    KeepOnly --> Validate{Validation ผ่านหรือไม่}
-    Validate -- ไม่ผ่าน --> FieldErrors[แสดง fieldErrors และคงค่าฟอร์ม]
-    FieldErrors --> Edit
-    Validate -- ผ่าน --> Submit[ส่งค่าที่แก้พร้อม version]
+    Load[เปิด Transaction พร้อม version ล่าสุด] --> Kind{Transaction เดิมเป็น Adjustment หรือไม่}
+    Kind -- ใช่ --> Reason[แก้เฉพาะเหตุผล ห้ามเปลี่ยน type บัญชี จำนวน และเวลา]
+    Kind -- ไม่ใช่ --> Edit[แก้ fields หรือเปลี่ยน type ภายใน Income Expense Transfer]
+    Reason --> Validate
+    Edit --> Validate{Fields และ type transition ผ่านหรือไม่}
+    Validate -- ไม่ผ่าน --> Error[422 และคงฟอร์ม ไม่อนุญาตเปลี่ยนเข้าออก Adjustment]
+    Error --> Kind
+    Validate -- ผ่าน --> Submit[ส่ง Update พร้อม version ที่อ่าน]
     Submit --> Result{ผลลัพธ์}
-    Result -- Success --> Refresh[Refresh balance, budget, Dashboard และ Reports]
-    Result -- 409 --> Preserve[คงค่าฟอร์มและแสดงข้อมูลล่าสุด]
-    Preserve --> Reload[User โหลด version ล่าสุดแล้วตัดสินใจใหม่]
-    Reload --> Edit
-    Result -- Network/Error --> KeepForm[คงค่าฟอร์มและแสดง request ID เมื่อมี]
-    KeepForm --> Edit
+    Result -- Success --> Refresh[Refresh balance budget Dashboard และ Reports]
+    Result -- 422 หรือ 409 --> Preserve[คงฟอร์ม 409 แสดง currentVersion และข้อมูลล่าสุด]
+    Preserve --> Reload[User โหลดข้อมูลล่าสุดก่อนตัดสินใจใหม่]
+    Result -- Network --> Unknown[ยังไม่ทราบผล คงฟอร์มและแสดง request ID เมื่อมี]
+    Unknown --> Reload
+    Reload --> Kind
 ```
 
 ## Technical Sequence
@@ -52,27 +48,26 @@ sequenceDiagram
     participant A as Go API
     participant D as PostgreSQL
 
-    U->>W: เปิดและแก้ transaction
-    W->>A: Update request + version ล่าสุดที่อ่าน
-    A->>A: Validate type transition, fields, ownership และ archived-reference rules
-    alt Validation ไม่ผ่าน
-        A-->>W: 422 VALIDATION_ERROR + fieldErrors
-    else Validation ผ่าน
-        A->>D: BEGIN
-        A->>D: อ่าน transaction และตรวจ version แบบ atomic
-        alt Version ไม่ตรง
-            A->>D: ROLLBACK
-            A-->>W: 409 RESOURCE_CONFLICT + currentVersion + latest representation
-        else Version ตรง
-            A->>D: Lock affected accounts จากน้อยไปมาก
-            Note over A,D: รวม old/new account และ source/destination ที่เกี่ยวข้อง
-            A->>D: ถอดผลเดิม บันทึก type/fields ใหม่ และเพิ่ม version ทีละ 1
-            A->>D: COMMIT
-            A-->>W: Updated representation
-            W->>A: Refresh affected views
-            A->>D: Re-aggregate source-of-truth transactions
-            A-->>W: Consistent balance, budget และ reports
-        end
+    U->>W: แก้ fields หรือเหตุผลของ Adjustment
+    W->>A: Update request + version ที่อ่าน
+    A->>A: Authenticate และตรวจ DTO
+    Note over W,A: DTO ไม่ผ่านตอบ 422 ก่อนเริ่ม transaction
+    A->>D: BEGIN READ COMMITTED
+    A->>D: อ่าน account IDs เดิมเพื่อวางแผน locks เท่านั้น
+    A->>D: Lock union old/new accounts ตาม account_id จากน้อยไปมาก
+    A->>D: Lock Category references ที่เกี่ยวข้องตาม ID ก่อน fresh read
+    A->>D: Fresh read transaction, accounts และ categories
+    A->>A: ตรวจ version, account set, type transition และ business rules ล่าสุด
+    alt Version หรือ business rules ไม่ผ่าน
+        A->>D: ROLLBACK
+        A-->>W: 409 พร้อม latest representation หรือ 422 พร้อม fieldErrors
+    else State valid และ version ตรง
+        A->>D: UPDATE WHERE version ตรง คง ID และเพิ่ม version 1
+        Note over A,D: Write failure หรือไม่ match version ต้อง ROLLBACK และตอบ error/conflict
+        A->>D: COMMIT เมื่อ write สำเร็จ
+        A-->>W: Updated representation
+        W->>A: Refresh และ re-aggregate affected views
+        A-->>W: Consistent balance, budget และ reports
     end
 ```
 
@@ -84,7 +79,9 @@ sequenceDiagram
 - เมื่อ type เดิมเป็น Expense ผลของรายการเดิมต้องถูกตัดจาก Actual Budget Usage และเมื่อ type ใหม่เป็น Expense ผลใหม่ต้องถูกรวมในหมวด/เดือนใหม่ โดยทั้งสองผลสะท้อนพร้อมกันหลัง transaction commit และไม่บันทึก mutable usage แยกจาก Ledger
 - Archived account/category เดิมยังแสดงและคงได้ แต่ห้ามเลือก archived reference ใหม่
 - `409 RESOURCE_CONFLICT` ต้องไม่เขียนข้อมูลและ UI ต้องไม่ล้างค่าที่ User กรอก
-- Network error ต้องคงฟอร์ม; User โหลดข้อมูลล่าสุดก่อนตัดสินใจ retry เพื่อหลีกเลี่ยงการเขียนทับ
+- Network error ไม่ยืนยันว่าไม่มี mutation ต้องคงฟอร์มและให้ User โหลดข้อมูลล่าสุดก่อนตัดสินใจ retry
+- อ่าน account IDs ก่อน lock ได้เพื่อวางแผนเท่านั้น; หลังได้ locks ต้อง fresh read และตรวจ version/account set อีกครั้ง หากรายการถูกย้ายบัญชีจากอีกอุปกรณ์ ให้ rollback และคืน 409 แทนการใช้ lock set เก่าหรือเพิ่ม lock ผิดลำดับ
+- Type transition และ archived/tracking rules ใช้ state หลัง lock ตาม [ข้อตกลงร่วม](../README.md#ข้อตกลงร่วมของ-mutation-diagrams)
 
 ## Postconditions และผลกระทบข้อมูล
 
@@ -101,3 +98,6 @@ sequenceDiagram
 - [ ] สองอุปกรณ์แก้ version เดียวกันสำเร็จเพียงคำสั่งแรก
 - [ ] Conflict response มี latest representation และค่าฟอร์มไม่หาย
 - [ ] Multi-account update ล็อกตาม `account_id` เดียวกันทุกเส้นทาง
+- [ ] Adjustment แก้เฉพาะเหตุผลสำเร็จโดยคง ID บัญชี จำนวน เวลา และเพิ่ม version 1
+- [ ] Request ที่เปลี่ยน field อื่นของ Adjustment ได้ 422 และไม่เขียนข้อมูล
+- [ ] Transaction ที่ถูกย้ายบัญชีหรือเปลี่ยน version ระหว่างรอ lock ได้ 409 โดยไม่ใช้ account set เก่า

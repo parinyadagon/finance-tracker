@@ -29,7 +29,7 @@ stateDiagram-v2
 
     ActiveEmpty --> ActiveEmpty: Edit name/type/opening balance/tracking date
     ActiveEmpty --> ActiveUsed: Transaction แรกถูกสร้าง
-    ActiveEmpty --> Deleted: Delete เมื่อไม่มี transaction
+    ActiveEmpty --> Deleted: Delete เมื่อไม่เคยมี transaction และไม่ใช่ active สุดท้าย
     ActiveEmpty --> Archived: Archive และไม่ใช่ active account สุดท้าย
     ActiveUsed --> ActiveUsed: Edit เฉพาะ field ที่ยังอนุญาต
     ActiveUsed --> ActiveUsed: Reconcile เพื่อแก้ยอด
@@ -39,29 +39,60 @@ stateDiagram-v2
     Deleted --> [*]
 ```
 
-## Decision Flow
+## Decision Flows
+
+ทุกคำสั่ง Edit, Archive, Unarchive และ Delete ส่ง version ที่อ่านล่าสุด และผ่านขั้นตอน `BEGIN → ordered account locks → fresh state/version check` เดียวกันก่อนเข้า flow ย่อยด้านล่าง หาก version ไม่ตรง ให้ ROLLBACK และตอบ `409 RESOURCE_CONFLICT` พร้อม `currentVersion` และข้อมูลล่าสุด โดยคงค่าฟอร์ม การตรวจและเขียนต้องอยู่ใน transaction เดียว; failure ใดก่อน COMMIT ต้อง ROLLBACK
+
+Account lifecycle ล็อก target account และ active accounts ของ User ตาม [Database Design](../../../database/database-design.md#transaction-locking-และ-consistency) ก่อนตรวจจำนวน active accounts และสถานะล่าสุด
+
+### Edit
 
 ```mermaid
 flowchart TD
-    Action{User เลือก action}
-    Action -- แก้ opening balance หรือ tracking date --> HasTxn{มี transaction หรือไม่}
-    HasTxn -- ไม่มี --> VersionOK{version ตรงหรือไม่}
-    VersionOK -- ใช่ --> SaveEdit[บันทึกและเพิ่ม version]
-    VersionOK -- ไม่ใช่ --> Conflict[409 RESOURCE_CONFLICT และคงค่าฟอร์ม]
-    HasTxn -- มี --> Locked[ปฏิเสธและนำไป Reconciliation]
-    Action -- Archive --> LastActive{เป็น active account สุดท้ายหรือไม่}
-    LastActive -- ใช่ --> BlockArchive[ห้าม Archive]
-    LastActive -- ไม่ใช่ --> NonZero{Balance ไม่เป็นศูนย์หรือไม่}
-    NonZero -- ใช่ --> Warn[แสดงยอดและคำเตือน]
-    NonZero -- ไม่ใช่ --> ConfirmArchive[ยืนยัน Archive]
-    Warn --> ConfirmArchive
-    ConfirmArchive --> Archived[ซ่อนจากฟอร์มใหม่ แต่เก็บประวัติและ balance]
-    Action -- Unarchive --> NameConflict{ชื่อชน active account หรือไม่}
-    NameConflict -- ใช่ --> RenameFirst[ให้เปลี่ยนชื่อก่อน]
-    NameConflict -- ไม่ใช่ --> Reactivate[กลับเป็น Active]
-    Action -- Delete --> HasTxnDelete{เคยมี transaction หรือไม่}
-    HasTxnDelete -- มี --> ArchiveOnly[ลบไม่ได้ ให้ Archive]
-    HasTxnDelete -- ไม่มี --> DeleteForever[ลบถาวร]
+    Edit[Edit ผ่าน lock และ version gate แล้ว] --> Opening{แก้ opening balance หรือ tracking date หรือไม่}
+    Opening -- ไม่ใช่ --> Validate[ตรวจ field และ active-name uniqueness]
+    Opening -- ใช่ --> Used{เคยมี transaction หรือไม่}
+    Used -- เคย --> Locked[ปฏิเสธและนำไป Reconciliation]
+    Used -- ไม่เคย --> Validate
+    Validate --> Valid{ผ่านหรือไม่}
+    Valid -- ไม่ผ่าน --> Error[422 VALIDATION_ERROR และ ROLLBACK]
+    Valid -- ผ่าน --> Save[บันทึกแบบตรวจ version เพิ่ม 1 และ COMMIT]
+```
+
+### Archive
+
+```mermaid
+flowchart TD
+    Archive[User เลือก Archive] --> Balance{ยอดที่แสดงไม่เป็นศูนย์หรือไม่}
+    Balance -- ใช่ --> Warn[แสดงยอดและคำเตือนก่อนยืนยัน]
+    Balance -- ไม่ใช่ --> Confirm[User ยืนยัน Archive]
+    Warn --> Confirm
+    Confirm --> Gate[BEGIN ล็อกบัญชี อ่าน state และตรวจ version ล่าสุด]
+    Gate --> Last{เป็น active account สุดท้ายหรือไม่}
+    Last -- ใช่ --> Block[ปฏิเสธ Archive และ ROLLBACK]
+    Last -- ไม่ใช่ --> Save[Archive แบบตรวจ version เพิ่ม 1 และ COMMIT]
+```
+
+คำเตือนไม่บล็อกการ Archive หากยอดเปลี่ยนจนต้องแสดงคำเตือนใหม่ ให้จบ transaction โดยไม่เขียนและกลับไปยืนยันจากข้อมูลล่าสุด ไม่ถือ database lock ระหว่างรอ User
+
+### Delete
+
+```mermaid
+flowchart TD
+    Delete[Delete ผ่าน lock และ version gate แล้ว] --> Used{เคยมี transaction หรือมี reference คงอยู่หรือไม่}
+    Used -- มี --> BlockUsed[ปฏิเสธ Delete และ ROLLBACK]
+    Used -- ไม่มี --> Last{เป็น active account สุดท้ายหรือไม่}
+    Last -- ใช่ --> BlockLast[ปฏิเสธ Delete และ ROLLBACK]
+    Last -- ไม่ใช่ --> Purge[Delete แบบตรวจ version แล้ว COMMIT]
+```
+
+### Unarchive
+
+```mermaid
+flowchart TD
+    Unarchive[Unarchive ผ่าน lock และ version gate แล้ว] --> Name{ชื่อชน active account หรือไม่}
+    Name -- ชน --> Rename[ROLLBACK และให้เปลี่ยนชื่อก่อน]
+    Name -- ไม่ชน --> Save[กลับ Active เพิ่ม version 1 และ COMMIT]
 ```
 
 ## กฎและ Error Paths
@@ -77,7 +108,7 @@ flowchart TD
 ## Postconditions
 
 - Active/Archived รักษา transactions, balance และ report history เดิม
-- Delete เกิดได้เฉพาะ account ที่ไม่มี transaction จึงไม่ทำลาย ledger history
+- Delete เกิดได้เฉพาะ account ที่ไม่เคยมี transaction และไม่มี reference คงอยู่ โดยหลังลบยังมี active account อย่างน้อยหนึ่งบัญชี
 - Unarchive สำเร็จเมื่อผ่าน active-name uniqueness
 
 ## Acceptance Checklist
@@ -88,3 +119,7 @@ flowchart TD
 - [ ] หลัง Archive ยอดบัญชีไม่เปลี่ยนและยังรวมอยู่ในยอดเงินรวม
 - [ ] Archived account ไม่อยู่ในตัวเลือกใหม่แต่ยังแสดงย้อนหลัง
 - [ ] Conflict ไม่ทำให้ค่าฟอร์มหายหรือเพิ่ม version
+- [ ] Create เริ่ม version ที่ 1; Edit/Archive/Unarchive เพิ่ม version ทีละ 1 และ Delete ตรวจ version ก่อนลบ
+- [ ] Delete active account สุดท้ายถูกปฏิเสธ แม้ยังไม่เคยมี transaction
+- [ ] Archive/Delete พร้อมกันต้องตรวจจำนวน active accounts ภายใต้ lock และไม่ทำให้เหลือศูนย์บัญชี
+- [ ] Version ตรงและแก้ field ที่อนุญาตไปสู่ Save; version ไม่ตรงไปสู่ 409 โดยไม่มี partial write
