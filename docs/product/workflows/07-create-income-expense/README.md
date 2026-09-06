@@ -60,20 +60,18 @@ sequenceDiagram
     alt Validation ไม่ผ่าน
         A-->>W: 422 VALIDATION_ERROR + fieldErrors
     else Validation ผ่าน
-        A->>D: BEGIN
-        A->>D: ตรวจ key scope และ request hash
-        alt Key เดิม + payload เดิม
-            D-->>A: Stored response metadata
-            A->>D: ROLLBACK read-only replay path
-            A-->>W: คืนผลลัพธ์เดิม
-        else Key เดิม + payload ต่าง
-            A->>D: ROLLBACK
-            A-->>W: 409 IDEMPOTENCY_CONFLICT
-        else New intent
+        A->>D: BEGIN READ COMMITTED
+        A->>D: INSERT atomic claim ON CONFLICT DO NOTHING
+        D-->>A: Claim owner หรือ key conflict หลัง request เจ้าของ key จบ
+        alt Claim owner
             A->>D: Lock account aggregate
-            A->>D: Insert transaction และ idempotency record
+            A->>D: Insert transaction + finalize replay metadata
             A->>D: COMMIT
             A-->>W: Success + transaction ID
+        else Key มีอยู่แล้ว
+            A->>D: Fresh SELECT committed request hash + response metadata
+            A->>D: ROLLBACK read-only path
+            A-->>W: Hash ตรง replay ผลเดิม; hash ต่างตอบ 409 IDEMPOTENCY_CONFLICT
         end
     end
     W->>A: Query balance, Dashboard, Budget หรือ Reports ที่ต้อง refresh
@@ -89,6 +87,8 @@ sequenceDiagram
 - Income ต้องมี destination account และ income category; Expense ต้องมี source account และ expense category
 - Network failure หลัง server commit ต้อง retry ด้วย key เดิมและได้ transaction ID เดิม
 - Key เดิมกับ payload ต่างตอบ `409 IDEMPOTENCY_CONFLICT`
+- Atomic claim ต้องเกิดก่อน Account lock; request พร้อมกันที่แพ้ claim รอเจ้าของ key จบแล้วอ่านผลด้วย statement ใหม่โดยไม่ทำ business mutation
+- หาก business mutation ล้มเหลว ต้อง rollback ทั้ง Transaction และ idempotency claim เพื่อให้ retry สามารถจอง key ใหม่ได้
 - API ไม่ตอบ success ก่อน database commit
 
 ## Postconditions และผลกระทบข้อมูล
@@ -101,5 +101,6 @@ sequenceDiagram
 
 - [ ] Frontend และ API ใช้ validation rules เดียวกันโดย API เป็น source of truth
 - [ ] Submit ซ้ำจาก lost response ไม่สร้าง transaction ซ้ำ
+- [ ] Submit พร้อมกันด้วย key/payload เดียวกันได้ transaction ID เดียวกัน
 - [ ] Validation/idempotency conflict ไม่เขียนข้อมูลบางส่วน
 - [ ] Expense refresh balance, budget, Dashboard และ Reports อย่างสอดคล้องหลัง commit

@@ -110,6 +110,8 @@ Aggregate เริ่มต้นอ้างอิง mutable aggregates ท�
 | `Transaction` | ประเภท จำนวน บัญชี หมวด เวลา note version และ delete/Undo lifecycle |
 | `MonthlyBudget` | เดือน version และ Budget Items ของเดือนนั้น |
 
+การแปลง Aggregate เหล่านี้เป็น PostgreSQL tables, ownership foreign keys และ constraints อธิบายใน [Database Design: MVP v1](../database/database-design.md) โดย persistence model ไม่เปลี่ยนขอบเขตของ Domain Aggregate
+
 - Budget Item เป็นส่วนหนึ่งของ Monthly Budget ไม่ใช่ aggregate แยก
 - Transfer เป็น Transaction เดียว ไม่แยกเป็นสอง aggregates ตามบัญชีต้นทางและปลายทาง
 - Adjustment เป็น Transaction ที่สร้างผ่าน Reconciliation เท่านั้น
@@ -127,10 +129,13 @@ Aggregate เริ่มต้นอ้างอิง mutable aggregates ท�
 
 1. HTTP adapter แปลง Go DTO เป็น application command และส่งตัวตนของผู้ใช้ที่ผ่าน authentication แล้ว
 2. Application service ตรวจ ownership และ validation ที่เกี่ยวข้องกับ use case
-3. Application service เปิด database transaction ผ่าน port และล็อก FinancialAccount ที่ได้รับผลตาม `account_id` จากน้อยไปมาก
-4. Domain model ตรวจ invariant และคำนวณ state transition โดย Transaction type เปลี่ยนได้เฉพาะระหว่าง Income, Expense และ Transfer; Adjustment เปลี่ยน type ไม่ได้
-5. Ledger adapter บันทึก business mutation กับ version และเมื่อ PRD กำหนด idempotency ให้ Platform idempotency adapter บันทึก record ภายใน transaction เดียวกัน
-6. API ตอบ success หลัง commit สำเร็จเท่านั้น และ rollback ทุกส่วนเมื่อเกิด error
+3. Application service เปิด `READ COMMITTED` database transaction ผ่าน port และเมื่อ PRD กำหนด idempotency ให้ Platform adapter จอง scope แบบ atomic ก่อน Account locks; request ที่ไม่ได้ claim ต้องอ่าน committed record ด้วย statement ใหม่แล้ว replay หรือคืน `409 IDEMPOTENCY_CONFLICT` โดยไม่ทำ business mutation
+4. Request เจ้าของ claim ล็อก FinancialAccount ที่ได้รับผลตาม `account_id` จากน้อยไปมาก
+5. Domain model ตรวจ invariant และคำนวณ state transition โดย Transaction type เปลี่ยนได้เฉพาะระหว่าง Income, Expense และ Transfer; Adjustment เปลี่ยน type ไม่ได้
+6. Ledger adapter บันทึก business mutation กับ version และ Platform idempotency adapter เติม replay metadata ภายใน transaction เดียวกัน
+7. API ตอบ success หลัง commit สำเร็จเท่านั้น และ rollback ทั้ง claim กับ business mutation เมื่อเกิด error
+
+Reconciliation ต้องออก balance query เป็น SQL statement ใหม่หลังได้ FinancialAccount locks ครบ ห้ามใช้ผล balance ที่อ่านก่อน lock เพื่อให้ `READ COMMITTED` เห็น Ledger mutation ที่ commit ระหว่างรอ lock รายละเอียด physical protocol อยู่ใน [Database Design: MVP v1](../database/database-design.md)
 
 Update และ delete ของ mutable aggregate ต้องตรวจ version และคืน `409 RESOURCE_CONFLICT` โดยไม่มี partial write เมื่อ version ไม่ตรง ส่วน retry ด้วย Idempotency-Key เดิมต้องยึดกฎใน PRD และ diagrams ด้าน concurrency
 

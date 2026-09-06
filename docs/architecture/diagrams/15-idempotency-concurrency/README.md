@@ -8,7 +8,7 @@
 
 ## Styled HTML
 
-- [Idempotency Lost Response and Retry](idempotency-retry-sequence.html)
+- [Atomic Idempotency Claim, Lost Response and Retry](idempotency-retry-sequence.html)
 - [Idempotency Conflict and Rollback](idempotency-conflict-rollback-sequence.html)
 - [Optimistic Locking](optimistic-locking-sequence.html)
 - [Account Lock Ordering](account-lock-ordering-sequence.html)
@@ -19,7 +19,7 @@
 - Idempotency ใช้กับ Create Income, Expense, Transfer และ Reconciliation
 - Mutable aggregate มี `version` เริ่มต้นที่ 1; Update/Delete ส่ง version ล่าสุด
 
-## Idempotency: Lost Response และ Retry
+## Idempotency: Atomic Claim, Lost Response และ Retry
 
 ```mermaid
 sequenceDiagram
@@ -32,15 +32,18 @@ sequenceDiagram
     W->>W: สร้าง key ใหม่ 16–128 ตัวอักษร
     W->>A: Mutation + key + payload
     A->>A: คำนวณ request hash และ scope user + operation + key
-    A->>D: BEGIN
-    A->>D: Insert business mutation และ idempotency record
+    A->>D: BEGIN READ COMMITTED + INSERT claim ON CONFLICT DO NOTHING
+    D-->>A: Claim owner
+    A->>D: Lock Accounts + business mutation + finalize replay metadata
     A->>D: COMMIT
     A--xW: Response สูญหายหลัง commit
     W-->>U: แสดง network error แต่คงฟอร์ม
     U->>W: Retry intent เดิม
     W->>A: Mutation + key เดิม + payload เดิม
-    A->>D: Lookup idempotency record
-    D-->>A: request hash และ response metadata เดิม
+    A->>D: BEGIN + atomic claim attempt
+    D-->>A: Claim lost เพราะ key เดิม commit แล้ว
+    A->>D: Fresh SELECT request hash และ response metadata
+    A->>D: ROLLBACK read-only path
     A-->>W: Replay ผลลัพธ์เดิม ไม่มี side effect ใหม่
     W-->>U: Success ด้วย resource ID เดิม
 ```
@@ -54,14 +57,17 @@ sequenceDiagram
     participant D as PostgreSQL
 
     W->>A: key เดิม แต่ payload ต่าง
-    A->>D: Lookup scope และ request hash
+    A->>D: BEGIN + atomic claim attempt
+    D-->>A: Claim lost; รอเจ้าของ key commit
+    A->>D: Fresh SELECT scope และ request hash
     D-->>A: Existing hash ไม่ตรง
+    A->>D: ROLLBACK read-only path
     A-->>W: 409 IDEMPOTENCY_CONFLICT โดยไม่เขียนข้อมูล
 
     W->>A: New key + valid payload
-    A->>D: BEGIN business mutation + idempotency record
+    A->>D: BEGIN + atomic claim
     D-->>A: Business constraint ล้มเหลว
-    A->>D: ROLLBACK ทั้ง mutation และ record
+    A->>D: ROLLBACK ทั้ง mutation และ claim
     A-->>W: Error พร้อม request ID
 ```
 
@@ -112,7 +118,9 @@ sequenceDiagram
 ## Invariants และ Error Paths
 
 - Client สร้าง key ใหม่ต่อ user intent และใช้ keyเดิมเฉพาะ retry intent เดิม
-- Idempotency record กับ business mutation commit/rollback พร้อมกันและเก็บอย่างน้อย 24 ชั่วโมง
+- ใช้ `INSERT ... ON CONFLICT DO NOTHING` จอง key แบบ atomic ก่อน Account locks; ห้ามใช้ `SELECT` แล้วค่อย `INSERT`
+- Request ที่แพ้ claim ต้องรอ transaction เจ้าของ key จบ แล้วใช้ statement ใหม่ภายใต้ `READ COMMITTED` อ่าน committed record เพื่อ replay หรือคืน `409 IDEMPOTENCY_CONFLICT`
+- Idempotency claim, replay metadata และ business mutation commit/rollback พร้อมกันและเก็บอย่างน้อย 24 ชั่วโมง; MVP ไม่ต้องมี `in_progress` state
 - Idempotency ไม่แทน database constraints, transaction isolation หรือ account locks
 - Version conflict ไม่เขียนข้อมูลและต้องคืน currentVersion กับ latest readable representation
 - Create/Update/Delete/Undo/Reconciliation ใช้ account lock กลไกเดียวกัน
@@ -127,6 +135,7 @@ sequenceDiagram
 ## Acceptance Checklist
 
 - [ ] Same key/same payload คืนผลเดิม
+- [ ] Concurrent first requests ด้วย same key/same payload มี business mutation ครั้งเดียวและผู้แพ้ replay ผลที่ commit แล้ว
 - [ ] Same key/different payload ได้ `409 IDEMPOTENCY_CONFLICT`
 - [ ] Failed mutation ไม่ทิ้ง idempotency record ที่ทำให้ retry ผิดพลาด
 - [ ] Stale version ได้ `409 RESOURCE_CONFLICT` และค่าฟอร์มไม่หาย

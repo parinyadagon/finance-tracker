@@ -56,17 +56,18 @@ sequenceDiagram
     alt Validation ไม่ผ่าน
         A-->>W: 422 VALIDATION_ERROR
     else Validation ผ่าน
-        A->>D: BEGIN
-        A->>D: ตรวจ key และ request hash
-        A->>D: Lock account aggregates ตาม account_id จากน้อยไปมาก
-        Note over A,D: Lock ทั้ง source และ destination จน commit/rollback
-        A->>D: Insert logical transfer และ idempotency record
-        alt ทุก write สำเร็จ
-            A->>D: COMMIT
+        A->>D: BEGIN READ COMMITTED + atomic idempotency claim
+        alt Claim owner
+            A->>D: Lock account aggregates ตาม account_id จากน้อยไปมาก
+            Note over A,D: Lock ทั้ง source และ destination จน commit/rollback
+            A->>D: Insert logical transfer + finalize replay metadata
+            Note over A,D: Write failure ต้อง ROLLBACK ทั้ง claim และ logical transfer
+            A->>D: เมื่อทุก write สำเร็จ: COMMIT
             A-->>W: Success + transfer ID
-        else write ใดล้มเหลว
-            A->>D: ROLLBACK ทั้งรายการ
-            A-->>W: [Error] request ID
+        else Key มีอยู่แล้ว
+            A->>D: Fresh SELECT committed request hash + response metadata
+            A->>D: ROLLBACK read-only path
+            A-->>W: Hash ตรง replay; hash ต่างตอบ 409
         end
     end
     W->>A: Refresh account and aggregate views
@@ -79,6 +80,7 @@ sequenceDiagram
 - Transfer ใช้วันที่เริ่มติดตามที่ช้ากว่าของสองบัญชีเป็น lower boundary
 - Source และ destination ต้องเป็น active accounts และเป็นของ User เดียวกัน
 - Lock หลายบัญชีเรียง `account_id` จากน้อยไปมากเสมอเพื่อป้องกัน deadlock
+- Atomic idempotency claim เกิดก่อน Account locks; business failure ต้อง rollback ทั้ง claim และ logical transfer
 - Transfer ไม่เพิ่ม income, expense, monthly net หรือ budget usage และไม่เปลี่ยนยอดรวมทุกบัญชี
 - Lost response ใช้ idempotency replay เช่นเดียวกับ Income/Expense
 
@@ -93,4 +95,5 @@ sequenceDiagram
 - [ ] เลือกบัญชีเดียวกันเป็นต้นทาง/ปลายทางไม่ได้
 - [ ] ผลสองบัญชี commit หรือ rollback พร้อมกัน
 - [ ] Transfer สวนทางพร้อมกันไม่ deadlock เพราะ lock ordering เดียวกัน
+- [ ] Request พร้อมกันด้วย key/payload เดียวกันสร้าง logical transfer เพียงรายการเดียวและ replay transfer ID เดิม
 - [ ] Transfer ไม่เปลี่ยนรายรับ รายจ่าย งบ หรือยอดรวมทุกบัญชี

@@ -33,6 +33,7 @@ stateDiagram-v2
     Undoable --> Expired: ถึง undo_expires_at
     Expired --> Expired: Undo ตอบ 410 UNDO_EXPIRED
     Expired --> Purged: Background cleanup
+    Purged --> Purged: token ผ่าน validation ตอบ 410 UNDO_EXPIRED
     Purged --> [*]
 ```
 
@@ -66,13 +67,13 @@ sequenceDiagram
     opt User กด Undo
         W->>A: Undo request พร้อม raw token
         A->>D: BEGIN + lookup token hash + lock affected accounts
-        alt Token valid และยังไม่หมดอายุ
+        alt พบ Undo และยังไม่หมดอายุ
             A->>D: Clear delete metadata และเพิ่ม version
             A->>D: COMMIT
             A-->>W: Restored transaction
-        else Token invalid หรือหมดอายุ
+        else ไม่พบ Undo ที่ยังใช้งานได้
             A->>D: ROLLBACK
-            A-->>W: 410 UNDO_EXPIRED เมื่อพ้นเวลา
+            A-->>W: 410 UNDO_EXPIRED ก่อนหรือหลัง cleanup
         end
     end
 
@@ -86,18 +87,21 @@ sequenceDiagram
 - Undo token raw ส่งให้ client; PostgreSQL เก็บเฉพาะ hash
 - Delete ส่ง version ล่าสุดและตรวจ optimistic lock; Undo ส่ง raw token ให้ API ตรวจเทียบ hash พร้อม account lock โดยไม่ต้องส่ง version จาก client
 - Transfer ต้องย้อนหรือคืนผลทั้งสองบัญชีพร้อมกันภายใต้ ordered locks
+- Token ที่ไม่ผ่าน request validation ตอบ `422 VALIDATION_ERROR`; token ที่ผ่าน validation แต่ไม่พบ Undo ที่ใช้งานได้ตอบ `410 UNDO_EXPIRED` โดยไม่แยก expired, purged, already-used, unknown หรือ token ของ User อื่น
+- Cleanup ไม่เก็บ tombstone; `410 UNDO_EXPIRED` หมายถึง Undo capability นี้ใช้ไม่ได้แล้ว ไม่ใช่การยืนยันว่า token เคยมีอยู่
 - ไม่มี Trash หรือ audit-history UI และ User restore หลังหมดเวลาไม่ได้
 
 ## Postconditions และผลกระทบข้อมูล
 
 - Soft-deleted transaction ไม่เป็น source of truth สำหรับ derived views
 - Undo success คืน transaction และผลกระทบทั้งหมด
-- Cleanup ลบ record และ token metadata ถาวรหลัง Undo window
+- Cleanup ลบ record และ token metadata ถาวรหลัง Undo window โดยไม่เปลี่ยน error contract ของ token เดิม
 
 ## Acceptance Checklist
 
 - [ ] Confirmation แสดงรายการและจำนวนเงินชัดเจน
 - [ ] ตัวเลขทุกหน้าเปลี่ยนหลัง Delete commit โดยไม่รอ cleanup
 - [ ] Undo ภายใน 10 วินาทีคืนรายการครบถ้วน
-- [ ] Undo หลังหมดอายุได้ `410 UNDO_EXPIRED`
+- [ ] Token ที่ไม่ผ่าน validation ได้ `422 VALIDATION_ERROR`
+- [ ] Token ที่ไม่มี Undo ใช้งานได้ตอบ `410 UNDO_EXPIRED` เหมือนกันทั้งก่อนและหลัง cleanup
 - [ ] Transfer delete/undo เป็น atomic logical transaction

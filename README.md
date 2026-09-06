@@ -19,7 +19,8 @@ Repository นี้อยู่ในช่วงออกแบบผลิต
 | [Decision Log](docs/decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้าม product และ technical concerns |
 | [Architecture](docs/architecture/README.md) | Context Map, concurrency, failure handling และ operations |
 | [Backend Architecture](docs/architecture/backend-architecture.md) | Strategic Domain Model และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith สำหรับ Go API |
-| [Database](docs/database/README.md) | จุดรวมเอกสาร data model, constraints, migrations และ ERD |
+| [Database Design](docs/database/database-design.md) | การแปลง Aggregate เป็น PostgreSQL tables, constraints, ownership และ index baseline |
+| [Database ERD](docs/database/erd/README.md) | ความสัมพันธ์ของ Aggregate persistence และ supporting state |
 
 ## ลำดับการอ่านที่แนะนำ
 
@@ -37,4 +38,5 @@ Repository นี้อยู่ในช่วงออกแบบผลิต
 4. อ่าน [Backend Architecture](docs/architecture/backend-architecture.md) เพื่อดู Strategic Domain Model, Context Map และ package boundaries
 5. อ่าน [Decision Log](docs/decisions/README.md) เพื่อเข้าใจเหตุผลและ trade-off ที่กำหนดแนวทาง
 6. อ่าน workflow ที่เกี่ยวข้องก่อนลงรายละเอียดด้าน database
-7. อ่าน [AGENTS.md](AGENTS.md) สำหรับกติกาการทำงานภายใน repository
+7. อ่าน [Database Design](docs/database/database-design.md) และ [Database ERD](docs/database/erd/README.md) ก่อนสร้าง migrations
+8. อ่าน [AGENTS.md](AGENTS.md) สำหรับกติกาการทำงานภายใน repository

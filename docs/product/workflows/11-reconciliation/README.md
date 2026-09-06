@@ -25,13 +25,13 @@ flowchart TD
     Form --> Validate{Validation ผ่านหรือไม่}
     Validate -- ไม่ผ่าน --> FieldErrors[แสดง fieldErrors และคงค่าฟอร์ม]
     FieldErrors --> Form
-    Validate -- ผ่าน --> Key[สร้าง Idempotency-Key]
-    Key --> Calculate[ล็อกบัญชีและคำนวณ balance ณ เวลาที่ระบุ]
+    Validate -- ผ่าน --> Key[สร้าง Idempotency-Key และจอง key แบบ atomic]
+    Key --> Calculate[ล็อกบัญชีแล้วออก balance query ใหม่ ณ เวลาที่ระบุ]
     Calculate --> Difference[ส่วนต่าง = ยอดจริง - ยอดที่คำนวณ]
     Difference --> Zero{ส่วนต่างเท่ากับศูนย์หรือไม่}
-    Zero -- ใช่ --> NoAdjustment[แจ้งไม่พบส่วนต่างและไม่สร้างรายการ]
+    Zero -- ใช่ --> NoAdjustment[Finalize no-op claim แล้ว Commit โดยไม่สร้างรายการ]
     Zero -- ไม่ใช่ --> CreateAdjustment[สร้าง positive หรือ negative adjustment]
-    CreateAdjustment --> Commit[Commit พร้อม idempotency record]
+    CreateAdjustment --> Commit[Finalize idempotency claim แล้ว Commit]
     Commit --> Refresh[Refresh balance และ transaction list]
     NoAdjustment --> Done([เสร็จสิ้น])
     Refresh --> Done
@@ -49,11 +49,10 @@ sequenceDiagram
     U->>W: Submit actual balance, occurred_at และ reason
     W->>A: Reconciliation request + Idempotency-Key
     A->>A: Validate amount, time, reason และ ownership
-    A->>D: BEGIN
-    A->>D: ตรวจ key และ request hash
+    A->>D: BEGIN READ COMMITTED + atomic idempotency claim
     A->>D: Lock account aggregate
     Note over A,D: Create/update/delete/Undo ในบัญชีเดียวกันต้องใช้ lock เดียวกัน
-    A->>D: Aggregate opening balance + non-deleted transactions ถึง occurred_at
+    A->>D: Fresh SELECT: opening balance + non-deleted transactions ถึง occurred_at
     D-->>A: Calculated balance
     A->>A: difference = actual - calculated
     alt difference เท่ากับ 0
@@ -61,7 +60,7 @@ sequenceDiagram
         A->>D: COMMIT
         A-->>W: No difference, no adjustment
     else difference ไม่เท่ากับ 0
-        A->>D: Insert signed adjustment + idempotency record
+        A->>D: Insert signed adjustment + finalize idempotency result
         A->>D: COMMIT
         A-->>W: Adjustment ID และ updated balance
     end
@@ -71,7 +70,8 @@ sequenceDiagram
 
 - Reason บังคับและยาวไม่เกิน 500 ตัวอักษรหลัง trim
 - `occurred_at` ห้ามก่อน tracking start date และห้ามเกิน server time มากกว่า 5 นาที
-- Lock ต้องถือจน commit/rollback เพื่อไม่ให้ transaction แทรกระหว่างอ่าน balance กับสร้าง Adjustment
+- Transaction ใช้ `READ COMMITTED`; ต้องได้ Account lock ก่อนแล้วจึงออก balance query เป็น statement ใหม่ และถือ lock จน commit/rollback
+- Request ที่แพ้ atomic idempotency claim ต้องอ่าน committed result ด้วย statement ใหม่แล้ว replay/conflict ก่อน Account lock
 - Lost response retry ด้วย key/payload เดิมต้องคืนผลเดิมและไม่สร้าง Adjustment ซ้ำ
 - Adjustment แก้ได้เฉพาะเหตุผล; เปลี่ยน account/amount/time ต้องลบแล้ว Reconcile ใหม่
 
@@ -85,5 +85,5 @@ sequenceDiagram
 
 - [ ] ยอดคำนวณ ฿10,000 และยอดจริง ฿9,800 สร้าง Adjustment -฿200
 - [ ] Difference เป็นศูนย์ไม่สร้าง transaction
-- [ ] Concurrent mutation ไม่ทำให้ Adjustment มาจาก stale balance
-- [ ] Retry ไม่สร้าง Adjustment ซ้ำ
+- [ ] Concurrent mutation ที่ commit ระหว่างรอ lock ถูกเห็นโดย fresh balance statement และไม่ทำให้ Adjustment มาจาก stale balance
+- [ ] Retry หรือ request พร้อมกันด้วย key/payload เดิมไม่สร้าง Adjustment ซ้ำ

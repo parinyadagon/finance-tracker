@@ -329,12 +329,12 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 | TXN-19 | Adjustment ต้องกระทบ balance ของบัญชี แต่ไม่ถูกรวมเป็น income, expense, budget หรือ monthly net |
 | TXN-20 | Adjustment ต้องสร้างผ่าน reconciliation flow เท่านั้น แก้ไขได้เฉพาะเหตุผล หากต้องเปลี่ยนบัญชี จำนวน หรือเวลา ต้องลบแล้ว reconcile ใหม่ |
 | TXN-21 | คำสั่งสร้าง income, expense, transfer และ reconciliation ต้องส่ง `Idempotency-Key` ที่ client สร้างใหม่สำหรับแต่ละ user intent |
-| TXN-22 | Scope ของ key ต้องเป็น `user_id + operation + Idempotency-Key`; retry ด้วย key และ payload เดิมต้องคืนผลลัพธ์เดิมโดยไม่สร้าง side effect ซ้ำ |
+| TXN-22 | Scope ของ key ต้องเป็น `user_id + operation + Idempotency-Key`; retry หรือ request พร้อมกันด้วย key และ payload เดิมต้องมี business mutation เพียงครั้งเดียวและคืนผลลัพธ์เดิม |
 | TXN-23 | หากใช้ key เดิมกับ payload ที่ต่างจากเดิม ระบบต้องตอบ `409 IDEMPOTENCY_CONFLICT` และไม่แก้ข้อมูล |
-| TXN-24 | การบันทึก idempotency record และ business mutation ต้องอยู่ใน database transaction เดียวกัน และเก็บ record ไว้อย่างน้อย 24 ชั่วโมง |
+| TXN-24 | Server ต้องจอง idempotency record แบบ atomic ก่อน business mutation; การจอง record, business mutation และ replay metadata ต้องอยู่ใน database transaction เดียวกัน และเก็บ record ไว้อย่างน้อย 24 ชั่วโมง |
 | TXN-25 | รายการที่ถูกลบต้องถูกตัดออกจาก balance, budget, Dashboard, Reports และ Transaction list ทันที |
 | TXN-26 | ผู้ใช้ต้อง Undo ได้ภายใน 10 วินาทีผ่าน endpoint ที่ตรวจ undo token; เมื่อสำเร็จต้องคืนผลกระทบของรายการครบถ้วน |
-| TXN-27 | เมื่อพ้น `undo_expires_at` ระบบต้องตอบ `410 UNDO_EXPIRED` และไม่อนุญาต restore ผ่าน UI |
+| TXN-27 | เมื่อพ้น `undo_expires_at` หรือ token ที่ผ่าน request validation ไม่พบ Undo ที่ยังใช้งานได้ภายใต้ User ปัจจุบัน ระบบต้องตอบ `410 UNDO_EXPIRED`; contract นี้ต้องคงเดิมหลัง cleanup และไม่อนุญาต restore ผ่าน UI |
 | TXN-28 | Background cleanup ต้องลบรายการและ undo metadata ถาวรหลังช่วง Undo; transfer ต้องลบและกู้คืนเป็น logical transaction เดียว |
 
 #### กฎเฉพาะ MVP
@@ -356,10 +356,11 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 - Adjustment ต้องปรากฏใน Transaction list และค้นหา/กรองตามประเภทธุรกรรมได้
 - หาก server commit การสร้างรายการแล้วแต่ response สูญหาย การ retry ด้วย key และ payload เดิมต้องคืน transaction ID เดิมและมีธุรกรรมเพียงรายการเดียว
 - การ retry ด้วย key เดิมแต่เปลี่ยนจำนวนเงิน บัญชี หรือ field อื่นใน payload ต้องได้ `409 IDEMPOTENCY_CONFLICT`
+- Request สองรายการที่เริ่มพร้อมกันด้วย key/payload เดียวกันต้องได้ transaction ID เดียวกัน ส่วน key เดียวแต่ payload ต่างกันต้องมีเพียง request เจ้าของ key ที่แก้ข้อมูลและอีก request ได้ `409 IDEMPOTENCY_CONFLICT`
 - การแก้บัญชี จำนวน หมวด วันที่ หรือเปลี่ยนประเภทธุรกรรมระหว่าง income/expense/transfer ต้องคง transaction ID เดิม เพิ่ม version หนึ่งครั้ง และย้ายผลกระทบจากค่าเดิมไปค่าใหม่ครบถ้วนภายใน transaction เดียว
 - API ต้องปฏิเสธการเปลี่ยน income/expense/transfer เป็น adjustment และการเปลี่ยน adjustment เป็นประเภทธุรกรรมอื่น
 - การลบ transfer ต้องย้อนผลทั้งบัญชีต้นทางและปลายทางพร้อมกัน
-- หลังลบรายการ ตัวเลขทุกหน้าต้องเปลี่ยนทันที; Undo ภายใน 10 วินาทีต้องคืนตัวเลขและรายการเดิม ส่วน Undo หลังหมดเวลาต้องได้ `410 UNDO_EXPIRED`
+- หลังลบรายการ ตัวเลขทุกหน้าต้องเปลี่ยนทันที; Undo ภายใน 10 วินาทีต้องคืนตัวเลขและรายการเดิม ส่วน token ที่ไม่มี Undo ให้ใช้งานแล้วต้องได้ `410 UNDO_EXPIRED` ทั้งก่อนและหลัง cleanup
 - การ submit ล้มเหลวจาก network หรือ validation ต้องไม่ล้างค่าที่ผู้ใช้กรอกโดยไม่แจ้งเตือน
 
 ### 8.6 Dashboard
@@ -706,7 +707,7 @@ Browser ── HTTPS ── Reverse Proxy
 - Idempotency ไม่แทนที่ database constraints หรือ transaction isolation; ทั้งสองชั้นต้องทำงานร่วมกัน
 - Mutable resource response ต้องมี `version`; update/delete request ต้องส่ง version ล่าสุดกลับมา
 - Version mismatch ต้องตอบ `409 RESOURCE_CONFLICT` พร้อม `currentVersion` และ representation ล่าสุดที่ผู้ใช้มีสิทธิ์อ่าน
-- Delete transaction response ต้องมี `undoToken` และ `undoExpiresAt`; Undo หลังหมดเวลาต้องตอบ `410 UNDO_EXPIRED`
+- Delete transaction response ต้องมี `undoToken` และ `undoExpiresAt`; token ที่ไม่ผ่าน request validation ตอบ `422 VALIDATION_ERROR` ส่วน token ที่ผ่าน validation แต่ไม่พบ Undo ที่ยังใช้งานได้ตอบ `410 UNDO_EXPIRED` แม้ Transaction และ Undo metadata ถูก cleanup แล้ว
 - Validation failure ต้องตอบ `422 VALIDATION_ERROR` พร้อม field-level errors ตาม VAL-01 ถึง VAL-11
 
 ### 12.5 Database migrations
@@ -838,10 +839,10 @@ Browser ── HTTPS ── Reverse Proxy
 - Atomic transfer และ rollback เมื่อเกิด error
 - Reconciliation และ adjustment constraints
 - การล็อก opening balance/tracking start date หลังบัญชีมีธุรกรรม
-- Idempotency replay, payload conflict, expiry และ rollback เมื่อ business mutation ล้มเหลว
+- Idempotency atomic claim, concurrent replay, payload conflict, expiry และ rollback เมื่อ business mutation ล้มเหลว
 - Optimistic locking, version increment และ `409 RESOURCE_CONFLICT` สำหรับ mutable aggregate
 - Account aggregate locking สำหรับ create/update/delete/Undo/reconciliation และลำดับการล็อกหลายบัญชีที่ป้องกัน deadlock
-- Soft-delete, Undo ภายใน 10 วินาที, `410 UNDO_EXPIRED` และ background cleanup
+- Soft-delete, Undo ภายใน 10 วินาที, `410 UNDO_EXPIRED` ก่อน/หลัง background cleanup และกรณี token ของ User อื่นไม่เปิดเผยการมีอยู่ของข้อมูล
 - Archive/unarchive, active-name uniqueness, archived reference และ last-active-account invariant
 - Validation constraints และ `422 VALIDATION_ERROR`
 - Balance as-of และ report aggregates
@@ -855,10 +856,10 @@ Browser ── HTTPS ── Reverse Proxy
 - เพิ่ม expense และตรวจ Budget
 - โอนเงินและตรวจยอดทั้งสองบัญชี
 - ระบุยอดจริงของบัญชี สร้าง adjustment และตรวจว่า Dashboard/Reports ไม่นับเป็นรายรับหรือรายจ่าย
-- จำลอง response สูญหายแล้ว retry ด้วย Idempotency-Key เดิม และตรวจว่ามีธุรกรรมเพียงรายการเดียว
+- จำลอง response สูญหายและ request พร้อมกันด้วย Idempotency-Key เดิม แล้วตรวจว่า replay transaction ID เดิมและมีธุรกรรมเพียงรายการเดียว
 - แก้ transaction เดียวกันจากสองอุปกรณ์และตรวจว่าอุปกรณ์ที่สองได้ conflict โดยค่าฟอร์มไม่หาย
 - แก้วันที่/บัญชี/หมวดและตรวจผลย้อนหลัง
-- ลบรายการ ตรวจว่าตัวเลขเปลี่ยนทันที ใช้ Undo ภายใน 10 วินาที และตรวจ expiry path
+- ลบรายการ ตรวจว่าตัวเลขเปลี่ยนทันที ใช้ Undo ภายใน 10 วินาที และตรวจว่า expiry path ตอบ `410 UNDO_EXPIRED` เหมือนกันก่อนและหลัง cleanup
 - ค้นหา กรอง เรียง และแบ่งหน้า
 - ดู Dashboard เดือนเก่าและ balance ณ สิ้นเดือน
 - เปิด Reports, เปลี่ยนช่วงเวลา และ drill down

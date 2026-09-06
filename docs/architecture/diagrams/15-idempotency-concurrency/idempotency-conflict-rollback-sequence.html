@@ -8,27 +8,27 @@
 <body><style>:root{--serif:"Instrument Serif","Noto Serif Thai",serif}text[text-anchor="start"]{text-anchor:start}</style><main class="frame">
   <p class="eyebrow">Sequence · Idempotency · Conflict + Rollback</p>
   <h1>Key เดิมกับ payload ใหม่ถูกปฏิเสธ; mutation ที่ล้มเหลว rollback ทั้งชุด</h1>
-  <p class="subtitle">Request hash ป้องกันการ reuse key กับเจตนาอื่น; database constraint ที่ล้มเหลวต้องไม่ทิ้งทั้ง business mutation หรือ idempotency record ค้างไว้</p>
+  <p class="subtitle">Request ที่แพ้ atomic claim รอเจ้าของ key commit แล้ว fresh-read hash; hash ต่างถูกปฏิเสธ ส่วน failure ของ claim owner rollback ทั้ง business mutation และ claim</p>
   <div class="diagram-wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="idempotency-conflict-rollback-sequence-title idempotency-conflict-rollback-sequence-desc">
     <title id="idempotency-conflict-rollback-sequence-title">Idempotency Conflict and Rollback Sequence</title>
-    <desc id="idempotency-conflict-rollback-sequence-desc">Sequence showing rejection of a reused key with a different payload and complete rollback of both a new business mutation and its idempotency record when a constraint fails.</desc>
+    <desc id="idempotency-conflict-rollback-sequence-desc">Sequence showing a losing atomic claim reading the committed hash and rejecting a different payload, plus complete rollback of both a new claim and its failed business mutation.</desc>
     <defs><marker id="conf-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker><marker id="conf-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker><marker id="conf-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker></defs>
     <rect width="1280" height="720" fill="#f5f5f5"/>
     <line x1="200" y1="104" x2="200" y2="620" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/><line x1="640" y1="104" x2="640" y2="620" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/><line x1="1080" y1="104" x2="1080" y2="620" stroke="rgba(45,49,66,.20)" stroke-width="1" stroke-dasharray="3,3"/>
 
     <!-- Scenario A: same key, different payload. -->
     <path d="M 200 144 H 640" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="304" y="116" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="420" y="128" class="message">key เดิม · payload ต่าง</text>
-    <path d="M 640 192 H 1080" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="744" y="164" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="176" class="message">Lookup scope + request hash</text>
-    <path d="M 1080 240 H 640" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#conf-arrow)"/><rect x="764" y="212" width="192" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="224" class="message">Existing hash ไม่ตรง</text>
+    <path d="M 640 192 H 1080" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="720" y="164" width="280" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="176" class="message">Atomic claim attempt + fresh SELECT</text>
+    <path d="M 1080 240 H 640" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#conf-arrow)"/><rect x="724" y="212" width="272" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="224" class="message">Claim lost · hash ต่าง · close tx</text>
     <path d="M 640 288 H 200" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#conf-arrow)"/><rect x="276" y="260" width="288" height="16" rx="2" fill="#f5f5f5"/><text x="420" y="272" class="message">409 IDEMPOTENCY_CONFLICT · no write</text>
 
-    <line x1="120" y1="336" x2="1160" y2="336" stroke="rgba(45,49,66,.16)" stroke-width="1" stroke-dasharray="4,4"/><rect x="120" y="316" width="184" height="16" rx="2" fill="#f5f5f5"/><text x="212" y="328" class="message-tech">NEW KEY / FAILED MUTATION</text>
+    <line x1="120" y1="336" x2="1160" y2="336" stroke="rgba(45,49,66,.16)" stroke-width="1" stroke-dasharray="4,4"/><rect x="120" y="316" width="184" height="16" rx="2" fill="#f5f5f5"/><text x="212" y="328" class="message-tech">CLAIM OWNER / FAILED MUTATION</text>
 
-    <!-- Scenario B: new key, business failure. -->
+    <!-- Scenario B: claim owner, business failure. -->
     <path d="M 200 384 H 640" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="312" y="356" width="216" height="16" rx="2" fill="#f5f5f5"/><text x="420" y="368" class="message">New key + valid payload</text>
-    <path d="M 640 432 H 1080" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="728" y="404" width="264" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="416" class="message">BEGIN mutation + idempotency record</text>
+    <path d="M 640 432 H 1080" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#conf-arrow-link)"/><rect x="744" y="404" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="416" class="message">BEGIN RC + atomic claim</text>
     <path d="M 1080 480 H 640" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#conf-arrow)"/><rect x="744" y="452" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="464" class="message">Business constraint ล้มเหลว</text>
-    <path d="M 640 528 H 1080" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#conf-arrow-accent)"/><rect x="744" y="500" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="512" class="message">ROLLBACK mutation + record</text>
+    <path d="M 640 528 H 1080" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#conf-arrow-accent)"/><rect x="744" y="500" width="232" height="16" rx="2" fill="#f5f5f5"/><text x="860" y="512" class="message">ROLLBACK mutation + claim</text>
     <path d="M 640 576 H 200" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#conf-arrow)"/><rect x="316" y="548" width="208" height="16" rx="2" fill="#f5f5f5"/><text x="420" y="560" class="message">Error พร้อม request ID</text>
 
     <rect x="636" y="140" width="8" height="460" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width="0.8"/><rect x="1076" y="188" width="8" height="76" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width="0.8"/><rect x="1076" y="428" width="8" height="124" fill="rgba(45,49,66,.06)" stroke="#4f5d75" stroke-width="0.8"/>

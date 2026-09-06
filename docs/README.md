@@ -7,7 +7,7 @@
 | [Product](product/prd-thai.md) | PRD, requirements, [คำศัพท์กลางของโดเมน](product/domain-glossary.md) และ [product workflows](product/workflows/README.md) |
 | [Decision Log](decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้ามหมวด |
 | [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), concurrency และ operations |
-| [Database](database/README.md) | Data model, schema, constraints และ ERD |
+| [Database](database/README.md) | [Database Design: MVP v1](database/database-design.md), schema constraints และ [ERD](database/erd/README.md) |
 
 ## ลำดับการอ่านที่แนะนำ
 
@@ -16,4 +16,4 @@
 3. อ่าน [Backend Architecture](architecture/backend-architecture.md) เพื่อดู Strategic Domain Model, Context Map และขอบเขต module
 4. เปิด [Decision Log](decisions/README.md) เพื่อเข้าใจเหตุผลและ trade-off ของแนวทางสำคัญ
 5. ดู [Product Workflows](product/workflows/README.md) เพื่อเข้าใจ user flow
-6. อ่าน [Database](database/README.md) สำหรับโครงสร้างและกฎของข้อมูล
+6. อ่าน [Database Design: MVP v1](database/database-design.md) และ [ERD](database/erd/README.md) สำหรับการแปลง Aggregate เป็น persistence model
