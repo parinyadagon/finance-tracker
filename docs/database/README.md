@@ -1,6 +1,6 @@
 # Database
 
-หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker โดยยังไม่มี migrations หรือ runtime implementation
+หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker โดยยังไม่มี business tables หรือ migrations ปัจจุบัน [Backend Foundation](../../infra/README.md) เชื่อม PostgreSQL และตรวจ readiness ได้แล้ว แต่ยังไม่ implement persistence ของโดเมน
 
 ## เอกสารหลัก
 

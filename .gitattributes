@@ -1,0 +1,3 @@
+apps/backend/** text eol=lf
+infra/** text eol=lf
+.github/workflows/backend-ci.yml text eol=lf

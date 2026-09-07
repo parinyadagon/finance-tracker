@@ -1,0 +1,67 @@
+name: Backend CI
+
+on:
+  push:
+    paths: ['apps/backend/**', 'infra/**', '.github/workflows/backend-ci.yml', '.gitattributes']
+  pull_request:
+    paths: ['apps/backend/**', 'infra/**', '.github/workflows/backend-ci.yml', '.gitattributes']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+      - name: Formatting, vet, tests and build
+        run: |
+          bash ../../infra/backend.sh check
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+      - name: Validate Bash entrypoints
+        run: |
+          for script in ../../infra/*.sh; do bash -n "$script"; done
+          bash ../../infra/backend.sh help
+
+  integration:
+    name: PostgreSQL, race detector and Docker HTTPS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: finance-tracker-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+      - name: Lint Bash scripts
+        run: |
+          docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
+            koalaman/shellcheck:v0.11.0 /infra/backend.sh /infra/ci-smoke.sh
+      - name: Exercise PostgreSQL and the production image over verified HTTPS
+        run: bash infra/ci-smoke.sh

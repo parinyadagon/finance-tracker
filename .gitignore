@@ -1,0 +1,7 @@
+# Local configuration and generated runtime state
+infra/.env.local
+infra/.state/
+apps/backend/tmp/
+apps/backend/bin/
+apps/backend/coverage.out
+*.test

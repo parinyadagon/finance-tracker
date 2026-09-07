@@ -9,6 +9,14 @@
 | [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), concurrency และ operations |
 | [Database](database/README.md) | [Database Design: MVP v1](database/database-design.md), schema constraints และ [ERD](database/erd/README.md) |
 
+เอกสารที่อยู่ข้าง implementation แบ่งหน้าที่ดังนี้:
+
+| เอกสาร | หน้าที่ |
+|---|---|
+| [Backend README](../apps/backend/README.md) | โครงสร้างโค้ด, dependencies และ API/configuration |
+| [Backend Development](../infra/README.md) | Prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และผล validation |
+| [AGENTS.md ที่ root](../AGENTS.md) | กติกาสำหรับ coding agents ทั้ง repository |
+
 ## ลำดับการอ่านที่แนะนำ
 
 1. เริ่มจาก [PRD ภาษาไทย](product/prd-thai.md)

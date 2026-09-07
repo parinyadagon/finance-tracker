@@ -1,0 +1,61 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestShutdownReleasesListener(t *testing.T) {
+	reserved, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := reserved.Addr().String()
+	reserved.Close()
+	t.Setenv("HTTP_ADDR", address)
+	t.Setenv("DATABASE_URL", "postgres://app:VERY_SECRET@127.0.0.1:1/finance?sslmode=disable")
+	var logs bytes.Buffer
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	finished := make(chan error, 1)
+	go func() { finished <- run(ctx, slog.New(slog.NewJSONHandler(&logs, nil))) }()
+	client := &http.Client{Timeout: time.Second}
+	ready := false
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		response, err := client.Get("http://" + address + "/api/health/live")
+		if err == nil {
+			response.Body.Close()
+			ready = response.StatusCode == 200
+			if ready {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !ready {
+		t.Fatal("HTTP listener did not start while PostgreSQL was unavailable")
+	}
+	cancel()
+	select {
+	case err := <-finished:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(11 * time.Second):
+		t.Fatal("shutdown exceeded its deadline")
+	}
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		t.Fatal("shutdown left the listener occupied")
+	}
+	listener.Close()
+	if !strings.Contains(logs.String(), "api_shutdown_complete") || strings.Contains(logs.String(), "VERY_SECRET") {
+		t.Fatal("shutdown logging was missing or exposed credentials")
+	}
+}

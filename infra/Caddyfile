@@ -1,0 +1,43 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	log default {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+(local_headers) {
+	header {
+		Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+	}
+}
+
+https://dev.finance-tracker.localhost {
+	tls internal
+	import local_headers
+	handle /api/* {
+		reverse_proxy host.docker.internal:8080
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+https://preview.finance-tracker.localhost {
+	tls internal
+	import local_headers
+	handle /api/* {
+		reverse_proxy api-preview:8080
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

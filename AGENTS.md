@@ -6,7 +6,7 @@
 
 ## สถานะปัจจุบัน
 
-Repository อยู่ในช่วงออกแบบผลิตภัณฑ์และจัดทำเอกสาร ปัจจุบันยังไม่มี source code, dependency manifest หรือคำสั่ง build, run และ test ที่ยืนยันว่าใช้งานได้
+ตรวจขอบเขตที่ implement แล้วจาก [README ของ Backend](apps/backend/README.md) ส่วนคำสั่งรันระบบและผล validation อยู่ใน [Backend Development](infra/README.md)
 
 - อย่าเขียนว่า feature ใดพัฒนาเสร็จแล้ว เพียงเพราะมี requirement หรือ diagram รองรับ
 - อย่าเพิ่มหรือกล่าวอ้างคำสั่งติดตั้ง รัน ทดสอบ หรือ deploy ที่ยังตรวจสอบจาก repository ไม่ได้
@@ -21,6 +21,8 @@ Repository อยู่ในช่วงออกแบบผลิตภัณ
 | `docs/decisions/` | Decision records สำหรับเหตุผลและ trade-off ของการตัดสินใจสำคัญ |
 | `docs/architecture/` | Technical architecture, concurrency, failure handling และ operations |
 | `docs/database/` | Data model, schema, constraints, migrations และ ERD |
+| `apps/backend/README.md` | โครงสร้าง Backend, dependencies และ API/configuration ที่มี implementation แล้ว |
+| `infra/README.md` | Prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และผล validation |
 
 ใช้ชื่อไฟล์และโฟลเดอร์เอกสารแบบ lowercase kebab-case โดยยกเว้น `README.md` และ `AGENTS.md` ซึ่งเป็นชื่อมาตรฐานของ tooling
 
@@ -50,6 +52,12 @@ Repository อยู่ในช่วงออกแบบผลิตภัณ
 - ใช้ relative links สำหรับการเชื่อมเอกสารภายใน repository และตรวจว่า target มีอยู่จริง
 - หลีกเลี่ยงการคัดลอกกฎรายละเอียดเดียวกันไปหลายแห่ง ให้ลิงก์ไปยัง source of truth เมื่อทำได้
 - เมื่อเพิ่มหรือย้ายเอกสาร ให้อัปเดต `docs/README.md` หรือ README ของหมวดที่เกี่ยวข้องด้วย
+
+## การแก้ Backend
+
+- อ่าน [README ของ Backend](apps/backend/README.md) ก่อนแก้ชื่อ module/import paths, dependencies หรือ API contract โดยรักษาชื่อปัจจุบันตามเอกสาร ไม่เปลี่ยนเพียงเพื่อให้ตรงกับชื่อโฟลเดอร์
+- ใช้ [Backend Architecture](docs/architecture/backend-architecture.md) สำหรับ composition root, ขอบเขต Platform และทิศทาง dependencies สร้างเฉพาะส่วนที่งานต้องใช้จริง
+- เลือก checks จาก [คู่มือ infrastructure](infra/README.md) ให้ตรงกับส่วนที่แก้ และปรับ tests กับเอกสารเมื่อพฤติกรรมเปลี่ยน แยกการตรวจที่ผ่านจริงออกจาก tests ที่ถูกข้ามหรือยังไม่ได้รัน
 
 ## การแก้ Workflow และ Diagram
 
@@ -104,3 +112,4 @@ fix(api): prevent duplicate transaction retries
 - เปรียบเทียบ requirement และ business rule กับ `docs/product/prd-thai.md`
 - ตรวจ `git diff` และ `git status` เพื่อยืนยันว่าไม่มีการแก้ไขงานอื่นโดยไม่ตั้งใจ
 - หากยังไม่มี automated check สำหรับงานนั้น ให้รายงานการตรวจแบบ manual ตามจริง ห้ามอ้างว่ารัน build หรือ test แล้ว
+- งานเอกสารอย่างเดียวใช้การตรวจเนื้อหา ลิงก์ และ diff โดยไม่จำเป็นต้องเปิด infrastructure หรือรัน build
