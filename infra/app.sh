@@ -30,7 +30,7 @@ compose() {
 
 usage() {
     cat <<'HELP'
-Usage: bash infra/backend.sh <command> [options]
+Usage: bash infra/app.sh <command> [options]
 
   init                  Create local database credentials without overwriting them
   infra                 Start Caddy and the development PostgreSQL container
@@ -295,7 +295,7 @@ while [[ $# -gt 0 ]]; do
         --database)
             [[ "$action" == check ]] || fail '--database is valid only with check.'
             database=true; shift ;;
-        *) fail "Unknown option: $1. Run bash infra/backend.sh help." ;;
+        *) fail "Unknown option: $1. Run bash infra/app.sh help." ;;
     esac
 done
 case "$mode" in dev|preview|both) ;; *) fail '--mode must be dev, preview or both.' ;; esac
@@ -303,7 +303,7 @@ case "$action" in
     help|-h|--help) usage; exit 0 ;;
     check) checks; exit 0 ;;
     init|infra|dev|preview|logs|smoke|cert-export|trust|stop-dev|stop-preview|down) ;;
-    *) fail "Unknown command: $action. Run bash infra/backend.sh help." ;;
+    *) fail "Unknown command: $action. Run bash infra/app.sh help." ;;
 esac
 initialize
 load_settings

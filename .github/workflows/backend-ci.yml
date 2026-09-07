@@ -37,13 +37,13 @@ jobs:
           cache-dependency-path: apps/backend/go.sum
       - name: Formatting, vet, tests and build
         run: |
-          bash ../../infra/backend.sh check
+          bash ../../infra/app.sh check
           go mod tidy
           git diff --exit-code -- go.mod go.sum
       - name: Validate Bash entrypoints
         run: |
           for script in ../../infra/*.sh; do bash -n "$script"; done
-          bash ../../infra/backend.sh help
+          bash ../../infra/app.sh help
 
   integration:
     name: PostgreSQL, race detector and Docker HTTPS
@@ -62,6 +62,6 @@ jobs:
       - name: Lint Bash scripts
         run: |
           docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
-            koalaman/shellcheck:v0.11.0 /infra/backend.sh /infra/ci-smoke.sh
+            koalaman/shellcheck:v0.11.0 /infra/app.sh /infra/ci-smoke.sh
       - name: Exercise PostgreSQL and the production image over verified HTTPS
         run: bash infra/ci-smoke.sh

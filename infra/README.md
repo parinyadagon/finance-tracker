@@ -6,7 +6,7 @@
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| [backend.sh](backend.sh) | Bash entrypoint สำหรับ Git Bash บน Windows |
+| [app.sh](app.sh) | Bash entrypoint สำหรับ Git Bash บน Windows |
 | [compose.yaml](compose.yaml) | Dev/Preview profiles, Caddy ร่วมกัน และเวอร์ชัน images ของ PostgreSQL/Caddy |
 | [Caddyfile](Caddyfile) | HTTPS และการส่งต่อ `/api/*` โดยคง path |
 | [postgres-init.sh](postgres-init.sh) | สร้าง application roles โดยไม่สร้าง business tables |
@@ -35,25 +35,25 @@ Dev ยังมี HTTPS ทางเลือกที่ `https://dev.finance
 คำสั่ง `bash` จาก PowerShell อาจชี้ไปยัง WSL คนละ environment คู่มือนี้ทดสอบโดยใช้ Git Bash กับ Go บน Windows โดยตรง:
 
 ```bash
-bash infra/backend.sh init
-bash infra/backend.sh dev
+bash infra/app.sh init
+bash infra/app.sh dev
 ```
 
-หาก terminal อยู่ในโฟลเดอร์ `infra` อยู่แล้ว ให้ใช้ `bash backend.sh <command>` เช่น `bash backend.sh help` เพื่อดูคำสั่งใน [backend.sh](backend.sh)
+หาก terminal อยู่ในโฟลเดอร์ `infra` อยู่แล้ว ให้ใช้ `bash app.sh <command>` เช่น `bash app.sh help` เพื่อดูคำสั่งใน [app.sh](app.sh)
 
 `init` สร้าง `infra/.env.local` ด้วย random credentials และไม่เขียนทับไฟล์เดิม ส่วน `dev` เริ่ม Caddy/PostgreSQL แล้วรัน Air ใน foreground แสดง logs สองชุดพร้อมหัวไฟล์ `dev-api.log` และ `dev-docker.log` ซึ่ง Docker logs ระบุชื่อ service อีกชั้นหนึ่ง ไฟล์ logs อยู่ใน `infra/.state/` ที่ Git ignore และเริ่มไฟล์ใหม่เมื่อเปิด dev runner ดูการดาวน์โหลดและแยกเครื่องมือ Dev ใน [Dependencies และ tools](../apps/backend/README.md#dependencies-และ-tools)
 
 เปิด Git Bash อีกหน้าสำหรับ Preview และ checks:
 
 ```bash
-bash infra/backend.sh preview
-bash infra/backend.sh check --database
-bash infra/backend.sh smoke
+bash infra/app.sh preview
+bash infra/app.sh check --database
+bash infra/app.sh smoke
 ```
 
 คำสั่งที่จัดการ Docker ตรวจ Engine ก่อนทำงาน และคำสั่งเริ่ม service ตรวจพอร์ตที่จะใช้ก่อนเปิด โดย `init` และ `check` ที่ไม่มี `--database` รันได้โดยไม่ต้องเปิด Docker
 
-| คำสั่งหลัง `bash infra/backend.sh` | ผล |
+| คำสั่งหลัง `bash infra/app.sh` | ผล |
 |---|---|
 | `help` | แสดงคำสั่งและ options ทั้งหมด; เป็นค่าเริ่มต้นเมื่อไม่ส่ง command |
 | `init` | เตรียม local credentials เท่านั้น |
@@ -81,7 +81,7 @@ Runner บันทึก PID พร้อมเวลาเริ่ม process
 การพัฒนาโดยเรียก Dev HTTP และการตรวจผ่าน `smoke` ไม่ต้องติดตั้ง CA ใน Windows หากต้องการเปิด HTTPS ผ่านเบราว์เซอร์ ให้เลือกเรียกคำสั่งนี้เอง:
 
 ```bash
-bash infra/backend.sh trust
+bash infra/app.sh trust
 ```
 
 `trust` คัดลอกเฉพาะ root certificate จาก Caddy มาที่ `infra/.state/caddy-root.crt` แล้วใช้ Windows `certutil.exe -user` import ไปยัง Current User Root เมื่อยังไม่มี certificate เดียวกัน Private keys อยู่ใน Docker volume `caddy-data` และไม่ถูก export ไม่ต้อง trust ซ้ำหลัง restart เมื่อยังใช้ volume เดิม
