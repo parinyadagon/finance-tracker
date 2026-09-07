@@ -6,7 +6,7 @@
 
 ## สถานะปัจจุบัน
 
-ตรวจขอบเขตที่ implement แล้วจาก [README ของ Backend](apps/backend/README.md) ส่วนคำสั่งรันระบบและผล validation อยู่ใน [Backend Development](infra/README.md)
+ตรวจขอบเขตที่ implement แล้วจาก [README ของ Backend](apps/backend/README.md) และ [README ของ Frontend](apps/frontend/README.md) ส่วนคำสั่งรัน infrastructure และผล validation อยู่ใน [Backend Development](infra/README.md)
 
 - อย่าเขียนว่า feature ใดพัฒนาเสร็จแล้ว เพียงเพราะมี requirement หรือ diagram รองรับ
 - อย่าเพิ่มหรือกล่าวอ้างคำสั่งติดตั้ง รัน ทดสอบ หรือ deploy ที่ยังตรวจสอบจาก repository ไม่ได้
@@ -22,6 +22,7 @@
 | `docs/architecture/` | Technical architecture, concurrency, failure handling และ operations |
 | `docs/database/` | Data model, schema, constraints, migrations และ ERD |
 | `apps/backend/README.md` | โครงสร้าง Backend, dependencies และ API/configuration ที่มี implementation แล้ว |
+| `apps/frontend/README.md` | สถานะ Frontend, คำสั่งรันและตรวจ Next.js |
 | `infra/README.md` | Prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และผล validation |
 
 ใช้ชื่อไฟล์และโฟลเดอร์เอกสารแบบ lowercase kebab-case โดยยกเว้น `README.md` และ `AGENTS.md` ซึ่งเป็นชื่อมาตรฐานของ tooling
@@ -58,6 +59,11 @@
 - อ่าน [README ของ Backend](apps/backend/README.md) ก่อนแก้ชื่อ module/import paths, dependencies หรือ API contract โดยรักษาชื่อปัจจุบันตามเอกสาร ไม่เปลี่ยนเพียงเพื่อให้ตรงกับชื่อโฟลเดอร์
 - ใช้ [Backend Architecture](docs/architecture/backend-architecture.md) สำหรับ composition root, ขอบเขต Platform และทิศทาง dependencies สร้างเฉพาะส่วนที่งานต้องใช้จริง
 - เลือก checks จาก [คู่มือ infrastructure](infra/README.md) ให้ตรงกับส่วนที่แก้ และปรับ tests กับเอกสารเมื่อพฤติกรรมเปลี่ยน แยกการตรวจที่ผ่านจริงออกจาก tests ที่ถูกข้ามหรือยังไม่ได้รัน
+
+## การแก้ Frontend
+
+- อ่าน [README ของ Frontend](apps/frontend/README.md) และเอกสารที่เกี่ยวข้องใน `apps/frontend/node_modules/next/dist/docs/` ก่อนแก้โค้ด Next.js เพื่อใช้ API และ conventions ที่ตรงกับเวอร์ชันที่ติดตั้ง หากยังไม่มี dependencies ให้ติดตั้งตาม README ก่อน
+- ใช้กติกา agent ที่ root แห่งนี้ และรักษาการปิด auto-generation ใน [next.config.ts](apps/frontend/next.config.ts) เพื่อไม่ให้เกิดไฟล์คำแนะนำอีกชุดใน Frontend
 
 ## การแก้ Workflow และ Diagram
 

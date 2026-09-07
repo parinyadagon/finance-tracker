@@ -4,7 +4,7 @@ Finance Tracker คือโครงการออกแบบเว็บแ�
 
 ## สถานะโครงการ
 
-มี Backend Foundation แล้ว ส่วน Frontend และฟีเจอร์ธุรกิจยังอยู่ในช่วงออกแบบ ดูขอบเขต implementation ใน [README ของ Backend](apps/backend/README.md) และผลตรวจที่ยืนยันแล้วใน [Backend Development](infra/README.md#ผลตรวจและ-github-actions) เจ้าของโครงการจะติดตั้ง Next.js ภายหลัง
+มี Backend Foundation และ Next.js starter แล้ว ส่วนการเชื่อมสอง services และฟีเจอร์ธุรกิจยังไม่ได้ implement ดูรายละเอียดใน [README ของ Backend](apps/backend/README.md), [README ของ Frontend](apps/frontend/README.md) และผลตรวจ infrastructure ใน [Backend Development](infra/README.md#ผลตรวจและ-github-actions)
 
 ขอบเขตที่ได้รับการออกแบบแล้วครอบคลุมการยืนยันตัวตน, บัญชีการเงินหลายบัญชี, รายรับ, รายจ่าย, การโอนเงิน, การปรับยอด, หมวดหมู่, งบประมาณรายเดือน, Dashboard, Reports ตลอดจนแนวทางด้านความถูกต้องของ ledger, concurrency และ operations
 
@@ -24,6 +24,7 @@ Finance Tracker คือโครงการออกแบบเว็บแ�
 | [Architecture](docs/architecture/README.md) | Context Map, concurrency, failure handling และ operations |
 | [Backend Architecture](docs/architecture/backend-architecture.md) | Strategic Domain Model และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith สำหรับ Go API |
 | [Backend README](apps/backend/README.md) | โครงสร้าง Backend ที่มีอยู่, dependencies และ API/configuration |
+| [Frontend README](apps/frontend/README.md) | สถานะ Frontend, คำสั่งรันและตรวจ Next.js |
 | [Backend Development](infra/README.md) | วิธีรัน Dev/Preview บน Windows, HTTPS, checks และสถานะ validation |
 | [Database Design](docs/database/database-design.md) | การแปลง Aggregate เป็น PostgreSQL tables, constraints, ownership และ index baseline |
 | [Database ERD](docs/database/erd/README.md) | ความสัมพันธ์ของ Aggregate persistence และ supporting state |
