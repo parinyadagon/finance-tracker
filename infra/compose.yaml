@@ -68,6 +68,33 @@ services:
       - no-new-privileges:true
     stop_grace_period: 12s
 
+  web-preview:
+    profiles: [preview]
+    build:
+      context: ../apps/frontend
+    environment:
+      API_INTERNAL_URL: http://api-preview:8080
+    depends_on:
+      api-preview:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
+      - /tmp:uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/system-status').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 12s
+
 volumes:
   caddy-data:
   caddy-config:

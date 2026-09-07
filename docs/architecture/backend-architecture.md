@@ -1,6 +1,6 @@
 # Backend Architecture
 
-เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบัน implement เฉพาะ composition root และ Platform สำหรับ configuration, HTTP health, logging และ PostgreSQL connection pool ตาม [Backend Development](../../infra/README.md) ส่วน business modules และโครงสร้างเป้าหมายอื่นยังเป็น design baseline
+เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบัน implement เฉพาะ composition root และ Platform สำหรับ configuration, HTTP health, logging และ PostgreSQL connection pool ตาม [Local Development](../../infra/README.md) ส่วน business modules และโครงสร้างเป้าหมายอื่นยังเป็น design baseline
 
 [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements และ business rules ส่วน [คำศัพท์กลางของโดเมน](../product/domain-glossary.md) เป็นแหล่งอ้างอิงชื่อและความหมายที่ใช้ใน architecture และ source code
 
@@ -149,7 +149,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 
 ## Target Directory Blueprint
 
-โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api` และ Platform บางส่วนแล้วตาม [Backend Development](../../infra/README.md) ส่วน business modules และ migrations ยังไม่มี implementation:
+โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api` และ Platform บางส่วนแล้วตาม [Local Development](../../infra/README.md) ส่วน business modules และ migrations ยังไม่มี implementation:
 
 ~~~text
 apps/backend/

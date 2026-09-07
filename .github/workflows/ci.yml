@@ -1,22 +1,22 @@
-name: Backend CI
+name: Full-stack CI
 
 on:
   push:
-    paths: ['apps/backend/**', 'infra/**', '.github/workflows/backend-ci.yml', '.gitattributes']
+    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/ci.yml', '.gitattributes']
   pull_request:
-    paths: ['apps/backend/**', 'infra/**', '.github/workflows/backend-ci.yml', '.gitattributes']
+    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/ci.yml', '.gitattributes']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.workflow }}-${{ github.ref }}
+  group: full-stack-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  go:
-    name: Go / ${{ matrix.os }}
+  checks:
+    name: Go and Frontend / ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +35,12 @@ jobs:
         with:
           go-version-file: apps/backend/go.mod
           cache-dependency-path: apps/backend/go.sum
-      - name: Formatting, vet, tests and build
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 22.17.0
+      - name: Enable pinned pnpm
+        run: corepack enable
+      - name: Formatting, vet, tests, lint and builds
         run: |
           bash ../../infra/app.sh check
           go mod tidy
@@ -46,7 +51,7 @@ jobs:
           bash ../../infra/app.sh help
 
   integration:
-    name: PostgreSQL, race detector and Docker HTTPS
+    name: PostgreSQL, Playwright and Docker HTTPS
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -59,9 +64,28 @@ jobs:
         with:
           go-version-file: apps/backend/go.mod
           cache-dependency-path: apps/backend/go.sum
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 22.17.0
+      - name: Install Frontend and Chromium
+        working-directory: apps/frontend
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
       - name: Lint Bash scripts
         run: |
           docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
             koalaman/shellcheck:v0.11.0 /infra/app.sh /infra/ci-smoke.sh
-      - name: Exercise PostgreSQL and the production image over verified HTTPS
+      - name: Exercise the full stack over verified HTTPS
         run: bash infra/ci-smoke.sh
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-failure-${{ github.run_attempt }}
+          path: |
+            apps/frontend/playwright-report
+            apps/frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7

@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Current infrastructure ยังไม่ได้ route path อื่นไป Frontend ตาม [Backend Development](../../infra/README.md) แผนภาพข้างต้นจึงเป็น target state ไม่ใช่สถานะที่ deploy ได้แล้ว
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน vertical slice `/system-status` ส่วน session และ business flows ยังเป็น target work
 
 ## Rendering Model
 
@@ -178,7 +178,7 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 ### Server transport
 
 - อยู่ใน module ที่ import `server-only`
-- อ่าน internal Go API base URL จาก server environment ที่ไม่มี prefix `NEXT_PUBLIC_`
+- อ่าน internal Go API base URL จาก `API_INTERNAL_URL` ซึ่งไม่มี prefix `NEXT_PUBLIC_`
 - forward เฉพาะ session cookie และ headers ที่ contract อนุญาต ไม่ forward raw browser headers ทั้งชุด
 - ใช้ `cache: "no-store"` สำหรับ session และข้อมูลเฉพาะผู้ใช้
 - normalize non-success response เป็น typed API error
@@ -192,6 +192,8 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
+Health transport ที่มี implementation แล้วใช้ timeout 2 วินาที, `cache: "no-store"` และ response DTO ภายในที่จำกัดเฉพาะ Platform contract จนกว่าจะเริ่ม pipeline `tygo` สำหรับ business DTOs
+
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
 TypeScript generation และ CI drift check เป็น target work ที่ต้องทำพร้อม Go DTO ตัวแรก โดย Generated output ต้อง commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน
@@ -202,6 +204,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 
 | Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
 |---|---|---|---|
+| Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | ยังไม่มี Auth/Ledger endpoint |
 | CSRF bootstrap | safe read, cookie/header names, lifetime, rotation และ error semantics | Browser transport, Login, Sign Up และ app shell | ยังไม่มี implementation |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
@@ -418,15 +421,15 @@ Security headers คือคำสั่งใน HTTP response ที่บอ
 
 ## Testing Strategy
 
-Target test stack ยังต้องติดตั้งเมื่อเริ่ม implementation:
+ติดตั้ง Playwright สำหรับ vertical slice แรกแล้ว ส่วน test layers อื่นให้เพิ่มเมื่อมี consumer ที่เหมาะสม:
 
-| ระดับ | เครื่องมือ | ขอบเขต Frontend |
-|---|---|---|
-| Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters |
-| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง |
-| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract |
-| End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD |
-| Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast |
+| ระดับ | เครื่องมือ | ขอบเขต Frontend | สถานะ |
+|---|---|---|---|
+| Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters | ยังไม่ติดตั้ง |
+| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ยังไม่ติดตั้ง |
+| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ยังไม่ติดตั้ง |
+| End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD | ติดตั้งแล้วสำหรับ `/system-status` |
+| Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast | ยังไม่ติดตั้ง |
 
 Testing rules:
 
@@ -441,6 +444,8 @@ Testing rules:
 ## Implementation Phases
 
 แต่ละ phase เพิ่มเฉพาะ abstraction ที่มี consumer จริงและอัปเดต Frontend README กับ validation status ตามสิ่งที่ตรวจผ่านจริง
+
+Full Stack Foundation ทำ same-origin routing, server/browser health transport, standalone image และ Playwright smoke ก่อนเริ่ม Phase 1 ด้าน product โดยไม่เพิ่ม Auth หรือ business contract ล่วงหน้า
 
 ### Phase 1 — Frontend foundation, Auth และ Onboarding
 

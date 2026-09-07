@@ -4,13 +4,13 @@ Finance Tracker คือโครงการออกแบบเว็บแ�
 
 ## สถานะโครงการ
 
-มี Backend Foundation และ Next.js starter แล้ว ส่วนการเชื่อมสอง services และฟีเจอร์ธุรกิจยังไม่ได้ implement ดูรายละเอียดใน [README ของ Backend](apps/backend/README.md), [README ของ Frontend](apps/frontend/README.md) และผลตรวจ infrastructure ใน [Backend Development](infra/README.md#ผลตรวจและ-github-actions)
+มี Full Stack Foundation ที่หน้า `/system-status` สำหรับตรวจ `Browser → Next.js → Go API → PostgreSQL` ทั้ง Dev และ Docker Preview แล้ว ส่วน Authentication, business migrations และฟีเจอร์การเงินยังไม่ได้ implement ดูรายละเอียดใน [README ของ Backend](apps/backend/README.md), [README ของ Frontend](apps/frontend/README.md) และผลตรวจใน [Local Development](infra/README.md#ผลตรวจและ-github-actions)
 
 ขอบเขตที่ได้รับการออกแบบแล้วครอบคลุมการยืนยันตัวตน, บัญชีการเงินหลายบัญชี, รายรับ, รายจ่าย, การโอนเงิน, การปรับยอด, หมวดหมู่, งบประมาณรายเดือน, Dashboard, Reports ตลอดจนแนวทางด้านความถูกต้องของ ledger, concurrency และ operations
 
 ## เริ่มใช้งาน
 
-ทำตาม [คู่มือเริ่ม Backend บน Windows](infra/README.md#เริ่มใช้งานบน-windows) สำหรับ prerequisites, คำสั่ง Dev/Preview และ checks
+ทำตาม [คู่มือเริ่ม Full Stack บน Windows](infra/README.md#เริ่มใช้งานบน-windows) สำหรับ prerequisites, คำสั่ง Dev/Preview และ checks
 
 ## เอกสาร
 
@@ -26,7 +26,7 @@ Finance Tracker คือโครงการออกแบบเว็บแ�
 | [Frontend Architecture](docs/architecture/frontend-architecture.md) | Target Architecture ของ Next.js Web สำหรับ rendering, data flow, state, security และ testing |
 | [Backend README](apps/backend/README.md) | โครงสร้าง Backend ที่มีอยู่, dependencies และ API/configuration |
 | [Frontend README](apps/frontend/README.md) | สถานะ Frontend, คำสั่งรันและตรวจ Next.js |
-| [Backend Development](infra/README.md) | วิธีรัน Dev/Preview บน Windows, HTTPS, checks และสถานะ validation |
+| [Local Development](infra/README.md) | วิธีรัน Full Stack Dev/Preview บน Windows, HTTPS, checks และสถานะ validation |
 | [Database Design](docs/database/database-design.md) | การแปลง Aggregate เป็น PostgreSQL tables, constraints, ownership และ index baseline |
 | [Database ERD](docs/database/erd/README.md) | ความสัมพันธ์ของ Aggregate persistence และ supporting state |
 

@@ -41,34 +41,49 @@ export TEST_DATABASE_URL="postgres://finance_dev:${DEV_DB_PASSWORD}@127.0.0.1:54
 )
 unset TEST_DATABASE_URL
 
-"${compose[@]}" build api-preview
-# Start the actual production binary before its database exists.
-"${compose[@]}" up -d --no-deps api-preview
+"${compose[@]}" build api-preview web-preview
+# Start the production applications before their database exists. The status page
+# must still render while readiness reports that PostgreSQL is unavailable.
+"${compose[@]}" up -d --no-deps api-preview web-preview
 for ((attempt=0; attempt<20; attempt++)); do
   if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt infra/.state/ci-root.crt; then
     break
   fi
   sleep 1
 done
+test -s infra/.state/ci-root.crt
 smoke=(infra/.state/smoke -ca infra/.state/ci-root.crt -mode preview)
 "${smoke[@]}" -ready-code 503
+EXPECTED_DATABASE_STATUS=unavailable pnpm --dir apps/frontend test:e2e
 "${compose[@]}" up -d --wait postgres-preview
 "${smoke[@]}"
+EXPECTED_DATABASE_STATUS=available pnpm --dir apps/frontend test:e2e
 
 dev_id=$("${compose[@]}" exec -T postgres-dev psql -U postgres -d finance_dev -Atc 'SELECT system_identifier FROM pg_control_system()')
 preview_id=$("${compose[@]}" exec -T postgres-preview psql -U postgres -d finance_preview -Atc 'SELECT system_identifier FROM pg_control_system()')
 test "$dev_id" != "$preview_id"
 "${compose[@]}" stop postgres-preview
 "${smoke[@]}" -ready-code 503
+EXPECTED_DATABASE_STATUS=unavailable pnpm --dir apps/frontend test:e2e
 "${compose[@]}" start postgres-preview
 "${smoke[@]}"
+EXPECTED_DATABASE_STATUS=available pnpm --dir apps/frontend test:e2e
 after_restart=$("${compose[@]}" exec -T postgres-preview psql -U postgres -d finance_preview -Atc 'SELECT system_identifier FROM pg_control_system()')
 test "$preview_id" = "$after_restart"
 
 api_id=$("${compose[@]}" ps -q api-preview)
+web_id=$("${compose[@]}" ps -q web-preview)
 test "$(docker inspect --format '{{.Config.User}}' "$api_id")" = '65532:65532'
-"${compose[@]}" stop api-preview
+test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$api_id")" = 'true'
+web_user=$(docker inspect --format '{{.Config.User}}' "$web_id")
+test -n "$web_user"
+test "$web_user" != root
+test "$web_user" != 0
+test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$web_id")" = 'true'
+"${compose[@]}" stop web-preview api-preview
 test "$(docker inspect --format '{{.State.ExitCode}}' "$api_id")" = '0'
-"${compose[@]}" start api-preview
+web_exit=$(docker inspect --format '{{.State.ExitCode}}' "$web_id")
+test "$web_exit" = '0' || test "$web_exit" = '143'
+"${compose[@]}" start api-preview web-preview
 "${smoke[@]}"
-echo 'PostgreSQL integration, race detector, isolation, persistence, HTTPS and graceful shutdown passed.'
+echo 'Full-stack HTTPS, browser status, PostgreSQL recovery, isolation, persistence and graceful shutdown passed.'

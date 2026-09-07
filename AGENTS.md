@@ -6,7 +6,7 @@
 
 ## สถานะปัจจุบัน
 
-ตรวจขอบเขตที่ implement แล้วจาก [README ของ Backend](apps/backend/README.md) และ [README ของ Frontend](apps/frontend/README.md) ส่วนคำสั่งรัน infrastructure และผล validation อยู่ใน [Backend Development](infra/README.md)
+ตรวจขอบเขตที่ implement แล้วจาก [README ของ Backend](apps/backend/README.md) และ [README ของ Frontend](apps/frontend/README.md) ส่วนคำสั่งรัน infrastructure และผล validation อยู่ใน [Local Development](infra/README.md)
 
 - อย่าเขียนว่า feature ใดพัฒนาเสร็จแล้ว เพียงเพราะมี requirement หรือ diagram รองรับ
 - อย่าเพิ่มหรือกล่าวอ้างคำสั่งติดตั้ง รัน ทดสอบ หรือ deploy ที่ยังตรวจสอบจาก repository ไม่ได้

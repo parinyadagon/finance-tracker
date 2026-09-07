@@ -13,31 +13,22 @@
 	}
 }
 
-(local_headers) {
-	header {
-		Cache-Control "no-store"
-		X-Content-Type-Options "nosniff"
-	}
-}
-
 https://dev.finance-tracker.localhost {
 	tls internal
-	import local_headers
 	handle /api/* {
 		reverse_proxy host.docker.internal:8080
 	}
 	handle {
-		respond "Not Found" 404
+		reverse_proxy host.docker.internal:3000
 	}
 }
 
 https://preview.finance-tracker.localhost {
 	tls internal
-	import local_headers
 	handle /api/* {
 		reverse_proxy api-preview:8080
 	}
 	handle {
-		respond "Not Found" 404
+		reverse_proxy web-preview:3000
 	}
 }

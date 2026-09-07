@@ -15,7 +15,7 @@
 |---|---|
 | [Backend README](../apps/backend/README.md) | โครงสร้างโค้ด, dependencies และ API/configuration |
 | [Frontend README](../apps/frontend/README.md) | สถานะ Frontend, คำสั่งรันและตรวจ Next.js |
-| [Backend Development](../infra/README.md) | Prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และผล validation |
+| [Local Development](../infra/README.md) | Prerequisites, คำสั่ง Full Stack Dev/Preview/checks, HTTPS, lifecycle และผล validation |
 | [AGENTS.md ที่ root](../AGENTS.md) | กติกาสำหรับ coding agents ทั้ง repository |
 
 ## ลำดับการอ่านที่แนะนำ

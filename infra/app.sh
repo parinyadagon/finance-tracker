@@ -5,6 +5,7 @@ set -euo pipefail
 infra_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$(cd -- "$infra_dir/.." && pwd -P)
 api_root="$repo_root/apps/backend"
+web_root="$repo_root/apps/frontend"
 state_dir="$infra_dir/.state"
 env_file="$infra_dir/.env.local"
 lock_dir="$state_dir/dev-runner.lock"
@@ -34,20 +35,22 @@ Usage: bash infra/app.sh <command> [options]
 
   init                  Create local database credentials without overwriting them
   infra                 Start Caddy and the development PostgreSQL container
-  dev                   Start infrastructure and Air; Ctrl+C stops the Go runner
-  preview               Build and start the production image and preview database
-  logs                  Follow Docker service logs (Air logs appear in dev's terminal)
-  check [--database]    Run formatting, vet, tests and build; optionally use the dev DB
-  smoke [--mode MODE]   Verify HTTPS health and routing; MODE: dev, preview, both (default)
+  dev                   Start PostgreSQL, Caddy, Air and Next.js; Ctrl+C stops local runners
+  preview               Build and start the production Frontend, API and preview database
+  logs                  Follow Docker service logs (local Dev logs appear in dev's terminal)
+  check [--database]    Check Backend and Frontend; optionally use the Dev database
+  smoke [--mode MODE]   Verify HTTPS web, health and routing; MODE: dev, preview, both (default)
+  db-stop --mode MODE   Stop only the selected database; MODE: dev or preview
+  db-start --mode MODE  Start only the selected database; MODE: dev or preview
   cert-export           Export only the public Caddy root certificate
   trust                 Explicitly trust that CA in Windows Current User (Git Bash)
   stop-dev              Stop the owned Air/API runner and development database
-  stop-preview          Stop the preview API and database
+  stop-preview          Stop the preview Frontend, API and database
   down                  Stop both modes and Caddy; preserve database and CA volumes
   help                  Show this help
 
-Run this script in Git Bash on Windows. Go and Docker Desktop must be on PATH.
-Dev can be accessed directly at http://127.0.0.1:8080/api/health/ready.
+Run this script in Git Bash on Windows. Go, Node.js, pnpm and Docker Desktop must be on PATH.
+Dev can be accessed at http://127.0.0.1:3000/system-status.
 Certificate trust is optional and is changed only by the trust command.
 HELP
 }
@@ -123,10 +126,17 @@ assert_port() {
     fi
 }
 
+start_caddy() {
+    # Caddy has its admin API disabled, so recreate it to load the current file.
+    # Its certificate authority remains in the persistent caddy-data volume.
+    compose up -d --force-recreate caddy
+}
+
 start_infrastructure() {
     assert_port 8443 caddy
     assert_port 5433 postgres-dev
-    compose --profile dev up -d caddy postgres-dev
+    start_caddy
+    compose --profile dev up -d postgres-dev
 }
 
 process_start() {
@@ -174,6 +184,8 @@ stop_child() {
 
 start_dev() {
     require go
+    require node
+    require pnpm
     require tail
     require ps
     [[ -r "/proc/$$/stat" ]] || fail 'Dev process ownership requires Git Bash on Windows or Linux /proc.'
@@ -184,11 +196,12 @@ start_dev() {
         fi
         fail 'A previous dev lock remains. Run stop-dev to clear an inactive runner before retrying.'
     fi
-    local api_pid='' docker_pid='' tail_pid='' result=0 started
+    local api_pid='' web_pid='' docker_pid='' tail_pid='' started failed=''
     # shellcheck disable=SC2329 # Invoked by the EXIT trap while locals remain in scope.
     cleanup_dev() {
         local status=$?
         trap - EXIT INT TERM HUP
+        stop_child "$web_pid"
         stop_child "$api_pid"
         stop_child "$docker_pid"
         stop_child "$tail_pid"
@@ -201,33 +214,44 @@ start_dev() {
     trap 'exit 129' HUP
     started=$(process_start "$$")
     printf '%s %s\n' "$$" "$started" > "$lock_dir/owner"
+    printf '[dev] Installing Frontend dependencies from the lockfile.\n'
+    (cd -- "$web_root" && pnpm install --frozen-lockfile)
+    [[ ! -e "$lock_dir/stop" ]] || exit 0
     assert_port 8080
+    assert_port 3000
     start_infrastructure
     [[ ! -e "$lock_dir/stop" ]] || exit 0
     cd -- "$api_root"
     # Separate process groups on Linux; taskkill /T handles native Windows descendants.
     set -m
     : > "$state_dir/dev-api.log"
+    : > "$state_dir/dev-web.log"
     : > "$state_dir/dev-docker.log"
     HTTP_ADDR=127.0.0.1:8080 \
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
         go tool -modfile=tools/go.mod air -c .air.toml > "$state_dir/dev-api.log" 2>&1 &
     api_pid=$!
+    cd -- "$web_root"
+    API_INTERNAL_URL=http://127.0.0.1:8080 pnpm dev > "$state_dir/dev-web.log" 2>&1 &
+    web_pid=$!
     # Invoke the native CLI directly so this tracked job is the logs process.
     MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
         docker compose --project-name "$project" --file "$(native_path "$infra_dir/compose.yaml")" \
         --env-file "$(native_path "$env_file")" logs --follow --tail 10 caddy postgres-dev \
         > "$state_dir/dev-docker.log" 2>&1 &
     docker_pid=$!
-    tail -n +1 -f "$state_dir/dev-api.log" "$state_dir/dev-docker.log" &
+    tail -n +1 -f "$state_dir/dev-api.log" "$state_dir/dev-web.log" "$state_dir/dev-docker.log" &
     tail_pid=$!
-    printf '[dev] HTTP: http://127.0.0.1:8080/api/health/ready\n'
-    printf '[dev] Optional HTTPS: https://dev.finance-tracker.localhost:8443/api/health/ready\n'
-    printf '[dev] Ctrl+C stops Air/API and log followers; Docker infrastructure stays available.\n'
-    while kill -0 "$api_pid" 2>/dev/null && [[ ! -e "$lock_dir/stop" ]]; do sleep 0.2; done
+    printf '[dev] HTTP: http://127.0.0.1:3000/system-status\n'
+    printf '[dev] Optional HTTPS: https://dev.finance-tracker.localhost:8443/system-status\n'
+    printf '[dev] Ctrl+C stops Air/API, Next.js and log followers; Docker infrastructure stays available.\n'
+    while [[ ! -e "$lock_dir/stop" ]]; do
+        kill -0 "$api_pid" 2>/dev/null || { failed='Go development runner'; break; }
+        kill -0 "$web_pid" 2>/dev/null || { failed='Next.js development runner'; break; }
+        sleep 0.2
+    done
     if [[ ! -e "$lock_dir/stop" ]]; then
-        wait "$api_pid" || result=$?
-        [[ "$result" == 0 ]] || fail 'The Go development runner failed. See the dev-api.log output above.'
+        fail "$failed stopped unexpectedly. See the Dev logs above."
     fi
     # Run EXIT cleanup while this function's local child job IDs are still in scope.
     exit 0
@@ -266,7 +290,8 @@ export_ca() {
 checks() {
     require go
     require gofmt
-    cd -- "$api_root"
+    require node
+    require pnpm
     if "$database"; then
         initialize
         load_settings
@@ -275,23 +300,53 @@ checks() {
     fi
     local unformatted suffix=''
     "$windows" && suffix=.exe
+    cd -- "$api_root"
     unformatted=$(gofmt -l cmd internal)
     [[ -z "$unformatted" ]] || { printf '%s\n' "$unformatted"; fail 'Run gofmt on the listed files.'; }
     go vet ./...
     go test -count=1 ./...
     mkdir -p bin
     go build -trimpath -o "bin/api$suffix" ./cmd/api
+    cd -- "$web_root"
+    pnpm install --frozen-lockfile
+    pnpm lint
+    pnpm build
+    [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
+}
+
+database_service() {
+    case "$mode" in
+        dev) printf 'postgres-dev\n' ;;
+        preview) printf 'postgres-preview\n' ;;
+        *) fail '--mode must be dev or preview.' ;;
+    esac
+}
+
+database_stop() {
+    local service
+    service=$(database_service)
+    compose --profile "$mode" stop "$service"
+    printf '[database] Stopped %s; application processes remain running.\n' "$service"
+}
+
+database_start() {
+    local service
+    service=$(database_service)
+    compose --profile "$mode" up -d --wait "$service"
+    printf '[database] Started %s.\n' "$service"
 }
 
 action=${1:-help}
 [[ $# == 0 ]] || shift
 mode=both
+mode_set=false
 database=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --mode)
-            [[ "$action" == smoke && $# -ge 2 ]] || fail '--mode requires smoke and a value.'
-            mode=$2; shift 2 ;;
+            case "$action" in smoke|db-stop|db-start) ;; *) fail '--mode is valid only with smoke, db-stop or db-start.' ;; esac
+            [[ $# -ge 2 ]] || fail '--mode requires a value.'
+            mode=$2; mode_set=true; shift 2 ;;
         --database)
             [[ "$action" == check ]] || fail '--database is valid only with check.'
             database=true; shift ;;
@@ -299,10 +354,14 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 case "$mode" in dev|preview|both) ;; *) fail '--mode must be dev, preview or both.' ;; esac
+if [[ "$action" == db-stop || "$action" == db-start ]]; then
+    "$mode_set" || fail '--mode is required with db-stop and db-start.'
+    [[ "$mode" != both ]] || fail '--mode must be dev or preview for database lifecycle commands.'
+fi
 case "$action" in
     help|-h|--help) usage; exit 0 ;;
     check) checks; exit 0 ;;
-    init|infra|dev|preview|logs|smoke|cert-export|trust|stop-dev|stop-preview|down) ;;
+    init|infra|dev|preview|logs|smoke|db-stop|db-start|cert-export|trust|stop-dev|stop-preview|down) ;;
     *) fail "Unknown command: $action. Run bash infra/app.sh help." ;;
 esac
 initialize
@@ -314,11 +373,14 @@ case "$action" in
     dev) start_dev ;;
     preview)
         assert_port 8443 caddy
-        compose --profile preview up --build -d caddy postgres-preview api-preview
-        printf '[preview] https://preview.finance-tracker.localhost:8443/api/health/ready\n' ;;
+        start_caddy
+        compose --profile preview up --build -d --wait postgres-preview api-preview web-preview
+        printf '[preview] https://preview.finance-tracker.localhost:8443/system-status\n' ;;
     logs) compose --profile dev --profile preview logs --follow --tail 50 ;;
     stop-dev) stop_dev ;;
-    stop-preview) compose --profile preview stop api-preview postgres-preview ;;
+    stop-preview) compose --profile preview stop web-preview api-preview postgres-preview ;;
+    db-stop) database_stop ;;
+    db-start) database_start ;;
     down)
         stop_dev
         compose --profile dev --profile preview down
@@ -330,7 +392,7 @@ case "$action" in
         "$windows" || fail 'Automatic trust is supported only in Git Bash on Windows. Use cert-export with your OS trust store.'
         require certutil.exe
         assert_port 8443 caddy
-        compose up -d caddy
+        start_caddy
         export_ca
         fingerprint=$(openssl x509 -in "$ca_file" -noout -fingerprint -sha1)
         fingerprint=${fingerprint#*=}
