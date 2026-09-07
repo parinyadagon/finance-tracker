@@ -1,0 +1,491 @@
+# Frontend Architecture: MVP Target
+
+เอกสารนี้กำหนด Target Architecture ของ Next.js Web สำหรับ Finance Tracker ครบขอบเขต MVP โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements, business rules และ acceptance criteria ส่วน [คำศัพท์กลางของ Domain](../product/domain-glossary.md) เป็น source ของชื่อ actor และข้อมูลทางการเงิน
+
+Architecture นี้เป็นเป้าหมายสำหรับการพัฒนาต่อ ไม่ใช่รายการ feature ที่ implement แล้ว สถานะปัจจุบันอยู่ใน [Frontend README](../../apps/frontend/README.md) และสถานะ Go API อยู่ใน [Backend README](../../apps/backend/README.md)
+
+## Decisions ที่มีผลอยู่แล้ว
+
+- [DEC-0002](../decisions/0002-nextjs-go-monorepo.md) กำหนดให้ Next.js Web และ Go API เป็นคนละ service ใน monorepo และเปิดผ่าน same-origin reverse proxy
+- [DEC-0005](../decisions/0005-go-dtos-as-api-contract.md) กำหนดให้ Go DTOs เป็น API contract source และใช้ `tygo` สร้าง TypeScript types
+- [DEC-0007](../decisions/0007-server-side-user-sessions-without-recovery.md) กำหนดให้ Go API เป็นเจ้าของ server-side user session และ MVP ไม่มี password recovery
+- [Backend Architecture](backend-architecture.md) กำหนดขอบเขต Authentication, Ledger, Budgeting และ Reporting & Insights ซึ่ง Frontend ใช้เป็น capability boundaries โดยไม่จำลอง Domain/Application/Adapter layers ของ Backend
+
+## เป้าหมาย
+
+1. ทำให้รายการทั่วไปบันทึกได้เร็วบน Mobile/iPad โดยยังรักษา ledger correctness และ failure semantics จาก PRD
+2. ให้ Go API เป็นเจ้าของ authentication, authorization, validation, finance rules และค่าคำนวณทั้งหมด
+3. ใช้ Server Components สำหรับ initial reads และลด client JavaScript โดยคง Client Components ไว้เฉพาะ interaction ที่ต้องใช้ browser state
+4. ทำให้การเปลี่ยน route, API contract หรือ UI primitive เกิดผลอยู่ใน capability ที่เกี่ยวข้องและตรวจ dependency direction ได้
+5. รักษาข้อมูลการเงินไว้ใน memory เท่าที่จำเป็น ไม่สร้าง offline หรือ persisted client cache นอกขอบเขต MVP
+6. รองรับภาษาไทย, THB, Asia/Bangkok, responsive layouts และ WCAG 2.2 AA ตาม PRD
+
+## สิ่งที่ Architecture นี้ไม่ทำ
+
+- ไม่ย้าย finance rules, balance formula, report aggregation หรือ authorization มาไว้ใน Next.js
+- ไม่สร้าง Next.js Backend-for-Frontend, Route Handlers หรือ Server Actions เพื่อ proxy Go API ซ้ำ
+- ไม่ใช้ TanStack Query, Redux, Zustand หรือ persisted server-state cache ใน MVP
+- ไม่สร้าง `packages/ui`, Storybook, i18n framework, PWA, offline queue หรือ third-party product analytics
+- ไม่กำหนดว่า Backend capabilities หรือ API endpoints มี implementation แล้ว รายละเอียด wire contract ต้องเกิดจาก Go DTOs ก่อนเสมอ
+
+## Runtime Topology
+
+Target deployment ใช้ reverse proxy เดียวตาม DEC-0002:
+
+~~~text
+Browser
+  ├─ page/navigation request ──> /*      ──> Next.js Web
+  └─ API request ──────────────> /api/*  ──> Go API ──> PostgreSQL
+
+Next.js Server Component
+  └─ server transport ─────────> internal Go API URL ──> Go API
+~~~
+
+- Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
+- Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
+- Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
+- Current infrastructure ยังไม่ได้ route path อื่นไป Frontend ตาม [Backend Development](../../infra/README.md) แผนภาพข้างต้นจึงเป็น target state ไม่ใช่สถานะที่ deploy ได้แล้ว
+
+## Rendering Model
+
+ใช้ Hybrid Server-first โดยเลือก boundary ตามหน้าที่ตามหลัก [Server and Client Components ของ Next.js](https://nextjs.org/docs/app/getting-started/server-and-client-components):
+
+| งาน | Runtime | เหตุผล |
+|---|---|---|
+| Layout, page shell และ initial read | Server Component | ลด client bundle และส่ง HTML ที่มีข้อมูลตั้งแต่ response แรก |
+| Session-aware redirect ใกล้ protected data | Server Component ผ่าน server transport | ตรวจ session จริงกับ Go API โดยไม่เชื่อถือ client state |
+| Form, dialog, menu และ interactive filter controls | Client Component | ต้องใช้ event handlers และ local state |
+| Chart | Client Component ที่โหลดเฉพาะ route ที่ใช้ | Recharts ต้องใช้ browser interaction และไม่ควรเพิ่ม bundle ให้ทุก route |
+| Mutation | Browser transport ไป Go API โดยตรง | ไม่เพิ่ม Next.js mutation boundary ซ้ำกับ Go API |
+
+วาง `'use client'` ที่ leaf boundary เท่าที่จำเป็น ห้ามกำหนดที่ protected layout หรือ capability root โดยไม่มีเหตุผล เพราะ imports ใต้ boundary นั้นจะเข้าสู่ client module graph
+
+ไม่ใช้ `proxy.ts` เพื่อตรวจ session ใน MVP เพราะ session source อยู่ใน PostgreSQL ผ่าน Go API การตรวจใน Proxy ไม่แทน authorization ที่ API และเพิ่ม network hop ให้ navigation ทุกครั้ง Protected page ต้องตรวจ session ใกล้ data request หรือแปลง `401` จาก Go API เป็น redirect ไป Login ส่วน Go API ยังคงตรวจทุก request
+
+### Session-boundary reset
+
+แม้ไม่ใช้ client-side server-state library แต่ Next.js Router ยังเก็บ RSC payload และ route state ใน memory เพื่อให้ navigation เร็ว การเริ่มหรือสิ้นสุด authenticated identity จึงต้องสร้าง browser document ใหม่แทน client-side navigation ปกติ เพื่อไม่ให้ข้อมูลหรือ state ของ session เดิมค้างใน React tree และ Router Cache
+
+- Login หรือ Sign Up สำเร็จให้ใช้ full-document `location.replace()` ไป Onboarding หรือ Dashboard หลัง browser ได้รับ session cookie แล้ว
+- Logout หรือ Password Change สำเร็จให้ล้าง pending Undo/form state แล้วใช้ `location.replace("/login")` หลัง Go API ยกเลิก session และล้าง cookie
+- `401` จาก browser transport ใช้เส้นทางเดียวกับ session expiry: ล้าง user-scoped memory และ replace ไป Login
+- หลังเริ่ม session ใหม่ Browser transport ต้อง bootstrap CSRF state ใหม่ก่อน unsafe request แรก
+- `router.push()`, `router.replace()` และ `router.refresh()` ใช้ได้กับ navigation ภายใน authenticated identity เดียวกัน
+
+Full-document reset เป็น privacy boundary ของ UI ไม่ใช่ authorization control แม้ UI มี stale state อยู่ Go API ต้องยังปฏิเสธ request ที่ไม่มี valid session เสมอ
+
+## Route และ Application Composition
+
+Route groups แยก shell โดยไม่เปลี่ยน URL จริง:
+
+~~~text
+app/
+├─ (public)/
+│  ├─ login/page.tsx
+│  └─ sign-up/page.tsx
+├─ (onboarding)/
+│  └─ onboarding/page.tsx
+├─ (app)/
+│  ├─ layout.tsx
+│  ├─ page.tsx                         # Dashboard
+│  ├─ transactions/
+│  │  ├─ page.tsx
+│  │  ├─ new/page.tsx
+│  │  └─ [transactionId]/edit/page.tsx
+│  ├─ accounts/[accountId]/reconcile/page.tsx
+│  ├─ budget/page.tsx
+│  ├─ reports/page.tsx
+│  └─ settings/
+│     ├─ page.tsx
+│     ├─ accounts/
+│     ├─ categories/
+│     ├─ profile/
+│     └─ password/
+├─ error.tsx
+├─ global-error.tsx
+├─ layout.tsx
+└─ not-found.tsx
+~~~
+
+ชื่อ dynamic parameter และ path สุดท้ายต้องสอดคล้องกับ generated contract และ UX copy เมื่อ implement Route files ทำเฉพาะ parsing URL state, เรียก feature public API, จัด loading/error boundary และ compose screen ห้ามบรรจุ finance rules
+
+Add/Edit Transaction ใช้ dedicated routes ทุก viewport เพื่อให้ refresh, direct link, browser back, error recovery และ conflict state มี semantics เดียวกัน Mobile แสดง form เต็มจอ ส่วน iPad/Desktop จัดเป็น centered panel ด้วย responsive CSS โดยไม่ใช้ intercepting/parallel route ใน MVP
+
+Navigation ใช้โครงสร้างเมนูเดียวกันแต่มี presentation ต่างกัน:
+
+- Mobile ใช้ bottom navigation และปุ่ม `+` ที่เข้าถึง Add Transaction ได้จากหน้าหลัก
+- iPad/Desktop ใช้ sidebar
+- ทั้งสองรับ navigation model เดียวกันและใช้ semantic links เดียวกัน
+- การตัดสิน viewport ใช้ CSS เป็นหลัก ไม่อ่าน `window.innerWidth` ระหว่าง render
+
+## Capability และ Directory Boundaries
+
+Target directory รักษา `app/` ที่ repository ใช้อยู่แล้วและยังไม่เพิ่ม `src/`:
+
+~~~text
+apps/frontend/
+├─ app/                                # routing และ application composition
+├─ components/
+│  └─ ui/                              # shadcn/ui primitives เท่านั้น
+├─ features/
+│  ├─ auth/
+│  ├─ ledger/
+│  │  ├─ accounts/
+│  │  ├─ categories/
+│  │  ├─ transactions/
+│  │  └─ reconciliation/
+│  ├─ budgeting/
+│  └─ reporting/
+├─ lib/
+│  ├─ api/
+│  │  ├─ generated/                    # tygo output; ห้ามแก้ด้วยมือ
+│  │  ├─ browser.ts
+│  │  ├─ server.ts
+│  │  └─ error.ts
+│  ├─ date-time/
+│  ├─ money/
+│  └─ utils.ts
+├─ providers/
+│  ├─ theme-provider.tsx
+│  └─ pending-undo-provider.tsx
+└─ test/
+   ├─ mocks/
+   └─ setup.ts
+~~~
+
+แต่ละ capability เพิ่ม `api`, `components`, `schemas` หรือ `model` เมื่อมีงานจริงเท่านั้น ห้ามสร้างโฟลเดอร์ว่างให้ครบ template และห้ามใช้ `common`, `shared` หรือ `utils` เป็นที่รวม code ที่ยังไม่มีเจ้าของ
+
+Onboarding และ Settings เป็น application composition ตาม Backend Architecture:
+
+- Onboarding ประสาน authenticated user state กับการสร้าง Financial Account แรก แต่ไม่เป็น domain capability ใหม่
+- Settings compose Profile/Password จาก Auth กับ Financial Account/Category lifecycle จาก Ledger
+- Dashboard อยู่ใน Reporting & Insights ในเชิง read model แม้ route `/` จะ compose navigation และ quick actions จาก capability อื่น
+
+### Dependency rules
+
+1. `app/` import public modules ของ capabilities, providers และ UI primitives ได้
+2. Capability import `components/ui`, `lib/api`, `lib/money` และ `lib/date-time` ได้
+3. Capability หนึ่งห้าม import internal path ของอีก capability โดย Cross-capability composition อยู่ใน `app/`
+4. `components/ui` และ `lib` ห้าม import `features` หรือ `app`
+5. `lib/api/generated` ห้าม import handwritten application code และ generated files ห้ามแก้ด้วยมือ
+6. แยก public entry points ฝั่ง server และ client เพื่อไม่ให้ `server-only` module หลุดเข้า client graph และไม่ใช้ barrel เดียว export ทั้งสอง runtime
+7. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
+
+## API Contract และ Transport
+
+Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่ประกาศ request/response interfaces ที่ซ้ำกับ generated types และไม่เขียน Zod schema ซ้ำเพื่อ parse response ทุกตัว
+
+### Server transport
+
+- อยู่ใน module ที่ import `server-only`
+- อ่าน internal Go API base URL จาก server environment ที่ไม่มี prefix `NEXT_PUBLIC_`
+- forward เฉพาะ session cookie และ headers ที่ contract อนุญาต ไม่ forward raw browser headers ทั้งชุด
+- ใช้ `cache: "no-store"` สำหรับ session และข้อมูลเฉพาะผู้ใช้
+- normalize non-success response เป็น typed API error
+- ไม่ retry mutation เพราะ Server Components ใช้ transport นี้สำหรับ reads เท่านั้นใน MVP
+
+### Browser transport
+
+- ใช้ relative URL `/api/*` และ same-origin credentials
+- แนบ JSON content type, CSRF token, idempotency key และ version ตาม endpoint contract
+- รองรับ `AbortSignal` เพื่อยกเลิก request เมื่อ interaction ถูกแทนที่
+- normalize error envelope แบบเดียวกับ server transport
+- ไม่ retry unsafe request อัตโนมัติ
+
+Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
+
+TypeScript generation และ CI drift check เป็น target work ที่ต้องทำพร้อม Go DTO ตัวแรก โดย Generated output ต้อง commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน
+
+### Frontend–Backend contract prerequisites
+
+Frontend ห้ามสร้าง endpoint path หรือ handwritten response type เพื่อข้ามการรอ Backend ตารางนี้เป็นรายการ contract ที่ Go DTOs ต้องกำหนดก่อนเริ่ม consumer ที่เกี่ยวข้อง ไม่ได้กำหนด wire format แทน Go API:
+
+| Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
+|---|---|---|---|
+| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | ยังไม่มี Auth/Ledger endpoint |
+| CSRF bootstrap | safe read, cookie/header names, lifetime, rotation และ error semantics | Browser transport, Login, Sign Up และ app shell | ยังไม่มี implementation |
+| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
+| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
+| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | PRD กำหนด semantics แต่ยังไม่มี DTO |
+| Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
+| Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
+| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope มีเฉพาะ Platform endpoints; business fields ยังไม่มี |
+
+สถานะ Backend อ้างอิงจาก [Backend README](../../apps/backend/README.md) เมื่อ contract ใดถูก implement ต้องอัปเดตตารางนี้, generated output, API tests และ Frontend consumer ให้สอดคล้องกัน โดยยังไม่เปลี่ยน PRD เป็น source of truth
+
+## Read Flow และ State Ownership
+
+Go API ส่ง screen-oriented read models สำหรับ Dashboard, Budget และ Reports โดยคำนวณ aggregate, period boundary และ Asia/Bangkok semantics ก่อนตอบ Frontend ห้ามโหลด transaction ทั้งหมดมารวมยอดเอง
+
+Read flow ปกติ:
+
+~~~text
+URL + session cookie
+  -> Server page ตรวจและ canonicalize search params
+  -> server transport เรียก Go API ด้วย cache: no-store
+  -> Go API ตรวจ user_id และคืน generated read model
+  -> Server Component render HTML
+  -> Client leaf รับเฉพาะ serializable props ที่ต้องใช้โต้ตอบ
+~~~
+
+ไม่ใช้ client-side server-state library ใน MVP ดังนั้นไม่มี query-key, hydration หรือ invalidation graph:
+
+- เมื่อ mutation สำเร็จและยังอยู่ route เดิม ให้ใช้ `router.refresh()` เพื่ออ่าน route ปัจจุบันใหม่
+- เมื่อ mutation สำเร็จแล้วต้องออกจาก form ให้ navigate ไป canonical destination ซึ่งโหลดข้อมูลใหม่จาก server
+- Filter, sort, page, selected month และ report range อยู่ใน URL search params การเปลี่ยน URL ทำให้ Server Component อ่านข้อมูลใหม่
+- Search params เป็น untrusted input ต้อง parse ด้วย Zod, จำกัดค่าที่อนุญาต และสร้าง canonical URL
+- URL ห้ามมี note, amount, session ID, CSRF token หรือ Undo token ส่วน opaque account/category IDs ใช้เป็น filter ได้เมื่อจำเป็น แต่ infrastructure ห้าม log raw query string ตาม privacy rules
+
+State แต่ละชนิดมีเจ้าของเดียว:
+
+| State | เจ้าของ | Lifetime |
+|---|---|---|
+| Finance data และ aggregates | Go API/PostgreSQL | โหลดใหม่ต่อ server request |
+| Filter, sort, page, month, report range | URL | อยู่ตาม navigation/history |
+| Form values และ validation state | React Hook Form ใน feature form | จน unmount/refresh |
+| Dialog, menu และ pending interaction | Local React state | จน component unmount |
+| Theme `light`/`dark`/`system` | Browser cookie | ข้าม session บน browser นั้น |
+| Pending Undo capability | Provider ใน authenticated app shell | จนสำเร็จ, หมดอายุ, refresh หรือปิด tab |
+| Authenticated session | Go API + secure HttpOnly cookie | ตาม session lifetime ใน PRD |
+
+ห้าม persist finance response, form draft หรือ Undo token ใน `localStorage`, `sessionStorage`, IndexedDB หรือ service worker โดย Theme cookie เป็นข้อยกเว้นเพราะไม่มีข้อมูลการเงินและช่วยให้ server render theme ที่ถูกต้องก่อนแสดงหน้า
+
+## Mutation, Idempotency และ Refresh
+
+Mutation flow ปกติ:
+
+~~~text
+Client form
+  -> client-side validation
+  -> สร้าง request intent และ idempotency key เมื่อ endpoint กำหนด
+  -> browser transport ส่ง CSRF header + payload ไป Go API
+  -> Go API ตรวจ session/ownership/version/business rules
+  -> COMMIT
+  -> success response
+  -> navigate หรือ router.refresh()
+~~~
+
+- ปิด submit ซ้ำระหว่าง request เดียวกัน แต่ไม่ถือ disabled button เป็น idempotency control
+- สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent และเก็บใน memory ของ form
+- Network error อาจเกิดหลัง commit จึงแสดงสถานะ “ยังยืนยันผลไม่ได้” ไม่แสดงว่า mutation ล้มเหลวแน่นอน
+- Retry mutation ทำเมื่อผู้ใช้สั่งและต้องใช้ payload กับ idempotency key เดิม
+- หากผู้ใช้เปลี่ยน payload ให้ถือเป็น intent ใหม่และห้าม reuse key เดิม
+- ไม่อัปเดต Transaction, Balance, Budget หรือ Account/Category lifecycle แบบ optimistic รอ success หลัง commit ก่อน
+- หลัง success สามารถปรับ visual state ชั่วคราวได้ แต่ค่าทางการเงินต้องมาจาก server refresh
+
+### Delete และ Undo
+
+หลัง Delete สำเร็จ เก็บ raw Undo token ใน memory ของ `PendingUndoProvider` ที่ authenticated layout เท่านั้น Provider ทำให้ Undo ยังอยู่เมื่อ client-side navigation ภายใน app แต่ refresh หรือปิด tab จะล้าง token
+
+- ห้ามเก็บ token ใน URL, browser storage, log, error report หรือ analytics
+- ล้าง token ทันทีเมื่อ Undo สำเร็จหรือ `expiresAt` ผ่าน
+- Undo สำเร็จแล้ว refresh route ที่แสดงผลกระทบ
+- `410 UNDO_EXPIRED` แสดงผลเหมือนกันไม่ว่า cleanup ลบ record แล้วหรือยัง
+
+## Forms และ Validation
+
+ใช้ React Hook Form สำหรับ form state และ Zod สำหรับ validation ที่ browser ตรวจได้ทันที เช่น required fields, length, format, confirm password และ amount input boundaries
+
+- Go API ยังคงเป็น source of truth ของ validation, ownership และ business rules
+- Zod schemas อยู่กับ feature form ที่ใช้ ไม่สร้าง schema กลางขนาดใหญ่
+- `fieldErrors` จาก API map กลับไป field ที่ตรงกันโดยไม่ล้างค่าที่ผู้ใช้กรอก
+- Form model แยกจาก generated request DTO เมื่อรูปแบบ input ต่างจาก wire format เช่นบาทที่มีจุดทศนิยมกับ `amountMinor`
+- ใช้ `inputMode="decimal"` กับจำนวนเงินและคง raw input เป็น string ระหว่างแก้ไข
+- Archived Financial Account/Category ที่ transaction เดิมอ้างต้องแสดงได้ตาม workflow แม้ไม่ปรากฏเป็นตัวเลือกสำหรับรายการใหม่
+
+Zod ใช้ตรวจ form และ URL ซึ่งมาจากผู้ใช้ แต่ไม่เขียน response schemas ซ้ำกับ Go DTOs ส่วน Contract correctness ฝั่ง response ใช้ generation drift check, API integration tests และ E2E tests หากภายหลัง generator สร้าง runtime schemas ได้จึงค่อยเพิ่มโดยไม่ดูแล schema สองชุดด้วยมือ
+
+## Error และ Conflict Model
+
+`lib/api/error.ts` แปลง generated error envelope เป็น discriminated client error ที่อย่างน้อยรักษา HTTP status, stable `code`, `fieldErrors` และ `requestId` ส่วน fields เฉพาะ conflict ต้องมาจาก Go DTO จริงก่อนนำมาใช้
+
+| Error | Frontend policy |
+|---|---|
+| `401` | ล้าง pending user-scoped memory และใช้ full-document `location.replace("/login")` เพื่อทิ้ง Router/RSC state เดิม โดยไม่ใช้ client UI เป็น authorization boundary |
+| `403` | แสดงข้อความทั่วไป ไม่เปิดเผย resource ownership |
+| `404` | ใช้ route/feature not-found state ตามบริบท |
+| `422 VALIDATION_ERROR` | map `fieldErrors` เข้าฟอร์มและ focus error แรก |
+| `409 RESOURCE_CONFLICT` | คง draft และแสดง current server state/version ให้ผู้ใช้ตรวจ ก่อน reload หรือ submit intent ใหม่ |
+| `409 IDEMPOTENCY_CONFLICT` | ห้ามเปลี่ยน key แล้ว retry payload ใหม่ ให้คง intent เดิมและตรวจผลตาม API contract |
+| `410 UNDO_EXPIRED` | ปิด Undo state และแจ้งว่าช่วงเวลากู้คืนหมดแล้ว |
+| `429` | แสดงข้อความกลางตาม Auth policy และไม่แสดง limit keys/remaining count |
+| Network/`5xx` | คง input, แสดง retry และ `requestId` เมื่อมี โดย mutation ที่ขาด response ถือว่าผลยังไม่แน่ชัด |
+
+Components ไม่ branch จาก raw status code เอง Feature presenter เลือกข้อความภาษาไทยและ recovery action จาก typed error ห้ามแสดง raw server message, stack หรือ response body
+
+## Money และ Date-Time
+
+### Money
+
+Wire format ใช้ `amountMinor` เป็น decimal string ตาม PRD:
+
+~~~text
+ค่าที่ผู้ใช้กรอก  "1250.75"  บาท
+ค่าที่ส่ง API     "125075"   สตางค์
+ค่าที่ helper ใช้ 125075n     bigint ชั่วคราว
+ค่าที่แสดง        ฿1,250.75
+~~~
+
+- Form เก็บ string และ parse บาทเป็นสตางค์โดยไม่ผ่าน floating-point arithmetic
+- JSON และ props ที่ข้าม Server/Client boundary คงเป็น string เพราะ JSON ส่ง `bigint` โดยตรงไม่ได้
+- Money helper ใช้ `bigint` สำหรับ exact comparison, sign และ formatting preparation
+- Frontend ไม่คำนวณ Balance, Budget usage, monthly net หรือ report aggregates
+- Chart adapter แปลงสำเนาเป็น `number` เพื่อวาดพิกัดเท่านั้น Label, tooltip และ accessible table ใช้ค่า string ต้นฉบับที่ format แบบ exact
+- หาก chart value เกิน precision ที่ adapter รองรับ ให้ยังคงค่าข้อความที่ถูกต้องและถือ geometry เป็นภาพประกอบ ไม่เป็น source of truth
+
+### Date-Time
+
+แยก semantic types แทนการใช้ JavaScript `Date` กับทุกค่า:
+
+| ชนิด | Wire form | ตัวอย่าง |
+|---|---|---|
+| Instant | ISO 8601 พร้อม offset หรือ `Z` | `2026-09-07T10:30:00+07:00` |
+| Local Date | `YYYY-MM-DD` | `2026-09-07` |
+| Year-Month | `YYYY-MM` | `2026-09` |
+
+- แสดง Instant ด้วย `Intl.DateTimeFormat` ที่กำหนด locale ไทย, Gregorian calendar และ `timeZone: "Asia/Bangkok"`
+- ห้าม parse Local Date ด้วย `new Date("YYYY-MM-DD")` เพราะ timezone อาจทำให้วันเลื่อน ให้ parse ส่วนปี/เดือน/วันใน date adapter
+- Date picker library อาจใช้ `Date` ภายในได้ แต่ conversion ต้องอยู่ที่ adapter boundary และคืน Local Date string ให้ feature
+- Go API เป็นผู้ตัดสิน calendar month, inclusive range และ report preset semantics
+
+## UI System, Theme และ Responsive Design
+
+ใช้ shadcn/ui source ที่อยู่ใน `components/ui` กับ Tailwind CSS v4 และ CSS variables ภายใน Frontend app เดียว ไม่แยก workspace package
+
+- UI primitives ไม่มี finance behavior และไม่ import features
+- Feature components ประกอบ primitives และอยู่กับ capability ที่เป็นเจ้าของ
+- Design tokens ครอบคลุม neutral background, green primary accent, semantic success/warning/error, spacing, radius และ focus ring
+- สีไม่เป็นช่องทางเดียวในการสื่อ state ทุก status มีข้อความ, icon หรือ marker ประกอบ
+- Theme มีค่า `light`, `dark`, `system` เก็บใน browser-local cookie โดย Next.js อ่าน cookie ตอน server render เพื่อหลีกเลี่ยง theme flash
+- UI ใช้ภาษาไทยและ `<html lang="th">` โดยยังไม่ติดตั้ง i18n framework
+
+Responsive screen ใช้ semantic component tree และ read model เดียวก่อน แล้วแยก presentation เฉพาะเมื่อ interaction ต่างจริง เช่น transaction cards บน Mobile กับ table บน Desktop ห้าม render เนื้อหาสองชุดพร้อมกันเพียงเพื่อซ่อนด้วย CSS เพราะ screen reader อาจอ่านซ้ำและ DOM โตโดยไม่จำเป็น
+
+Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บน Recharts รุ่นที่ lockfile pin ตอนติดตั้ง:
+
+- Category comparison ใช้ horizontal bar
+- Trend ใช้ grouped bars สำหรับ Income/Expense และ line สำหรับ net ตาม PRD
+- เปิด accessibility layer และรองรับ keyboard/focus
+- ทุก chart มี heading, legend, text summary และตารางค่าที่เข้าถึงได้โดยไม่พึ่ง hover
+- Chart code อยู่ใน client boundary และโหลดเฉพาะ Dashboard/Reports routes
+
+## Security และ Privacy
+
+### Session และ CSRF
+
+- Go API ออก session cookie แบบ Secure, HttpOnly, SameSite=Strict และใช้ `__Host-` prefix เมื่อ deployment รองรับตาม PRD
+- JavaScript ห้ามอ่าน session cookie Server transport forward cookie ไป Go API เฉพาะ request ที่ต้องใช้
+- CSRF token ใช้ cookie แยกที่ browser อ่านได้และ browser transport ส่งเป็น header ตามชื่อที่ Go contract กำหนด
+- Login, Sign Up และ authenticated shell ต้องมี safe bootstrap/read path เพื่อรับ CSRF cookie ก่อน unsafe request
+- Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
+- ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
+
+รายละเอียดชื่อ cookie, header และ bootstrap endpoint เป็น Go API contract ที่ยังต้อง implement โดย Frontend ห้าม hard-code ชื่อเหล่านี้กระจายหลาย feature
+
+### Client data handling
+
+- ห้าม log password, cookie, session ID, CSRF/Undo/idempotency token, amount, note หรือ finance payload
+- ไม่มี third-party analytics หรือ error monitoring ใน MVP
+- `error.tsx` และ `global-error.tsx` แสดงข้อความปลอดภัยและ `requestId` เมื่อ Go API ให้มา
+- Production browser console ห้ามพิมพ์ raw error response หรือ form state
+- URL มีได้เฉพาะ navigation/query state ที่จำเป็น และต้องไม่บันทึก raw URL/query ใน infrastructure logs
+- Authorization และ data isolation อยู่ที่ Go API เสมอ การซ่อนปุ่มหรือ redirect ใน Next.js เป็น UX เท่านั้น
+
+### Response security-header ownership
+
+Security headers คือคำสั่งใน HTTP response ที่บอก browser ว่าจะ cache, รัน script หรือฝังหน้าใน frame ได้อย่างไร แต่ละ header ต้องมีเจ้าของหลักเพียงจุดเดียวเพื่อไม่ให้ Caddy, Next.js และ Go API ส่งค่าซ้ำหรือขัดกัน:
+
+| เจ้าของ | Headers/หน้าที่หลัก | กติกา |
+|---|---|---|
+| Caddy | HTTPS redirect, TLS และ HSTS | ตั้งที่ public edge ซึ่งเห็น scheme จริง และ preserve security headers จาก upstream |
+| Next.js Web | CSP/nonce ของ HTML, `frame-ancestors`, Referrer Policy และ cache policy ของ session-dependent HTML | Policy ต้องรองรับ Next.js scripts/RSC โดยไม่เปิด source กว้างเกินจำเป็น Authenticated HTML ใช้ private/no-store และ static assets ใช้ cache policy แยก |
+| Go API | API `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, JSON content type และ `X-Request-ID` | ใช้กับ `/api/*` ทั้ง success/error และไม่เปิดเผย raw internal error |
+
+- Caddy ห้าม overwrite CSP หรือ cache policy ของ upstream ด้วยค่าที่ความหมายต่างกัน
+- Next.js กับ Caddy ต้องทดสอบ CSP ร่วมกันก่อน enforce หากใช้ per-request nonce ให้ Next.js เป็นผู้สร้าง nonce และส่ง policy เดียวออกสู่ browser
+- `frame-ancestors`/frame protection ลด clickjacking ส่วน CSP ลดผลจาก script ที่ไม่ได้รับอนุญาต แต่ไม่แทน output escaping, CSRF หรือ authorization
+- ตรวจ final response ที่ browser ได้จริงทั้ง HTML, static asset และ API route ใน Phase 4 ไม่ตรวจเฉพาะ configuration ของ service ใด service หนึ่ง
+
+## Loading, Refresh และ Performance
+
+- ใช้ route-level `loading.tsx` สำหรับ navigation และ skeleton ที่รักษาขนาด layout ลด content shift
+- ใช้ granular `Suspense` เฉพาะส่วนที่เป็น independent read จริง ไม่แยก screen read model เดียวจนผู้ใช้เห็นข้อมูลคนละ snapshot
+- ใช้ `useTransition` กับ URL-driven filters เพื่อแสดง pending state โดยไม่สร้าง client cache
+- Go API ต้อง paginate Transaction/Report drill-down และ aggregate Dashboard/Reports ฝั่ง PostgreSQL ตาม PRD
+- Client Components ต้องเล็กและเฉพาะ interaction; chart และ component ขนาดใหญ่โหลดตาม route
+- User-specific responses ใช้ `no-store` และห้ามเข้า public/shared cache
+- Performance validation ต้องวัดกับ representative data และ mobile network ก่อนอ้างว่า Dashboard usable ภายในประมาณ 2 วินาที
+
+## Testing Strategy
+
+Target test stack ยังต้องติดตั้งเมื่อเริ่ม implementation:
+
+| ระดับ | เครื่องมือ | ขอบเขต Frontend |
+|---|---|---|
+| Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters |
+| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง |
+| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract |
+| End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD |
+| Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast |
+
+Testing rules:
+
+- ทดสอบ user-visible behavior ไม่ผูกกับ internal component structure และหลีกเลี่ยง snapshot ขนาดใหญ่
+- Generated contract drift ทำให้ CI fail เมื่อ Go DTOs กับ committed TypeScript output ไม่ตรงกัน
+- Automated accessibility violation ที่อยู่ในขอบเขต rule set ทำให้ CI fail โดย Known exception ต้องมีเหตุผลและขอบเขตแคบ
+- ระหว่างพัฒนา critical E2E ใช้ Chromium target เดียวเพื่อลดเวลา CI
+- ก่อน release รัน WebKit กับ critical Sign Up, Onboarding, Add Transaction, Transfer, Delete/Undo และ viewports ขั้นต่ำ
+- ก่อน release ตรวจ Safari จริงบน iPhone/iPad แบบ manual อย่างน้อยหนึ่งรอบ เพราะ automated WebKit ไม่แทน Safari hardware/browser ได้ทั้งหมด
+- Viewports ขั้นต่ำคือ Mobile portrait, iPad portrait, iPad landscape และ Desktop ตาม PRD
+
+## Implementation Phases
+
+แต่ละ phase เพิ่มเฉพาะ abstraction ที่มี consumer จริงและอัปเดต Frontend README กับ validation status ตามสิ่งที่ตรวจผ่านจริง
+
+### Phase 1 — Frontend foundation, Auth และ Onboarding
+
+1. วาง route groups, root metadata ภาษาไทย, responsive shells, theme cookie, session-boundary reset และ error/loading boundaries
+2. เพิ่ม generated contract pipeline, contract-prerequisite tracking, server/browser transports, typed error model และ CSRF bootstrap contract เมื่อ Go DTOs พร้อม
+3. เพิ่ม React Hook Form, Zod และ test foundations
+4. ทำ Login, Sign Up, session redirects และ Onboarding ตาม API implementation
+5. เชื่อม same-origin reverse proxy โดยรักษา `/api/*` ให้ Go API และ path อื่นให้ Next.js
+
+### Phase 2 — Ledger
+
+1. Financial Account และ Category lifecycle
+2. Create Income/Expense และ Transfer พร้อม idempotency intent
+3. Transaction list ที่ใช้ URL search params
+4. Edit conflict preservation, Delete/Undo memory provider และ Reconciliation
+5. ตรวจ archived references, last-active-account path และ error semantics กับ workflows
+
+### Phase 3 — Planning และ Insights
+
+1. Dashboard จาก screen-oriented read model
+2. Monthly Budget และ status thresholds
+3. Reports, filter state เดียว, drill-down และ accessible charts/tables
+4. ตรวจ Money/Date-Time adapters กับ month/range boundaries
+
+### Phase 4 — Hardening และ Release
+
+1. Critical E2E, contract drift และ automated accessibility gates
+2. WebKit/release viewport suite และ manual Safari/iPad validation
+3. Performance validation ด้วย representative data และ mobile network
+4. Security/privacy review สำหรับ cookies, CSRF, final response headers, logs และ client storage
+
+## Architecture Acceptance Checklist
+
+- [ ] Route files ทำ routing/composition และไม่ถือ finance rules
+- [ ] Server/Client module boundaries ไม่ทำ server environment หรือ cookies หลุดเข้า client bundle
+- [ ] Login, Sign Up, Logout, Password Change และ `401` reset browser document ตาม session-boundary policy
+- [ ] Browser mutation เรียก Go API โดยตรงและไม่มี Next.js BFF ซ้ำ
+- [ ] Go DTO generation กับ CI drift check ทำงานก่อนเพิ่ม handwritten response types
+- [ ] Contract prerequisites มี Go DTOs/tests ก่อน Frontend consumer และอัปเดตสถานะตาม implementation จริง
+- [ ] User-specific reads ใช้ `no-store` และไม่มี persisted finance cache
+- [ ] URL, form, theme และ Undo state มี owner/lifetime ตามตาราง
+- [ ] Mutation error คง form input และ retry intent ใช้ idempotency key เดิม
+- [ ] Conflict, Undo expiry และ session expiry ใช้ stable error semantics จาก API
+- [ ] Money และ date-time ไม่พึ่ง floating-point หรือ browser timezone โดยไม่ตั้งใจ
+- [ ] Mobile/iPad/Desktop variants ใช้ semantics และ data source เดียวกัน
+- [ ] Charts มี text/table alternative และ interaction ที่ไม่พึ่งสีหรือ hover
+- [ ] Browser ได้ security headers จาก owner เดียวตาม response type โดยไม่มีค่าซ้ำหรือขัดกัน
+- [ ] Tests ที่รายงานว่าผ่านแยกจาก tests ที่ยังไม่ติดตั้งหรือยังไม่ได้รันอย่างชัดเจน

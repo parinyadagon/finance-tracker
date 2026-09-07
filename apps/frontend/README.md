@@ -2,6 +2,8 @@
 
 ปัจจุบันเป็น Next.js starter ที่ใช้ App Router, TypeScript, ESLint, Tailwind CSS และตั้งค่า shadcn/ui แล้ว โดยเก็บหน้าเว็บใน `app/` ยังไม่ได้เชื่อม Go API, จัด shared pnpm workspace ที่ root หรือเพิ่ม Docker Preview ดูเวอร์ชันที่ใช้ใน [package.json](package.json)
 
+Target structure, rendering model, API transport, state ownership, security boundaries และ testing strategy สำหรับ MVP อยู่ใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) เอกสารนั้นเป็นเป้าหมายสำหรับการพัฒนาต่อ ไม่ได้หมายความว่า feature หรือ dependencies ทั้งหมดมี implementation แล้ว
+
 ## เริ่มใช้งาน
 
 เปิด terminal ที่ repository root แล้วเข้าโฟลเดอร์ Frontend หากเป็น checkout ใหม่ให้ติดตั้ง dependencies จาก lockfile ก่อน:
