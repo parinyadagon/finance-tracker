@@ -4,7 +4,7 @@
 
 | หมวด | เนื้อหา |
 |---|---|
-| [Product](product/prd-thai.md) | PRD, requirements, [คำศัพท์กลางของโดเมน](product/domain-glossary.md) และ [product workflows](product/workflows/README.md) |
+| [Product](product/prd-thai.md) | PRD, requirements, [คำศัพท์กลางของโดเมน](product/domain-glossary.md), [product workflows](product/workflows/README.md) และ [แผนพัฒนา MVP](product/development-plan.md) |
 | [Decision Log](decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้ามหมวด |
 | [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), [Frontend architecture](architecture/frontend-architecture.md), concurrency และ operations |
 | [Database](database/README.md) | [Database Design: MVP v1](database/database-design.md), schema constraints และ [ERD](database/erd/README.md) |
@@ -27,3 +27,4 @@
 5. เปิด [Decision Log](decisions/README.md) เพื่อเข้าใจเหตุผลและ trade-off ของแนวทางสำคัญ
 6. ดู [Product Workflows](product/workflows/README.md) เพื่อเข้าใจ user flow
 7. อ่าน [Database Design: MVP v1](database/database-design.md) และ [ERD](database/erd/README.md) สำหรับการแปลง Aggregate เป็น persistence model
+8. ใช้ [แผนพัฒนา MVP](product/development-plan.md) สำหรับลำดับ milestone, งานย่อย, dependencies และเกณฑ์ตรวจรับถึง 30 กันยายน 2026
