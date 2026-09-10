@@ -133,7 +133,7 @@ start_caddy() {
 }
 
 start_infrastructure() {
-    assert_port 8443 caddy
+    assert_port 443 caddy
     assert_port 5433 postgres-dev
     start_caddy
     compose --profile dev up -d postgres-dev
@@ -243,7 +243,7 @@ start_dev() {
     tail -n +1 -f "$state_dir/dev-api.log" "$state_dir/dev-web.log" "$state_dir/dev-docker.log" &
     tail_pid=$!
     printf '[dev] HTTP: http://127.0.0.1:3000/system-status\n'
-    printf '[dev] Optional HTTPS: https://dev.finance-tracker.localhost:8443/system-status\n'
+    printf '[dev] Optional HTTPS: https://dev.finance-tracker.localhost/system-status\n'
     printf '[dev] Ctrl+C stops Air/API, Next.js and log followers; Docker infrastructure stays available.\n'
     while [[ ! -e "$lock_dir/stop" ]]; do
         kill -0 "$api_pid" 2>/dev/null || { failed='Go development runner'; break; }
@@ -372,10 +372,10 @@ case "$action" in
     infra) start_infrastructure ;;
     dev) start_dev ;;
     preview)
-        assert_port 8443 caddy
+        assert_port 443 caddy
         start_caddy
         compose --profile preview up --build -d --wait postgres-preview api-preview web-preview
-        printf '[preview] https://preview.finance-tracker.localhost:8443/system-status\n' ;;
+        printf '[preview] https://preview.finance-tracker.localhost/system-status\n' ;;
     logs) compose --profile dev --profile preview logs --follow --tail 50 ;;
     stop-dev) stop_dev ;;
     stop-preview) compose --profile preview stop web-preview api-preview postgres-preview ;;
@@ -391,7 +391,7 @@ case "$action" in
     trust)
         "$windows" || fail 'Automatic trust is supported only in Git Bash on Windows. Use cert-export with your OS trust store.'
         require certutil.exe
-        assert_port 8443 caddy
+        assert_port 443 caddy
         start_caddy
         export_ca
         fingerprint=$(openssl x509 -in "$ca_file" -noout -fingerprint -sha1)

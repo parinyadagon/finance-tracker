@@ -16,14 +16,14 @@
 
 | ส่วน | Dev | Preview |
 |---|---|---|
-| URL หลัก | `http://127.0.0.1:3000/system-status` | `https://preview.finance-tracker.localhost:8443/system-status` |
+| URL หลัก | `http://127.0.0.1:3000/system-status` | `https://preview.finance-tracker.localhost/system-status` |
 | Next.js | รันบนเครื่องที่ `127.0.0.1:3000` | `web-preview:3000` ใน Docker ไม่มี published port |
 | Go API | Air บนเครื่องที่ `127.0.0.1:8080` | `api-preview:8080` ใน Docker ไม่มี published port |
 | PostgreSQL | `127.0.0.1:5433`, database/user `finance_dev` | เฉพาะ Docker network, database/user `finance_preview` |
 | Source changes | Next.js/Air reload อัตโนมัติ | ต้องเรียก `preview` เพื่อ rebuild images |
 | ข้อมูล | volume `postgres-dev-data` | volume `postgres-preview-data` |
 
-Compose project ใช้ชื่อเดิม `finance-tracker-backend` เพื่อรักษา PostgreSQL และ Caddy volumes ที่มีอยู่ Caddy publish เฉพาะ `127.0.0.1:8443`; PostgreSQL dev publish `127.0.0.1:5433` ส่วน Preview ไม่ publish API, Web หรือฐานข้อมูลออกจาก Docker
+Compose project ใช้ชื่อเดิม `finance-tracker-backend` เพื่อรักษา PostgreSQL และ Caddy volumes ที่มีอยู่ Caddy publish เฉพาะ `127.0.0.1:443`; PostgreSQL dev publish `127.0.0.1:5433` ส่วน Preview ไม่ publish API, Web หรือฐานข้อมูลออกจาก Docker
 
 Caddy ส่ง `/api/*` ไป Go API โดยคง path เดิม และส่ง path อื่นไป Next.js Dev เชื่อมกลับไปที่ `host.docker.internal:3000/8080` ส่วน Preview ใช้ Docker service names ภายใน network ค่า server-only `API_INTERNAL_URL` คือ `http://127.0.0.1:8080` ใน Dev และ `http://api-preview:8080` ใน Preview
 
@@ -52,7 +52,7 @@ bash infra/app.sh check --database
 bash infra/app.sh smoke
 ```
 
-คำสั่งที่จัดการ Docker ตรวจ Engine ก่อนทำงาน คำสั่งเริ่ม service ตรวจพอร์ต `3000`, `8080`, `5433` และ `8443` ตามส่วนที่ใช้ `init` และ `check` ที่ไม่มี `--database` รันได้โดยไม่ต้องเปิด Docker
+คำสั่งที่จัดการ Docker ตรวจ Engine ก่อนทำงาน คำสั่งเริ่ม service ตรวจพอร์ต `3000`, `8080`, `5433` และ `443` ตามส่วนที่ใช้ `init` และ `check` ที่ไม่มี `--database` รันได้โดยไม่ต้องเปิด Docker
 
 | คำสั่งหลัง `bash infra/app.sh` | ผล |
 |---|---|
@@ -89,7 +89,7 @@ bash infra/app.sh trust
 
 Root CA มีสิทธิ์ออก certificate ได้กว้างกว่าชื่อโดเมนของโปรเจกต์ ผู้ที่เข้าถึง private key ใน Docker volume ได้จึงอาจออก certificate ที่เครื่องนี้เชื่อถือ ให้จำกัดสิทธิ์เข้าถึง Docker และไม่ export private key หากเลิกใช้งานให้ลบ certificate นี้จาก Current User Trusted Root Certification Authorities และลบ Caddy volume เมื่อไม่ต้องรักษา CA เดิมแล้ว
 
-Go smoke client export public CA มาใช้เฉพาะ process และตรวจ chain กับ hostname จริง โดย dial `127.0.0.1:8443` พร้อม TLS SNI จึงไม่ใช้ `InsecureSkipVerify` หรือ `-k` Playwright ยอมรับ local CA เฉพาะ browser test และไม่เปลี่ยน Windows trust store
+Go smoke client export public CA มาใช้เฉพาะ process และตรวจ chain กับ hostname จริง โดย dial `127.0.0.1:443` พร้อม TLS SNI จึงไม่ใช้ `InsecureSkipVerify` หรือ `-k` Playwright ยอมรับ local CA เฉพาะ browser test และไม่เปลี่ยน Windows trust store
 
 ไฟล์ `.env.local` และ `.state/` ถูก ignore จาก Git ต้องรักษา credentials ให้ตรงกับ database volumes เดิม การเปลี่ยนค่าใน `.env.local` ไม่ได้เปลี่ยนรหัสผ่านของ PostgreSQL ที่ initialize ไปแล้ว
 

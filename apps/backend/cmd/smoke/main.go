@@ -53,7 +53,7 @@ func run(caPath, mode string, readyCode int) error {
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", "127.0.0.1:8443")
+			return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", "127.0.0.1:443")
 		},
 	}
 	defer transport.CloseIdleConnections()
@@ -62,7 +62,7 @@ func run(caPath, mode string, readyCode int) error {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	for _, selected := range modes {
-		base := "https://" + selected + ".finance-tracker.localhost:8443"
+		base := "https://" + selected + ".finance-tracker.localhost"
 		for _, probe := range []struct {
 			path   string
 			code   int

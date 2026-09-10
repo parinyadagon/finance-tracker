@@ -11,7 +11,7 @@ export default defineConfig({
   use: {
     baseURL:
       process.env.E2E_BASE_URL ??
-      "https://preview.finance-tracker.localhost:8443",
+      "https://preview.finance-tracker.localhost",
     ignoreHTTPSErrors: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
