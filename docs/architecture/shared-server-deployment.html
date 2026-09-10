@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finance Tracker · Target Production Deployment</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;family=Noto+Serif+Thai:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper: #fafafa;
+      --paper-2: #f5f5f5;
+      --ink: #171717;
+      --muted: #737373;
+      --soft: #a3a3a3;
+      --rule: rgba(23, 23, 23, 0.12);
+      --accent-tint: rgba(23, 23, 23, 0.08);
+      --link: #525252;
+      --sans: 'Geist', 'Noto Sans Thai', 'Leelawadee UI', sans-serif;
+      --serif: 'Instrument Serif', 'Noto Serif Thai', serif;
+      --mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 32px;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+    }
+    .frame { width: 100%; max-width: 1200px; }
+    .eyebrow {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin-bottom: 8px;
+      font-family: var(--serif);
+      font-size: 32px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .subtitle { margin-bottom: 24px; color: var(--muted); font-size: 16px; }
+    svg { display: block; width: 100%; min-width: 960px; }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <p class="eyebrow">Deployment · FT-01 · Target state</p>
+    <h1>Finance Tracker บน shared server</h1>
+    <p class="subtitle">Public-safe target topology; Web/API, networks, database, backup และ pipeline ยังไม่ถือว่า deploy จนกว่างานถัดไปจะตรวจผ่าน</p>
+
+    <svg viewBox="0 0 1200 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="finance-tracker-deployment-title finance-tracker-deployment-desc">
+      <title id="finance-tracker-deployment-title">Finance Tracker target production deployment</title>
+      <desc id="finance-tracker-deployment-desc">Public-safe target deployment places immutable Web and API images behind a shared proxy, isolates application and data traffic on separate Docker networks, uses a dedicated database in shared PostgreSQL, and sends encrypted backups to a private Cloudflare R2 bucket.</desc>
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#737373"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#171717"/></marker>
+        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#525252"/></marker>
+      </defs>
+
+      <rect width="1200" height="720" fill="#fafafa"/>
+
+      <!-- Zones: host, edge network, data network -->
+      <rect x="240" y="48" width="728" height="512" rx="8" fill="rgba(23,23,23,0.02)" stroke="rgba(23,23,23,0.20)" stroke-width="0.8" stroke-dasharray="4,4"/>
+      <rect x="256" y="44" width="216" height="16" fill="#fafafa"/>
+      <text x="264" y="56" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.12em">SHARED LINUX CONTAINER HOST</text>
+
+      <rect x="264" y="88" width="680" height="232" rx="8" fill="rgba(23,23,23,0.02)" stroke="rgba(23,23,23,0.20)" stroke-width="0.8" stroke-dasharray="4,4"/>
+      <rect x="280" y="84" width="184" height="16" fill="#fafafa"/>
+      <text x="288" y="96" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.12em">PRIVATE EDGE NETWORK</text>
+
+      <rect x="464" y="344" width="456" height="176" rx="8" fill="rgba(23,23,23,0.03)" stroke="rgba(23,23,23,0.24)" stroke-width="0.8" stroke-dasharray="4,4"/>
+      <rect x="480" y="340" width="184" height="16" fill="#fafafa"/>
+      <text x="488" y="352" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.12em">PRIVATE DATA NETWORK</text>
+
+      <!-- Network and deployment paths; arrows are painted before nodes -->
+      <path d="M 208,128 H 512 Q 520,128 520,136" fill="none" stroke="#525252" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-link)"/>
+      <path d="M 208,168 H 224 Q 232,168 232,160 V 72 Q 232,64 240,64 H 856 Q 864,64 864,72 V 176" fill="none" stroke="#525252" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-link)"/>
+      <path d="M 208,308 H 240 Q 248,308 248,300 V 208 Q 248,200 256,200 H 288" fill="none" stroke="#525252" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="456" y1="176" x2="520" y2="176" stroke="#737373" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <path d="M 456,224 H 480 Q 488,224 488,232 V 240 Q 488,248 496,248 H 744" fill="none" stroke="#737373" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <path d="M 632,224 V 312 Q 632,320 640,320 H 832 Q 840,320 840,312 V 288" fill="none" stroke="#737373" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <path d="M 888,288 V 328 Q 888,336 880,336 H 680 Q 672,336 672,344 V 384" fill="none" stroke="#525252" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="776" y1="440" x2="992" y2="440" stroke="#171717" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-accent)"/>
+
+      <!-- Path labels with opaque masks and visible connector gaps -->
+      <rect x="320" y="108" width="96" height="12" rx="2" fill="#fafafa"/>
+      <text x="368" y="116" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">PULL WEB SHA</text>
+      <rect x="520" y="44" width="88" height="12" rx="2" fill="#fafafa"/>
+      <text x="564" y="52" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">PULL API SHA</text>
+      <rect x="176" y="220" width="64" height="16" rx="2" fill="#fafafa"/>
+      <text x="208" y="232" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">HTTPS:443</text>
+      <rect x="460" y="156" width="56" height="12" rx="2" fill="#fafafa"/>
+      <text x="488" y="164" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">HTTP</text>
+      <rect x="568" y="228" width="72" height="12" rx="2" fill="#fafafa"/>
+      <text x="604" y="236" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">HTTP API</text>
+      <rect x="680" y="300" width="96" height="12" rx="2" fill="#fafafa"/>
+      <text x="728" y="308" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">PRIVATE API</text>
+      <rect x="696" y="316" width="72" height="12" rx="2" fill="#fafafa"/>
+      <text x="732" y="324" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">DB CONNECTION</text>
+      <rect x="840" y="420" width="88" height="12" rx="2" fill="#fafafa"/>
+      <text x="884" y="428" fill="#171717" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">S3 API</text>
+
+      <!-- External deploy source -->
+      <rect x="24" y="80" width="184" height="112" rx="6" fill="#fafafa"/>
+      <rect x="24" y="80" width="184" height="112" rx="6" fill="rgba(23,23,23,0.03)" stroke="rgba(23,23,23,0.30)" stroke-width="1"/>
+      <rect x="32" y="88" width="48" height="16" rx="2" fill="transparent" stroke="rgba(23,23,23,0.30)" stroke-width="0.8"/>
+      <text x="56" y="100" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CLOUD</text>
+      <text x="116" y="124" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">GitHub Actions + GHCR</text>
+      <rect x="32" y="144" width="168" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="40" y="164" fill="#171717" font-size="12" font-family="'Geist', sans-serif">Web + API images</text>
+      <text x="192" y="164" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">SHA</text>
+
+      <!-- Client -->
+      <rect x="24" y="264" width="184" height="88" rx="6" fill="#fafafa"/>
+      <rect x="24" y="264" width="184" height="88" rx="6" fill="rgba(115,115,115,0.10)" stroke="#a3a3a3" stroke-width="1"/>
+      <rect x="32" y="272" width="48" height="16" rx="2" fill="transparent" stroke="#a3a3a3" stroke-width="0.8"/>
+      <text x="56" y="284" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CLIENT</text>
+      <text x="116" y="308" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Browser</text>
+      <text x="116" y="332" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">finance-tracker.parinx.dev</text>
+
+      <!-- Existing shared Caddy -->
+      <rect x="288" y="144" width="168" height="112" rx="6" fill="#fafafa"/>
+      <rect x="288" y="144" width="168" height="112" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
+      <rect x="296" y="152" width="72" height="16" rx="2" fill="transparent" stroke="rgba(23,23,23,0.40)" stroke-width="0.8"/>
+      <text x="332" y="164" fill="#171717" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CONTAINER</text>
+      <rect x="388" y="152" width="60" height="16" rx="2" fill="#f5f5f5" stroke="#737373" stroke-width="0.8"/>
+      <text x="418" y="164" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">EXISTING</text>
+      <text x="372" y="192" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Caddy reverse proxy</text>
+      <rect x="296" y="208" width="152" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="304" y="228" fill="#171717" font-size="12" font-family="'Geist', sans-serif">caddy</text>
+      <text x="440" y="228" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">SHARED</text>
+
+      <!-- Planned Next.js Web -->
+      <rect x="520" y="112" width="176" height="112" rx="6" fill="#fafafa"/>
+      <rect x="520" y="112" width="176" height="112" rx="6" fill="rgba(23,23,23,0.08)" stroke="#171717" stroke-width="1.2"/>
+      <rect x="528" y="120" width="72" height="16" rx="2" fill="transparent" stroke="rgba(23,23,23,0.40)" stroke-width="0.8"/>
+      <text x="564" y="132" fill="#171717" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CONTAINER</text>
+      <rect x="628" y="120" width="60" height="16" rx="2" fill="#fafafa" stroke="#737373" stroke-width="0.8"/>
+      <text x="658" y="132" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">TARGET</text>
+      <text x="608" y="160" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Next.js Web</text>
+      <rect x="528" y="176" width="160" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="536" y="196" fill="#171717" font-size="12" font-family="'Geist', sans-serif">immutable web image</text>
+      <text x="680" y="196" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">SHA</text>
+
+      <!-- Planned Go API -->
+      <rect x="744" y="176" width="176" height="112" rx="6" fill="#fafafa"/>
+      <rect x="744" y="176" width="176" height="112" rx="6" fill="rgba(23,23,23,0.08)" stroke="#171717" stroke-width="1.2"/>
+      <rect x="752" y="184" width="72" height="16" rx="2" fill="transparent" stroke="rgba(23,23,23,0.40)" stroke-width="0.8"/>
+      <text x="788" y="196" fill="#171717" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CONTAINER</text>
+      <rect x="852" y="184" width="60" height="16" rx="2" fill="#fafafa" stroke="#737373" stroke-width="0.8"/>
+      <text x="882" y="196" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">TARGET</text>
+      <text x="832" y="224" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Go API</text>
+      <rect x="752" y="240" width="160" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="760" y="260" fill="#171717" font-size="12" font-family="'Geist', sans-serif">immutable API image</text>
+      <text x="904" y="260" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">SHA</text>
+
+      <!-- Existing shared PostgreSQL with planned dedicated database -->
+      <rect x="536" y="384" width="240" height="112" rx="6" fill="#fafafa"/>
+      <rect x="536" y="384" width="240" height="112" rx="6" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="1"/>
+      <rect x="544" y="392" width="72" height="16" rx="2" fill="transparent" stroke="rgba(115,115,115,0.50)" stroke-width="0.8"/>
+      <text x="580" y="404" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CONTAINER</text>
+      <rect x="708" y="392" width="60" height="16" rx="2" fill="#f5f5f5" stroke="#737373" stroke-width="0.8"/>
+      <text x="738" y="404" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">SHARED</text>
+      <text x="656" y="432" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PostgreSQL</text>
+      <rect x="544" y="448" width="224" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="552" y="468" fill="#171717" font-size="12" font-family="'Geist', sans-serif">dedicated database + role</text>
+      <text x="760" y="468" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">PRIVATE</text>
+
+      <!-- Planned off-server backup destination -->
+      <rect x="992" y="384" width="184" height="112" rx="6" fill="#fafafa"/>
+      <rect x="992" y="384" width="184" height="112" rx="6" fill="rgba(23,23,23,0.02)" stroke="rgba(23,23,23,0.30)" stroke-width="1" stroke-dasharray="4,3"/>
+      <rect x="1000" y="392" width="64" height="16" rx="2" fill="transparent" stroke="rgba(23,23,23,0.30)" stroke-width="0.8"/>
+      <text x="1032" y="404" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">MANAGED</text>
+      <rect x="1108" y="392" width="60" height="16" rx="2" fill="#fafafa" stroke="#737373" stroke-width="0.8"/>
+      <text x="1138" y="404" fill="#525252" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">TARGET</text>
+      <text x="1084" y="432" fill="#171717" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Cloudflare R2</text>
+      <rect x="1000" y="448" width="168" height="32" rx="4" fill="rgba(23,23,23,0.05)" stroke="#737373" stroke-width="0.8"/>
+      <text x="1008" y="468" fill="#171717" font-size="12" font-family="'Geist', sans-serif">encrypted dumps</text>
+      <text x="1160" y="468" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" text-anchor="end">30 DAYS</text>
+
+      <!-- Legend strip -->
+      <line x1="24" y1="592" x2="1176" y2="592" stroke="rgba(23,23,23,0.12)" stroke-width="0.8"/>
+      <text x="24" y="612" fill="#737373" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.16em">LEGEND</text>
+
+      <rect x="24" y="632" width="16" height="12" rx="2" fill="#ffffff" stroke="#171717" stroke-width="1"/>
+      <text x="48" y="644" fill="#525252" font-size="12" font-family="'Geist', sans-serif">Existing shared service</text>
+
+      <rect x="248" y="632" width="16" height="12" rx="2" fill="rgba(23,23,23,0.08)" stroke="#171717" stroke-width="1.2"/>
+      <text x="272" y="644" fill="#525252" font-size="12" font-family="'Geist', sans-serif">Target / not deployed</text>
+
+      <line x1="496" y1="640" x2="536" y2="640" stroke="#525252" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-link)"/>
+      <text x="544" y="644" fill="#525252" font-size="12" font-family="'Geist', sans-serif">Immutable image pull</text>
+
+      <line x1="768" y1="640" x2="808" y2="640" stroke="#171717" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-accent)"/>
+      <text x="816" y="644" fill="#525252" font-size="12" font-family="'Geist', sans-serif">Encrypted backup</text>
+
+      <text x="24" y="688" fill="#737373" font-size="12" font-family="'Noto Sans Thai', 'Leelawadee UI', sans-serif">Public-safe view · Infrastructure identities and operational evidence remain restricted.</text>
+    </svg>
+  </main>
+</body>
+</html>

@@ -8,6 +8,7 @@
 |---|---|
 | [Backend Architecture](backend-architecture.md) | Strategic Domain Model, Context Map และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith ภายใน Go API |
 | [Frontend Architecture](frontend-architecture.md) | Target Architecture ของ Next.js Web: rendering, capability boundaries, API transport, state, security, error handling และ testing สำหรับ MVP |
+| [Shared Server Deployment](shared-server-deployment.md) | ผลสำรวจ shared server ของ `FT-01`, target topology, isolation, access, backup destination และความเสี่ยงก่อน deploy |
 | [Local Development](../../infra/README.md) | Foundation ที่ implement แล้ว: Next.js, Go API, PostgreSQL, Git Bash, Docker Preview, HTTPS และสถานะ validation |
 
 ## Diagrams
