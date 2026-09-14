@@ -55,3 +55,32 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadMigration(t *testing.T) {
+	values := map[string]string{
+		"MIGRATION_DATABASE_URL": "postgres://migrator:VERY_SECRET@localhost:5433/finance?sslmode=disable",
+		"DATABASE_RUNTIME_ROLE":  "finance_dev",
+	}
+	cfg, err := LoadMigration(func(key string) string { return values[key] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RuntimeRole != "finance_dev" {
+		t.Fatal("runtime role was not loaded")
+	}
+
+	for _, role := range []string{"", "FinanceDev", "finance-dev", "finance_dev; DROP ROLE postgres", strings.Repeat("a", 64)} {
+		values["DATABASE_RUNTIME_ROLE"] = role
+		_, err := LoadMigration(func(key string) string { return values[key] })
+		if err == nil || strings.Contains(err.Error(), "VERY_SECRET") {
+			t.Fatalf("unsafe runtime role %q was accepted or leaked credentials", role)
+		}
+	}
+
+	values["DATABASE_RUNTIME_ROLE"] = "finance_dev"
+	values["MIGRATION_DATABASE_URL"] = "postgres://migrator:VERY_SECRET%xx@localhost/finance"
+	_, err = LoadMigration(func(key string) string { return values[key] })
+	if err == nil || strings.Contains(err.Error(), "VERY_SECRET") {
+		t.Fatal("invalid migration URL was accepted or leaked credentials")
+	}
+}

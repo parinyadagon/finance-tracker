@@ -11,6 +11,10 @@ type pingFunc func(context.Context) error
 
 func (f pingFunc) PingContext(ctx context.Context) error { return f(ctx) }
 
+type schemaFunc func(context.Context) error
+
+func (f schemaFunc) CheckSchema(ctx context.Context) error { return f(ctx) }
+
 func TestReadyHonorsDeadline(t *testing.T) {
 	check := New(pingFunc(func(ctx context.Context) error {
 		if _, ok := ctx.Deadline(); !ok {
@@ -18,7 +22,7 @@ func TestReadyHonorsDeadline(t *testing.T) {
 		}
 		<-ctx.Done()
 		return ctx.Err()
-	}), 20*time.Millisecond)
+	}), schemaFunc(func(context.Context) error { return nil }), 20*time.Millisecond)
 	start := time.Now()
 	if !errors.Is(check.Ready(context.Background()), context.DeadlineExceeded) {
 		t.Fatal("expected database timeout")
@@ -31,8 +35,35 @@ func TestReadyHonorsDeadline(t *testing.T) {
 func TestReadyHonorsRequestCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	check := New(pingFunc(func(ctx context.Context) error { return ctx.Err() }), time.Second)
+	check := New(pingFunc(func(ctx context.Context) error { return ctx.Err() }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second)
 	if !errors.Is(check.Ready(ctx), context.Canceled) {
 		t.Fatal("request cancellation was lost")
+	}
+}
+
+func TestReadyChecksSchemaAfterPing(t *testing.T) {
+	want := errors.New("schema missing")
+	schemaCalled := false
+	check := New(pingFunc(func(context.Context) error { return nil }), schemaFunc(func(ctx context.Context) error {
+		schemaCalled = true
+		if _, ok := ctx.Deadline(); !ok {
+			t.Fatal("schema operation has no deadline")
+		}
+		return want
+	}), time.Second)
+	if !errors.Is(check.Ready(context.Background()), want) || !schemaCalled {
+		t.Fatal("schema failure was not returned after a successful ping")
+	}
+}
+
+func TestReadySkipsSchemaWhenPingFails(t *testing.T) {
+	want := errors.New("database unavailable")
+	check := New(pingFunc(func(context.Context) error { return want }), schemaFunc(func(context.Context) error {
+		t.Fatal("schema must not be checked after ping failure")
+		return nil
+	}), time.Second)
+	if !errors.Is(check.Ready(context.Background()), want) {
+		t.Fatal("ping failure was not preserved")
 	}
 }

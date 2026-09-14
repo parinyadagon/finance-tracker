@@ -21,6 +21,10 @@ type pingFunc func(context.Context) error
 
 func (f pingFunc) PingContext(ctx context.Context) error { return f(ctx) }
 
+type schemaFunc func(context.Context) error
+
+func (f schemaFunc) CheckSchema(ctx context.Context) error { return f(ctx) }
+
 func TestHealthAvailabilityAndRecovery(t *testing.T) {
 	available := false
 	pings := 0
@@ -31,7 +35,7 @@ func TestHealthAvailabilityAndRecovery(t *testing.T) {
 			return errors.New("postgres://app:VERY_SECRET@database/finance")
 		}
 		return nil
-	}), time.Second), slog.New(slog.NewJSONHandler(&logs, nil)))
+	}), schemaFunc(func(context.Context) error { return nil }), time.Second), slog.New(slog.NewJSONHandler(&logs, nil)))
 
 	call := func(method, path string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -82,7 +86,8 @@ func TestHealthAvailabilityAndRecovery(t *testing.T) {
 
 func TestPanicReturnsSanitizedEnvelope(t *testing.T) {
 	var logs bytes.Buffer
-	server := New(health.New(pingFunc(func(context.Context) error { return nil }), time.Second),
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
 		slog.New(slog.NewJSONHandler(&logs, nil)))
 	server.GET("/panic", func(*echo.Context) error { panic("VERY_SECRET") })
 	response := httptest.NewRecorder()
