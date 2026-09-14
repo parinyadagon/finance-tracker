@@ -2,7 +2,7 @@
 
 เอกสารนี้ออกแบบ logical และ physical data model เป้าหมายของ Finance Tracker จาก Aggregate และ business rules ที่ยืนยันแล้ว โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของพฤติกรรมผลิตภัณฑ์ และ [Backend Architecture](../architecture/backend-architecture.md) เป็น source ของ Bounded Context, Aggregate และ transaction boundaries
 
-ขณะนี้ repository ยังไม่มี migrations หรือ implementation เอกสารนี้จึงเป็น design baseline ก่อนเริ่มพัฒนา เมื่อมี migrations แล้ว migrations เป็น source of truth ของ physical schema และเอกสารนี้ต้องอธิบายภาพรวมให้ตรงกับ migrations
+ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–2 เป็น source of truth ของ Auth physical schema ที่ implement แล้ว ส่วน Finance tables ในเอกสารนี้ยังเป็น design baseline และยังไม่มี migrations
 
 ## เป้าหมายและขอบเขต
 
@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-เอกสารนี้ยังไม่เลือก migration library, hosting provider, rate-limit algorithm หรือ logging backend และไม่สร้าง DDL/migration files
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations และตรึง persistence ของ rate-limit attempts เท่านั้น ยังไม่เลือก hosting provider, sliding-window enforcement, HMAC secret/threshold configuration หรือ logging backend
 
 ## Aggregate กับ Persistence Model
 
@@ -118,11 +118,33 @@ Constraints และ indexes:
 Constraints และ indexes:
 
 - Foreign key `user_id -> users.id` แบบ `ON DELETE RESTRICT` เมื่อ `user_id` ไม่เป็น `NULL`
+- `event_type IN ('signup', 'login', 'logout', 'password_change')`
 - `outcome IN ('success', 'failure', 'rate_limited')`
 - Index `(user_id, occurred_at DESC)` สำหรับเหตุการณ์ที่ผูกกับผู้ใช้
 - Index `(occurred_at)` สำหรับ retention cleanup
 - ห้ามเก็บ password/password hash, raw identifier, session/undo token, cookie, IP ที่ไม่ได้ผ่าน privacy policy หรือ finance payload ใน `metadata`
 - Sign Up success และ password change เขียน security event ใน transaction เดียวกับ User/Session mutation ตาม workflows; failure events เขียนแยกหลัง transaction ที่ล้มเหลวโดยไม่บันทึก credentials
+
+### `auth_rate_limit_attempts`
+
+เป็น PostgreSQL adapter state สำหรับเก็บ attempt ที่ FT-04 จะใช้บังคับ sliding window ไม่ใช่ Domain aggregate
+
+| Column | PostgreSQL type | Null | หน้าที่ |
+|---|---|---:|---|
+| `id` | `UUID` | ไม่ได้ | Primary key |
+| `scope` | `TEXT` | ไม่ได้ | `signup_ip`, `login_ip` หรือ `login_account` |
+| `key_hash` | `BYTEA` | ไม่ได้ | hash ขนาด 32 bytes; ห้ามเก็บ raw IP/identifier |
+| `outcome` | `TEXT` | ไม่ได้ | `pending`, `success` หรือ `failure` |
+| `request_id` | `TEXT` | ไม่ได้ | เชื่อม attempt กับ operational log โดยไม่เก็บ credential |
+| `attempted_at` | `TIMESTAMPTZ` | ไม่ได้ | เวลา attempt |
+| `expires_at` | `TIMESTAMPTZ` | ไม่ได้ | เวลาที่ cleanup ได้ |
+
+Constraints และ indexes:
+
+- `octet_length(key_hash) = 32` และ `expires_at > attempted_at`
+- Index `(scope, key_hash, attempted_at DESC)` สำหรับ window lookup
+- Index `(expires_at)` สำหรับ cleanup
+- ตารางไม่มี raw IP, raw email/username หรือ threshold/HMAC configuration
 
 ### `accounts`
 
@@ -397,25 +419,25 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - Reporting อ่านข้าม Ledger/Budgeting ได้ใน read-only PostgreSQL adapter โดยต้องมี `user_id` predicate และตัด soft-deleted Transactions เสมอ
 - ไม่มี balance summary, mutable usage, cache หรือ materialized view ใน MVP; หากเพิ่มภายหลังต้อง rebuild จาก source-of-truth rows ได้
 
-## Operational State ที่ยังไม่ตรึง Schema
+## Operational State
 
-- `auth_rate_limits` หรือ storage ที่เทียบเท่าขึ้นกับ sliding-window/token-bucket implementation ที่เลือกภายหลัง แต่ต้องแยก scope ของ Sign Up IP, Login IP และ Login account และมี expiry สำหรับ cleanup
+- Migration `00002` สร้าง `auth_rate_limit_attempts` ด้วย scope `signup_ip`, `login_ip`, `login_account`, `key_hash` 32 bytes, outcome `pending`/`success`/`failure`, request ID และ attempt/expiry timestamps โดยไม่เก็บ raw IP หรือ identifier ตารางนี้เป็น persistence foundation; sliding-window enforcement, HMAC secret และ thresholds อยู่ในงาน Auth ถัดไป
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-การเลื่อนตารางเหล่านี้ไม่บล็อก Aggregate persistence schema และหลีกเลี่ยงการตรึง adapter-specific shape ก่อนเลือก implementation
+Auth tables ที่มี migrations ยังไม่มี application consumer นอกจาก schema readiness จึงยังไม่หมายความว่า Authentication พร้อมใช้งาน
 
-## Migration Order เมื่อเริ่ม Implementation
+## Migration Order และสถานะ
 
-1. สร้าง `users`
-2. สร้าง `sessions` และ `security_events`
+1. `00001_create_users.sql` สร้าง `users` แล้ว
+2. `00002_create_auth_support.sql` สร้าง `sessions`, `security_events` และ `auth_rate_limit_attempts` แล้ว
 3. สร้าง `accounts`, `categories` และ `budgets`
 4. สร้าง `transactions` และ composite ownership foreign keys
 5. สร้าง `budget_items`
 6. สร้าง `idempotency_records`
 7. เพิ่ม indexes, constraint names และ PostgreSQL integration tests พร้อม migration ที่เป็นเจ้าของ schema นั้น
 
-วิธี rollback หรือ forward-fix จะกำหนดพร้อม migration tool และ deployment policy ที่เลือก ส่วน deployment ต้องรัน migrations แบบควบคุมก่อนเปิด API version ใหม่ตาม PRD
+Goose runner เปิดเฉพาะ `up` และ `status`, ใช้ advisory session lock และไม่มี destructive `down` การแก้ schema ที่เผยแพร่แล้วใช้ migration version ใหม่ Preview ใช้ one-shot migration gate ก่อน API ส่วน shared deployment ยังไม่อยู่ในขอบเขตนี้
 
 ## Validation Checklist ก่อนสร้าง Migration
 

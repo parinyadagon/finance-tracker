@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Authentication, business screens, shared pnpm workspace ที่ root และ TypeScript types จาก `tygo` ยังไม่ได้ implement ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Authentication, business screens และ shared pnpm workspace ที่ root ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go แล้ว ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -32,6 +32,14 @@ pnpm dev
 | Server transport | อ่าน `API_INTERNAL_URL`, ใช้ timeout 2 วินาทีและ `cache: "no-store"` |
 | Browser transport | เรียก `/api/health/live` และ `/api/health/ready` แบบ relative URL |
 | Error display | แสดงข้อความทั่วไปและ `requestId` เมื่อมี โดยไม่แสดง raw response |
+
+[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ต่อไป Generated file เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
+
+```bash
+bash infra/app.sh generate-contracts
+```
+
+คำสั่ง `check` generate ซ้ำและตรวจ contract drift ก่อนรัน Frontend lint/build
 
 `API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose
 
@@ -68,7 +76,7 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [components.json](components.json) | Configuration ของ shadcn CLI และ import aliases |
 | [components/ui/](components/ui/) | UI primitives ปัจจุบันมี Button, Card, Badge และ Spinner |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [lib/api/](lib/api/) | Health transport แยก server-only และ browser runtime |
+| [lib/api/](lib/api/) | Health transport แยก server-only/browser runtime และ generated Go contracts |
 | [app/globals.css](app/globals.css) | Semantic theme tokens และ animations |
 | [Dockerfile](Dockerfile) | Multi-stage standalone build และ runtime แบบ non-root |
 
