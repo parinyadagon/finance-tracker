@@ -96,6 +96,6 @@ test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$web_id")" = '
 test "$(docker inspect --format '{{.State.ExitCode}}' "$api_id")" = '0'
 web_exit=$(docker inspect --format '{{.State.ExitCode}}' "$web_id")
 test "$web_exit" = '0' || test "$web_exit" = '143'
-"${compose[@]}" start api-preview web-preview
+"${compose[@]}" up -d --no-deps api-preview web-preview
 "${smoke[@]}"
 echo 'Full-stack HTTPS, browser status, PostgreSQL recovery, isolation, persistence and graceful shutdown passed.'
