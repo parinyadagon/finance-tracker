@@ -1,6 +1,6 @@
 # Database
 
-หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker โดยยังไม่มี business tables หรือ migrations ปัจจุบัน [Backend Foundation](../../infra/README.md) เชื่อม PostgreSQL และตรวจ readiness ได้แล้ว แต่ยังไม่ implement persistence ของโดเมน
+หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations สำหรับ Auth persistence foundation (`users`, `sessions`, `security_events`, `auth_rate_limit_attempts`) และ schema-aware readiness แล้ว แต่ยังไม่มี Sign Up/Login use cases หรือ Finance persistence
 
 ## เอกสารหลัก
 
@@ -17,4 +17,4 @@
 
 MVP ไม่มี password-reset token table ส่วน finance entities ทุกตัวต้องบังคับ ownership ด้วย `user_id` และ foreign keys ต้องไม่ข้ามผู้ใช้ Balance และ Actual Budget Usage ต้อง derive จาก source-of-truth rows ไม่เก็บเป็น mutable columns
 
-ขณะนี้ Database Design และ ERD เป็น design baseline เมื่อเริ่มพัฒนาระบบ migrations ใน source code จะเป็น source of truth ของ physical schema และต้องอัปเดตเอกสารประกอบให้ตรงกัน
+[SQL migrations](../../apps/backend/migrations/) เป็น source of truth ของ physical schema ที่ implement แล้ว ส่วน Database Design และ ERD ยังคงรวม target design ของส่วนที่ยังไม่ implement จึงต้องอ่านสถานะของแต่ละส่วนแยกกัน

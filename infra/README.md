@@ -9,7 +9,7 @@
 | [app.sh](app.sh) | Bash entrypoint กลางสำหรับ Git Bash บน Windows |
 | [compose.yaml](compose.yaml) | Dev/Preview profiles, PostgreSQL สองชุด, Preview images และ Caddy ร่วมกัน |
 | [Caddyfile](Caddyfile) | HTTPS และ same-origin routing ไปยัง Next.js/Go |
-| [postgres-init.sh](postgres-init.sh) | สร้าง application roles โดยไม่สร้าง business tables |
+| [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
 
 ## โหมดและ network
@@ -19,7 +19,7 @@
 | URL หลัก | `http://127.0.0.1:3000/system-status` | `https://preview.finance-tracker.localhost/system-status` |
 | Next.js | รันบนเครื่องที่ `127.0.0.1:3000` | `web-preview:3000` ใน Docker ไม่มี published port |
 | Go API | Air บนเครื่องที่ `127.0.0.1:8080` | `api-preview:8080` ใน Docker ไม่มี published port |
-| PostgreSQL | `127.0.0.1:5433`, database/user `finance_dev` | เฉพาะ Docker network, database/user `finance_preview` |
+| PostgreSQL | `127.0.0.1:5433`, runtime `finance_dev`, migrator `finance_dev_migrator` | เฉพาะ Docker network, runtime `finance_preview`, migrator `finance_preview_migrator` |
 | Source changes | Next.js/Air reload อัตโนมัติ | ต้องเรียก `preview` เพื่อ rebuild images |
 | ข้อมูล | volume `postgres-dev-data` | volume `postgres-preview-data` |
 
@@ -31,7 +31,7 @@ Preview API และ Web ใช้ผู้ใช้ non-root, root filesystem 
 
 ## เริ่มใช้งานบน Windows
 
-เปิด **Git Bash จาก Git for Windows** ที่ repository root โดยต้องมี Bash 4+, Go ที่รองรับ automatic toolchain download, Node.js 22.17.0+, pnpm 10.30.3 และ Docker Desktop ที่เปิด Linux engine แล้ว Go module จะเลือก toolchain 1.27.1 ตามไฟล์ของโปรเจกต์ เครื่องมือ OpenSSL, `timeout`, `ps` และ `cygpath` มากับ Git Bash ส่วน `taskkill.exe` และ `certutil.exe` เป็นของ Windows
+เปิด **Git Bash จาก Git for Windows** ที่ repository root โดยต้องมี Bash 4+, Go ที่รองรับ automatic toolchain download, Node.js 22.17.0+ พร้อม Corepack และ Docker Desktop ที่เปิด Linux engine แล้ว สคริปต์เรียก pnpm 10.30.3 ผ่าน Corepack ตาม `packageManager` ของ Frontend ส่วน Go module จะเลือก toolchain 1.27.1 ตามไฟล์ของโปรเจกต์ เครื่องมือ OpenSSL, `timeout`, `ps` และ `cygpath` มากับ Git Bash ส่วน `taskkill.exe` และ `certutil.exe` เป็นของ Windows
 
 คำสั่ง `bash` จาก PowerShell อาจชี้ไป WSL คนละ environment ให้ใช้ Git Bash กับ Go/Node บน Windows โดยตรง:
 
@@ -40,7 +40,9 @@ bash infra/app.sh init
 bash infra/app.sh dev
 ```
 
-`init` สร้าง `infra/.env.local` ด้วย random credentials และไม่เขียนทับไฟล์เดิม `dev` ติดตั้ง Frontend dependencies จาก lockfile แล้วเริ่ม PostgreSQL, Caddy, Air และ Next.js ใน foreground เปิด URL หลักที่ [http://127.0.0.1:3000/system-status](http://127.0.0.1:3000/system-status)
+`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังไม่มี migration keys คำสั่งจะ append เฉพาะ keys ที่ขาด `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js
+
+Secret keys ที่ local lifecycle จัดการคือ `DEV_DB_ADMIN_PASSWORD`, `DEV_DB_PASSWORD`, `DEV_DB_MIGRATOR_PASSWORD`, `PREVIEW_DB_ADMIN_PASSWORD`, `PREVIEW_DB_PASSWORD` และ `PREVIEW_DB_MIGRATOR_PASSWORD` ทั้งหมดอยู่ในไฟล์ที่ Git ignore และไม่ถูกส่งเข้า API/Web containers นอกจาก runtime password ที่ API ต้องใช้
 
 Dev logs แสดงรวมใน terminal โดยเก็บไฟล์ `dev-api.log`, `dev-web.log` และ `dev-docker.log` ไว้ใน `infra/.state/` ซึ่ง Git ignore หากอยู่ในโฟลเดอร์ `infra` แล้ว ใช้ `bash app.sh <command>`
 
@@ -58,17 +60,18 @@ bash infra/app.sh smoke
 |---|---|
 | `help` | แสดง commands/options ทั้งหมด |
 | `init` | เตรียม local credentials เท่านั้น |
-| `infra` | เริ่ม Caddy กับ PostgreSQL dev โดยไม่รัน Go/Next.js |
+| `generate-contracts` | สร้าง TypeScript DTO จาก Go ด้วย tygo |
+| `infra` | เริ่ม Caddy/PostgreSQL dev, provision roles และ migrate โดยไม่รัน Go/Next.js |
 | `dev` | เริ่ม Full Stack Dev และป้องกัน runner ซ้ำใน checkout เดียวกัน |
-| `preview` | build/start Frontend, API, PostgreSQL preview และ Caddy |
+| `preview` | build/start Caddy/PostgreSQL, one-shot role provisioning/migration แล้วจึงเปิด Preview API/Web |
 | `logs` | ติดตาม Docker service logs |
-| `check` | ตรวจ gofmt, vet, Go tests/build และ Frontend lint/standalone build |
-| `check --database` | checks เดิมพร้อม integration test โดย PostgreSQL dev ต้องทำงานอยู่ |
+| `check` | ตรวจ contract drift, gofmt, vet, Go tests/binaries และ Frontend lint/standalone build |
+| `check --database` | start/provision/migrate Dev database แล้วตรวจ isolated PostgreSQL migrations, constraints, grants และ readiness เพิ่มจาก checks เดิม |
 | `smoke --mode dev` | ตรวจ certificate จริง, Web/assets, API JSON และ routing ของ Dev |
 | `smoke --mode preview` | ตรวจแบบเดียวกันสำหรับ Preview |
 | `smoke` | ตรวจทั้งสองโหมดซึ่งต้องทำงานพร้อมกัน |
 | `db-stop --mode dev\|preview` | หยุดเฉพาะฐานข้อมูลเพื่อทดลอง readiness |
-| `db-start --mode dev\|preview` | เริ่มฐานข้อมูลเดิมและรอจนพร้อม |
+| `db-start --mode dev\|preview` | เริ่มฐานข้อมูลเดิม, provision roles ซ้ำและรัน migrations ก่อนรายงานพร้อม |
 | `stop-dev` | หยุด Air/Go/Next.js ที่ runner เป็นเจ้าของและ PostgreSQL dev |
 | `stop-preview` | หยุด Frontend/API/PostgreSQL preview โดยไม่กระทบ Dev |
 | `down` | หยุดทั้งสองโหมดและ Caddy โดยเก็บ database/CA volumes |
@@ -91,7 +94,7 @@ Root CA มีสิทธิ์ออก certificate ได้กว้าง�
 
 Go smoke client export public CA มาใช้เฉพาะ process และตรวจ chain กับ hostname จริง โดย dial `127.0.0.1:443` พร้อม TLS SNI จึงไม่ใช้ `InsecureSkipVerify` หรือ `-k` Playwright ยอมรับ local CA เฉพาะ browser test และไม่เปลี่ยน Windows trust store
 
-ไฟล์ `.env.local` และ `.state/` ถูก ignore จาก Git ต้องรักษา credentials ให้ตรงกับ database volumes เดิม การเปลี่ยนค่าใน `.env.local` ไม่ได้เปลี่ยนรหัสผ่านของ PostgreSQL ที่ initialize ไปแล้ว
+ไฟล์ `.env.local` และ `.state/` ถูก ignore จาก Git Role provisioning รันทุกครั้งที่ database เริ่มและทำให้รหัสผ่าน runtime/migrator ใน PostgreSQL ตรงกับไฟล์ โดย admin credential ต้องยังตรงกับ volume เดิม Migrator ถือ `CREATE`/DDL; runtime ถูก revoke schema `CREATE` และได้รับเฉพาะ `USAGE` กับสิทธิ์รายตารางที่ migrations กำหนด
 
 ## ทดลอง PostgreSQL หยุดและฟื้น
 
@@ -102,13 +105,13 @@ bash infra/app.sh db-stop --mode preview
 bash infra/app.sh db-start --mode preview
 ```
 
-เมื่อฐานข้อมูลหยุด Liveness ยังตอบ `200`, Readiness ตอบ `503` และหน้า `/system-status` แสดงว่า API ยังทำงานแต่ PostgreSQL ไม่พร้อม หลัง `db-start` ให้กด “ตรวจอีกครั้ง” เพื่อเห็น readiness ฟื้น ไม่มี polling อัตโนมัติ
+เมื่อฐานข้อมูลหยุด Liveness ยังตอบ `200`, Readiness ตอบ `503` และหน้า `/system-status` แสดงว่า API ยังทำงานแต่ PostgreSQL ไม่พร้อม หากฐานข้อมูลกลับมาแต่ Auth schema หายหรือล้าสมัย readiness ยังคง `503` หลัง `db-start` provision/migrate สำเร็จให้กด “ตรวจอีกครั้ง” เพื่อเห็น readiness ฟื้น ไม่มี polling อัตโนมัติ
 
 ## แก้ปัญหาที่พบบ่อย
 
 | อาการ | วิธีตรวจและแก้ |
 |---|---|
-| `bash` เปิด WSL หรือหา Go/Node/Docker ไม่เจอ | เปิด Git Bash แล้วตรวจ `command -v bash go node pnpm docker` |
+| `bash` เปิด WSL หรือหา Go/Node/Corepack/Docker ไม่เจอ | เปิด Git Bash แล้วตรวจ `command -v bash go node corepack docker` |
 | Docker Engine unavailable | เปิด Docker Desktop รอ Linux engine พร้อม แล้วเรียก command เดิม |
 | Local port ... is in use | หยุดโปรแกรมเจ้าของพอร์ต; สคริปต์ไม่ยึดหรือเปลี่ยนพอร์ตเอง |
 | Dev runner มีอยู่แล้ว | ใช้ terminal เดิมหรือเรียก `stop-dev` ก่อนเปิดใหม่ |
@@ -119,19 +122,20 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local วันที่ 7 กันยายน 2026 ตรวจด้วย Git Bash, Go project toolchain, Node.js 22.17.0, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดวันที่ 14 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
 
 | การตรวจ | ผล |
 |---|---|
 | Frontend ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests และ build | ผ่าน |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants และ schema readiness |
+| Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Dev HTTP และ Preview HTTPS | ผ่านทั้งฐานข้อมูลพร้อม, หยุด และฟื้น |
+| Playwright บน Preview HTTPS | ผ่านทั้งฐานข้อมูลพร้อม, หยุด และฟื้น |
 | เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
-| Full CI fixture บน GitHub Actions | ยังไม่รัน; repository ยังไม่มี Git remote |
+| Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
 
 [ci.yml](../.github/workflows/ci.yml) เตรียมสำหรับ push, pull request และ manual dispatch โดยตรวจ Go/Frontend บน Windows กับ Linux และใช้ Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown
 

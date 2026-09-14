@@ -1,20 +1,24 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, JSON health endpoints, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Backend ยังไม่มี Authentication, business tables, migrations, TypeScript generation หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth persistence foundation มีเฉพาะ schema กับ PostgreSQL schema checker ที่ readiness ใช้จริง ยังไม่มี Sign Up, Login, session use case, Authentication HTTP endpoint หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
 | ตำแหน่ง | หน้าที่ |
 |---|---|
 | [cmd/api](cmd/api/main.go) | Composition root: อ่าน configuration, ประกอบ dependencies และจัดการ HTTP server กับการปิด process |
+| [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
+| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; ปัจจุบันมี Auth persistence versions 1–2 |
+| [internal/auth/adapter/postgres](internal/auth/adapter/postgres/schema.go) | ตรวจ version และ columns ของ Auth schema ให้ readiness โดยไม่สร้าง Domain/Application abstractions เปล่า |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
-| [internal/platform/health](internal/platform/health/health.go) | ตรวจความพร้อมของฐานข้อมูลด้วย timeout |
-| [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, Go DTO, error responses และ middleware |
+| [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และ Auth schema check ภายใน timeout เดียว |
+| [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
+| [internal/platform/migrations](internal/platform/migrations/runner.go) | ประกอบ Goose provider, advisory session lock และ least-privilege runtime grants |
 | [internal/platform/postgres](internal/platform/postgres/postgres.go) | สร้าง SQLx connection pool ผ่าน pgx stdlib โดยไม่บังคับต่อฐานข้อมูลตอน startup |
-| [tools](tools/go.mod) | Go module แยกสำหรับเครื่องมือพัฒนา ปัจจุบันใช้ Air |
+| [tools](tools/go.mod) | Go module แยกสำหรับเครื่องมือพัฒนา: Air และ tygo |
 | [.air.toml](.air.toml) | กติกาการ watch source และ compile/restart API ใน Dev |
 | [Dockerfile](Dockerfile) | Build Go binary และสร้าง runtime image ที่ใช้ผู้ใช้ non-root |
 
@@ -26,28 +30,42 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 
 ## Dependencies และ tools
 
-ถ้าคุ้นกับ Node.js ให้มอง [go.mod](go.mod) หลักเป็นส่วนที่ประกาศ dependencies ของ API เช่น Echo, SQLx และ pgx ส่วน [tools/go.mod](tools/go.mod) มีหน้าที่คล้าย **devDependencies** สำหรับเครื่องมือที่ช่วยพัฒนา ปัจจุบันคือ Air ที่คอย compile/restart API
+ถ้าคุ้นกับ Node.js ให้มอง [go.mod](go.mod) หลักเป็นส่วนที่ประกาศ dependencies ของ API เช่น Echo, SQLx, pgx และ Goose ส่วน [tools/go.mod](tools/go.mod) มีหน้าที่คล้าย **devDependencies** สำหรับ Air และ tygo
 
 โปรเจกต์แยกส่วนนี้เป็นสอง modules จึงมี `go.mod` และ `go.sum` ของแต่ละชุด โดย `go.sum` เก็บ checksum สำหรับตรวจ dependencies ที่ดาวน์โหลด การแยก `tools` ช่วยให้ dependencies ของ Air อยู่ต่างหากจาก module ของ API และ Dockerfile ไม่คัดลอก module นี้เข้า build
 
-ไม่ต้องติดตั้ง Air แบบ global เอง คำสั่ง `dev` เรียก `go tool -modfile=tools/go.mod air -c .air.toml` จากโฟลเดอร์ Backend ให้อยู่แล้ว Go จะดาวน์โหลดเวอร์ชันที่ตรึงไว้เมื่อยังไม่มีใน cache การใช้งานครั้งแรกจึงต้องมีอินเทอร์เน็ตและอาจใช้เวลา รวมถึงการดาวน์โหลด Go toolchain ตามเวอร์ชันใน module เมื่อจำเป็น
+ไม่ต้องติดตั้ง Air หรือ tygo แบบ global เอง คำสั่งกลางเรียก binary จาก tools module ที่ตรึงเวอร์ชันไว้ Go จะดาวน์โหลด dependency เมื่อยังไม่มีใน cache การใช้งานครั้งแรกจึงต้องมีอินเทอร์เน็ตและอาจใช้เวลา รวมถึงการดาวน์โหลด Go toolchain ตามเวอร์ชันใน module เมื่อจำเป็น
+
+สร้าง TypeScript contracts ใหม่ด้วย `bash infra/app.sh generate-contracts` จาก repository root Generated file ห้ามแก้ด้วยมือ และ `check` จะ generate ซ้ำพร้อมตรวจ hash เพื่อจับ contract drift
 
 ## Health endpoints และ configuration
 
 | Endpoint | พฤติกรรม |
 |---|---|
 | `GET /api/health/live` | ตอบ `200 {"status":"ok"}` โดยไม่เรียกฐานข้อมูล |
-| `GET /api/health/ready` | Ping PostgreSQL ด้วย timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
+| `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ Auth migration version/required columns ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
 
-Readiness ตรวจการเชื่อม PostgreSQL เท่านั้น ยังไม่ตรวจ schema หรือ migrations Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน โดย readiness ฟื้นได้เมื่อฐานข้อมูลกลับมา
+Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
 | Environment | การใช้งาน |
 |---|---|
 | `HTTP_ADDR` | ที่อยู่ HTTP listener; ค่าเริ่มต้น `127.0.0.1:8080` สำหรับ Dev ส่วน Preview กำหนด `0.0.0.0:8080` ภายใน container |
 | `DATABASE_URL` | ต้องเป็น PostgreSQL URL ที่มี host, user และ database; Bash entrypoint/Compose จัดให้ |
+| `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
+| `DATABASE_RUNTIME_ROLE` | ชื่อ role ตัวพิมพ์เล็กที่ migrator จะ grant สิทธิ์ DML/SELECT ที่จำเป็น |
 | `TEST_DATABASE_URL` | ใช้เฉพาะ PostgreSQL integration test; `check --database` ตั้งให้จาก credentials ของ Dev |
+| `TEST_MIGRATION_DATABASE_URL` / `TEST_DATABASE_RUNTIME_ROLE` | ใช้สร้าง isolated schemas และตรวจ migration/grants ใน integration tests |
 
 ค่าจริงและการตรวจรูปแบบอยู่ใน [config.go](internal/platform/config/config.go) โดย readiness timeout 1 วินาทีและ shutdown timeout 10 วินาทีเป็นค่าที่กำหนดในโค้ด ไม่ใช่ environment options
+
+Migration CLI เปิดเฉพาะคำสั่ง forward-only ต่อไปนี้ โดย SQL ถูก embed ใน binary และ `up` ใช้ PostgreSQL advisory session lock เพื่อ serialize concurrent runners:
+
+```text
+migrate up
+migrate status
+```
+
+ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่ Auth foundation ต้องใช้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) ตัวอย่าง readiness failure:
 
