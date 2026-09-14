@@ -9,7 +9,7 @@
 | ส่วน | สถานะ |
 |---|---|
 | Server survey | ตรวจแล้วใน `FT-01`; ต้องตรวจ capacity และ versions ซ้ำก่อน deploy |
-| Deployment directories | ย้ายและตรวจ health หลัง cutover ครบ 10 นาทีแล้วใน `PAR-150`; รอเจ้าของตรวจรับ |
+| Deployment directories | ย้าย ตรวจ health หลัง cutover ครบ 10 นาที และเจ้าของตรวจรับ `PAR-150` แล้ว |
 | Target topology | ตกลงเป็นแนวทางสำหรับ MVP |
 | Finance Tracker production | ยังไม่ได้ deploy |
 | Migration backup/restore | สำรองและทดลอง restore ข้อมูลของ workload เดิมก่อนย้ายแล้วใน `PAR-150` |
@@ -80,9 +80,9 @@ Configuration ของ shared services, workload เดิม และ Finance
 
 หลังสร้าง Caddy ใหม่ ตรวจ HTTPS ผ่านภายใน 1.4 วินาที พร้อมยืนยัน certificate verification จากเครื่องพัฒนาอีกครั้ง ตัวเลขนี้เป็นเวลาตั้งแต่เริ่ม recreate จนตรวจผ่าน ไม่ใช่การวัด downtime ของทุก request ระหว่าง cutover ติดตาม health, database read และ resource identities ครบ 10 นาที รวม 21 รอบ ผ่านทั้งหมดเมื่อเทียบกับ baseline ก่อนย้ายใน restricted evidence ตรวจข้อมูล production หลัง cutover ว่าตรงกับ snapshot ที่สำรองไว้ และยืนยันว่าไม่มี Docker containers/volumes ชั่วคราวของการทดสอบเหลืออยู่
 
-ตรวจ dry-run ของ Caddy ผ่านทั้ง legacy และ canonical paths แล้ว ไม่สั่ง recreate หรือ pull image เพิ่ม ผลทั้งหมดเป็นหลักฐานพร้อมให้เจ้าของตรวจรับ `PAR-150`; ยังไม่เปลี่ยนเป็น Done โดยอัตโนมัติ
+ตรวจ dry-run ของ Caddy ผ่านทั้ง legacy และ canonical paths แล้ว ไม่สั่ง recreate หรือ pull image เพิ่ม เจ้าของตรวจรับผลและปิด `PAR-150` เมื่อ 14 กันยายน 2026
 
-การสำรองครั้งนี้รองรับ directory migration ของ workload เดิมเท่านั้น ยังไม่ใช่ automated encrypted backup, off-server backup หรือการตรวจ RPO/RTO ของ Finance Tracker ใน `FT-26`/`FT-31` ต้องตรวจรับ `PAR-150` ก่อนปิด dependency ของ `FT-02`
+การสำรองครั้งนี้รองรับ directory migration ของ workload เดิมเท่านั้น ยังไม่ใช่ automated encrypted backup, off-server backup หรือการตรวจ RPO/RTO ของ Finance Tracker ใน `FT-26`/`FT-31` การปิด `PAR-150` ทำให้ `FT-02` เริ่มดำเนินการต่อได้
 
 ### การเลิกใช้ paths เดิม
 
@@ -129,7 +129,7 @@ Restore test ใช้ temporary PostgreSQL container, network, volume และ
 | รายการ | สถานะ/เจ้าของงาน |
 |---|---|
 | DNS และ production certificate | ยังไม่ได้ตั้งค่า/ตรวจจริง; `FT-02` |
-| Live directory migration | Cutover และ health monitoring ของ `PAR-150` ผ่านแล้ว; รอเจ้าของตรวจรับก่อนปิด dependency ของ `FT-02` |
+| Live directory migration | Cutover, health monitoring และการตรวจรับ `PAR-150` ผ่านแล้ว; `FT-02` ดำเนินการต่อได้ |
 | Legacy deployment paths | คง symlink; ต้องเปลี่ยนและตรวจ consumers ก่อนถอดในงานติดตาม |
 | External network ownership/lifecycle | ต้องกำหนดและตรวจใน `FT-02` |
 | Finance Tracker services และ database isolation | ยังไม่ได้สร้าง; `FT-02` และ `FT-03` ตาม dependency |
