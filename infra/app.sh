@@ -13,7 +13,7 @@ ca_file="$state_dir/caddy-root.crt"
 project=finance-tracker-backend
 windows=false
 case "$(uname -s)" in MINGW*|MSYS*) windows=true ;; esac
-secret_keys=(DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD)
+secret_keys=(DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD DEV_DB_MIGRATOR_PASSWORD PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD PREVIEW_DB_MIGRATOR_PASSWORD)
 
 fail() { printf '[error] %s\n' "$*" >&2; exit 1; }
 require() { command -v "$1" >/dev/null 2>&1 || fail "Missing $1. See infra/README.md."; }
@@ -28,12 +28,19 @@ compose() {
     docker_cli compose --project-name "$project" --file "$(native_path "$infra_dir/compose.yaml")" \
         --env-file "$(native_path "$env_file")" "$@"
 }
+go_tool_path() {
+    local path
+    path=$(cd -- "$api_root/tools" && go tool -n "$1")
+    "$windows" && path=$(cygpath -u "$path")
+    printf '%s\n' "$path"
+}
 
 usage() {
     cat <<'HELP'
 Usage: bash infra/app.sh <command> [options]
 
   init                  Create local database credentials without overwriting them
+  generate-contracts    Generate Frontend TypeScript contracts from Go DTOs
   infra                 Start Caddy and the development PostgreSQL container
   dev                   Start PostgreSQL, Caddy, Air and Next.js; Ctrl+C stops local runners
   preview               Build and start the production Frontend, API and preview database
@@ -49,7 +56,7 @@ Usage: bash infra/app.sh <command> [options]
   down                  Stop both modes and Caddy; preserve database and CA volumes
   help                  Show this help
 
-Run this script in Git Bash on Windows. Go, Node.js, pnpm and Docker Desktop must be on PATH.
+Run this script in Git Bash on Windows. Go, Node.js/Corepack and Docker Desktop must be on PATH.
 Dev can be accessed at http://127.0.0.1:3000/system-status.
 Certificate trust is optional and is changed only by the trust command.
 HELP
@@ -69,6 +76,25 @@ initialize() {
             done > "$env_file"
         ) || fail 'Could not create local settings; inspect infra/.env.local before retrying.'
         printf '[setup] Created local credentials.\n'
+    else
+        local key value
+        local -A present=()
+        while IFS='=' read -r key value || [[ -n "$key" ]]; do
+            key=${key%$'\r'}
+            [[ -z "$key" || "$key" == \#* ]] && continue
+            [[ -z "${present[$key]:-}" ]] || fail "Duplicate $key in infra/.env.local."
+            case "$key" in
+                DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD)
+                    present[$key]=1 ;;
+                *) fail 'Unsupported entry in infra/.env.local; only database credential keys are allowed.' ;;
+            esac
+        done < "$env_file"
+        for key in "${secret_keys[@]}"; do
+            if [[ -z "${present[$key]:-}" ]]; then
+                printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$env_file"
+                printf '[setup] Added %s to local credentials.\n' "$key"
+            fi
+        done
     fi
 }
 
@@ -80,7 +106,7 @@ load_settings() {
         key=${key%$'\r'}
         [[ -z "$key" || "$key" == \#* ]] && continue
         case "$key" in
-            DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD)
+            DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD)
                 [[ "$value" =~ ^[0-9a-f]{64}$ ]] || fail "Invalid $key; expected 64 hexadecimal characters."
                 saved[$key]=$value
                 ;;
@@ -104,7 +130,14 @@ assert_docker() {
     ids=$(docker_cli ps -a --filter "label=com.docker.compose.project=$project" --format '{{.ID}}')
     for id in $ids; do
         owner=$(docker_cli inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id")
-        "$windows" && owner=$(cygpath -u "$owner")
+        if "$windows" && [[ "$owner" =~ ^/mnt/([A-Za-z])/(.*)$ ]]; then
+            owner="/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+        elif "$windows"; then
+            owner=$(cygpath -u "$owner")
+        fi
+        if [[ "$owner" =~ ^[A-Za-z]:\\ ]] && command -v wslpath >/dev/null 2>&1; then
+            owner=$(wslpath -u "$owner")
+        fi
         actual=$(cd -- "$owner" 2>/dev/null && pwd -P) ||
             fail 'Cannot verify the existing Compose project checkout.'
         [[ "$actual" == "$infra_dir" ]] ||
@@ -136,7 +169,18 @@ start_infrastructure() {
     assert_port 443 caddy
     assert_port 5433 postgres-dev
     start_caddy
-    compose --profile dev up -d postgres-dev
+    compose --profile dev up -d --wait postgres-dev
+    compose --profile dev run --rm --no-deps db-provision-dev
+    (cd -- "$api_root" && \
+        MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
+        DATABASE_RUNTIME_ROLE=finance_dev go run ./cmd/migrate up)
+}
+
+generate_contracts() {
+    require go
+    local tygo
+    tygo=$(go_tool_path tygo)
+    (cd -- "$api_root" && "$tygo" --config tygo.yaml generate)
 }
 
 process_start() {
@@ -185,7 +229,7 @@ stop_child() {
 start_dev() {
     require go
     require node
-    require pnpm
+    require corepack
     require tail
     require ps
     [[ -r "/proc/$$/stat" ]] || fail 'Dev process ownership requires Git Bash on Windows or Linux /proc.'
@@ -196,7 +240,7 @@ start_dev() {
         fi
         fail 'A previous dev lock remains. Run stop-dev to clear an inactive runner before retrying.'
     fi
-    local api_pid='' web_pid='' docker_pid='' tail_pid='' started failed=''
+    local api_pid='' web_pid='' docker_pid='' tail_pid='' started failed='' air
     # shellcheck disable=SC2329 # Invoked by the EXIT trap while locals remain in scope.
     cleanup_dev() {
         local status=$?
@@ -215,13 +259,14 @@ start_dev() {
     started=$(process_start "$$")
     printf '%s %s\n' "$$" "$started" > "$lock_dir/owner"
     printf '[dev] Installing Frontend dependencies from the lockfile.\n'
-    (cd -- "$web_root" && pnpm install --frozen-lockfile)
+    (cd -- "$web_root" && corepack pnpm install --frozen-lockfile)
     [[ ! -e "$lock_dir/stop" ]] || exit 0
     assert_port 8080
     assert_port 3000
     start_infrastructure
     [[ ! -e "$lock_dir/stop" ]] || exit 0
     cd -- "$api_root"
+    air=$(go_tool_path air)
     # Separate process groups on Linux; taskkill /T handles native Windows descendants.
     set -m
     : > "$state_dir/dev-api.log"
@@ -229,10 +274,10 @@ start_dev() {
     : > "$state_dir/dev-docker.log"
     HTTP_ADDR=127.0.0.1:8080 \
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
-        go tool -modfile=tools/go.mod air -c .air.toml > "$state_dir/dev-api.log" 2>&1 &
+        "$air" -c .air.toml > "$state_dir/dev-api.log" 2>&1 &
     api_pid=$!
     cd -- "$web_root"
-    API_INTERNAL_URL=http://127.0.0.1:8080 pnpm dev > "$state_dir/dev-web.log" 2>&1 &
+    API_INTERNAL_URL=http://127.0.0.1:8080 corepack pnpm dev > "$state_dir/dev-web.log" 2>&1 &
     web_pid=$!
     # Invoke the native CLI directly so this tracked job is the logs process.
     MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
@@ -291,26 +336,35 @@ checks() {
     require go
     require gofmt
     require node
-    require pnpm
+    require corepack
+    require sha256sum
     if "$database"; then
         initialize
         load_settings
         assert_docker
+        start_infrastructure
         export TEST_DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable"
+        export TEST_MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable"
+        export TEST_DATABASE_RUNTIME_ROLE=finance_dev
     fi
-    local unformatted suffix=''
+    local unformatted suffix='' before_contract after_contract
     "$windows" && suffix=.exe
     cd -- "$api_root"
-    unformatted=$(gofmt -l cmd internal)
+    unformatted=$(gofmt -l cmd internal migrations)
     [[ -z "$unformatted" ]] || { printf '%s\n' "$unformatted"; fail 'Run gofmt on the listed files.'; }
     go vet ./...
     go test -count=1 ./...
     mkdir -p bin
     go build -trimpath -o "bin/api$suffix" ./cmd/api
+    go build -trimpath -o "bin/migrate$suffix" ./cmd/migrate
+    before_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
+    generate_contracts
+    after_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
+    [[ "$before_contract" == "$after_contract" ]] || fail 'Generated TypeScript contracts drifted; commit the regenerated file.'
     cd -- "$web_root"
-    pnpm install --frozen-lockfile
-    pnpm lint
-    pnpm build
+    corepack pnpm install --frozen-lockfile
+    corepack pnpm lint
+    corepack pnpm build
     [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
 }
 
@@ -333,6 +387,14 @@ database_start() {
     local service
     service=$(database_service)
     compose --profile "$mode" up -d --wait "$service"
+    compose --profile "$mode" run --rm --no-deps "db-provision-$mode"
+    if [[ "$mode" == dev ]]; then
+        (cd -- "$api_root" && \
+            MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
+            DATABASE_RUNTIME_ROLE=finance_dev go run ./cmd/migrate up)
+    else
+        compose --profile preview run --rm --no-deps migrate-preview
+    fi
     printf '[database] Started %s.\n' "$service"
 }
 
@@ -361,6 +423,7 @@ fi
 case "$action" in
     help|-h|--help) usage; exit 0 ;;
     check) checks; exit 0 ;;
+    generate-contracts) generate_contracts; exit 0 ;;
     init|infra|dev|preview|logs|smoke|db-stop|db-start|cert-export|trust|stop-dev|stop-preview|down) ;;
     *) fail "Unknown command: $action. Run bash infra/app.sh help." ;;
 esac

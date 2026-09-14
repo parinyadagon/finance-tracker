@@ -11,7 +11,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 umask 077
 mkdir -p infra/.state
 fixture=infra/.state/ci.env
-for key in DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD; do
+for key in DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD DEV_DB_MIGRATOR_PASSWORD PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD PREVIEW_DB_MIGRATOR_PASSWORD; do
   printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
 done > "$fixture"
 set -a
@@ -33,15 +33,23 @@ trap cleanup EXIT
 
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait caddy postgres-dev
+"${compose[@]}" run --rm --no-deps db-provision-dev
 export TEST_DATABASE_URL="postgres://finance_dev:${DEV_DB_PASSWORD}@127.0.0.1:5433/finance_dev?sslmode=disable"
+export TEST_MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:${DEV_DB_MIGRATOR_PASSWORD}@127.0.0.1:5433/finance_dev?sslmode=disable"
+export TEST_DATABASE_RUNTIME_ROLE=finance_dev
 (
   cd apps/backend
-  go test -race -count=1 ./...
+  MIGRATION_DATABASE_URL="$TEST_MIGRATION_DATABASE_URL" DATABASE_RUNTIME_ROLE="$TEST_DATABASE_RUNTIME_ROLE" \
+    go run ./cmd/migrate up
+)
+(
+  cd apps/backend
+  CGO_ENABLED=1 go test -race -count=1 ./...
   go build -o ../../infra/.state/smoke ./cmd/smoke
 )
-unset TEST_DATABASE_URL
+unset TEST_DATABASE_URL TEST_MIGRATION_DATABASE_URL TEST_DATABASE_RUNTIME_ROLE
 
-"${compose[@]}" build api-preview web-preview
+"${compose[@]}" build api-preview migrate-preview web-preview
 # Start the production applications before their database exists. The status page
 # must still render while readiness reports that PostgreSQL is unavailable.
 "${compose[@]}" up -d --no-deps api-preview web-preview
@@ -56,6 +64,8 @@ smoke=(infra/.state/smoke -ca infra/.state/ci-root.crt -mode preview)
 "${smoke[@]}" -ready-code 503
 EXPECTED_DATABASE_STATUS=unavailable pnpm --dir apps/frontend test:e2e
 "${compose[@]}" up -d --wait postgres-preview
+"${compose[@]}" run --rm --no-deps db-provision-preview
+"${compose[@]}" run --rm --no-deps migrate-preview
 "${smoke[@]}"
 EXPECTED_DATABASE_STATUS=available pnpm --dir apps/frontend test:e2e
 
@@ -66,6 +76,8 @@ test "$dev_id" != "$preview_id"
 "${smoke[@]}" -ready-code 503
 EXPECTED_DATABASE_STATUS=unavailable pnpm --dir apps/frontend test:e2e
 "${compose[@]}" start postgres-preview
+"${compose[@]}" run --rm --no-deps db-provision-preview
+"${compose[@]}" run --rm --no-deps migrate-preview
 "${smoke[@]}"
 EXPECTED_DATABASE_STATUS=available pnpm --dir apps/frontend test:e2e
 after_restart=$("${compose[@]}" exec -T postgres-preview psql -U postgres -d finance_preview -Atc 'SELECT system_identifier FROM pg_control_system()')

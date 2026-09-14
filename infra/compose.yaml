@@ -21,18 +21,35 @@ services:
       POSTGRES_DB: finance_dev
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DEV_DB_ADMIN_PASSWORD:?Run the backend init action first}
-      APP_DB_USER: finance_dev
-      APP_DB_PASSWORD: ${DEV_DB_PASSWORD:?Run the backend init action first}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres-dev-data:/var/lib/postgresql
-      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d finance_dev"]
       interval: 2s
       timeout: 2s
       retries: 20
+
+  db-provision-dev:
+    image: postgres:18.6-bookworm
+    profiles: [dev]
+    environment:
+      POSTGRES_HOST: postgres-dev
+      POSTGRES_DB: finance_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEV_DB_ADMIN_PASSWORD:?Run the backend init action first}
+      APP_DB_USER: finance_dev
+      APP_DB_PASSWORD: ${DEV_DB_PASSWORD:?Run the backend init action first}
+      APP_MIGRATOR_USER: finance_dev_migrator
+      APP_MIGRATOR_PASSWORD: ${DEV_DB_MIGRATOR_PASSWORD:?Run the backend init action first}
+    volumes:
+      - ./postgres-init.sh:/usr/local/bin/provision-roles:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/provision-roles"]
+    depends_on:
+      postgres-dev:
+        condition: service_healthy
+    restart: "no"
 
   postgres-preview:
     image: postgres:18.6-bookworm
@@ -41,16 +58,51 @@ services:
       POSTGRES_DB: finance_preview
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${PREVIEW_DB_ADMIN_PASSWORD:?Run the backend init action first}
-      APP_DB_USER: finance_preview
-      APP_DB_PASSWORD: ${PREVIEW_DB_PASSWORD:?Run the backend init action first}
     volumes:
       - postgres-preview-data:/var/lib/postgresql
-      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d finance_preview"]
       interval: 2s
       timeout: 2s
       retries: 20
+
+  db-provision-preview:
+    image: postgres:18.6-bookworm
+    profiles: [preview]
+    environment:
+      POSTGRES_HOST: postgres-preview
+      POSTGRES_DB: finance_preview
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PREVIEW_DB_ADMIN_PASSWORD:?Run the backend init action first}
+      APP_DB_USER: finance_preview
+      APP_DB_PASSWORD: ${PREVIEW_DB_PASSWORD:?Run the backend init action first}
+      APP_MIGRATOR_USER: finance_preview_migrator
+      APP_MIGRATOR_PASSWORD: ${PREVIEW_DB_MIGRATOR_PASSWORD:?Run the backend init action first}
+    volumes:
+      - ./postgres-init.sh:/usr/local/bin/provision-roles:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/provision-roles"]
+    depends_on:
+      postgres-preview:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-preview:
+    profiles: [preview]
+    build:
+      context: ../apps/backend
+    entrypoint: ["/migrate"]
+    command: ["up"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://finance_preview_migrator:${PREVIEW_DB_MIGRATOR_PASSWORD:?Run the backend init action first}@postgres-preview:5432/finance_preview?sslmode=disable
+      DATABASE_RUNTIME_ROLE: finance_preview
+    depends_on:
+      db-provision-preview:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
 
   api-preview:
     profiles: [preview]
@@ -60,8 +112,8 @@ services:
       HTTP_ADDR: "0.0.0.0:8080"
       DATABASE_URL: postgres://finance_preview:${PREVIEW_DB_PASSWORD:?Run the backend init action first}@postgres-preview:5432/finance_preview?sslmode=disable
     depends_on:
-      postgres-preview:
-        condition: service_started
+      migrate-preview:
+        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt:
