@@ -11,17 +11,6 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-type HealthResponse struct {
-	Status string `json:"status"`
-}
-
-type ErrorResponse struct {
-	Code        string              `json:"code"`
-	Message     string              `json:"message"`
-	FieldErrors map[string][]string `json:"fieldErrors"`
-	RequestID   string              `json:"requestId"`
-}
-
 func New(checker *health.Checker, logger *slog.Logger) *echo.Echo {
 	e := echo.New()
 	e.HTTPErrorHandler = func(c *echo.Context, err error) {
