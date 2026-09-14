@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
@@ -37,7 +38,8 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
-	handler := httpapi.New(health.New(db, cfg.ReadinessTimeout), logger)
+	schema := authpostgres.NewSchemaChecker(db)
+	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger)
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second,

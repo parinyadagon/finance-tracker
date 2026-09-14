@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/postgres"
@@ -43,7 +44,7 @@ func TestRealPostgresReadiness(t *testing.T) {
 	if err := db.GetContext(ctx, &one, "SELECT $1::integer", 1); err != nil || one != 1 {
 		t.Fatal("SQLx parameterized query failed")
 	}
-	server := httpapi.New(health.New(db, time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))
 	if response.Code != 200 {
@@ -66,7 +67,7 @@ func TestStartupWithoutDatabase(t *testing.T) {
 		t.Fatal("opening a lazy pool should not require the database to be online")
 	}
 	defer db.Close()
-	server := httpapi.New(health.New(db, time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	for _, tc := range []struct {
 		path string
 		code int
