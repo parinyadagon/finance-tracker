@@ -1,3 +1,4 @@
 apps/backend/** text eol=lf
+apps/frontend/lib/api/generated/** text eol=lf
 infra/** text eol=lf
 .github/workflows/ci.yml text eol=lf
