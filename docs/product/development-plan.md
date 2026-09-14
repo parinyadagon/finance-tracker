@@ -19,14 +19,14 @@
 
 ชั่วโมงในแผนเป็นความพร้อมของเจ้าของสำหรับทำงานร่วมกันและตรวจรับ ไม่ใช่ประมาณการ effort ของแต่ละฟีเจอร์ ประเมินระยะเวลาพัฒนาใหม่จากผลส่งมอบจริงในจุดตรวจวันที่ 13, 18 และ 25 กันยายน
 
-## สถานะตั้งต้นที่ตรวจจาก repository
+## สถานะที่ตรวจจาก repository
 
-| ส่วน | สถานะ ณ วันที่วางแผน |
+| ส่วน | สถานะปัจจุบัน |
 |---|---|
-| Backend | มี configuration, PostgreSQL pool, health endpoints, logging และ lifecycle; ยังไม่มี Auth, business tables หรือ migrations ตาม [Backend README](../../apps/backend/README.md) |
+| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations และ generated health contracts; ยังไม่มี Sign Up/Login หรือ business API ตาม [Backend README](../../apps/backend/README.md) |
 | Frontend | มี Next.js, UI primitives และ `/system-status`; หน้า `/` ยังเป็น starter และยังไม่มี business screens ตาม [Frontend README](../../apps/frontend/README.md) |
-| Infrastructure | มี Dev/Preview และ local HTTPS; production configuration และ operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
-| CI | มี [workflow](../../.github/workflows/ci.yml) แต่ checkout นี้ยังไม่มี Git remote; ยังไม่ได้ยืนยันผล GitHub Actions จริง |
+| Infrastructure | มี Dev/Preview, local HTTPS และ production deployment foundation; release จริงต้องผ่าน workflow/HTTPS health ส่วน operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
+| CI | มี [workflow](../../.github/workflows/ci.yml) สำหรับ Windows/Linux checks, PostgreSQL/HTTPS integration และ production publish/deploy; ผลของ release แต่ละรอบต้องยืนยันจาก GitHub Actions จริง |
 
 การจัดทำแผนตรวจเอกสาร โครงสร้างโค้ด และ Git state เท่านั้น ผล build/test เดิมให้ดูแหล่งอ้างอิงข้างต้น
 

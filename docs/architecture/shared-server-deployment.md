@@ -1,6 +1,6 @@
 # Shared Server Deployment
 
-เอกสารนี้เป็นข้อมูลสถาปัตยกรรมแบบ public-safe จากผลสำรวจ `FT-01` เมื่อ 10 กันยายน 2026 และการย้าย deployment directories ใน `PAR-150` เมื่อ 13 กันยายน 2026 (Asia/Bangkok) โดยแยกสิ่งที่ตรวจพบจริงออกจาก target deployment ที่ยังไม่ได้ implement อ้างอิง [PRD](../product/prd-thai.md) ส่วน 12, 13, 16 และ 19, [แผนพัฒนา MVP](../product/development-plan.md) และ [Operations](diagrams/16-operations/README.md)
+เอกสารนี้เป็นข้อมูลสถาปัตยกรรมแบบ public-safe จากผลสำรวจ `FT-01` เมื่อ 10 กันยายน 2026, การย้าย deployment directories ใน `PAR-150` เมื่อ 13 กันยายน 2026 และ production deployment foundation ของ `FT-02` โดยแยก contract ที่ implement แล้วออกจาก release ที่ต้องมีผล workflow/health จริง อ้างอิง [PRD](../product/prd-thai.md) ส่วน 12, 13, 16 และ 19, [แผนพัฒนา MVP](../product/development-plan.md) และ [Operations](diagrams/16-operations/README.md)
 
 รายละเอียดที่ใช้ระบุหรือเข้าถึงเครื่องจริง เช่น host address, account, key, filesystem path, resource snapshot, patch version, container/network/volume identity, configuration ของ workload อื่น และ raw command output ไม่เก็บใน repository สาธารณะ หลักฐานละเอียดอยู่ใน operational records ที่จำกัดสิทธิ์ของ `PAR-116` และ `PAR-150`
 
@@ -10,8 +10,8 @@
 |---|---|
 | Server survey | ตรวจแล้วใน `FT-01`; ต้องตรวจ capacity และ versions ซ้ำก่อน deploy |
 | Deployment directories | ย้าย ตรวจ health หลัง cutover ครบ 10 นาที และเจ้าของตรวจรับ `PAR-150` แล้ว |
-| Target topology | ตกลงเป็นแนวทางสำหรับ MVP |
-| Finance Tracker production | ยังไม่ได้ deploy |
+| Production topology | มี Compose/bootstrap contract สำหรับ external networks, isolated database/roles และ restricted deploy command ใน `FT-02` |
+| Finance Tracker release | ต้องตรวจ workflow run, immutable digests และ public HTTPS/health ของแต่ละ release ก่อนนับว่า deploy ผ่าน |
 | Migration backup/restore | สำรองและทดลอง restore ข้อมูลของ workload เดิมก่อนย้ายแล้วใน `PAR-150` |
 | Finance Tracker automated backup | กำหนด requirements แล้ว แต่ยังไม่ได้ implement หรือทดสอบ |
 
@@ -58,7 +58,7 @@ Reuse เฉพาะ shared reverse proxy และ PostgreSQL engine ส่ว
 | Runtime secrets | Inject ตอน runtime จากที่เก็บนอก Git ด้วยสิทธิ์ไฟล์ที่จำกัด |
 | Images | ใช้ Web/API images จาก GHCR ที่อ้างด้วย immutable commit SHA |
 
-ก่อน implement ต้องกำหนดให้ชัดว่า infrastructure ส่วนใดเป็นเจ้าของ lifecycle ของ external networks และ shared services โดยทุก Compose project ที่ใช้ network ข้ามกันต้องประกาศความสัมพันธ์แบบ explicit ห้ามพึ่ง network ที่สร้างด้วยชื่อจาก directory โดยอัตโนมัติ
+`FT-02` กำหนดให้ server bootstrap เป็นเจ้าของการสร้าง `finance-tracker-edge`/`finance-tracker-data` และติด ownership label ส่วน Finance Tracker กับ Compose projects ของ shared Caddy/PostgreSQL ประกาศ networks เหล่านี้เป็น external แบบ explicit ห้ามพึ่ง network ที่สร้างด้วยชื่อจาก directory โดยอัตโนมัติ
 
 Shared reverse proxy และ PostgreSQL ยังคงเป็น shared failure points การเปลี่ยน configuration ต้องมี maintenance plan, validation และ rollback
 
@@ -96,13 +96,14 @@ Configuration ของ shared services, workload เดิม และ Finance
 4. รัน versioned migrations แบบควบคุมก่อนเปิด API version ใหม่
 5. เริ่ม Web/API แล้วตรวจ liveness, readiness, HTTPS, same-origin routing และผลต่อ workload เดิม
 
-รายละเอียด pipeline, credentials และคำสั่งที่ตรวจจริงเป็นขอบเขตของ `FT-02`; เอกสารนี้ยังไม่อ้างว่า GitHub Actions deployment หรือ production health ผ่านแล้ว
+Implementation อยู่ใน [Production Deployment Foundation](../../infra/production/README.md) Pipeline ข้าม publish/deploy สำหรับ documentation-only changes และส่งเฉพาะ commit SHA กับ immutable digests ผ่าน forced-command SSH ผลของ release จริงยังต้องอ้างอิง workflow run และ operational evidence ไม่อนุมานจาก configuration นี้
 
 ## Secrets และ access policy
 
 - ใช้ public-key authentication และ credential แยกตามหน้าที่
 - เก็บ connection details และ key material ไว้นอก Git, Linear description, Docker image และ application configuration ที่เผยแพร่
-- เก็บ workflow secrets ใน protected deployment environment และส่ง runtime secrets ให้ server เฉพาะตอน deploy
+- เก็บ SSH workflow credentials ใน GitHub Actions repository secrets ตามข้อจำกัดของ private repository ปัจจุบัน; deploy job รันเฉพาะ push ไป `main` หลัง prerequisite jobs และควรย้ายไป protected environment เมื่อ account plan รองรับ
+- เก็บ database runtime/migrator credentials เฉพาะบน server; workflow ไม่รับหรือส่งค่าชุดนี้
 - เก็บ database, application และ backup secrets ใน runtime secret store ที่จำกัดสิทธิ์
 - แยก backup-writer credential ออกจาก restore-reader credential เมื่อผู้ให้บริการรองรับ
 - Credentials ต้องเป็น least privilege, rotate/revoke ได้ และไม่ปรากฏใน CI/application logs หรือ error responses
@@ -128,11 +129,11 @@ Restore test ใช้ temporary PostgreSQL container, network, volume และ
 
 | รายการ | สถานะ/เจ้าของงาน |
 |---|---|
-| DNS และ production certificate | ยังไม่ได้ตั้งค่า/ตรวจจริง; `FT-02` |
+| DNS และ production certificate | เจ้าของ DNS ต้องชี้ hostname ไป shared server; แต่ละ release ต้องตรวจ certificate/hostname จริงใน `FT-02` |
 | Live directory migration | Cutover, health monitoring และการตรวจรับ `PAR-150` ผ่านแล้ว; `FT-02` ดำเนินการต่อได้ |
 | Legacy deployment paths | คง symlink; ต้องเปลี่ยนและตรวจ consumers ก่อนถอดในงานติดตาม |
-| External network ownership/lifecycle | ต้องกำหนดและตรวจใน `FT-02` |
-| Finance Tracker services และ database isolation | ยังไม่ได้สร้าง; `FT-02` และ `FT-03` ตาม dependency |
+| External network ownership/lifecycle | Bootstrap เป็นเจ้าของ networks พร้อม label; shared Compose declarations และ lifecycle ต้องคง explicit |
+| Finance Tracker services และ database isolation | มี Production Compose/bootstrap implementation สำหรับสร้าง database และ least-privilege roles; application release ต้องผ่าน delivery health gate |
 | R2 bucket, credentials, lifecycle และ automated backup | ยังไม่ได้สร้างหรือตรวจ; `FT-26` |
 | Resource limits และ post-deploy headroom | ต้องวัดและบันทึกใน restricted evidence ของ `FT-02`/`FT-29` |
 

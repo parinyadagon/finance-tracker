@@ -11,6 +11,7 @@
 | [Caddyfile](Caddyfile) | HTTPS และ same-origin routing ไปยัง Next.js/Go |
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
+| [production/](production/README.md) | Production Compose, server bootstrap, restricted SSH และ automatic GHCR delivery contract |
 
 ## โหมดและ network
 
@@ -96,6 +97,12 @@ Go smoke client export public CA มาใช้เฉพาะ process แล�
 
 ไฟล์ `.env.local` และ `.state/` ถูก ignore จาก Git Role provisioning รันทุกครั้งที่ database เริ่มและทำให้รหัสผ่าน runtime/migrator ใน PostgreSQL ตรงกับไฟล์ โดย admin credential ต้องยังตรงกับ volume เดิม Migrator ถือ `CREATE`/DDL; runtime ถูก revoke schema `CREATE` และได้รับเฉพาะ `USAGE` กับสิทธิ์รายตารางที่ migrations กำหนด
 
+## Production delivery
+
+Production ใช้ Compose และ scripts แยกใน [production/](production/README.md) API/Web ไม่มี published ports, เชื่อม shared Caddy/PostgreSQL ผ่าน external networks คนละ boundary และรับ database credentials จาก runtime file นอก Git GitHub Actions build images บน runner แล้วส่งเฉพาะ commit SHA กับ immutable GHCR digests ไปยัง restricted server command จึงไม่มี source build บน shared server
+
+การ push เข้า `main` ที่มี source/delivery change จะ deploy หลัง checks ทั้งหมดผ่าน ส่วน documentation-only change จะไม่ publish/deploy Pipeline รัน one-shot migration ก่อน application cutover และยืนยัน liveness, schema-aware readiness กับหน้า System Status ผ่าน `https://finance-tracker.parinx.dev` รายละเอียด rollback, secrets และข้อจำกัดของ repository-level protection อยู่ในคู่มือ production
+
 ## ทดลอง PostgreSQL หยุดและฟื้น
 
 ขณะ Dev หรือ Preview ทำงาน ให้เรียกอีก terminal:
@@ -130,6 +137,7 @@ bash infra/app.sh db-start --mode preview
 | Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants และ schema readiness |
 | Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
+| Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
 | Playwright บน Preview HTTPS | ผ่านทั้งฐานข้อมูลพร้อม, หยุด และฟื้น |
@@ -137,6 +145,6 @@ bash infra/app.sh db-start --mode preview
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
 
-[ci.yml](../.github/workflows/ci.yml) เตรียมสำหรับ push, pull request และ manual dispatch โดยตรวจ Go/Frontend บน Windows กับ Linux และใช้ Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown
+[ci.yml](../.github/workflows/ci.yml) ตรวจ push, pull request และ manual dispatch โดยรัน Go/Frontend บน Windows กับ Linux และใช้ Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown เมื่อ source/delivery change ถูก push เข้า `main` งาน publish/deploy จึง build immutable GHCR images และเรียก restricted production command หลัง jobs เหล่านี้ผ่าน
 
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
