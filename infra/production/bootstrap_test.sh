@@ -64,7 +64,7 @@ export FAKE_DOCKER_STATE="$tmp/state"
 export FAKE_SQL_LOG="$tmp/sql.log"
 run_bootstrap() {
     printf '%s\n' "$(PATH="$tmp/bin:$PATH" HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" \
-        "$bootstrap" postgres-service caddy-service "$tmp/deploy.pub")"
+        "$bootstrap" postgres-service caddy-service database_admin "$tmp/deploy.pub")"
 }
 
 output=$(run_bootstrap)
@@ -77,6 +77,8 @@ cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'idempotent bootst
 [[ $(grep -c '^network create ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'networks were not created exactly once'
 [[ $(grep -c '^network connect ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'containers were not attached exactly once'
 grep -q 'CREATE DATABASE' "$FAKE_SQL_LOG" || fail 'database provisioning SQL is missing'
+grep -q 'exec -i postgres-service psql --quiet --username database_admin --dbname postgres' "$FAKE_DOCKER_LOG" ||
+    fail 'configured PostgreSQL admin role was not used'
 grep -q 'finance_tracker_runtime' "$FAKE_SQL_LOG" || fail 'runtime role provisioning is missing'
 grep -q 'finance_tracker_migrator' "$FAKE_SQL_LOG" || fail 'migrator role provisioning is missing'
 grep -q 'GRANT CONNECT ON DATABASE finance_tracker TO finance_tracker_migrator' "$FAKE_SQL_LOG" ||
@@ -92,5 +94,6 @@ grep -q 'restrict,command=".*/deploy-ssh.sh" ssh-ed25519 .* finance-tracker-ci$'
     "$tmp/home/.ssh/authorized_keys" || fail 'restricted deploy key was not installed'
 runtime_secret=$(sed -n 's|.*runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
 [[ -n "$runtime_secret" && "$output" != *"$runtime_secret"* ]] || fail 'runtime secret leaked to output'
+[[ "$output" != *'database_admin'* ]] || fail 'shared PostgreSQL admin role leaked to output'
 
 printf 'production bootstrap idempotency and secret handling passed.\n'
