@@ -1,3 +1,8 @@
+import type {
+  ErrorResponse,
+  HealthResponse,
+} from "@/lib/api/generated/platform";
+
 export type Availability = "available" | "unavailable" | "unknown";
 
 export type HealthStatus = {
@@ -18,7 +23,7 @@ type ProbeResult = {
 
 const HEALTH_TIMEOUT_MS = 2_000;
 
-function isSuccessPayload(value: unknown): boolean {
+function isSuccessPayload(value: unknown): value is HealthResponse {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -27,7 +32,10 @@ function isSuccessPayload(value: unknown): boolean {
   );
 }
 
-function isReadinessError(value: unknown, requestId?: string): boolean {
+function isReadinessError(
+  value: unknown,
+  requestId?: string,
+): value is ErrorResponse {
   if (typeof value !== "object" || value === null) {
     return false;
   }
