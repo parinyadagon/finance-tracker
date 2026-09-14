@@ -32,12 +32,14 @@ cp -- "$script_dir/compose.yaml" "$script_dir/deploy.sh" "$script_dir/deploy-ssh
 chmod +x "$tmp/root/deploy.sh" "$tmp/root/deploy-ssh.sh"
 ssh-keygen -q -t ed25519 -N '' -f "$tmp/deploy-key"
 admin_password=$(printf '9%.0s' {1..64})
+admin_role=shared_database_admin
 
 docker run -d --name "$postgres_container" \
-    --env "POSTGRES_PASSWORD=$admin_password" postgres:17-alpine >/dev/null
+    --env "POSTGRES_USER=$admin_role" --env "POSTGRES_PASSWORD=$admin_password" \
+    postgres:17-alpine >/dev/null
 docker run -d --name "$caddy_container" alpine:3.22 sleep 300 >/dev/null
 for ((attempt = 1; attempt <= 60; attempt++)); do
-    if docker exec "$postgres_container" pg_isready --username postgres >/dev/null 2>&1; then
+    if docker exec "$postgres_container" pg_isready --username "$admin_role" >/dev/null 2>&1; then
         break
     fi
     (( attempt < 60 )) || fail 'PostgreSQL did not become ready'
@@ -46,7 +48,7 @@ done
 
 run_bootstrap() {
     HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" "$script_dir/bootstrap.sh" \
-        "$postgres_container" "$caddy_container" "$tmp/deploy-key.pub"
+        "$postgres_container" "$caddy_container" "$admin_role" "$tmp/deploy-key.pub"
 }
 
 output=$(run_bootstrap)
@@ -54,13 +56,14 @@ cp -- "$tmp/root/.runtime.env" "$tmp/runtime.before"
 output+=$(run_bootstrap)
 cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'bootstrap rotated existing credentials'
 [[ "$output" != *"$admin_password"* ]] || fail 'database credential leaked to output'
+[[ "$output" != *"$admin_role"* ]] || fail 'shared PostgreSQL admin role leaked to output'
 
 runtime_password=$(sed -n 's|^DATABASE_URL=postgres://finance_tracker_runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
 migrator_password=$(sed -n 's|^MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
 [[ "$runtime_password" =~ ^[0-9a-f]{64}$ && "$migrator_password" =~ ^[0-9a-f]{64}$ ]] ||
     fail 'generated credentials have an unexpected shape'
 
-role_state=$(docker exec "$postgres_container" psql --username postgres --dbname postgres \
+role_state=$(docker exec "$postgres_container" psql --username "$admin_role" --dbname postgres \
     --tuples-only --no-align --field-separator='|' --command \
     "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls, rolconnlimit FROM pg_roles WHERE rolname IN ('finance_tracker_runtime','finance_tracker_migrator') ORDER BY rolname;")
 [[ "$role_state" == $'finance_tracker_migrator|f|f|f|f|f|f|5\nfinance_tracker_runtime|f|f|f|f|f|f|20' ]] ||
@@ -85,5 +88,5 @@ for network in finance-tracker-edge finance-tracker-data; do
     [[ "$owner" == production ]] || fail "$network is missing its ownership label"
 done
 
-unset admin_password runtime_password migrator_password role_state
+unset admin_password admin_role runtime_password migrator_password role_state
 printf 'production bootstrap PostgreSQL roles and isolation passed.\n'

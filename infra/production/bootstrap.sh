@@ -10,13 +10,16 @@ require() {
     command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
 }
 
-[[ $# -eq 3 ]] || fail 'usage: bootstrap.sh <postgres-container> <caddy-container> <deploy-public-key-file>'
+[[ $# -eq 4 ]] || fail 'usage: bootstrap.sh <postgres-container> <caddy-container> <postgres-admin-role> <deploy-public-key-file>'
 postgres_container=$1
 caddy_container=$2
-public_key_file=$3
+postgres_admin_role=$3
+public_key_file=$4
 container_pattern='^[A-Za-z0-9][A-Za-z0-9_.-]*$'
+role_pattern='^[A-Za-z_][A-Za-z0-9_]*$'
 [[ "$postgres_container" =~ $container_pattern ]] || fail 'invalid PostgreSQL container name'
 [[ "$caddy_container" =~ $container_pattern ]] || fail 'invalid Caddy container name'
+[[ "$postgres_admin_role" =~ $role_pattern ]] || fail 'invalid PostgreSQL admin role'
 [[ -r "$public_key_file" ]] || fail 'deploy public key is unreadable'
 for command in docker openssl grep awk mktemp chmod; do
     require "$command"
@@ -73,7 +76,8 @@ runtime_password=${BASH_REMATCH[1]}
 migrator_password=${BASH_REMATCH[1]}
 grep -Fxq 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime' "$runtime_env" || fail 'runtime role is missing'
 
-docker exec -i "$postgres_container" psql --username postgres --dbname postgres --set=ON_ERROR_STOP=1 <<SQL
+docker exec -i "$postgres_container" psql --quiet --username "$postgres_admin_role" \
+    --dbname postgres --set=ON_ERROR_STOP=1 <<SQL
 SELECT format('CREATE DATABASE %I', 'finance_tracker')
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'finance_tracker') \gexec
 SELECT format('CREATE ROLE %I LOGIN NOINHERIT NOREPLICATION NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 20 PASSWORD %L',
