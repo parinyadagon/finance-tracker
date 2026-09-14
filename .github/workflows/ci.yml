@@ -71,6 +71,7 @@ jobs:
         working-directory: apps/frontend
         run: |
           corepack enable
+          corepack prepare pnpm@10.30.3 --activate
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
       - name: Lint Bash scripts
