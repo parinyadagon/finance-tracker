@@ -338,6 +338,7 @@ checks() {
     require node
     require corepack
     require sha256sum
+    bash "$infra_dir/production/check.sh"
     if "$database"; then
         initialize
         load_settings

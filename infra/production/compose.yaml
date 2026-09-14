@@ -1,0 +1,65 @@
+name: finance-tracker
+
+services:
+  migrate:
+    image: ${API_IMAGE:?API_IMAGE must be an immutable digest reference}
+    entrypoint: [/migrate]
+    command: [up]
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL is required}
+      DATABASE_RUNTIME_ROLE: ${DATABASE_RUNTIME_ROLE:?DATABASE_RUNTIME_ROLE is required}
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 100
+    restart: "no"
+
+  api:
+    image: ${API_IMAGE:?API_IMAGE must be an immutable digest reference}
+    environment:
+      HTTP_ADDR: 0.0.0.0:8080
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+    networks:
+      edge:
+        aliases: [finance-tracker-api]
+      data: {}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 128m
+    cpus: 0.50
+    pids_limit: 100
+    restart: unless-stopped
+    stop_grace_period: 12s
+
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE must be an immutable digest reference}
+    environment:
+      API_INTERNAL_URL: http://finance-tracker-api:8080
+    networks:
+      edge:
+        aliases: [finance-tracker-web]
+    read_only: true
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
+      - /tmp:uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 200
+    restart: unless-stopped
+    stop_grace_period: 12s
+
+networks:
+  edge:
+    external: true
+    name: finance-tracker-edge
+  data:
+    external: true
+    name: finance-tracker-data

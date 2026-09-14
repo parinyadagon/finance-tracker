@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail() {
+    printf 'bootstrap: %s\n' "$1" >&2
+    exit 2
+}
+
+require() {
+    command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
+}
+
+[[ $# -eq 3 ]] || fail 'usage: bootstrap.sh <postgres-container> <caddy-container> <deploy-public-key-file>'
+postgres_container=$1
+caddy_container=$2
+public_key_file=$3
+container_pattern='^[A-Za-z0-9][A-Za-z0-9_.-]*$'
+[[ "$postgres_container" =~ $container_pattern ]] || fail 'invalid PostgreSQL container name'
+[[ "$caddy_container" =~ $container_pattern ]] || fail 'invalid Caddy container name'
+[[ -r "$public_key_file" ]] || fail 'deploy public key is unreadable'
+for command in docker openssl grep awk mktemp chmod; do
+    require "$command"
+done
+
+deploy_root=${DEPLOY_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}
+[[ "$deploy_root" != *['"',]* ]] || fail 'deployment path contains unsupported characters'
+mkdir -p -- "$deploy_root"
+chmod 700 "$deploy_root"
+[[ -x "$deploy_root/deploy.sh" && -x "$deploy_root/deploy-ssh.sh" ]] ||
+    fail 'deployment entrypoints must be installed and executable'
+
+ensure_network() {
+    local network=$1
+    if ! docker network inspect "$network" >/dev/null 2>&1; then
+        docker network create --driver bridge \
+            --label com.parinx.finance-tracker.owner=production "$network" >/dev/null
+    fi
+}
+
+ensure_attachment() {
+    local network=$1 alias=$2 container=$3 networks
+    networks=$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$container")
+    if [[ "$networks" != *\"$network\"* ]]; then
+        docker network connect --alias "$alias" "$network" "$container"
+    fi
+}
+
+ensure_network finance-tracker-edge
+ensure_network finance-tracker-data
+ensure_attachment finance-tracker-edge finance-tracker-caddy "$caddy_container"
+ensure_attachment finance-tracker-data finance-tracker-postgres "$postgres_container"
+
+runtime_env="$deploy_root/.runtime.env"
+if [[ ! -e "$runtime_env" ]]; then
+    umask 077
+    runtime_password=$(openssl rand -hex 32)
+    migrator_password=$(openssl rand -hex 32)
+    printf 'DATABASE_URL=postgres://finance_tracker_runtime:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
+        "$runtime_password" > "$runtime_env"
+    printf 'MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
+        "$migrator_password" >> "$runtime_env"
+    printf 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime\n' >> "$runtime_env"
+fi
+chmod 600 "$runtime_env"
+
+runtime_line=$(grep -E '^DATABASE_URL=' "$runtime_env" || :)
+migrator_line=$(grep -E '^MIGRATION_DATABASE_URL=' "$runtime_env" || :)
+[[ "$runtime_line" =~ ^DATABASE_URL=postgres://finance_tracker_runtime:([0-9a-f]{64})@finance-tracker-postgres:5432/finance_tracker\?sslmode=disable$ ]] ||
+    fail 'runtime database URL has an unexpected shape'
+runtime_password=${BASH_REMATCH[1]}
+[[ "$migrator_line" =~ ^MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:([0-9a-f]{64})@finance-tracker-postgres:5432/finance_tracker\?sslmode=disable$ ]] ||
+    fail 'migration database URL has an unexpected shape'
+migrator_password=${BASH_REMATCH[1]}
+grep -Fxq 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime' "$runtime_env" || fail 'runtime role is missing'
+
+docker exec -i "$postgres_container" psql --username postgres --dbname postgres --set=ON_ERROR_STOP=1 <<SQL
+SELECT format('CREATE DATABASE %I', 'finance_tracker')
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'finance_tracker') \gexec
+SELECT format('CREATE ROLE %I LOGIN NOINHERIT NOREPLICATION NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 20 PASSWORD %L',
+              'finance_tracker_runtime', '$runtime_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'finance_tracker_runtime') \gexec
+SELECT format('ALTER ROLE %I LOGIN NOINHERIT NOREPLICATION NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 20 PASSWORD %L',
+              'finance_tracker_runtime', '$runtime_password') \gexec
+SELECT format('CREATE ROLE %I LOGIN NOINHERIT NOREPLICATION NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 5 PASSWORD %L',
+              'finance_tracker_migrator', '$migrator_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'finance_tracker_migrator') \gexec
+SELECT format('ALTER ROLE %I LOGIN NOINHERIT NOREPLICATION NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 5 PASSWORD %L',
+              'finance_tracker_migrator', '$migrator_password') \gexec
+REVOKE ALL ON DATABASE finance_tracker FROM PUBLIC;
+REVOKE ALL ON DATABASE finance_tracker FROM finance_tracker_runtime, finance_tracker_migrator;
+GRANT CONNECT ON DATABASE finance_tracker TO finance_tracker_runtime;
+GRANT CONNECT ON DATABASE finance_tracker TO finance_tracker_migrator;
+\connect finance_tracker
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM finance_tracker_runtime, finance_tracker_migrator;
+GRANT USAGE ON SCHEMA public TO finance_tracker_runtime;
+GRANT USAGE, CREATE ON SCHEMA public TO finance_tracker_migrator;
+SQL
+unset runtime_password migrator_password runtime_line migrator_line
+
+read -r key_type key_data _ < "$public_key_file"
+[[ "$key_type" == ssh-ed25519 && "$key_data" =~ ^[A-Za-z0-9+/=]+$ ]] || fail 'deploy key must be an Ed25519 public key'
+ssh_dir="$HOME/.ssh"
+authorized_keys="$ssh_dir/authorized_keys"
+mkdir -p -- "$ssh_dir"
+chmod 700 "$ssh_dir"
+touch "$authorized_keys"
+chmod 600 "$authorized_keys"
+authorized_tmp=$(mktemp "$ssh_dir/.authorized_keys.XXXXXX")
+trap 'rm -f -- "$authorized_tmp"' EXIT
+awk '$NF != "finance-tracker-ci"' "$authorized_keys" > "$authorized_tmp"
+printf 'restrict,command="%s/deploy-ssh.sh" %s %s finance-tracker-ci\n' \
+    "$deploy_root" "$key_type" "$key_data" >> "$authorized_tmp"
+chmod 600 "$authorized_tmp"
+mv -f -- "$authorized_tmp" "$authorized_keys"
+trap - EXIT
+
+printf 'bootstrap: production database, networks and restricted deploy key are ready\n'

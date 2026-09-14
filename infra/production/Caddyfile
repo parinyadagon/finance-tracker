@@ -1,0 +1,9 @@
+finance-tracker.parinx.dev {
+	handle /api/* {
+		reverse_proxy finance-tracker-api:8080
+	}
+
+	handle {
+		reverse_proxy finance-tracker-web:3000
+	}
+}
