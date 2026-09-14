@@ -1,6 +1,12 @@
 # Local configuration and generated runtime state
 infra/.env.local
 infra/.state/
+infra/production/.runtime.env
+infra/production/.current.env
+infra/production/.previous.env
+infra/production/.candidate.*
+infra/production/.registry.*
+infra/production/.deploy.lock
 apps/backend/tmp/
 apps/backend/bin/
 apps/backend/coverage.out

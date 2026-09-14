@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+bootstrap="$script_dir/bootstrap.sh"
+
+fail() {
+    printf 'bootstrap_test: %s\n' "$1" >&2
+    exit 1
+}
+
+tmp=$(mktemp -d)
+cleanup() {
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+
+mkdir -p "$tmp/bin" "$tmp/home/.ssh" "$tmp/root" "$tmp/state"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/root/deploy.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/root/deploy-ssh.sh"
+chmod +x "$tmp/root/deploy.sh" "$tmp/root/deploy-ssh.sh"
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestFinanceTrackerKey\n' > "$tmp/deploy.pub"
+
+cat > "$tmp/bin/docker" <<'FAKE_DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$FAKE_DOCKER_LOG"
+if [[ "$1 $2" == 'network inspect' ]]; then
+    [[ -f "$FAKE_DOCKER_STATE/network-$3" ]]
+    exit
+fi
+if [[ "$1 $2" == 'network create' ]]; then
+    touch "$FAKE_DOCKER_STATE/network-${*: -1}"
+    exit 0
+fi
+if [[ "$1" == inspect && "$2" == --format ]]; then
+    container=${*: -1}
+    printf '{'
+    for marker in "$FAKE_DOCKER_STATE"/attached-*-$container; do
+        [[ -e "$marker" ]] || continue
+        network=${marker#"$FAKE_DOCKER_STATE/attached-"}
+        network=${network%-$container}
+        printf '"%s":{}' "$network"
+    done
+    printf '}\n'
+    exit 0
+fi
+if [[ "$1 $2" == 'network connect' ]]; then
+    network=${*: -2:1}
+    container=${*: -1}
+    touch "$FAKE_DOCKER_STATE/attached-$network-$container"
+    exit 0
+fi
+if [[ "$1" == exec ]]; then
+    cat >> "$FAKE_SQL_LOG"
+    exit 0
+fi
+exit 88
+FAKE_DOCKER
+chmod +x "$tmp/bin/docker"
+
+export FAKE_DOCKER_LOG="$tmp/docker.log"
+export FAKE_DOCKER_STATE="$tmp/state"
+export FAKE_SQL_LOG="$tmp/sql.log"
+run_bootstrap() {
+    printf '%s\n' "$(PATH="$tmp/bin:$PATH" HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" \
+        "$bootstrap" postgres-service caddy-service "$tmp/deploy.pub")"
+}
+
+output=$(run_bootstrap)
+[[ -f "$tmp/root/.runtime.env" ]] || fail 'runtime environment was not created'
+[[ "$(stat -c '%a' "$tmp/root/.runtime.env")" == 600 ]] || fail 'runtime environment mode is not 600'
+cp "$tmp/root/.runtime.env" "$tmp/runtime.before"
+
+output+=$(run_bootstrap)
+cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'idempotent bootstrap rotated runtime credentials'
+[[ $(grep -c '^network create ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'networks were not created exactly once'
+[[ $(grep -c '^network connect ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'containers were not attached exactly once'
+grep -q 'CREATE DATABASE' "$FAKE_SQL_LOG" || fail 'database provisioning SQL is missing'
+grep -q 'finance_tracker_runtime' "$FAKE_SQL_LOG" || fail 'runtime role provisioning is missing'
+grep -q 'finance_tracker_migrator' "$FAKE_SQL_LOG" || fail 'migrator role provisioning is missing'
+grep -q 'GRANT CONNECT ON DATABASE finance_tracker TO finance_tracker_migrator' "$FAKE_SQL_LOG" ||
+    fail 'migrator database access is missing'
+if grep -q 'GRANT CONNECT, CREATE ON DATABASE' "$FAKE_SQL_LOG"; then
+    fail 'migrator received unnecessary database-level CREATE privilege'
+fi
+grep -q 'REVOKE ALL ON SCHEMA public FROM finance_tracker_runtime' "$FAKE_SQL_LOG" ||
+    fail 'runtime schema privileges are not reset before least-privilege grants'
+grep -q 'NOINHERIT NOREPLICATION NOBYPASSRLS' "$FAKE_SQL_LOG" ||
+    fail 'production roles are missing defensive attributes'
+grep -q 'restrict,command=".*/deploy-ssh.sh" ssh-ed25519 .* finance-tracker-ci$' \
+    "$tmp/home/.ssh/authorized_keys" || fail 'restricted deploy key was not installed'
+runtime_secret=$(sed -n 's|.*runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
+[[ -n "$runtime_secret" && "$output" != *"$runtime_secret"* ]] || fail 'runtime secret leaked to output'
+
+printf 'production bootstrap idempotency and secret handling passed.\n'

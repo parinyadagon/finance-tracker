@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
+fail() {
+    printf 'bootstrap_integration_test: %s\n' "$1" >&2
+    exit 1
+}
+
+for network in finance-tracker-edge finance-tracker-data; do
+    if docker network inspect "$network" >/dev/null 2>&1; then
+        printf 'production bootstrap integration skipped: network %s already exists.\n' "$network"
+        exit 0
+    fi
+done
+
+test_id="finance-tracker-bootstrap-test-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-0}"
+[[ "$test_id" =~ ^finance-tracker-bootstrap-test-[0-9]+-[0-9]+$ ]] || fail 'unexpected test resource name'
+postgres_container="$test_id-postgres"
+caddy_container="$test_id-caddy"
+tmp=$(mktemp -d)
+cleanup() {
+    docker rm -f "$postgres_container" "$caddy_container" >/dev/null 2>&1 || true
+    docker network rm finance-tracker-edge finance-tracker-data >/dev/null 2>&1 || true
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+
+mkdir -p "$tmp/root" "$tmp/home"
+cp -- "$script_dir/compose.yaml" "$script_dir/deploy.sh" "$script_dir/deploy-ssh.sh" "$tmp/root/"
+chmod +x "$tmp/root/deploy.sh" "$tmp/root/deploy-ssh.sh"
+ssh-keygen -q -t ed25519 -N '' -f "$tmp/deploy-key"
+admin_password=$(printf '9%.0s' {1..64})
+
+docker run -d --name "$postgres_container" \
+    --env "POSTGRES_PASSWORD=$admin_password" postgres:17-alpine >/dev/null
+docker run -d --name "$caddy_container" alpine:3.22 sleep 300 >/dev/null
+for ((attempt = 1; attempt <= 60; attempt++)); do
+    if docker exec "$postgres_container" pg_isready --username postgres >/dev/null 2>&1; then
+        break
+    fi
+    (( attempt < 60 )) || fail 'PostgreSQL did not become ready'
+    sleep 0.5
+done
+
+run_bootstrap() {
+    HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" "$script_dir/bootstrap.sh" \
+        "$postgres_container" "$caddy_container" "$tmp/deploy-key.pub"
+}
+
+output=$(run_bootstrap)
+cp -- "$tmp/root/.runtime.env" "$tmp/runtime.before"
+output+=$(run_bootstrap)
+cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'bootstrap rotated existing credentials'
+[[ "$output" != *"$admin_password"* ]] || fail 'database credential leaked to output'
+
+runtime_password=$(sed -n 's|^DATABASE_URL=postgres://finance_tracker_runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
+migrator_password=$(sed -n 's|^MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
+[[ "$runtime_password" =~ ^[0-9a-f]{64}$ && "$migrator_password" =~ ^[0-9a-f]{64}$ ]] ||
+    fail 'generated credentials have an unexpected shape'
+
+role_state=$(docker exec "$postgres_container" psql --username postgres --dbname postgres \
+    --tuples-only --no-align --field-separator='|' --command \
+    "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls, rolconnlimit FROM pg_roles WHERE rolname IN ('finance_tracker_runtime','finance_tracker_migrator') ORDER BY rolname;")
+[[ "$role_state" == $'finance_tracker_migrator|f|f|f|f|f|f|5\nfinance_tracker_runtime|f|f|f|f|f|f|20' ]] ||
+    fail 'database roles do not have the expected defensive attributes'
+
+docker exec --env "PGPASSWORD=$migrator_password" "$postgres_container" \
+    psql --host 127.0.0.1 --username finance_tracker_migrator --dbname finance_tracker \
+    --set=ON_ERROR_STOP=1 --command 'CREATE TABLE bootstrap_privilege_probe (id integer);' >/dev/null
+set +e
+docker exec --env "PGPASSWORD=$runtime_password" "$postgres_container" \
+    psql --host 127.0.0.1 --username finance_tracker_runtime --dbname finance_tracker \
+    --set=ON_ERROR_STOP=1 --command 'CREATE TABLE runtime_must_not_create (id integer);' >/dev/null 2>&1
+runtime_create_status=$?
+set -e
+[[ $runtime_create_status -ne 0 ]] || fail 'runtime role created a table'
+docker exec --env "PGPASSWORD=$migrator_password" "$postgres_container" \
+    psql --host 127.0.0.1 --username finance_tracker_migrator --dbname finance_tracker \
+    --set=ON_ERROR_STOP=1 --command 'DROP TABLE bootstrap_privilege_probe;' >/dev/null
+
+for network in finance-tracker-edge finance-tracker-data; do
+    owner=$(docker network inspect --format '{{index .Labels "com.parinx.finance-tracker.owner"}}' "$network")
+    [[ "$owner" == production ]] || fail "$network is missing its ownership label"
+done
+
+unset admin_password runtime_password migrator_password role_state
+printf 'production bootstrap PostgreSQL roles and isolation passed.\n'
