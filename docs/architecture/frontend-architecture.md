@@ -206,7 +206,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 |---|---|---|---|
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | ยังไม่มี Auth/Ledger endpoint |
-| CSRF bootstrap | safe read, cookie/header names, lifetime, rotation และ error semantics | Browser transport, Login, Sign Up และ app shell | ยังไม่มี implementation |
+| CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API และ generated DTO implement แล้ว; Frontend consumer ยังไม่มี |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | PRD กำหนด semantics แต่ยังไม่มี DTO |
@@ -383,7 +383,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-รายละเอียดชื่อ cookie, header และ bootstrap endpoint เป็น Go API contract ที่ยังต้อง implement โดย Frontend ห้าม hard-code ชื่อเหล่านี้กระจายหลาย feature
+Go API implement `GET /api/auth/csrf`, cookie policy และ `X-CSRF-Token` แล้ว ส่วน Frontend consumer ยังต้อง implement โดยต้องรวมชื่อและ bootstrap behavior ไว้ที่ browser transport ห้าม hard-code กระจายหลาย feature
 
 ### Client data handling
 

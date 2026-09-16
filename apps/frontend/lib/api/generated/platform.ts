@@ -11,6 +11,12 @@ export interface HealthResponse {
   status: string;
 }
 /**
+ * CSRFResponse is the safe bootstrap contract used by browser transports.
+ */
+export interface CSRFResponse {
+  token: string;
+}
+/**
  * ErrorResponse is the stable public error envelope shared with the Frontend.
  */
 export interface ErrorResponse {

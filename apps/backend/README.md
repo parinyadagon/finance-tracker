@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth persistence foundation มีเฉพาะ schema กับ PostgreSQL schema checker ที่ readiness ใช้จริง ยังไม่มี Sign Up, Login, session use case, Authentication HTTP endpoint หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth persistence foundation มี schema กับ PostgreSQL schema checker และ Auth HTTP boundary มีเฉพาะ CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard กับ safe error envelope ยังไม่มี Sign Up, Login, session lookup/use case หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -38,17 +38,20 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 
 สร้าง TypeScript contracts ใหม่ด้วย `bash infra/app.sh generate-contracts` จาก repository root Generated file ห้ามแก้ด้วยมือ และ `check` จะ generate ซ้ำพร้อมตรวจ hash เพื่อจับ contract drift
 
-## Health endpoints และ configuration
+## HTTP endpoints และ configuration
 
 | Endpoint | พฤติกรรม |
 |---|---|
 | `GET /api/health/live` | ตอบ `200 {"status":"ok"}` โดยไม่เรียกฐานข้อมูล |
 | `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ Auth migration version/required columns ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
+| `GET /api/auth/csrf` | คืน random token 32 bytes ใน JSON และ CSRF cookie ที่ JavaScript อ่านได้; ใช้ cookie เดิมเมื่อ token ยังมีรูปแบบถูกต้องและไม่เรียกฐานข้อมูล |
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
 | Environment | การใช้งาน |
 |---|---|
+| `APP_ENV` | ต้องเป็น `development`, `preview` หรือ `production`; สองค่าหลังบังคับ secure cookies และ HTTPS trusted origins |
+| `TRUSTED_ORIGINS` | รายการ HTTP(S) origins คั่นด้วย comma โดยห้ามมี credentials/path/query/fragment; นอก Development ต้องเป็น HTTPS ทั้งหมด |
 | `HTTP_ADDR` | ที่อยู่ HTTP listener; ค่าเริ่มต้น `127.0.0.1:8080` สำหรับ Dev ส่วน Preview กำหนด `0.0.0.0:8080` ภายใน container |
 | `DATABASE_URL` | ต้องเป็น PostgreSQL URL ที่มี host, user และ database; Bash entrypoint/Compose จัดให้ |
 | `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
@@ -67,7 +70,11 @@ migrate status
 
 ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่ Auth foundation ต้องใช้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
-API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) ตัวอย่าง readiness failure:
+API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time
+
+Development HTTP ใช้ cookie ชื่อ `finance_csrf` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` CSRF cookie ไม่ใช้ `HttpOnly` เพราะ browser transport ต้องอ่าน token ส่วน session cookie policy จะมี consumer ในงาน session lookup ต่อไป
+
+ตัวอย่าง readiness failure:
 
 ```json
 {
@@ -78,7 +85,7 @@ API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff
 }
 ```
 
-Error responses ใช้ข้อความทั่วไปโดยไม่เปิดเผย credentials, connection string หรือ raw driver errors โดย error code สำหรับ route/method/panic คือ `NOT_FOUND`, `METHOD_NOT_ALLOWED` และ `INTERNAL_ERROR` ตามลำดับ หาก API process หยุดสนิท Caddy อาจตอบ proxy error ซึ่งเป็น infrastructure response
+Error responses ใช้ข้อความทั่วไปโดยไม่เปิดเผย credentials, connection string หรือ raw driver errors Error code ที่ foundation รองรับคือ `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `RATE_LIMITED`, `SERVICE_NOT_READY` และ `INTERNAL_ERROR` ส่วน request protection ใช้ `REQUEST_ORIGIN_INVALID` หรือ `CSRF_INVALID` หาก API process หยุดสนิท Caddy อาจตอบ proxy error ซึ่งเป็น infrastructure response
 
 JSON logs บันทึก request ID, route ที่รู้จัก, HTTP status และระยะเวลา โดยไม่บันทึก raw URL, query, headers, driver errors หรือ connection string Panic recovery ไม่ส่ง panic message/stack ให้ client เมื่อได้รับ interrupt/SIGTERM API จะหยุดรับ request ใหม่และรอ request ที่กำลังทำงานไม่เกิน shutdown timeout
 

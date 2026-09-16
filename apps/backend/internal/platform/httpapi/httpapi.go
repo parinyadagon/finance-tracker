@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -11,7 +14,25 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-func New(checker *health.Checker, logger *slog.Logger) *echo.Echo {
+const (
+	developmentCSRFCookieName = "finance_csrf"
+	secureCSRFCookieName      = "__Host-finance_csrf"
+)
+
+type SecurityOptions struct {
+	SecureCookies  bool
+	TrustedOrigins []string
+}
+
+type publicHTTPError struct {
+	status int
+	code   string
+}
+
+func (e publicHTTPError) Error() string       { return e.code }
+func (e publicHTTPError) HTTPStatusCode() int { return e.status }
+
+func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions) *echo.Echo {
 	e := echo.New()
 	e.HTTPErrorHandler = func(c *echo.Context, err error) {
 		response, _ := echo.UnwrapResponse(c.Response())
@@ -20,15 +41,31 @@ func New(checker *health.Checker, logger *slog.Logger) *echo.Echo {
 		}
 		status := echo.StatusCode(err)
 		code := "INTERNAL_ERROR"
-		switch status {
-		case http.StatusNotFound:
-			code = "NOT_FOUND"
-		case http.StatusMethodNotAllowed:
-			code = "METHOD_NOT_ALLOWED"
-		case http.StatusServiceUnavailable:
-			code = "SERVICE_NOT_READY"
-		default:
-			status = http.StatusInternalServerError
+		var publicError publicHTTPError
+		if errors.As(err, &publicError) {
+			status = publicError.status
+			code = publicError.code
+		} else {
+			switch status {
+			case http.StatusBadRequest:
+				code = "BAD_REQUEST"
+			case http.StatusUnauthorized:
+				code = "UNAUTHENTICATED"
+			case http.StatusForbidden:
+				code = "FORBIDDEN"
+			case http.StatusNotFound:
+				code = "NOT_FOUND"
+			case http.StatusMethodNotAllowed:
+				code = "METHOD_NOT_ALLOWED"
+			case http.StatusUnprocessableEntity:
+				code = "VALIDATION_ERROR"
+			case http.StatusTooManyRequests:
+				code = "RATE_LIMITED"
+			case http.StatusServiceUnavailable:
+				code = "SERVICE_NOT_READY"
+			default:
+				status = http.StatusInternalServerError
+			}
 		}
 		// Never serialize error strings from drivers, handlers or recovered panics.
 		_ = c.JSON(status, ErrorResponse{
@@ -65,6 +102,31 @@ func New(checker *health.Checker, logger *slog.Logger) *echo.Echo {
 			return next(c)
 		}
 	})
+	trustedOrigins := make(map[string]struct{}, len(security.TrustedOrigins))
+	for _, origin := range security.TrustedOrigins {
+		trustedOrigins[origin] = struct{}{}
+	}
+	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			if !unsafeMethod(c.Request().Method) || c.RouteInfo().Method != c.Request().Method {
+				return next(c)
+			}
+			if _, ok := trustedOrigins[c.Request().Header.Get("Origin")]; !ok {
+				return publicHTTPError{status: http.StatusForbidden, code: "REQUEST_ORIGIN_INVALID"}
+			}
+			if site := c.Request().Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
+				return publicHTTPError{status: http.StatusForbidden, code: "REQUEST_ORIGIN_INVALID"}
+			}
+			cookieName := csrfCookieName(c, security)
+			cookie, err := c.Cookie(cookieName)
+			headerToken := c.Request().Header.Get("X-CSRF-Token")
+			if err != nil || !validCSRFToken(cookie.Value) || !validCSRFToken(headerToken) ||
+				subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(headerToken)) != 1 {
+				return publicHTTPError{status: http.StatusForbidden, code: "CSRF_INVALID"}
+			}
+			return next(c)
+		}
+	})
 	e.GET("/api/health/live", func(c *echo.Context) error {
 		return c.JSON(http.StatusOK, HealthResponse{Status: "ok"})
 	})
@@ -74,5 +136,40 @@ func New(checker *health.Checker, logger *slog.Logger) *echo.Echo {
 		}
 		return c.JSON(http.StatusOK, HealthResponse{Status: "ok"})
 	})
+	e.GET("/api/auth/csrf", func(c *echo.Context) error {
+		cookieName := csrfCookieName(c, security)
+		if cookie, err := c.Cookie(cookieName); err == nil && validCSRFToken(cookie.Value) {
+			return c.JSON(http.StatusOK, CSRFResponse{Token: cookie.Value})
+		}
+		tokenBytes := make([]byte, 32)
+		if _, err := rand.Read(tokenBytes); err != nil {
+			return echo.ErrInternalServerError
+		}
+		token := base64.RawURLEncoding.EncodeToString(tokenBytes)
+		c.SetCookie(&http.Cookie{
+			Name:     cookieName,
+			Value:    token,
+			Path:     "/",
+			Secure:   cookieName == secureCSRFCookieName,
+			SameSite: http.SameSiteStrictMode,
+		})
+		return c.JSON(http.StatusOK, CSRFResponse{Token: token})
+	})
 	return e
+}
+
+func validCSRFToken(token string) bool {
+	decoded, err := base64.RawURLEncoding.DecodeString(token)
+	return err == nil && len(decoded) == 32
+}
+
+func unsafeMethod(method string) bool {
+	return method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete
+}
+
+func csrfCookieName(c *echo.Context, security SecurityOptions) string {
+	if security.SecureCookies || c.IsTLS() || c.Request().Header.Get("X-Forwarded-Proto") == "https" {
+		return secureCSRFCookieName
+	}
+	return developmentCSRFCookieName
 }

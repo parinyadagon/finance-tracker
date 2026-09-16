@@ -14,6 +14,9 @@ import (
 type Config struct {
 	HTTPAddress      string
 	DatabaseURL      string
+	Environment      string
+	SecureCookies    bool
+	TrustedOrigins   []string
 	ReadinessTimeout time.Duration
 	ShutdownTimeout  time.Duration
 }
@@ -29,8 +32,22 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		HTTPAddress:      getenv("HTTP_ADDR"),
 		DatabaseURL:      getenv("DATABASE_URL"),
+		Environment:      getenv("APP_ENV"),
 		ReadinessTimeout: time.Second,
 		ShutdownTimeout:  10 * time.Second,
+	}
+	switch cfg.Environment {
+	case "development":
+		cfg.SecureCookies = false
+	case "preview", "production":
+		cfg.SecureCookies = true
+	default:
+		return Config{}, errors.New("APP_ENV must be development, preview or production")
+	}
+	var err error
+	cfg.TrustedOrigins, err = parseTrustedOrigins(getenv("TRUSTED_ORIGINS"), cfg.SecureCookies)
+	if err != nil {
+		return Config{}, err
 	}
 	if cfg.HTTPAddress == "" {
 		cfg.HTTPAddress = "127.0.0.1:8080"
@@ -47,6 +64,31 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func parseTrustedOrigins(raw string, requireHTTPS bool) ([]string, error) {
+	seen := make(map[string]struct{})
+	origins := make([]string, 0)
+	for value := range strings.SplitSeq(raw, ",") {
+		value = strings.TrimSpace(value)
+		parsed, err := url.Parse(value)
+		if err != nil || parsed == nil || parsed.Host == "" || parsed.User != nil ||
+			(parsed.Scheme != "http" && parsed.Scheme != "https") ||
+			(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" ||
+			(requireHTTPS && parsed.Scheme != "https") {
+			return nil, errors.New("TRUSTED_ORIGINS must contain HTTP(S) origins without credentials, paths, queries or fragments; HTTPS is required outside development")
+		}
+		origin := parsed.Scheme + "://" + parsed.Host
+		if _, ok := seen[origin]; ok {
+			continue
+		}
+		seen[origin] = struct{}{}
+		origins = append(origins, origin)
+	}
+	if len(origins) == 0 {
+		return nil, errors.New("TRUSTED_ORIGINS must contain at least one origin")
+	}
+	return origins, nil
 }
 
 func LoadMigration(getenv func(string) string) (MigrationConfig, error) {
