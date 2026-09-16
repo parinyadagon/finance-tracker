@@ -76,7 +76,8 @@ func TestReadinessRequiresCurrentAuthSchema(t *testing.T) {
 	migrator, runtime, _, cleanup := isolatedDatabases(t)
 	defer cleanup()
 	checker := health.New(runtime, authpostgres.NewSchemaChecker(runtime), time.Second)
-	server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		httpapi.SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	request := func() int {
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))

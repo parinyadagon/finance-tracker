@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -25,6 +26,8 @@ type schemaFunc func(context.Context) error
 
 func (f schemaFunc) CheckSchema(ctx context.Context) error { return f(ctx) }
 
+var developmentSecurity = SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}}
+
 func TestHealthAvailabilityAndRecovery(t *testing.T) {
 	available := false
 	pings := 0
@@ -35,7 +38,7 @@ func TestHealthAvailabilityAndRecovery(t *testing.T) {
 			return errors.New("postgres://app:VERY_SECRET@database/finance")
 		}
 		return nil
-	}), schemaFunc(func(context.Context) error { return nil }), time.Second), slog.New(slog.NewJSONHandler(&logs, nil)))
+	}), schemaFunc(func(context.Context) error { return nil }), time.Second), slog.New(slog.NewJSONHandler(&logs, nil)), developmentSecurity)
 
 	call := func(method, path string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -88,7 +91,7 @@ func TestPanicReturnsSanitizedEnvelope(t *testing.T) {
 	var logs bytes.Buffer
 	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
 		schemaFunc(func(context.Context) error { return nil }), time.Second),
-		slog.New(slog.NewJSONHandler(&logs, nil)))
+		slog.New(slog.NewJSONHandler(&logs, nil)), developmentSecurity)
 	server.GET("/panic", func(*echo.Context) error { panic("VERY_SECRET") })
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/panic", nil))
@@ -98,5 +101,182 @@ func TestPanicReturnsSanitizedEnvelope(t *testing.T) {
 	var failure ErrorResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &failure); err != nil || failure.Code != "INTERNAL_ERROR" {
 		t.Fatal("panic response is not the standard envelope")
+	}
+}
+
+func TestCSRFBootstrapReturnsReusableBrowserToken(t *testing.T) {
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), developmentSecurity)
+
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("got %d: %s", response.Code, response.Body.String())
+	}
+	var payload CSRFResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(payload.Token)
+	if err != nil || len(decoded) != 32 {
+		t.Fatal("CSRF token must contain 32 random bytes")
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("got %d cookies", len(cookies))
+	}
+	cookie := cookies[0]
+	if cookie.Name != "finance_csrf" || cookie.Value != payload.Token || cookie.HttpOnly || cookie.Secure ||
+		cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" {
+		t.Fatalf("unexpected development CSRF cookie: %#v", cookie)
+	}
+
+	reuseRequest := httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil)
+	reuseRequest.AddCookie(cookie)
+	reuseResponse := httptest.NewRecorder()
+	server.ServeHTTP(reuseResponse, reuseRequest)
+	var reused CSRFResponse
+	if err := json.Unmarshal(reuseResponse.Body.Bytes(), &reused); err != nil {
+		t.Fatal(err)
+	}
+	if reuseResponse.Code != http.StatusOK || reused.Token != payload.Token || len(reuseResponse.Result().Cookies()) != 0 {
+		t.Fatal("a valid CSRF cookie was not reused")
+	}
+}
+
+func TestCSRFBootstrapUsesHostCookieOverHTTPS(t *testing.T) {
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), SecurityOptions{
+			SecureCookies:  true,
+			TrustedOrigins: []string{"https://finance-tracker.parinx.dev"},
+		})
+
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil))
+	cookies := response.Result().Cookies()
+	if response.Code != http.StatusOK || len(cookies) != 1 ||
+		cookies[0].Name != "__Host-finance_csrf" || !cookies[0].Secure || cookies[0].Domain != "" {
+		t.Fatalf("unexpected HTTPS CSRF cookie: %#v", cookies)
+	}
+
+	developmentServer := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), developmentSecurity)
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil)
+	request.Header.Set("X-Forwarded-Proto", "https")
+	developmentHTTPS := httptest.NewRecorder()
+	developmentServer.ServeHTTP(developmentHTTPS, request)
+	developmentCookies := developmentHTTPS.Result().Cookies()
+	if len(developmentCookies) != 1 || developmentCookies[0].Name != "__Host-finance_csrf" || !developmentCookies[0].Secure {
+		t.Fatalf("optional development HTTPS did not use a host cookie: %#v", developmentCookies)
+	}
+}
+
+func TestUnsafeRequestRequiresCSRF(t *testing.T) {
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), developmentSecurity)
+	server.POST("/api/test-unsafe", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
+
+	request := httptest.NewRequest(http.MethodPost, "/api/test-unsafe", nil)
+	request.Header.Set("Origin", "http://127.0.0.1:3000")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("got %d: %s", response.Code, response.Body.String())
+	}
+	var failure ErrorResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &failure); err != nil ||
+		failure.Code != "CSRF_INVALID" || failure.Message != http.StatusText(http.StatusForbidden) ||
+		failure.RequestID == "" || failure.FieldErrors == nil {
+		t.Fatalf("unexpected CSRF error envelope: %#v", failure)
+	}
+}
+
+func TestKnownHTTPFailuresUseStableSafeCodes(t *testing.T) {
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), developmentSecurity)
+	tests := []struct {
+		path   string
+		status int
+		code   string
+	}{
+		{"/unauthenticated", http.StatusUnauthorized, "UNAUTHENTICATED"},
+		{"/forbidden", http.StatusForbidden, "FORBIDDEN"},
+		{"/invalid", http.StatusUnprocessableEntity, "VALIDATION_ERROR"},
+		{"/limited", http.StatusTooManyRequests, "RATE_LIMITED"},
+	}
+	for _, tt := range tests {
+		server.GET(tt.path, func(*echo.Context) error {
+			return echo.NewHTTPError(tt.status, "VERY_SECRET")
+		})
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.code, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			var failure ErrorResponse
+			if err := json.Unmarshal(response.Body.Bytes(), &failure); err != nil {
+				t.Fatal(err)
+			}
+			if response.Code != tt.status || failure.Code != tt.code ||
+				failure.Message != http.StatusText(tt.status) || strings.Contains(response.Body.String(), "VERY_SECRET") {
+				t.Fatalf("unexpected safe error response: status=%d payload=%#v", response.Code, failure)
+			}
+		})
+	}
+}
+
+func TestUnsafeRequestAcceptsOnlySameOriginMatchingCSRF(t *testing.T) {
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), developmentSecurity)
+	server.POST("/api/test-unsafe", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
+
+	bootstrap := httptest.NewRecorder()
+	server.ServeHTTP(bootstrap, httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil))
+	var csrf CSRFResponse
+	if err := json.Unmarshal(bootstrap.Body.Bytes(), &csrf); err != nil {
+		t.Fatal(err)
+	}
+	cookie := bootstrap.Result().Cookies()[0]
+
+	call := func(origin, fetchSite, headerToken string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, "/api/test-unsafe", nil)
+		request.AddCookie(cookie)
+		if origin != "" {
+			request.Header.Set("Origin", origin)
+		}
+		if fetchSite != "" {
+			request.Header.Set("Sec-Fetch-Site", fetchSite)
+		}
+		if headerToken != "" {
+			request.Header.Set("X-CSRF-Token", headerToken)
+		}
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, request)
+		return response
+	}
+
+	if response := call("http://127.0.0.1:3000", "same-origin", csrf.Token); response.Code != http.StatusNoContent {
+		t.Fatalf("same-origin request was rejected: %d %s", response.Code, response.Body.String())
+	}
+	for name, response := range map[string]*httptest.ResponseRecorder{
+		"missing origin":    call("", "same-origin", csrf.Token),
+		"foreign origin":    call("https://attacker.example", "cross-site", csrf.Token),
+		"same-site sibling": call("http://127.0.0.1:3000", "same-site", csrf.Token),
+		"mismatched token":  call("http://127.0.0.1:3000", "same-origin", csrf.Token+"x"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if response.Code != http.StatusForbidden || strings.Contains(response.Body.String(), "attacker.example") {
+				t.Fatalf("unsafe request was not rejected safely: %d %s", response.Code, response.Body.String())
+			}
+		})
 	}
 }

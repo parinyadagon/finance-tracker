@@ -29,10 +29,16 @@ func TestLoad(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, err := Load(func(key string) string {
-				if key == "HTTP_ADDR" {
+				switch key {
+				case "HTTP_ADDR":
 					return tt.addr
+				case "APP_ENV":
+					return "development"
+				case "TRUSTED_ORIGINS":
+					return "http://127.0.0.1:3000, https://dev.finance-tracker.localhost"
+				default:
+					return tt.dsn
 				}
-				return tt.dsn
 			})
 			if tt.ok {
 				if err != nil {
@@ -40,6 +46,9 @@ func TestLoad(t *testing.T) {
 				}
 				if cfg.ReadinessTimeout != time.Second || cfg.ShutdownTimeout != 10*time.Second {
 					t.Fatal("unexpected timeout defaults")
+				}
+				if cfg.Environment != "development" || cfg.SecureCookies || len(cfg.TrustedOrigins) != 2 {
+					t.Fatal("unexpected development security policy")
 				}
 				if tt.addr == "" && cfg.HTTPAddress != "127.0.0.1:8080" {
 					t.Fatal("default listener must be loopback")
@@ -82,5 +91,40 @@ func TestLoadMigration(t *testing.T) {
 	_, err = LoadMigration(func(key string) string { return values[key] })
 	if err == nil || strings.Contains(err.Error(), "VERY_SECRET") {
 		t.Fatal("invalid migration URL was accepted or leaked credentials")
+	}
+}
+
+func TestLoadHTTPSOriginPolicy(t *testing.T) {
+	values := map[string]string{
+		"APP_ENV":         "production",
+		"DATABASE_URL":    "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS": "https://finance-tracker.parinx.dev",
+	}
+	cfg, err := Load(func(key string) string { return values[key] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Environment != "production" || !cfg.SecureCookies ||
+		len(cfg.TrustedOrigins) != 1 || cfg.TrustedOrigins[0] != "https://finance-tracker.parinx.dev" {
+		t.Fatalf("unexpected security policy: %#v", cfg)
+	}
+
+	for name, mutate := range map[string]func(){
+		"missing environment": func() { values["APP_ENV"] = "" },
+		"unknown environment": func() { values["APP_ENV"] = "staging" },
+		"missing origin":      func() { values["TRUSTED_ORIGINS"] = "" },
+		"HTTP production":     func() { values["TRUSTED_ORIGINS"] = "http://finance-tracker.parinx.dev" },
+		"origin with path":    func() { values["TRUSTED_ORIGINS"] = "https://finance-tracker.parinx.dev/login" },
+		"origin with secret":  func() { values["TRUSTED_ORIGINS"] = "https://user:VERY_SECRET@finance-tracker.parinx.dev" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			values["APP_ENV"] = "production"
+			values["TRUSTED_ORIGINS"] = "https://finance-tracker.parinx.dev"
+			mutate()
+			_, err := Load(func(key string) string { return values[key] })
+			if err == nil || strings.Contains(err.Error(), "VERY_SECRET") {
+				t.Fatal("invalid origin policy was accepted or leaked input")
+			}
+		})
 	}
 }

@@ -20,6 +20,8 @@ services:
   api:
     image: ${API_IMAGE:?API_IMAGE must be an immutable digest reference}
     environment:
+      APP_ENV: production
+      TRUSTED_ORIGINS: https://finance-tracker.parinx.dev
       HTTP_ADDR: 0.0.0.0:8080
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
     networks:

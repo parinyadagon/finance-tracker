@@ -272,7 +272,9 @@ start_dev() {
     : > "$state_dir/dev-api.log"
     : > "$state_dir/dev-web.log"
     : > "$state_dir/dev-docker.log"
-    HTTP_ADDR=127.0.0.1:8080 \
+    APP_ENV=development \
+        TRUSTED_ORIGINS=http://127.0.0.1:3000,https://dev.finance-tracker.localhost \
+        HTTP_ADDR=127.0.0.1:8080 \
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
         "$air" -c .air.toml > "$state_dir/dev-api.log" 2>&1 &
     api_pid=$!

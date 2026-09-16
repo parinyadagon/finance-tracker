@@ -44,7 +44,8 @@ func TestRealPostgresReadiness(t *testing.T) {
 	if err := db.GetContext(ctx, &one, "SELECT $1::integer", 1); err != nil || one != 1 {
 		t.Fatal("SQLx parameterized query failed")
 	}
-	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		httpapi.SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))
 	if response.Code != 200 {
@@ -67,7 +68,8 @@ func TestStartupWithoutDatabase(t *testing.T) {
 		t.Fatal("opening a lazy pool should not require the database to be online")
 	}
 	defer db.Close()
-	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	server := httpapi.New(health.New(db, authpostgres.NewSchemaChecker(db), time.Second), slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		httpapi.SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	for _, tc := range []struct {
 		path string
 		code int

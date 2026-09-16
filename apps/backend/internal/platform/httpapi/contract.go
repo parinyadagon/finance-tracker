@@ -5,6 +5,11 @@ type HealthResponse struct {
 	Status string `json:"status"`
 }
 
+// CSRFResponse is the safe bootstrap contract used by browser transports.
+type CSRFResponse struct {
+	Token string `json:"token"`
+}
+
 // ErrorResponse is the stable public error envelope shared with the Frontend.
 type ErrorResponse struct {
 	Code        string              `json:"code"`

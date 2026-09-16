@@ -39,7 +39,10 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer db.Close()
 	schema := authpostgres.NewSchemaChecker(db)
-	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger)
+	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
+		SecureCookies:  cfg.SecureCookies,
+		TrustedOrigins: cfg.TrustedOrigins,
+	})
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second,
