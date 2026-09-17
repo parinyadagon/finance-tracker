@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations และตรึง persistence ของ rate-limit attempts เท่านั้น ยังไม่เลือก hosting provider, sliding-window enforcement, HMAC secret/threshold configuration หรือ logging backend
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement และ HMAC secret validation สำหรับ rate-limit attempts แล้ว แต่ยังไม่กำหนด numerical thresholds ของ Sign Up/Login, hosting provider หรือ logging backend
 
 ## Aggregate กับ Persistence Model
 
@@ -127,7 +127,7 @@ Constraints และ indexes:
 
 ### `auth_rate_limit_attempts`
 
-เป็น PostgreSQL adapter state สำหรับเก็บ attempt ที่ FT-04 จะใช้บังคับ sliding window ไม่ใช่ Domain aggregate
+เป็น PostgreSQL adapter state สำหรับเก็บ attempt ที่ FT-04 ใช้บังคับ sliding window ไม่ใช่ Domain aggregate
 
 | Column | PostgreSQL type | Null | หน้าที่ |
 |---|---|---:|---|
@@ -145,6 +145,9 @@ Constraints และ indexes:
 - Index `(scope, key_hash, attempted_at DESC)` สำหรับ window lookup
 - Index `(expires_at)` สำหรับ cleanup
 - ตารางไม่มี raw IP, raw email/username หรือ threshold/HMAC configuration
+- Application สร้าง `key_hash` ด้วย HMAC-SHA-256 จาก `scope + NUL + canonical key`; PostgreSQL ไม่ได้รับ raw IP/account identifier
+- การจอง serialize ต่อ `scope + key_hash` ด้วย transaction advisory lock แล้วใช้ `statement_timestamp()` เดียวกันนับ active rows และ insert `pending`
+- Login scopes นับ `pending`/`failure`; Sign Up IP นับ `pending`/`success`/`failure` Request ที่เต็มไม่สร้าง row และได้ `RetryAfter` จาก `MIN(expires_at)`
 
 ### `accounts`
 
@@ -421,11 +424,11 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 
 ## Operational State
 
-- Migration `00002` สร้าง `auth_rate_limit_attempts` ด้วย scope `signup_ip`, `login_ip`, `login_account`, `key_hash` 32 bytes, outcome `pending`/`success`/`failure`, request ID และ attempt/expiry timestamps โดยไม่เก็บ raw IP หรือ identifier ตารางนี้เป็น persistence foundation; sliding-window enforcement, HMAC secret และ thresholds อยู่ในงาน Auth ถัดไป
+- Migration `00002` สร้าง `auth_rate_limit_attempts` ด้วย scope `signup_ip`, `login_ip`, `login_account`, `key_hash` 32 bytes, outcome `pending`/`success`/`failure`, request ID และ attempt/expiry timestamps โดยไม่เก็บ raw IP หรือ identifier ปัจจุบันมี application guard และ PostgreSQL adapter สำหรับ sliding-window reservation แล้ว ส่วน numerical thresholds จะมาจาก Sign Up/Login use cases ใน FT-05/FT-06
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว โดยตรวจ absolute/idle expiry ด้วย PostgreSQL time และ conditional touch `last_seen_at`; `users` ยังไม่มี Sign Up/Login consumer และ `security_events`/`auth_rate_limit_attempts` ยังเป็น persistence foundation จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
+ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว แต่ `users` ยังไม่มี Sign Up/Login consumer และ `security_events` ยังไม่มี writer จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
 
 ## Migration Order และสถานะ
 

@@ -52,11 +52,22 @@ run_bootstrap() {
 }
 
 output=$(run_bootstrap)
+first_auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
+[[ "$first_auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
+grep -v '^AUTH_RATE_LIMIT_HMAC_SECRET=' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
+mv "$tmp/runtime.legacy" "$tmp/root/.runtime.env"
+database_before=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
+output+=$(run_bootstrap)
+database_after=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
+[[ "$database_after" == "$database_before" ]] || fail 'HMAC upgrade changed database configuration'
+auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
+[[ "$auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'HMAC upgrade did not add a valid secret'
 cp -- "$tmp/root/.runtime.env" "$tmp/runtime.before"
 output+=$(run_bootstrap)
 cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'bootstrap rotated existing credentials'
 [[ "$output" != *"$admin_password"* ]] || fail 'database credential leaked to output'
 [[ "$output" != *"$admin_role"* ]] || fail 'shared PostgreSQL admin role leaked to output'
+[[ "$output" != *"$first_auth_secret"* && "$output" != *"$auth_secret"* ]] || fail 'rate-limit HMAC secret leaked to output'
 
 runtime_password=$(sed -n 's|^DATABASE_URL=postgres://finance_tracker_runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
 migrator_password=$(sed -n 's|^MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")

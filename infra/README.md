@@ -41,9 +41,9 @@ bash infra/app.sh init
 bash infra/app.sh dev
 ```
 
-`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังไม่มี migration keys คำสั่งจะ append เฉพาะ keys ที่ขาด `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js
+`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js
 
-Secret keys ที่ local lifecycle จัดการคือ `DEV_DB_ADMIN_PASSWORD`, `DEV_DB_PASSWORD`, `DEV_DB_MIGRATOR_PASSWORD`, `PREVIEW_DB_ADMIN_PASSWORD`, `PREVIEW_DB_PASSWORD` และ `PREVIEW_DB_MIGRATOR_PASSWORD` ทั้งหมดอยู่ในไฟล์ที่ Git ignore และไม่ถูกส่งเข้า API/Web containers นอกจาก runtime password ที่ API ต้องใช้
+Secret keys ที่ local lifecycle จัดการประกอบด้วย database admin/runtime/migrator credentials และ `DEV_AUTH_RATE_LIMIT_HMAC_SECRET`/`PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ทั้งหมดอยู่ในไฟล์ที่ Git ignore โดย API รับเฉพาะ runtime database password กับ HMAC secret ของ environment นั้น
 
 Dev logs แสดงรวมใน terminal โดยเก็บไฟล์ `dev-api.log`, `dev-web.log` และ `dev-docker.log` ไว้ใน `infra/.state/` ซึ่ง Git ignore หากอยู่ในโฟลเดอร์ `infra` แล้ว ใช้ `bash app.sh <command>`
 

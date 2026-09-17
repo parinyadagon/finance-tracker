@@ -26,9 +26,11 @@ Bootstrap เป็นงานของ server operator และต้อง�
 สคริปต์ทำสิ่งต่อไปนี้โดยไม่ restart shared containers:
 
 - สร้าง `finance-tracker-edge` และ `finance-tracker-data` พร้อม ownership label แล้ว attach shared Caddy/PostgreSQL ด้วย aliases ที่กำหนด
-- สร้าง database `finance_tracker` และ roles `finance_tracker_runtime`/`finance_tracker_migrator` ด้วย random credentials ใน `.runtime.env` mode `600`
+- สร้าง database `finance_tracker`, roles `finance_tracker_runtime`/`finance_tracker_migrator` และ `AUTH_RATE_LIMIT_HMAC_SECRET` แบบ random ใน `.runtime.env` mode `600`; installation เดิมที่ขาด HMAC secret จะได้เฉพาะ key ใหม่นี้โดยไม่ rotate database credentials
 - จำกัด runtime role ไม่ให้ทำ DDL; migrator ได้ `CREATE` เฉพาะ schema ที่ migrations ใช้ และ migrations เป็นผู้ grant สิทธิ์รายตาราง
 - เพิ่ม public key ใน `authorized_keys` ด้วย `restrict` และ forced command; key นี้เปิด shell หรือเรียกคำสั่งอื่นไม่ได้
+
+Rate-limit HMAC secret ใช้ active value เดียว การ rotate ทำให้ IP/account เดิมได้ `key_hash` namespace ใหม่และ active counters เริ่มใหม่ทันที Rows ที่สร้างด้วย secret เดิมยังอยู่จนพ้น `expires_at` และรอ cleanup แต่ API ไม่ทำ dual-read ระหว่าง secrets จึงต้องบันทึกเวลาและเหตุผลของการ rotate ใน operational record
 
 ทุก Compose project ที่เป็นเจ้าของ shared Caddy/PostgreSQL ต้องประกาศ external network ที่ตัวเองใช้อย่าง explicit ก่อน lifecycle operation ครั้งถัดไป ส่วน Caddy site block ต้องผ่าน `caddy validate` ก่อน reload/recreate และต้องเก็บ rollback copy นอก Git
 

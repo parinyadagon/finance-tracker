@@ -9,6 +9,7 @@
 ## Styled HTML
 
 - [Deployment and Health Flow](deployment-health-flow.html)
+- [Rate-limit Secret Rotation Flow](rate-limit-secret-rotation-flow.html)
 - [Daily Cleanup and Log Retention](daily-cleanup-log-retention-flow.html)
 - [Backup and Restore Flow](backup-restore-flow.html)
 
@@ -33,6 +34,17 @@ flowchart TD
     Start --> Live[Liveness ตรวจ process health]
     Ready --> Traffic[Reverse proxy ส่ง production traffic]
     Traffic --> Observe[Structured logs พร้อม request ID โดยไม่มี finance payload/token]
+```
+
+## Rate-limit HMAC Secret Rotation
+
+```mermaid
+flowchart TD
+    Active([API ใช้ HMAC secret ปัจจุบัน]) --> Rotate[Operator rotate secret และบันทึก operational record]
+    Rotate --> Validate[API startup ตรวจ secret ใหม่ 64 lowercase hex]
+    Validate --> Namespace[Canonical key เดิมสร้าง key_hash namespace ใหม่]
+    Namespace --> Fresh[Active counters เริ่ม window ใหม่]
+    Namespace --> Old[Rows จาก secret เดิมไม่ match และรอ expiry/cleanup]
 ```
 
 ## Daily Cleanup และ Log Retention
@@ -76,6 +88,7 @@ flowchart TD
 - Production secrets ห้ามอยู่ใน Git-tracked files, Dockerfile/Image, application logs, CI logs หรือ error response
 - Local environment file ที่ไม่ track ใช้ได้; test/production ใช้ secret คนละชุดและ least privilege
 - Secret ต้อง rotate/revoke ได้โดยไม่แก้ source code
+- การ rotate `AUTH_RATE_LIMIT_HMAC_SECRET` ใช้ active secret เดียวและตั้งใจ reset active rate-limit counters; ไม่ dual-read secret เดิม และ rows เดิมรอ expiry/cleanup
 - Readiness ไม่ผ่านเมื่อ database connection หรือ migration ไม่พร้อม; liveness แยกจาก readiness
 - Logs เก็บ request ID, method, endpoint, status, latency และ safe error context เท่านั้น
 - ห้าม log password/hash, session/undo token, cookie, amount, note หรือ finance request body

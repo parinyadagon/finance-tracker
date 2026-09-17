@@ -1,10 +1,13 @@
 package config
 
 import (
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
 )
+
+const validAuthRateLimitSecret = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 
 func TestLoad(t *testing.T) {
 	valid := "postgres://app:password@localhost:5433/finance?sslmode=disable"
@@ -36,6 +39,8 @@ func TestLoad(t *testing.T) {
 					return "development"
 				case "TRUSTED_ORIGINS":
 					return "http://127.0.0.1:3000, https://dev.finance-tracker.localhost"
+				case "AUTH_RATE_LIMIT_HMAC_SECRET":
+					return validAuthRateLimitSecret
 				default:
 					return tt.dsn
 				}
@@ -96,9 +101,10 @@ func TestLoadMigration(t *testing.T) {
 
 func TestLoadHTTPSOriginPolicy(t *testing.T) {
 	values := map[string]string{
-		"APP_ENV":         "production",
-		"DATABASE_URL":    "postgres://app:password@localhost:5433/finance?sslmode=disable",
-		"TRUSTED_ORIGINS": "https://finance-tracker.parinx.dev",
+		"APP_ENV":                     "production",
+		"DATABASE_URL":                "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS":             "https://finance-tracker.parinx.dev",
+		"AUTH_RATE_LIMIT_HMAC_SECRET": validAuthRateLimitSecret,
 	}
 	cfg, err := Load(func(key string) string { return values[key] })
 	if err != nil {
@@ -124,6 +130,41 @@ func TestLoadHTTPSOriginPolicy(t *testing.T) {
 			_, err := Load(func(key string) string { return values[key] })
 			if err == nil || strings.Contains(err.Error(), "VERY_SECRET") {
 				t.Fatal("invalid origin policy was accepted or leaked input")
+			}
+		})
+	}
+}
+
+func TestLoadAuthRateLimitHMACSecret(t *testing.T) {
+	values := map[string]string{
+		"APP_ENV":                     "development",
+		"DATABASE_URL":                "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS":             "http://127.0.0.1:3000",
+		"AUTH_RATE_LIMIT_HMAC_SECRET": validAuthRateLimitSecret,
+	}
+	cfg, err := Load(func(key string) string { return values[key] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hex.EncodeToString(cfg.AuthRateLimitHMACSecret[:]); got != validAuthRateLimitSecret {
+		t.Fatalf("decoded secret = %s", got)
+	}
+
+	for name, value := range map[string]string{
+		"missing":   "",
+		"short":     validAuthRateLimitSecret[:62],
+		"long":      validAuthRateLimitSecret + "00",
+		"uppercase": strings.ToUpper(validAuthRateLimitSecret),
+		"non-hex":   strings.Repeat("z", 64),
+	} {
+		t.Run(name, func(t *testing.T) {
+			values["AUTH_RATE_LIMIT_HMAC_SECRET"] = value
+			_, err := Load(func(key string) string { return values[key] })
+			if err == nil {
+				t.Fatal("invalid HMAC secret was accepted")
+			}
+			if value != "" && strings.Contains(err.Error(), value) {
+				t.Fatal("configuration error exposed HMAC secret")
 			}
 		})
 	}

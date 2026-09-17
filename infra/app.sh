@@ -13,7 +13,7 @@ ca_file="$state_dir/caddy-root.crt"
 project=finance-tracker-backend
 windows=false
 case "$(uname -s)" in MINGW*|MSYS*) windows=true ;; esac
-secret_keys=(DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD DEV_DB_MIGRATOR_PASSWORD PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD PREVIEW_DB_MIGRATOR_PASSWORD)
+secret_keys=(DEV_DB_ADMIN_PASSWORD DEV_DB_PASSWORD DEV_DB_MIGRATOR_PASSWORD DEV_AUTH_RATE_LIMIT_HMAC_SECRET PREVIEW_DB_ADMIN_PASSWORD PREVIEW_DB_PASSWORD PREVIEW_DB_MIGRATOR_PASSWORD PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET)
 
 fail() { printf '[error] %s\n' "$*" >&2; exit 1; }
 require() { command -v "$1" >/dev/null 2>&1 || fail "Missing $1. See infra/README.md."; }
@@ -84,9 +84,9 @@ initialize() {
             [[ -z "$key" || "$key" == \#* ]] && continue
             [[ -z "${present[$key]:-}" ]] || fail "Duplicate $key in infra/.env.local."
             case "$key" in
-                DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD)
+                DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|DEV_AUTH_RATE_LIMIT_HMAC_SECRET|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD|PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET)
                     present[$key]=1 ;;
-                *) fail 'Unsupported entry in infra/.env.local; only database credential keys are allowed.' ;;
+                *) fail 'Unsupported entry in infra/.env.local; only supported credential keys are allowed.' ;;
             esac
         done < "$env_file"
         for key in "${secret_keys[@]}"; do
@@ -106,11 +106,11 @@ load_settings() {
         key=${key%$'\r'}
         [[ -z "$key" || "$key" == \#* ]] && continue
         case "$key" in
-            DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD)
+            DEV_DB_ADMIN_PASSWORD|DEV_DB_PASSWORD|DEV_DB_MIGRATOR_PASSWORD|DEV_AUTH_RATE_LIMIT_HMAC_SECRET|PREVIEW_DB_ADMIN_PASSWORD|PREVIEW_DB_PASSWORD|PREVIEW_DB_MIGRATOR_PASSWORD|PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET)
                 [[ "$value" =~ ^[0-9a-f]{64}$ ]] || fail "Invalid $key; expected 64 hexadecimal characters."
                 saved[$key]=$value
                 ;;
-            *) fail 'Unsupported entry in infra/.env.local; only database credential keys are allowed.' ;;
+            *) fail 'Unsupported entry in infra/.env.local; only supported credential keys are allowed.' ;;
         esac
     done < "$env_file"
     for key in "${secret_keys[@]}"; do
@@ -274,6 +274,7 @@ start_dev() {
     : > "$state_dir/dev-docker.log"
     APP_ENV=development \
         TRUSTED_ORIGINS=http://127.0.0.1:3000,https://dev.finance-tracker.localhost \
+        AUTH_RATE_LIMIT_HMAC_SECRET="$DEV_AUTH_RATE_LIMIT_HMAC_SECRET" \
         HTTP_ADDR=127.0.0.1:8080 \
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
         "$air" -c .air.toml > "$state_dir/dev-api.log" 2>&1 &

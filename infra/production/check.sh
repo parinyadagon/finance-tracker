@@ -28,11 +28,13 @@ if [[ "${1:-}" == --compose ]]; then
     chmod 700 "$tmp"
     runtime_password=$(printf '1%.0s' {1..64})
     migrator_password=$(printf '2%.0s' {1..64})
+    auth_rate_limit_secret=$(printf '3%.0s' {1..64})
     digest=$(printf 'a%.0s' {1..64})
     cat > "$tmp/runtime.env" <<EOF
 DATABASE_URL=postgres://finance_tracker_runtime:${runtime_password}@finance-tracker-postgres:5432/finance_tracker?sslmode=disable
 MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:${migrator_password}@finance-tracker-postgres:5432/finance_tracker?sslmode=disable
 DATABASE_RUNTIME_ROLE=finance_tracker_runtime
+AUTH_RATE_LIMIT_HMAC_SECRET=${auth_rate_limit_secret}
 EOF
     cat > "$tmp/release.env" <<EOF
 DEPLOY_SHA=1111111111111111111111111111111111111111
@@ -42,7 +44,7 @@ EOF
     docker compose --project-name finance-tracker-production-check \
         --file "$script_dir/compose.yaml" --env-file "$tmp/runtime.env" \
         --env-file "$tmp/release.env" config --quiet
-    unset runtime_password migrator_password digest
+    unset runtime_password migrator_password auth_rate_limit_secret digest
 elif [[ $# -ne 0 ]]; then
     printf 'production_check: usage: check.sh [--compose]\n' >&2
     exit 2

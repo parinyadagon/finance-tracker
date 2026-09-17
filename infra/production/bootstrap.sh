@@ -58,11 +58,13 @@ if [[ ! -e "$runtime_env" ]]; then
     umask 077
     runtime_password=$(openssl rand -hex 32)
     migrator_password=$(openssl rand -hex 32)
+    auth_rate_limit_secret=$(openssl rand -hex 32)
     printf 'DATABASE_URL=postgres://finance_tracker_runtime:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
         "$runtime_password" > "$runtime_env"
     printf 'MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
         "$migrator_password" >> "$runtime_env"
     printf 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime\n' >> "$runtime_env"
+    printf 'AUTH_RATE_LIMIT_HMAC_SECRET=%s\n' "$auth_rate_limit_secret" >> "$runtime_env"
 fi
 chmod 600 "$runtime_env"
 
@@ -75,6 +77,16 @@ runtime_password=${BASH_REMATCH[1]}
     fail 'migration database URL has an unexpected shape'
 migrator_password=${BASH_REMATCH[1]}
 grep -Fxq 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime' "$runtime_env" || fail 'runtime role is missing'
+auth_rate_limit_count=$(grep -c '^AUTH_RATE_LIMIT_HMAC_SECRET=' "$runtime_env" || :)
+if [[ "$auth_rate_limit_count" -eq 0 ]]; then
+    new_auth_rate_limit_secret=$(openssl rand -hex 32)
+    printf 'AUTH_RATE_LIMIT_HMAC_SECRET=%s\n' "$new_auth_rate_limit_secret" >> "$runtime_env"
+    unset new_auth_rate_limit_secret
+elif [[ "$auth_rate_limit_count" -ne 1 ]]; then
+    fail 'rate-limit HMAC secret must appear exactly once'
+fi
+auth_rate_limit_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$runtime_env")
+[[ "$auth_rate_limit_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
 
 docker exec -i "$postgres_container" psql --quiet --username "$postgres_admin_role" \
     --dbname postgres --set=ON_ERROR_STOP=1 <<SQL
@@ -100,7 +112,7 @@ REVOKE ALL ON SCHEMA public FROM finance_tracker_runtime, finance_tracker_migrat
 GRANT USAGE ON SCHEMA public TO finance_tracker_runtime;
 GRANT USAGE, CREATE ON SCHEMA public TO finance_tracker_migrator;
 SQL
-unset runtime_password migrator_password runtime_line migrator_line
+unset runtime_password migrator_password auth_rate_limit_secret auth_rate_limit_count runtime_line migrator_line
 
 read -r key_type key_data _ < "$public_key_file"
 [[ "$key_type" == ssh-ed25519 && "$key_data" =~ ^[A-Za-z0-9+/=]+$ ]] || fail 'deploy key must be an Ed25519 public key'
