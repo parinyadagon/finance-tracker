@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, current-session lookup, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth persistence foundation มี schema กับ PostgreSQL schema checker และ Auth HTTP boundary มีเฉพาะ CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard กับ safe error envelope ยังไม่มี Sign Up, Login, session lookup/use case หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope และการอ่าน session ปัจจุบันจาก PostgreSQL ยังไม่มี Sign Up, Login/Logout, session creation, protected-route middleware หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -12,7 +12,9 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
 | [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; ปัจจุบันมี Auth persistence versions 1–2 |
-| [internal/auth/adapter/postgres](internal/auth/adapter/postgres/schema.go) | ตรวจ version และ columns ของ Auth schema ให้ readiness โดยไม่สร้าง Domain/Application abstractions เปล่า |
+| [internal/auth/application](internal/auth/application/current_session.go) | Current-session use case และ output port; hash raw token ก่อนออกจาก application boundary |
+| [internal/auth/adapter/http](internal/auth/adapter/http/current_session.go) | Auth HTTP route/DTO และ session-cookie handling |
+| [internal/auth/adapter/postgres](internal/auth/adapter/postgres/current_session.go) | ตรวจ session ด้วย PostgreSQL time, อ่าน identity และแตะ `last_seen_at` ตาม policy; schema checker ยังอยู่ใน module เดียวกัน |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และ Auth schema check ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
@@ -45,6 +47,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `GET /api/health/live` | ตอบ `200 {"status":"ok"}` โดยไม่เรียกฐานข้อมูล |
 | `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ Auth migration version/required columns ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
 | `GET /api/auth/csrf` | คืน random token 32 bytes ใน JSON และ CSRF cookie ที่ JavaScript อ่านได้; ใช้ cookie เดิมเมื่อ token ยังมีรูปแบบถูกต้องและไม่เรียกฐานข้อมูล |
+| `GET /api/auth/session` | Hash session cookie ด้วย SHA-256 แล้วตรวจ PostgreSQL ทุกครั้ง; session ที่ valid ตอบเฉพาะ `username`/`email`, ส่วน missing/invalid/expired/revoked ตอบ `401 UNAUTHENTICATED` |
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
@@ -72,7 +75,9 @@ migrate status
 
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time
 
-Development HTTP ใช้ cookie ชื่อ `finance_csrf` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` CSRF cookie ไม่ใช้ `HttpOnly` เพราะ browser transport ต้องอ่าน token ส่วน session cookie policy จะมี consumer ในงาน session lookup ต่อไป
+Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
+
+Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
 
 ตัวอย่าง readiness failure:
 

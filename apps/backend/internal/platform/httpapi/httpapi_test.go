@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"finance-tracker/apps/api/internal/platform/health"
+	"finance-tracker/apps/api/internal/platform/webcookie"
 
 	"github.com/labstack/echo/v5"
 )
@@ -26,7 +27,10 @@ type schemaFunc func(context.Context) error
 
 func (f schemaFunc) CheckSchema(ctx context.Context) error { return f(ctx) }
 
-var developmentSecurity = SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}}
+var developmentSecurity = SecurityOptions{
+	Cookies:        webcookie.NewPolicy(false),
+	TrustedOrigins: []string{"http://127.0.0.1:3000"},
+}
 
 func TestHealthAvailabilityAndRecovery(t *testing.T) {
 	available := false
@@ -149,7 +153,7 @@ func TestCSRFBootstrapUsesHostCookieOverHTTPS(t *testing.T) {
 	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
 		schemaFunc(func(context.Context) error { return nil }), time.Second),
 		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), SecurityOptions{
-			SecureCookies:  true,
+			Cookies:        webcookie.NewPolicy(true),
 			TrustedOrigins: []string{"https://finance-tracker.parinx.dev"},
 		})
 

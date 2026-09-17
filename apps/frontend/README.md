@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Authentication, business screens และ shared pnpm workspace ที่ root ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go แล้ว ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend Authentication, business screens และ shared pnpm workspace ที่ root ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go แล้ว Backend มี current-session DTO สำหรับงานถัดไปแต่ยังไม่มี Frontend consumer ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -33,7 +33,7 @@ pnpm dev
 | Browser transport | เรียก `/api/health/live` และ `/api/health/ready` แบบ relative URL |
 | Error display | แสดงข้อความทั่วไปและ `requestId` เมื่อมี โดยไม่แสดง raw response |
 
-[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ต่อไป Generated file เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
+[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [generated/auth.ts](lib/api/generated/auth.ts) มี `CurrentSessionResponse` ที่ยังไม่มี consumer Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
 
 ```bash
 bash infra/app.sh generate-contracts

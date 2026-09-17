@@ -10,17 +10,13 @@ import (
 	"time"
 
 	"finance-tracker/apps/api/internal/platform/health"
+	"finance-tracker/apps/api/internal/platform/webcookie"
 
 	"github.com/labstack/echo/v5"
 )
 
-const (
-	developmentCSRFCookieName = "finance_csrf"
-	secureCSRFCookieName      = "__Host-finance_csrf"
-)
-
 type SecurityOptions struct {
-	SecureCookies  bool
+	Cookies        webcookie.Policy
 	TrustedOrigins []string
 }
 
@@ -93,7 +89,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				}
 				route := "unmatched"
 				switch c.Request().URL.Path {
-				case "/api/health/live", "/api/health/ready":
+				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session":
 					route = c.Request().URL.Path
 				}
 				logger.Info("http_request", "requestId", requestID, "route", route,
@@ -117,7 +113,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 			if site := c.Request().Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 				return publicHTTPError{status: http.StatusForbidden, code: "REQUEST_ORIGIN_INVALID"}
 			}
-			cookieName := csrfCookieName(c, security)
+			cookieName := security.Cookies.CSRFName(c.Request())
 			cookie, err := c.Cookie(cookieName)
 			headerToken := c.Request().Header.Get("X-CSRF-Token")
 			if err != nil || !validCSRFToken(cookie.Value) || !validCSRFToken(headerToken) ||
@@ -137,7 +133,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 		return c.JSON(http.StatusOK, HealthResponse{Status: "ok"})
 	})
 	e.GET("/api/auth/csrf", func(c *echo.Context) error {
-		cookieName := csrfCookieName(c, security)
+		cookieName := security.Cookies.CSRFName(c.Request())
 		if cookie, err := c.Cookie(cookieName); err == nil && validCSRFToken(cookie.Value) {
 			return c.JSON(http.StatusOK, CSRFResponse{Token: cookie.Value})
 		}
@@ -150,7 +146,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 			Name:     cookieName,
 			Value:    token,
 			Path:     "/",
-			Secure:   cookieName == secureCSRFCookieName,
+			Secure:   security.Cookies.Secure(c.Request()),
 			SameSite: http.SameSiteStrictMode,
 		})
 		return c.JSON(http.StatusOK, CSRFResponse{Token: token})
@@ -165,11 +161,4 @@ func validCSRFToken(token string) bool {
 
 func unsafeMethod(method string) bool {
 	return method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete
-}
-
-func csrfCookieName(c *echo.Context, security SecurityOptions) string {
-	if security.SecureCookies || c.IsTLS() || c.Request().Header.Get("X-Forwarded-Proto") == "https" {
-		return secureCSRFCookieName
-	}
-	return developmentCSRFCookieName
 }

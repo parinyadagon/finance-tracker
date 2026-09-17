@@ -425,7 +425,7 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-Auth tables ที่มี migrations ยังไม่มี application consumer นอกจาก schema readiness จึงยังไม่หมายความว่า Authentication พร้อมใช้งาน
+ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว โดยตรวจ absolute/idle expiry ด้วย PostgreSQL time และ conditional touch `last_seen_at`; `users` ยังไม่มี Sign Up/Login consumer และ `security_events`/`auth_rate_limit_attempts` ยังเป็น persistence foundation จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
 
 ## Migration Order และสถานะ
 
