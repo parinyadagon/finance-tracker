@@ -205,7 +205,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
 |---|---|---|---|
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
-| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | ยังไม่มี Auth/Ledger endpoint |
+| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Go API มี `GET /api/auth/session` และ generated identity DTO แล้ว; onboarding state/Frontend consumer ยังไม่มี |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API และ generated DTO implement แล้ว; Frontend consumer ยังไม่มี |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
@@ -383,7 +383,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement `GET /api/auth/csrf`, cookie policy และ `X-CSRF-Token` แล้ว ส่วน Frontend consumer ยังต้อง implement โดยต้องรวมชื่อและ bootstrap behavior ไว้ที่ browser transport ห้าม hard-code กระจายหลาย feature
+Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว ส่วน Frontend consumer ยังต้อง implement โดยต้องรวมชื่อและ bootstrap behavior ไว้ที่ browser transport ห้าม hard-code กระจายหลาย feature
 
 ### Client data handling
 

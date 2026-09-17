@@ -18,6 +18,7 @@ import (
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	platformpostgres "finance-tracker/apps/api/internal/platform/postgres"
+	"finance-tracker/apps/api/internal/platform/webcookie"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jmoiron/sqlx"
@@ -77,7 +78,7 @@ func TestReadinessRequiresCurrentAuthSchema(t *testing.T) {
 	defer cleanup()
 	checker := health.New(runtime, authpostgres.NewSchemaChecker(runtime), time.Second)
 	server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		httpapi.SecurityOptions{TrustedOrigins: []string{"http://127.0.0.1:3000"}})
+		httpapi.SecurityOptions{Cookies: webcookie.NewPolicy(false), TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	request := func() int {
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))

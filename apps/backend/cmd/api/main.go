@@ -10,11 +10,14 @@ import (
 	"syscall"
 	"time"
 
+	authhttp "finance-tracker/apps/api/internal/auth/adapter/http"
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
+	authapplication "finance-tracker/apps/api/internal/auth/application"
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/postgres"
+	"finance-tracker/apps/api/internal/platform/webcookie"
 )
 
 func main() {
@@ -39,10 +42,13 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer db.Close()
 	schema := authpostgres.NewSchemaChecker(db)
+	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
 	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
-		SecureCookies:  cfg.SecureCookies,
+		Cookies:        cookiePolicy,
 		TrustedOrigins: cfg.TrustedOrigins,
 	})
+	authhttp.RegisterCurrentSession(handler,
+		authapplication.NewCurrentSessionService(authpostgres.NewSessionRepository(db)), cookiePolicy)
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second,
