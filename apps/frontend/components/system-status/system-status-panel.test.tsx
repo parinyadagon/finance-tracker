@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { server } from "@/test/mocks/server";
+
+import { SystemStatusPanel } from "./system-status-panel";
+
+describe("SystemStatusPanel", () => {
+  it("refreshes through the HTTP boundary and renders only safe failure details", async () => {
+    server.use(
+      http.get("http://localhost/api/health/live", async () => {
+        await delay(30);
+        return HttpResponse.json({ status: "ok" });
+      }),
+      http.get("http://localhost/api/health/ready", () =>
+        HttpResponse.json(
+          {
+            code: "SERVICE_NOT_READY",
+            message: "database password and host must stay private",
+            fieldErrors: {},
+            requestId: "request-safe-123",
+          },
+          {
+            status: 503,
+            headers: { "X-Request-ID": "request-safe-123" },
+          },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <SystemStatusPanel
+        initialHealth={{
+          api: { state: "available" },
+          database: { state: "available" },
+          checkedAt: "2026-09-17T00:00:00.000Z",
+        }}
+      />,
+    );
+
+    const refresh = screen.getByRole("button", { name: "ตรวจอีกครั้ง" });
+    await user.click(refresh);
+    expect(
+      screen.getByRole("button", { name: /กำลังตรวจสถานะ/ }),
+    ).toBeDisabled();
+
+    expect(await screen.findByTestId("api-status")).toHaveTextContent(
+      "พร้อมใช้งาน",
+    );
+    expect(await screen.findByTestId("database-status")).toHaveTextContent(
+      "ไม่พร้อมใช้งาน",
+    );
+    expect(screen.getByText(/request-safe-123/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/database password and host/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "ตรวจอีกครั้ง" }),
+    ).toBeEnabled();
+  });
+});

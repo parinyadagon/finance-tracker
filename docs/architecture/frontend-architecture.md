@@ -68,7 +68,7 @@ Next.js Server Component
 
 - Login หรือ Sign Up สำเร็จให้ใช้ full-document `location.replace()` ไป Onboarding หรือ Dashboard หลัง browser ได้รับ session cookie แล้ว
 - Logout หรือ Password Change สำเร็จให้ล้าง pending Undo/form state แล้วใช้ `location.replace("/login")` หลัง Go API ยกเลิก session และล้าง cookie
-- `401` จาก browser transport ใช้เส้นทางเดียวกับ session expiry: ล้าง user-scoped memory และ replace ไป Login
+- `401` จาก request ที่ระบุว่า session required ใช้เส้นทางเดียวกับ session expiry: ล้าง user-scoped memory และ replace ไป Login ส่วน public Auth request คืน typed error ให้หน้า Login/Sign Up แสดงผลโดยไม่ navigate
 - หลังเริ่ม session ใหม่ Browser transport ต้อง bootstrap CSRF state ใหม่ก่อน unsafe request แรก
 - `router.push()`, `router.replace()` และ `router.refresh()` ใช้ได้กับ navigation ภายใน authenticated identity เดียวกัน
 
@@ -192,7 +192,7 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
-Health transport ที่มี implementation แล้วใช้ timeout 2 วินาที, `cache: "no-store"` และ response DTO ภายในที่จำกัดเฉพาะ Platform contract จนกว่าจะเริ่ม pipeline `tygo` สำหรับ business DTOs
+Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap และ Auth current-session reader มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน endpoint Auth อื่นและ business consumers ยังไม่มี
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
@@ -205,14 +205,14 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
 |---|---|---|---|
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
-| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Go API มี `GET /api/auth/session` และ generated identity DTO แล้ว; onboarding state/Frontend consumer ยังไม่มี |
-| CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API และ generated DTO implement แล้ว; Frontend consumer ยังไม่มี |
+| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Go API, generated identity DTO และ Frontend server reader มีแล้ว; onboarding state และ route consumer ยังไม่มี |
+| CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO และ Frontend browser transport implement แล้ว; Auth forms/app shell ยังไม่มี |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
-| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope มีเฉพาะ Platform endpoints; business fields ยังไม่มี |
+| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; optional business conflict fields ยังไม่มี |
 
 สถานะ Backend อ้างอิงจาก [Backend README](../../apps/backend/README.md) เมื่อ contract ใดถูก implement ต้องอัปเดตตารางนี้, generated output, API tests และ Frontend consumer ให้สอดคล้องกัน โดยยังไม่เปลี่ยน PRD เป็น source of truth
 
@@ -383,7 +383,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว ส่วน Frontend consumer ยังต้อง implement โดยต้องรวมชื่อและ bootstrap behavior ไว้ที่ browser transport ห้าม hard-code กระจายหลาย feature
+Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียวและ server-side Auth API มี current-session reader แล้ว แต่ Auth pages, route guard และ shell ยังไม่มี
 
 ### Client data handling
 
@@ -421,13 +421,13 @@ Security headers คือคำสั่งใน HTTP response ที่บอ
 
 ## Testing Strategy
 
-ติดตั้ง Playwright สำหรับ vertical slice แรกแล้ว ส่วน test layers อื่นให้เพิ่มเมื่อมี consumer ที่เหมาะสม:
+ติดตั้ง test foundation สำหรับ transport และ System Status แล้ว และเพิ่ม test ตาม consumer จริงในแต่ละ feature:
 
 | ระดับ | เครื่องมือ | ขอบเขต Frontend | สถานะ |
 |---|---|---|---|
-| Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters | ยังไม่ติดตั้ง |
-| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ยังไม่ติดตั้ง |
-| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ยังไม่ติดตั้ง |
+| Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters | ติดตั้งแล้ว; ครอบคลุม typed errors/presenter และ transport validation |
+| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ติดตั้งแล้ว; ครอบคลุม System Status refresh/loading/safe failure |
+| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ติดตั้งแล้ว; ครอบคลุม browser/server transport ผ่าน HTTP boundary |
 | End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD | ติดตั้งแล้วสำหรับ `/system-status` |
 | Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast | ยังไม่ติดตั้ง |
 
