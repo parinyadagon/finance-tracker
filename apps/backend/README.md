@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, current-session lookup, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, current-session lookup, PostgreSQL rate-limit guard, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope และการอ่าน session ปัจจุบันจาก PostgreSQL ยังไม่มี Sign Up, Login/Logout, session creation, protected-route middleware หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, การอ่าน session ปัจจุบัน และ rate-limit reservation engine บน PostgreSQL แต่ยังไม่มี Sign Up, Login/Logout, session creation, protected-route middleware หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -15,6 +15,8 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [internal/auth/application](internal/auth/application/current_session.go) | Current-session use case และ output port; hash raw token ก่อนออกจาก application boundary |
 | [internal/auth/adapter/http](internal/auth/adapter/http/current_session.go) | Auth HTTP route/DTO และ session-cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/current_session.go) | ตรวจ session ด้วย PostgreSQL time, อ่าน identity และแตะ `last_seen_at` ตาม policy; schema checker ยังอยู่ใน module เดียวกัน |
+| [internal/auth/application/rate_limit.go](internal/auth/application/rate_limit.go) | Rate-limit guard, typed policy และ output port; HMAC canonical key ก่อนส่งออกจาก application boundary |
+| [internal/auth/adapter/postgres/rate_limit.go](internal/auth/adapter/postgres/rate_limit.go) | จอง sliding-window attempt แบบ concurrency-safe และ finalize outcome ด้วย PostgreSQL clock |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และ Auth schema check ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
@@ -57,6 +59,7 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | `TRUSTED_ORIGINS` | รายการ HTTP(S) origins คั่นด้วย comma โดยห้ามมี credentials/path/query/fragment; นอก Development ต้องเป็น HTTPS ทั้งหมด |
 | `HTTP_ADDR` | ที่อยู่ HTTP listener; ค่าเริ่มต้น `127.0.0.1:8080` สำหรับ Dev ส่วน Preview กำหนด `0.0.0.0:8080` ภายใน container |
 | `DATABASE_URL` | ต้องเป็น PostgreSQL URL ที่มี host, user และ database; Bash entrypoint/Compose จัดให้ |
+| `AUTH_RATE_LIMIT_HMAC_SECRET` | lowercase hexadecimal 64 ตัวอักษรสำหรับ HMAC-SHA-256 ของ rate-limit keys; บังคับตั้งแต่ API startup และต้องแยกต่อ environment |
 | `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
 | `DATABASE_RUNTIME_ROLE` | ชื่อ role ตัวพิมพ์เล็กที่ migrator จะ grant สิทธิ์ DML/SELECT ที่จำเป็น |
 | `TEST_DATABASE_URL` | ใช้เฉพาะ PostgreSQL integration test; `check --database` ตั้งให้จาก credentials ของ Dev |
@@ -78,6 +81,8 @@ API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
 
 Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
+
+Rate-limit guard รับ canonical IP/account key จาก Sign Up/Login use case ในอนาคตแล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure`; Sign Up นับ `pending`/`success`/`failure` ส่วน limit/window จริงยังเป็นหน้าที่ของ FT-05/FT-06 และยังไม่มี HTTP endpoint ใช้ guard นี้
 
 ตัวอย่าง readiness failure:
 

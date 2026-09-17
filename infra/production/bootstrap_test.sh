@@ -70,6 +70,19 @@ run_bootstrap() {
 output=$(run_bootstrap)
 [[ -f "$tmp/root/.runtime.env" ]] || fail 'runtime environment was not created'
 [[ "$(stat -c '%a' "$tmp/root/.runtime.env")" == 600 ]] || fail 'runtime environment mode is not 600'
+first_auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
+[[ "$first_auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
+
+# An existing installation may predate the HMAC secret. Upgrade it without
+# replacing either database credential, then keep the completed file stable.
+grep -v '^AUTH_RATE_LIMIT_HMAC_SECRET=' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
+mv "$tmp/runtime.legacy" "$tmp/root/.runtime.env"
+database_before=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
+output+=$(run_bootstrap)
+database_after=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
+[[ "$database_after" == "$database_before" ]] || fail 'HMAC upgrade changed database configuration'
+auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
+[[ "$auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'HMAC upgrade did not add a valid secret'
 cp "$tmp/root/.runtime.env" "$tmp/runtime.before"
 
 output+=$(run_bootstrap)
@@ -94,6 +107,7 @@ grep -q 'restrict,command=".*/deploy-ssh.sh" ssh-ed25519 .* finance-tracker-ci$'
     "$tmp/home/.ssh/authorized_keys" || fail 'restricted deploy key was not installed'
 runtime_secret=$(sed -n 's|.*runtime:\([^@]*\)@.*|\1|p' "$tmp/root/.runtime.env")
 [[ -n "$runtime_secret" && "$output" != *"$runtime_secret"* ]] || fail 'runtime secret leaked to output'
+[[ "$output" != *"$first_auth_secret"* && "$output" != *"$auth_secret"* ]] || fail 'rate-limit HMAC secret leaked to output'
 [[ "$output" != *'database_admin'* ]] || fail 'shared PostgreSQL admin role leaked to output'
 
 printf 'production bootstrap idempotency and secret handling passed.\n'

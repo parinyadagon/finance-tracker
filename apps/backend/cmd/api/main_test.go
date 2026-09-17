@@ -21,6 +21,7 @@ func TestShutdownReleasesListener(t *testing.T) {
 	t.Setenv("HTTP_ADDR", address)
 	t.Setenv("APP_ENV", "development")
 	t.Setenv("TRUSTED_ORIGINS", "http://127.0.0.1:3000")
+	t.Setenv("AUTH_RATE_LIMIT_HMAC_SECRET", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
 	t.Setenv("DATABASE_URL", "postgres://app:VERY_SECRET@127.0.0.1:1/finance?sslmode=disable")
 	var logs bytes.Buffer
 	ctx, cancel := context.WithCancel(context.Background())

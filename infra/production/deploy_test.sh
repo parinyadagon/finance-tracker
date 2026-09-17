@@ -18,7 +18,7 @@ trap cleanup EXIT
 mkdir -p "$tmp/bin" "$tmp/root"
 printf '#!/usr/bin/env bash\nexit 99\n' > "$tmp/bin/docker"
 chmod +x "$tmp/bin/docker"
-printf 'DATABASE_URL=postgres://runtime:secret@db:5432/finance_tracker\nMIGRATION_DATABASE_URL=postgres://migrator:secret@db:5432/finance_tracker\nDATABASE_RUNTIME_ROLE=finance_tracker_runtime\n' > "$tmp/root/.runtime.env"
+printf 'DATABASE_URL=postgres://runtime:secret@db:5432/finance_tracker\nMIGRATION_DATABASE_URL=postgres://migrator:secret@db:5432/finance_tracker\nDATABASE_RUNTIME_ROLE=finance_tracker_runtime\nAUTH_RATE_LIMIT_HMAC_SECRET=%064d\n' 3 > "$tmp/root/.runtime.env"
 chmod 600 "$tmp/root/.runtime.env"
 cp "$script_dir/compose.yaml" "$tmp/root/compose.yaml" 2>/dev/null || :
 

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/url"
@@ -12,13 +14,14 @@ import (
 
 // Config contains runtime settings only; business configuration belongs to its module.
 type Config struct {
-	HTTPAddress      string
-	DatabaseURL      string
-	Environment      string
-	SecureCookies    bool
-	TrustedOrigins   []string
-	ReadinessTimeout time.Duration
-	ShutdownTimeout  time.Duration
+	HTTPAddress             string
+	DatabaseURL             string
+	Environment             string
+	SecureCookies           bool
+	TrustedOrigins          []string
+	AuthRateLimitHMACSecret [sha256.Size]byte
+	ReadinessTimeout        time.Duration
+	ShutdownTimeout         time.Duration
 }
 
 type MigrationConfig struct {
@@ -27,6 +30,7 @@ type MigrationConfig struct {
 }
 
 var postgresRolePattern = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+var lowercaseHexSecretPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
@@ -63,6 +67,15 @@ func Load(getenv func(string) string) (Config, error) {
 	if err := validateDatabaseURL(cfg.DatabaseURL, "DATABASE_URL"); err != nil {
 		return Config{}, err
 	}
+	secret := getenv("AUTH_RATE_LIMIT_HMAC_SECRET")
+	if !lowercaseHexSecretPattern.MatchString(secret) {
+		return Config{}, errors.New("AUTH_RATE_LIMIT_HMAC_SECRET must contain exactly 64 lowercase hexadecimal characters")
+	}
+	decoded, err := hex.DecodeString(secret)
+	if err != nil {
+		return Config{}, errors.New("AUTH_RATE_LIMIT_HMAC_SECRET must contain exactly 64 lowercase hexadecimal characters")
+	}
+	copy(cfg.AuthRateLimitHMACSecret[:], decoded)
 	return cfg, nil
 }
 
