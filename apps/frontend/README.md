@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Frontend Authentication, business screens และ shared pnpm workspace ที่ root ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go แล้ว Backend มี current-session DTO สำหรับงานถัดไปแต่ยังไม่มี Frontend consumer ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap และ current-session reader แล้ว แต่ Login, Sign Up, protected routes, application shell และ business screens ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -29,17 +29,17 @@ pnpm dev
 
 | ส่วน | พฤติกรรม |
 |---|---|
-| Server transport | อ่าน `API_INTERNAL_URL`, ใช้ timeout 2 วินาทีและ `cache: "no-store"` |
-| Browser transport | เรียก `/api/health/live` และ `/api/health/ready` แบบ relative URL |
-| Error display | แสดงข้อความทั่วไปและ `requestId` เมื่อมี โดยไม่แสดง raw response |
+| Server transport | อ่าน `API_INTERNAL_URL`, ใช้ `cache: "no-store"` และ forward เฉพาะ secure session cookie หรือ development fallback; health probe มี timeout 2 วินาที |
+| Browser transport | รับเฉพาะ `/api/*`, bootstrap/cache CSRF ก่อน mutation, แยก public/required session และไม่ retry unsafe request |
+| Error handling | แปลง HTTP/network/protocol failure เป็น typed error และ presenter ภาษาไทยโดยไม่เก็บ raw backend message หรือ response body |
 
-[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [generated/auth.ts](lib/api/generated/auth.ts) มี `CurrentSessionResponse` ที่ยังไม่มี consumer Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
+[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [Auth server API](features/auth/api/server.ts) ใช้ `CurrentSessionResponse` จาก [generated/auth.ts](lib/api/generated/auth.ts) และตรวจ response ตอน runtime แต่ยังไม่มี route consumer Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
 
 ```bash
 bash infra/app.sh generate-contracts
 ```
 
-คำสั่ง `check` generate ซ้ำและตรวจ contract drift ก่อนรัน Frontend lint/build
+คำสั่ง `check` generate ซ้ำ ตรวจ drift ของทั้ง Platform/Auth contracts แล้วรัน Frontend test/lint/build
 
 `API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose
 
@@ -54,10 +54,13 @@ bash infra/app.sh check
 หรือเรียกเฉพาะ Frontend จากโฟลเดอร์นี้:
 
 ```bash
+pnpm test
 pnpm lint
 pnpm build
 pnpm exec playwright test --list
 ```
+
+Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` และ MSW โดยทดสอบผ่าน HTTP boundary จริงของ test และไม่ mock transport/production modules ส่วน async Server Components ตรวจด้วย integration/E2E ตามข้อจำกัดของ Vitest กับ Next.js
 
 `build` ต้องสร้าง `.next/standalone/server.js` สำหรับ production image ส่วน E2E จริงต้องมี Preview ทำงานและ Chromium ที่ติดตั้งด้วย `pnpm exec playwright install chromium` ก่อน:
 
@@ -76,7 +79,9 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [components.json](components.json) | Configuration ของ shadcn CLI และ import aliases |
 | [components/ui/](components/ui/) | UI primitives ปัจจุบันมี Button, Card, Badge และ Spinner |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [lib/api/](lib/api/) | Health transport แยก server-only/browser runtime และ generated Go contracts |
+| [features/auth/api/](features/auth/api/) | Current-session reader ฝั่ง server; Auth pages/routes ยังไม่มี |
+| [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
+| [test/](test/) | Shared Vitest setup และ MSW server |
 | [app/globals.css](app/globals.css) | Semantic theme tokens และ animations |
 | [Dockerfile](Dockerfile) | Multi-stage standalone build และ runtime แบบ non-root |
 

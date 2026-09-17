@@ -361,12 +361,16 @@ checks() {
     mkdir -p bin
     go build -trimpath -o "bin/api$suffix" ./cmd/api
     go build -trimpath -o "bin/migrate$suffix" ./cmd/migrate
-    before_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
+    before_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
+    before_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
     generate_contracts
-    after_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
-    [[ "$before_contract" == "$after_contract" ]] || fail 'Generated TypeScript contracts drifted; commit the regenerated file.'
+    after_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
+    after_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
+    [[ "$before_platform_contract" == "$after_platform_contract" ]] || fail 'Generated Platform TypeScript contract drifted; commit the regenerated file.'
+    [[ "$before_auth_contract" == "$after_auth_contract" ]] || fail 'Generated Auth TypeScript contract drifted; commit the regenerated file.'
     cd -- "$web_root"
     corepack pnpm install --frozen-lockfile
+    corepack pnpm test
     corepack pnpm lint
     corepack pnpm build
     [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
