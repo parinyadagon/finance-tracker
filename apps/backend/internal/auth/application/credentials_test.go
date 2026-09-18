@@ -70,6 +70,8 @@ func TestNormalizeEmail(t *testing.T) {
 				ComparisonKey: "first.last+finance@example.com",
 			},
 		},
+		{name: "missing at sign", input: "not-an-email", wantErr: true},
+		{name: "display address", input: "Alice <alice@example.com>", wantErr: true},
 		{name: "empty", input: "", wantErr: true},
 		{name: "whitespace only", input: " \t\n", wantErr: true},
 	}
