@@ -4,9 +4,14 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
-var ErrInvalidUsername = errors.New("invalid username")
+var (
+	ErrInvalidUsername = errors.New("invalid username")
+	ErrInvalidEmail    = errors.New("invalid email")
+)
 
 var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{2,29}$`)
 
@@ -28,4 +33,20 @@ func reservedUsername(username string) bool {
 	default:
 		return false
 	}
+}
+
+type NormalizedEmail struct {
+	Value         string
+	ComparisonKey string
+}
+
+func NormalizeEmail(raw string) (NormalizedEmail, error) {
+	email := norm.NFC.String(strings.TrimSpace(raw))
+	if email == "" {
+		return NormalizedEmail{}, ErrInvalidEmail
+	}
+	return NormalizedEmail{
+		Value:         email,
+		ComparisonKey: strings.ToLower(email),
+	}, nil
 }
