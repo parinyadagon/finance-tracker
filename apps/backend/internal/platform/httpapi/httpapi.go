@@ -20,13 +20,18 @@ type SecurityOptions struct {
 	TrustedOrigins []string
 }
 
-type publicHTTPError struct {
-	status int
-	code   string
+type PublicError struct {
+	status      int
+	code        string
+	fieldErrors map[string][]string
 }
 
-func (e publicHTTPError) Error() string       { return e.code }
-func (e publicHTTPError) HTTPStatusCode() int { return e.status }
+func NewPublicError(status int, code string, fieldErrors map[string][]string) PublicError {
+	return PublicError{status: status, code: code, fieldErrors: fieldErrors}
+}
+
+func (e PublicError) Error() string       { return e.code }
+func (e PublicError) HTTPStatusCode() int { return e.status }
 
 func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions) *echo.Echo {
 	e := echo.New()
@@ -37,10 +42,14 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 		}
 		status := echo.StatusCode(err)
 		code := "INTERNAL_ERROR"
-		var publicError publicHTTPError
+		fieldErrors := map[string][]string{}
+		var publicError PublicError
 		if errors.As(err, &publicError) {
 			status = publicError.status
 			code = publicError.code
+			if publicError.fieldErrors != nil {
+				fieldErrors = publicError.fieldErrors
+			}
 		} else {
 			switch status {
 			case http.StatusBadRequest:
@@ -66,7 +75,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 		// Never serialize error strings from drivers, handlers or recovered panics.
 		_ = c.JSON(status, ErrorResponse{
 			Code: code, Message: http.StatusText(status),
-			FieldErrors: map[string][]string{},
+			FieldErrors: fieldErrors,
 			RequestID:   c.Response().Header().Get("X-Request-ID"),
 		})
 	}
@@ -108,17 +117,17 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				return next(c)
 			}
 			if _, ok := trustedOrigins[c.Request().Header.Get("Origin")]; !ok {
-				return publicHTTPError{status: http.StatusForbidden, code: "REQUEST_ORIGIN_INVALID"}
+				return NewPublicError(http.StatusForbidden, "REQUEST_ORIGIN_INVALID", nil)
 			}
 			if site := c.Request().Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
-				return publicHTTPError{status: http.StatusForbidden, code: "REQUEST_ORIGIN_INVALID"}
+				return NewPublicError(http.StatusForbidden, "REQUEST_ORIGIN_INVALID", nil)
 			}
 			cookieName := security.Cookies.CSRFName(c.Request())
 			cookie, err := c.Cookie(cookieName)
 			headerToken := c.Request().Header.Get("X-CSRF-Token")
 			if err != nil || !validCSRFToken(cookie.Value) || !validCSRFToken(headerToken) ||
 				subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(headerToken)) != 1 {
-				return publicHTTPError{status: http.StatusForbidden, code: "CSRF_INVALID"}
+				return NewPublicError(http.StatusForbidden, "CSRF_INVALID", nil)
 			}
 			return next(c)
 		}
