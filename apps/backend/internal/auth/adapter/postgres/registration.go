@@ -110,3 +110,12 @@ func (r *RegistrationRepository) RecordFailure(ctx context.Context, failure appl
 	}
 	return nil
 }
+
+func (r *RegistrationRepository) RecordRateLimited(ctx context.Context, event application.SignUpRateLimited) error {
+	if _, err := r.db.ExecContext(ctx, `INSERT INTO security_events
+		(event_type, outcome, request_id)
+		VALUES ('signup', 'rate_limited', $1)`, event.RequestID); err != nil {
+		return errors.New("signup rate-limit event insert failed")
+	}
+	return nil
+}

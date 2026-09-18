@@ -3,7 +3,15 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 )
+
+type RateLimitedError struct {
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitedError) Error() string { return ErrSignUpLimited.Error() }
+func (e *RateLimitedError) Unwrap() error { return ErrSignUpLimited }
 
 var (
 	ErrSignUpDisabled = errors.New("signup disabled")
@@ -65,7 +73,10 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		return SignUpResult{}, err
 	}
 	if decision.Limited {
-		return SignUpResult{}, ErrSignUpLimited
+		if err := s.registrations.RecordRateLimited(ctx, SignUpRateLimited{RequestID: command.RequestID}); err != nil {
+			return SignUpResult{}, err
+		}
+		return SignUpResult{}, &RateLimitedError{RetryAfter: decision.RetryAfter}
 	}
 	username, err := NormalizeUsername(command.Username)
 	if err != nil {
