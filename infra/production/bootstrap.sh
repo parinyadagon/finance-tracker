@@ -59,12 +59,14 @@ if [[ ! -e "$runtime_env" ]]; then
     runtime_password=$(openssl rand -hex 32)
     migrator_password=$(openssl rand -hex 32)
     auth_rate_limit_secret=$(openssl rand -hex 32)
-    printf 'DATABASE_URL=postgres://finance_tracker_runtime:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
-        "$runtime_password" > "$runtime_env"
-    printf 'MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
-        "$migrator_password" >> "$runtime_env"
-    printf 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime\n' >> "$runtime_env"
-    printf 'AUTH_RATE_LIMIT_HMAC_SECRET=%s\n' "$auth_rate_limit_secret" >> "$runtime_env"
+    {
+        printf 'DATABASE_URL=postgres://finance_tracker_runtime:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
+            "$runtime_password"
+        printf 'MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:%s@finance-tracker-postgres:5432/finance_tracker?sslmode=disable\n' \
+            "$migrator_password"
+        printf 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime\n'
+        printf 'AUTH_RATE_LIMIT_HMAC_SECRET=%s\n' "$auth_rate_limit_secret"
+    } > "$runtime_env"
 fi
 chmod 600 "$runtime_env"
 

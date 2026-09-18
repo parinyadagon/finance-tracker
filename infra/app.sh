@@ -351,7 +351,8 @@ checks() {
         export TEST_MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable"
         export TEST_DATABASE_RUNTIME_ROLE=finance_dev
     fi
-    local unformatted suffix='' before_contract after_contract
+    local unformatted suffix='' before_platform_contract after_platform_contract
+    local before_auth_contract after_auth_contract
     "$windows" && suffix=.exe
     cd -- "$api_root"
     unformatted=$(gofmt -l cmd internal migrations)
