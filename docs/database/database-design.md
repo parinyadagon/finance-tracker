@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement และ HMAC secret validation สำหรับ rate-limit attempts แล้ว แต่ยังไม่กำหนด numerical thresholds ของ Sign Up/Login, hosting provider หรือ logging backend
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Sign Up registration adapter ที่ commit User, Session, success security event กับ rate-limit outcome ใน `READ COMMITTED` transaction เดียวกันแล้ว โดยใช้ schema versions 1–2 เดิมและไม่ต้องเพิ่ม migration แต่ยังไม่กำหนด numerical thresholds ของ Login, hosting provider หรือ logging backend
 
 ## Aggregate กับ Persistence Model
 
@@ -428,7 +428,7 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว แต่ `users` ยังไม่มี Sign Up/Login consumer และ `security_events` ยังไม่มี writer จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
+ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว Sign Up registration adapter เขียน `users`, `sessions`, success `security_events` และ success outcome แบบ atomic รวมทั้งบันทึก failure event กับ failure outcome โดยไม่รับ credentials ส่วน Login consumer และ Sign Up HTTP/UI ยังไม่มี จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
 
 ## Migration Order และสถานะ
 
