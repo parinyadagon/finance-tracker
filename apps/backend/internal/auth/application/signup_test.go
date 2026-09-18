@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,8 @@ type recordingRegistrationStore struct {
 	registerErr  error
 	failure      SignupFailure
 	failureErr   error
+	rateLimited  SignUpRateLimited
+	rateLimitErr error
 }
 
 func (s *recordingRegistrationStore) Register(_ context.Context, registration SignupRegistration) (RegisteredUser, error) {
@@ -48,6 +51,12 @@ func (s *recordingRegistrationStore) RecordFailure(_ context.Context, failure Si
 	s.calls = append(s.calls, "failure")
 	s.failure = failure
 	return s.failureErr
+}
+
+func (s *recordingRegistrationStore) RecordRateLimited(_ context.Context, event SignUpRateLimited) error {
+	s.calls = append(s.calls, "rate_limited")
+	s.rateLimited = event
+	return s.rateLimitErr
 }
 
 func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t *testing.T) {
@@ -96,5 +105,41 @@ func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t 
 	}
 	if len(limiter.calls) != 1 || len(store.calls) != 1 || store.calls[0] != "register" {
 		t.Fatalf("unexpected port calls: limiter=%v store=%v", limiter.calls, store.calls)
+	}
+}
+
+func TestSignUpServiceStopsDisabledAndRateLimitedRequestsBeforeRegistration(t *testing.T) {
+	policy, err := NewRateLimitPolicy(5, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	disabledLimiter := &recordingSignUpRateLimiter{}
+	disabledStore := &recordingRegistrationStore{}
+	disabled := NewSignUpService(false, disabledLimiter, disabledStore, policy)
+	_, err = disabled.SignUp(context.Background(), SignUpCommand{
+		Username: "alice", Email: "alice@example.com", Password: "password1234",
+		ClientIP: "203.0.113.10", RequestID: "request-disabled",
+	})
+	if !errors.Is(err, ErrSignUpDisabled) || len(disabledLimiter.calls) != 0 || len(disabledStore.calls) != 0 {
+		t.Fatalf("disabled result/calls = %v/%v/%v", err, disabledLimiter.calls, disabledStore.calls)
+	}
+
+	limitedLimiter := &recordingSignUpRateLimiter{decision: RateLimitDecision{
+		Limited: true, RetryAfter: 17 * time.Second,
+	}}
+	limitedStore := &recordingRegistrationStore{}
+	limited := NewSignUpService(true, limitedLimiter, limitedStore, policy)
+	_, err = limited.SignUp(context.Background(), SignUpCommand{
+		Username: "alice", Email: "alice@example.com", Password: "password1234",
+		ClientIP: "203.0.113.10", RequestID: "request-limited",
+	})
+	var rateLimited *RateLimitedError
+	if !errors.As(err, &rateLimited) || rateLimited.RetryAfter != 17*time.Second {
+		t.Fatalf("limited error = %#v; want RetryAfter 17s", err)
+	}
+	if len(limitedStore.calls) != 1 || limitedStore.calls[0] != "rate_limited" ||
+		limitedStore.rateLimited.RequestID != "request-limited" {
+		t.Fatalf("limited persistence calls/event = %v/%#v", limitedStore.calls, limitedStore.rateLimited)
 	}
 }
