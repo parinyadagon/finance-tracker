@@ -24,6 +24,12 @@ type RegisteredUser struct {
 	UserID string
 }
 
+type SignupFailure struct {
+	RateLimitReservationID RateLimitReservationID
+	RequestID              string
+}
+
 type RegistrationStore interface {
 	Register(context.Context, SignupRegistration) (RegisteredUser, error)
+	RecordFailure(context.Context, SignupFailure) error
 }

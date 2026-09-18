@@ -82,3 +82,31 @@ func (r *RegistrationRepository) Register(
 	}
 	return application.RegisteredUser{UserID: userID}, nil
 }
+
+func (r *RegistrationRepository) RecordFailure(ctx context.Context, failure application.SignupFailure) error {
+	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return errors.New("signup failure transaction failed")
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
+		(event_type, outcome, request_id)
+		VALUES ('signup', 'failure', $1)`, failure.RequestID); err != nil {
+		return errors.New("signup failure event insert failed")
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE auth_rate_limit_attempts
+		SET outcome = 'failure'
+		WHERE id = $1 AND outcome = 'pending'`, failure.RateLimitReservationID)
+	if err != nil {
+		return errors.New("signup failure rate limit finalization failed")
+	}
+	updated, err := result.RowsAffected()
+	if err != nil || updated != 1 {
+		return application.ErrRateLimitReservationMissing
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.New("signup failure commit failed")
+	}
+	return nil
+}
