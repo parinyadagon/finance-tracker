@@ -1,0 +1,74 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"finance-tracker/apps/api/internal/auth/application"
+
+	"github.com/jmoiron/sqlx"
+)
+
+type RegistrationRepository struct {
+	db *sqlx.DB
+}
+
+var _ application.RegistrationStore = (*RegistrationRepository)(nil)
+
+func NewRegistrationRepository(db *sqlx.DB) *RegistrationRepository {
+	return &RegistrationRepository{db: db}
+}
+
+func (r *RegistrationRepository) Register(
+	ctx context.Context,
+	registration application.SignupRegistration,
+) (application.RegisteredUser, error) {
+	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return application.RegisteredUser{}, errors.New("registration transaction failed")
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var userID string
+	if err := tx.GetContext(ctx, &userID, `INSERT INTO users
+		(username, email, email_normalized, password_hash)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id`,
+		registration.Username,
+		registration.Email,
+		registration.EmailComparisonKey,
+		registration.PasswordHash,
+	); err != nil {
+		return application.RegisteredUser{}, errors.New("registration user insert failed")
+	}
+	if _, err := tx.ExecContext(ctx, `WITH clock AS MATERIALIZED (
+		SELECT statement_timestamp() AS created_at
+	)
+	INSERT INTO sessions
+		(token_hash, user_id, created_at, last_seen_at, expires_at)
+	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + interval '30 days'
+	FROM clock`,
+		registration.SessionTokenHash[:], userID); err != nil {
+		return application.RegisteredUser{}, errors.New("registration session insert failed")
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
+		(user_id, event_type, outcome, request_id)
+		VALUES ($1, 'signup', 'success', $2)`, userID, registration.RequestID); err != nil {
+		return application.RegisteredUser{}, errors.New("registration security event insert failed")
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE auth_rate_limit_attempts
+		SET outcome = 'success'
+		WHERE id = $1 AND outcome = 'pending'`, registration.RateLimitReservationID)
+	if err != nil {
+		return application.RegisteredUser{}, errors.New("registration rate limit finalization failed")
+	}
+	updated, err := result.RowsAffected()
+	if err != nil || updated != 1 {
+		return application.RegisteredUser{}, application.ErrRateLimitReservationMissing
+	}
+	if err := tx.Commit(); err != nil {
+		return application.RegisteredUser{}, errors.New("registration commit failed")
+	}
+	return application.RegisteredUser{UserID: userID}, nil
+}
