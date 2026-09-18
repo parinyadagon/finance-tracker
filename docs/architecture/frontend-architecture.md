@@ -60,7 +60,7 @@ Next.js Server Component
 
 วาง `'use client'` ที่ leaf boundary เท่าที่จำเป็น ห้ามกำหนดที่ protected layout หรือ capability root โดยไม่มีเหตุผล เพราะ imports ใต้ boundary นั้นจะเข้าสู่ client module graph
 
-ไม่ใช้ `proxy.ts` เพื่อตรวจ session ใน MVP เพราะ session source อยู่ใน PostgreSQL ผ่าน Go API การตรวจใน Proxy ไม่แทน authorization ที่ API และเพิ่ม network hop ให้ navigation ทุกครั้ง Protected layout ตรวจ session ใกล้ data request และ redirect ไป Login เฉพาะ `401` ส่วน Go API ยังคงตรวจทุก request
+ไม่ใช้ `proxy.ts` เพื่อตรวจ session ใน MVP เพราะ session source อยู่ใน PostgreSQL ผ่าน Go API การตรวจใน Proxy ไม่แทน authorization ที่ API และเพิ่ม network hop ให้ navigation ทุกครั้ง Protected layout ตรวจ session ใกล้ data request และ redirect ไป Login เฉพาะ `401` ส่วน Go API ยังคงตรวจทุก request `proxy.ts` ที่มี implementation ใช้เฉพาะสร้าง CSP nonce/response headers และไม่เรียก session API
 
 ### Session-boundary reset
 
@@ -409,6 +409,8 @@ Security headers คือคำสั่งใน HTTP response ที่บอ
 - `frame-ancestors`/frame protection ลด clickjacking ส่วน CSP ลดผลจาก script ที่ไม่ได้รับอนุญาต แต่ไม่แทน output escaping, CSRF หรือ authorization
 - ตรวจ final response ที่ browser ได้จริงทั้ง HTML, static asset และ API route ใน Phase 4 ไม่ตรวจเฉพาะ configuration ของ service ใด service หนึ่ง
 
+สถานะ implementation ปัจจุบัน: Next.js `proxy.ts` สร้าง nonce ต่อ document request และเป็นเจ้าของ CSP/Referrer Policy/private HTML cache policy โดยไม่ตรวจ session; Caddy ส่ง HSTS ที่ HTTPS edge และ preserve upstream policy; Playwright ตรวจ final HTML, static asset และ API responses ผ่าน Preview stack แล้ว
+
 ## Loading, Refresh และ Performance
 
 - ใช้ route-level `loading.tsx` สำหรับ navigation และ skeleton ที่รักษาขนาด layout ลด content shift
@@ -428,7 +430,7 @@ Security headers คือคำสั่งใน HTTP response ที่บอ
 | Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters | ติดตั้งแล้ว; ครอบคลุม typed errors/presenter และ transport validation |
 | Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ติดตั้งแล้ว; ครอบคลุม System Status, theme control, Auth/App shells, navigation และ safe error UI |
 | Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ติดตั้งแล้ว; ครอบคลุม browser/server transport ผ่าน HTTP boundary และ protected-route decision ผ่าน typed errors |
-| End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD | ติดตั้งแล้วสำหรับ `/system-status` |
+| End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD | ติดตั้งแล้วสำหรับ `/system-status`, initial theme, CSP nonce และ response-header ownership |
 | Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast | ยังไม่ติดตั้ง |
 
 Testing rules:

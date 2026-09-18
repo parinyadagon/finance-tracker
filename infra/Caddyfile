@@ -15,6 +15,7 @@
 
 https://dev.finance-tracker.localhost {
 	tls internal
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	handle /api/* {
 		reverse_proxy host.docker.internal:8080
 	}
@@ -25,6 +26,7 @@ https://dev.finance-tracker.localhost {
 
 https://preview.finance-tracker.localhost {
 	tls internal
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	handle /api/* {
 		reverse_proxy api-preview:8080
 	}
