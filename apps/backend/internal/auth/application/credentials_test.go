@@ -41,3 +41,49 @@ func TestNormalizeUsername(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeEmail(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    NormalizedEmail
+		wantErr bool
+	}{
+		{
+			name:  "trims normalizes NFC and builds lowercase comparison key",
+			input: "  Use\u0301r+Budget@Example.COM  ",
+			want: NormalizedEmail{
+				Value:         "Usér+Budget@Example.COM",
+				ComparisonKey: "usér+budget@example.com",
+			},
+		},
+		{
+			name:  "preserves provider-specific dots and tags",
+			input: "First.Last+finance@example.com",
+			want: NormalizedEmail{
+				Value:         "First.Last+finance@example.com",
+				ComparisonKey: "first.last+finance@example.com",
+			},
+		},
+		{name: "empty", input: "", wantErr: true},
+		{name: "whitespace only", input: " \t\n", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NormalizeEmail(tt.input)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("NormalizeEmail(%q) succeeded; want validation error", tt.input)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("NormalizeEmail(%q) error = %v", tt.input, err)
+			}
+			if got != tt.want {
+				t.Fatalf("NormalizeEmail(%q) = %#v; want %#v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
