@@ -1,6 +1,9 @@
 package application
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNormalizeUsername(t *testing.T) {
 	tests := []struct {
@@ -83,6 +86,35 @@ func TestNormalizeEmail(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Fatalf("NormalizeEmail(%q) = %#v; want %#v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidatePasswordCountsUnicodeWithoutTrimming(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+		wantErr  bool
+	}{
+		{name: "eleven characters", password: strings.Repeat("a", 11), wantErr: true},
+		{name: "twelve characters", password: strings.Repeat("a", 12)},
+		{name: "one hundred twenty eight characters", password: strings.Repeat("ก", 128)},
+		{name: "one hundred twenty nine characters", password: strings.Repeat("ก", 129), wantErr: true},
+		{name: "unicode code points", password: strings.Repeat("🔐", 12)},
+		{name: "whitespace is preserved", password: strings.Repeat(" ", 12)},
+		{name: "leading and trailing whitespace count", password: " password12 "},
+		{name: "invalid UTF-8", password: string([]byte{0xff, 0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf9, 0xf8, 0xf7, 0xf6, 0xf5, 0xf4}), wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidatePassword(tt.password)
+			if tt.wantErr && err == nil {
+				t.Fatal("ValidatePassword succeeded; want validation error")
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("ValidatePassword error = %v", err)
 			}
 		})
 	}
