@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/auth/application"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -40,6 +41,15 @@ func (r *RegistrationRepository) Register(
 		registration.EmailComparisonKey,
 		registration.PasswordHash,
 	); err != nil {
+		var pgError *pgconn.PgError
+		if errors.As(err, &pgError) {
+			switch pgError.ConstraintName {
+			case "users_username_key":
+				return application.RegisteredUser{}, application.ErrDuplicateUsername
+			case "users_email_normalized_key":
+				return application.RegisteredUser{}, application.ErrDuplicateEmail
+			}
+		}
 		return application.RegisteredUser{}, errors.New("registration user insert failed")
 	}
 	if _, err := tx.ExecContext(ctx, `WITH clock AS MATERIALIZED (

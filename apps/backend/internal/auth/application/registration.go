@@ -1,6 +1,14 @@
 package application
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var (
+	ErrDuplicateUsername = errors.New("duplicate username")
+	ErrDuplicateEmail    = errors.New("duplicate email")
+)
 
 type SignupRegistration struct {
 	Username               string
