@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -49,9 +49,11 @@ describe("SystemStatusPanel", () => {
     expect(await screen.findByTestId("api-status")).toHaveTextContent(
       "พร้อมใช้งาน",
     );
-    expect(await screen.findByTestId("database-status")).toHaveTextContent(
-      "ไม่พร้อมใช้งาน",
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId("database-status")).toHaveTextContent(
+        "ไม่พร้อมใช้งาน",
+      );
+    });
     expect(screen.getByText(/request-safe-123/)).toBeInTheDocument();
     expect(
       screen.queryByText(/database password and host/),
