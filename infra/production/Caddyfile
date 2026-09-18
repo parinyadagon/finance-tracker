@@ -1,7 +1,9 @@
 finance-tracker.parinx.dev {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	handle /api/* {
-		reverse_proxy finance-tracker-api:8080
+		reverse_proxy finance-tracker-api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 
 	handle {

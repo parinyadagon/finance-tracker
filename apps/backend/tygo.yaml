@@ -13,3 +13,5 @@ packages:
     exclude_files:
       - "current_session.go"
       - "current_session_test.go"
+      - "signup.go"
+      - "signup_test.go"

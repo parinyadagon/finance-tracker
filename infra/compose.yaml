@@ -112,6 +112,9 @@ services:
       APP_ENV: preview
       TRUSTED_ORIGINS: https://preview.finance-tracker.localhost
       AUTH_RATE_LIMIT_HMAC_SECRET: ${PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET:?Run the backend init action first}
+      AUTH_SIGNUP_ENABLED: "true"
+      AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS: "5"
+      AUTH_SIGNUP_RATE_LIMIT_WINDOW: 1h
       HTTP_ADDR: "0.0.0.0:8080"
       DATABASE_URL: postgres://finance_preview:${PREVIEW_DB_PASSWORD:?Run the backend init action first}@postgres-preview:5432/finance_preview?sslmode=disable
     depends_on:

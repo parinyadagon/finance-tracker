@@ -428,7 +428,7 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว Sign Up registration adapter เขียน `users`, `sessions`, success `security_events` และ success outcome แบบ atomic รวมทั้งบันทึก failure event กับ failure outcome โดยไม่รับ credentials ส่วน Login consumer และ Sign Up HTTP/UI ยังไม่มี จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
+ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว Sign Up application/HTTP/registration adapter เขียน `users`, `sessions`, success `security_events` และ success outcome แบบ atomic รวมทั้งบันทึก failure event กับ failure outcome โดยไม่รับ credentials ส่วน Login consumer และ Sign Up UI ยังไม่มี จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
 
 ## Migration Order และสถานะ
 
