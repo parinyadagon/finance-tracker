@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน vertical slice `/system-status` ส่วน session และ business flows ยังเป็น target work
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน vertical slice `/system-status`; session transport, protected layout foundation และ shells มี implementation แล้ว แต่ Auth/Onboarding กับ business flows ยังไม่มี route consumer จริง
 
 ## Rendering Model
 
@@ -60,7 +60,7 @@ Next.js Server Component
 
 วาง `'use client'` ที่ leaf boundary เท่าที่จำเป็น ห้ามกำหนดที่ protected layout หรือ capability root โดยไม่มีเหตุผล เพราะ imports ใต้ boundary นั้นจะเข้าสู่ client module graph
 
-ไม่ใช้ `proxy.ts` เพื่อตรวจ session ใน MVP เพราะ session source อยู่ใน PostgreSQL ผ่าน Go API การตรวจใน Proxy ไม่แทน authorization ที่ API และเพิ่ม network hop ให้ navigation ทุกครั้ง Protected page ต้องตรวจ session ใกล้ data request หรือแปลง `401` จาก Go API เป็น redirect ไป Login ส่วน Go API ยังคงตรวจทุก request
+ไม่ใช้ `proxy.ts` เพื่อตรวจ session ใน MVP เพราะ session source อยู่ใน PostgreSQL ผ่าน Go API การตรวจใน Proxy ไม่แทน authorization ที่ API และเพิ่ม network hop ให้ navigation ทุกครั้ง Protected layout ตรวจ session ใกล้ data request และ redirect ไป Login เฉพาะ `401` ส่วน Go API ยังคงตรวจทุก request
 
 ### Session-boundary reset
 
@@ -205,8 +205,8 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
 |---|---|---|---|
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
-| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Go API, generated identity DTO และ Frontend server reader มีแล้ว; onboarding state และ route consumer ยังไม่มี |
-| CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO และ Frontend browser transport implement แล้ว; Auth forms/app shell ยังไม่มี |
+| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ protected layout foundation มีแล้ว; onboarding state และ child routes ยังไม่มี |
+| CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport และ app-shell foundation implement แล้ว; Auth forms ยังไม่มี |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | PRD กำหนด semantics แต่ยังไม่มี DTO |
@@ -383,7 +383,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียวและ server-side Auth API มี current-session reader แล้ว แต่ Auth pages, route guard และ shell ยังไม่มี
+Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียวและ server-side Auth API มี current-session reader Protected layout, Auth/App shells และ responsive navigation foundation มีแล้ว แต่ยังไม่มี Auth หรือ business child routes
 
 ### Client data handling
 
@@ -426,8 +426,8 @@ Security headers คือคำสั่งใน HTTP response ที่บอ
 | ระดับ | เครื่องมือ | ขอบเขต Frontend | สถานะ |
 |---|---|---|---|
 | Unit | Vitest | Money/date adapters, URL parsers, error mapping, idempotency intent และ pure presenters | ติดตั้งแล้ว; ครอบคลุม typed errors/presenter และ transport validation |
-| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ติดตั้งแล้ว; ครอบคลุม System Status refresh/loading/safe failure |
-| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ติดตั้งแล้ว; ครอบคลุม browser/server transport ผ่าน HTTP boundary |
+| Component | Testing Library | Form behavior, field/server errors, keyboard interaction และ responsive variants ที่แยกจริง | ติดตั้งแล้ว; ครอบคลุม System Status, theme control, Auth/App shells, navigation และ safe error UI |
+| Feature integration | MSW | Browser transport, form submission และ error/retry flows ด้วย response ตาม generated contract | ติดตั้งแล้ว; ครอบคลุม browser/server transport ผ่าน HTTP boundary และ protected-route decision ผ่าน typed errors |
 | End-to-end | Playwright | Critical journeys ผ่าน Next.js, Go API และ PostgreSQL ตาม PRD | ติดตั้งแล้วสำหรับ `/system-status` |
 | Accessibility | [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) + manual checklist | Automated WCAG findings, keyboard/focus, touch target, chart alternative และ contrast | ยังไม่ติดตั้ง |
 
