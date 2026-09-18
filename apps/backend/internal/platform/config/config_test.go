@@ -35,6 +35,8 @@ func TestLoad(t *testing.T) {
 				switch key {
 				case "HTTP_ADDR":
 					return tt.addr
+				case "DATABASE_URL":
+					return tt.dsn
 				case "APP_ENV":
 					return "development"
 				case "TRUSTED_ORIGINS":
@@ -42,7 +44,7 @@ func TestLoad(t *testing.T) {
 				case "AUTH_RATE_LIMIT_HMAC_SECRET":
 					return validAuthRateLimitSecret
 				default:
-					return tt.dsn
+					return ""
 				}
 			})
 			if tt.ok {
