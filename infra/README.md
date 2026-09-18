@@ -79,7 +79,7 @@ bash infra/app.sh smoke
 | `cert-export` | export เฉพาะ public Caddy root certificate |
 | `trust` | export และ trust root certificate ใน Windows Current User |
 
-`Ctrl+C` ใน terminal ของ `dev` ปิด Air/Go, Next.js และ log followers แต่คง Docker infrastructure ให้ใช้ต่อ `stop-dev` จากอีก terminal หยุด runner และฐานข้อมูล Dev สคริปต์เก็บ PID พร้อมเวลาเริ่มและหยุดเฉพาะ process tree ที่ตัวเองสร้าง ไม่ค้นหาและปิดทุก process จากชื่อ executable
+`Ctrl+C` ใน terminal ของ `dev` ปิด Air/Go, Next.js และ log followers แต่คง Docker infrastructure ให้ใช้ต่อ `stop-dev` จากอีก terminal หยุด runner และฐานข้อมูล Dev สคริปต์เก็บ PID พร้อมเวลาเริ่มของ runner และ native child process แต่ละตัว จึงกู้และปิด process tree เดิมได้แม้ runner หลักถูก terminate ไปก่อน โดยจะตรวจ identity ก่อนปิด ไม่ค้นหา process จากชื่อ executable และตรวจยืนยันว่าพอร์ต `3000`/`8080` ว่างหลังหยุด
 
 ## HTTPS และ local CA
 

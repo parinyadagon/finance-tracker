@@ -192,6 +192,127 @@ process_start() {
     printf '%s\n' "${fields[19]}" # Linux/MSYS /proc start time, field 22.
 }
 
+native_process_start() {
+    local native_pid=$1 started
+    [[ "$native_pid" =~ ^[1-9][0-9]*$ ]] || return 1
+    started=$(powershell.exe -NoProfile -NonInteractive -Command \
+        "try { [Console]::Out.Write([Diagnostics.Process]::GetProcessById($native_pid).StartTime.ToUniversalTime().Ticks) } catch { exit 1 }") || return 1
+    started=${started//$'\r'/}
+    [[ "$started" =~ ^[1-9][0-9]*$ ]] || return 1
+    printf '%s\n' "$started"
+}
+
+record_child() {
+    local label=$1 child=$2 native_pid started
+    [[ "$label" =~ ^[a-z-]+$ ]] || fail 'Invalid development child label.'
+    if "$windows"; then
+        native_pid=$(ps -p "$child" | awk 'NR == 2 {print $4}')
+        [[ "$native_pid" =~ ^[1-9][0-9]*$ ]] || fail "Cannot identify the $label Windows process."
+        started=$(native_process_start "$native_pid") || fail "Cannot identify when the $label Windows process started."
+    else
+        native_pid=$child
+        started=$(process_start "$child") || fail "Cannot identify when the $label process started."
+    fi
+    printf '%s %s %s %s\n' "$label" "$child" "$native_pid" "$started" >> "$lock_dir/children"
+}
+
+stop_recorded_children() {
+    local label child native_pid started current remaining failed=''
+    [[ -f "$lock_dir/children" ]] || return 0
+    while read -r label child native_pid started || [[ -n "$label" ]]; do
+        [[ -n "$label" ]] || continue
+        if [[ ! "$label" =~ ^[a-z-]+$ || ! "$child" =~ ^[1-9][0-9]*$ ||
+              ! "$native_pid" =~ ^[1-9][0-9]*$ || ! "$started" =~ ^[1-9][0-9]*$ ]]; then
+            printf '[error] Invalid saved identity for a development child process.\n' >&2
+            failed=1
+            continue
+        fi
+        if "$windows"; then
+            current=$(native_process_start "$native_pid") || continue
+            if [[ "$current" != "$started" ]]; then
+                printf '[error] Refusing to stop reused Windows PID %s for %s.\n' "$native_pid" "$label" >&2
+                failed=1
+                continue
+            fi
+            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+                taskkill.exe /PID "$native_pid" /T /F >/dev/null 2>&1 || true
+        else
+            current=$(process_start "$child") || continue
+            if [[ "$current" != "$started" ]]; then
+                printf '[error] Refusing to stop reused PID %s for %s.\n' "$child" "$label" >&2
+                failed=1
+                continue
+            fi
+            kill -TERM -- "-$child" 2>/dev/null || true
+        fi
+    done < "$lock_dir/children"
+
+    for ((attempt=0; attempt<50; attempt++)); do
+        remaining=''
+        while read -r label child native_pid started || [[ -n "$label" ]]; do
+            [[ -n "$label" ]] || continue
+            if "$windows"; then
+                current=$(native_process_start "$native_pid") || continue
+            else
+                current=$(process_start "$child") || continue
+            fi
+            [[ "$current" != "$started" ]] || remaining=1
+        done < "$lock_dir/children"
+        [[ -z "$remaining" ]] && break
+        sleep 0.1
+    done
+
+    while read -r label child native_pid started || [[ -n "$label" ]]; do
+        [[ -n "$label" ]] || continue
+        if "$windows"; then
+            current=$(native_process_start "$native_pid") || continue
+        else
+            current=$(process_start "$child") || continue
+        fi
+        if [[ "$current" == "$started" ]]; then
+            printf '[error] The %s development process did not stop.\n' "$label" >&2
+            failed=1
+        fi
+    done < "$lock_dir/children"
+    [[ -z "$failed" ]]
+}
+
+stop_unrecorded_child() {
+    local child=$1 running native_pid
+    [[ -n "$child" ]] || return 0
+    if [[ -f "$lock_dir/children" ]] &&
+        awk -v child="$child" '$2 == child { found=1 } END { exit !found }' "$lock_dir/children"; then
+        return 0
+    fi
+    running=$(jobs -pr)
+    [[ $'\n'"$running"$'\n' == *$'\n'"$child"$'\n'* ]] || return 0
+    if "$windows"; then
+        native_pid=$(ps -p "$child" | awk 'NR == 2 {print $4}')
+        if [[ "$native_pid" =~ ^[1-9][0-9]*$ ]]; then
+            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+                taskkill.exe /PID "$native_pid" /T /F >/dev/null 2>&1 || true
+        fi
+    else
+        kill -TERM -- "-$child" 2>/dev/null || true
+    fi
+}
+
+follow_docker_logs() {
+    # Keep a Bash wrapper alive so its stable Windows PID can own the native Docker process tree.
+    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+        docker compose --project-name "$project" --file "$(native_path "$infra_dir/compose.yaml")" \
+        --env-file "$(native_path "$env_file")" logs --follow --tail 10 caddy postgres-dev &
+    local follower=$!
+    wait "$follower"
+}
+
+follow_dev_logs() {
+    # Keep the same ownership shape as the native Docker log follower on Windows.
+    tail -n +1 -f "$state_dir/dev-api.log" "$state_dir/dev-web.log" "$state_dir/dev-docker.log" &
+    local follower=$!
+    wait "$follower"
+}
+
 owner_alive() {
     local owner_pid owner_started current
     [[ -f "$lock_dir/owner" ]] || return 1
@@ -201,29 +322,11 @@ owner_alive() {
 }
 
 clear_lock() {
-    # Delete only the two files we own, never recursively remove a computed path.
+    # Delete only the files we own, never recursively remove a computed path.
     [[ "$lock_dir" == "$infra_dir/.state/dev-runner.lock" && ! -L "$lock_dir" ]] ||
         fail 'Unexpected development lock location.'
-    rm -f -- "$lock_dir/owner" "$lock_dir/stop"
+    rm -f -- "$lock_dir/owner" "$lock_dir/children" "$lock_dir/stop"
     rmdir -- "$lock_dir"
-}
-
-stop_child() {
-    local child=$1 running native_pid
-    [[ -n "$child" ]] || return 0
-    # Only terminate a job still owned by this Bash invocation, never an image name.
-    running=$(jobs -pr)
-    if [[ $'\n'"$running"$'\n' == *$'\n'"$child"$'\n'* ]]; then
-        if "$windows"; then
-            native_pid=$(ps -p "$child" | awk 'NR == 2 {print $4}')
-            if [[ "$native_pid" =~ ^[1-9][0-9]*$ ]]; then
-                MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' taskkill.exe /PID "$native_pid" /T /F >/dev/null 2>&1 || true
-            fi
-        else
-            kill -TERM -- "-$child" 2>/dev/null || true
-        fi
-    fi
-    wait "$child" 2>/dev/null || true
 }
 
 start_dev() {
@@ -233,7 +336,10 @@ start_dev() {
     require tail
     require ps
     [[ -r "/proc/$$/stat" ]] || fail 'Dev process ownership requires Git Bash on Windows or Linux /proc.'
-    "$windows" && require taskkill.exe
+    if "$windows"; then
+        require taskkill.exe
+        require powershell.exe
+    fi
     if ! mkdir -- "$lock_dir" 2>/dev/null; then
         if owner_alive; then
             fail 'A dev runner is already starting or running in this checkout.'
@@ -243,13 +349,23 @@ start_dev() {
     local api_pid='' web_pid='' docker_pid='' tail_pid='' started failed='' air
     # shellcheck disable=SC2329 # Invoked by the EXIT trap while locals remain in scope.
     cleanup_dev() {
-        local status=$?
+        local status=$? cleanup_failed=''
         trap - EXIT INT TERM HUP
-        stop_child "$web_pid"
-        stop_child "$api_pid"
-        stop_child "$docker_pid"
-        stop_child "$tail_pid"
-        clear_lock
+        stop_recorded_children || cleanup_failed=1
+        stop_unrecorded_child "$web_pid"
+        stop_unrecorded_child "$api_pid"
+        stop_unrecorded_child "$docker_pid"
+        stop_unrecorded_child "$tail_pid"
+        local child
+        for child in "$web_pid" "$api_pid" "$docker_pid" "$tail_pid"; do
+            [[ -z "$child" ]] || wait "$child" 2>/dev/null || true
+        done
+        if [[ -z "$cleanup_failed" ]]; then
+            clear_lock
+        else
+            printf '[error] Development cleanup was incomplete; ownership metadata was preserved for stop-dev.\n' >&2
+            status=1
+        fi
         exit "$status"
     }
     trap cleanup_dev EXIT
@@ -258,6 +374,7 @@ start_dev() {
     trap 'exit 129' HUP
     started=$(process_start "$$")
     printf '%s %s\n' "$$" "$started" > "$lock_dir/owner"
+    : > "$lock_dir/children"
     printf '[dev] Installing Frontend dependencies from the lockfile.\n'
     (cd -- "$web_root" && corepack pnpm install --frozen-lockfile)
     [[ ! -e "$lock_dir/stop" ]] || exit 0
@@ -282,17 +399,17 @@ start_dev() {
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
         "$air" -c .air.toml > "$state_dir/dev-api.log" 2>&1 &
     api_pid=$!
+    record_child api "$api_pid"
     cd -- "$web_root"
     API_INTERNAL_URL=http://127.0.0.1:8080 corepack pnpm dev > "$state_dir/dev-web.log" 2>&1 &
     web_pid=$!
-    # Invoke the native CLI directly so this tracked job is the logs process.
-    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
-        docker compose --project-name "$project" --file "$(native_path "$infra_dir/compose.yaml")" \
-        --env-file "$(native_path "$env_file")" logs --follow --tail 10 caddy postgres-dev \
-        > "$state_dir/dev-docker.log" 2>&1 &
+    record_child web "$web_pid"
+    follow_docker_logs > "$state_dir/dev-docker.log" 2>&1 &
     docker_pid=$!
-    tail -n +1 -f "$state_dir/dev-api.log" "$state_dir/dev-web.log" "$state_dir/dev-docker.log" &
+    record_child docker-logs "$docker_pid"
+    follow_dev_logs &
     tail_pid=$!
+    record_child log-tail "$tail_pid"
     printf '[dev] HTTP: http://127.0.0.1:3000/system-status\n'
     printf '[dev] Optional HTTPS: https://dev.finance-tracker.localhost/system-status\n'
     printf '[dev] Ctrl+C stops Air/API, Next.js and log followers; Docker infrastructure stays available.\n'
@@ -309,7 +426,9 @@ start_dev() {
 }
 
 stop_dev() {
+    local managed_runner=false
     if [[ -d "$lock_dir" ]]; then
+        managed_runner=true
         if [[ ! -f "$lock_dir/owner" ]]; then
             fail 'The dev runner is starting or its lock is incomplete. Inspect its terminal before retrying.'
         fi
@@ -322,10 +441,16 @@ stop_dev() {
             [[ ! -d "$lock_dir" ]] ||
                 fail 'The dev runner did not stop within 15 seconds. Inspect its terminal.'
         else
+            stop_recorded_children ||
+                fail 'Could not stop every orphaned development process; ownership metadata was preserved.'
             clear_lock
         fi
     fi
     compose --profile dev stop postgres-dev
+    if "$managed_runner"; then
+        assert_port 3000
+        assert_port 8080
+    fi
 }
 
 export_ca() {
