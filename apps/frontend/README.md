@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, theme foundation, reusable Auth/App shells และ public/protected route layouts แล้ว แต่ route groups ยังไม่มี child page และ Login, Sign Up, Onboarding กับ business screens ยังไม่ได้ implement ส่วน health transport ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up` และ protected placeholder ที่ `/onboarding` แล้ว Login, Logout, Password Change, Onboarding จริง และ business screens ยังไม่ได้ implement ส่วน API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -33,7 +33,7 @@ pnpm dev
 | Browser transport | รับเฉพาะ `/api/*`, bootstrap/cache CSRF ก่อน mutation, แยก public/required session และไม่ retry unsafe request |
 | Error handling | แปลง HTTP/network/protocol failure เป็น typed error และ presenter ภาษาไทยโดยไม่เก็บ raw backend message หรือ response body |
 
-[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [Auth server API](features/auth/api/server.ts) ใช้ `CurrentSessionResponse` จาก [generated/auth.ts](lib/api/generated/auth.ts) และตรวจ response ตอน runtime โดย protected layout พร้อมเป็น consumer เมื่อมี child route จริง Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
+[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [Auth server API](features/auth/api/server.ts) และ [Sign Up browser API](features/auth/signup/api.ts) ใช้ DTO จาก [generated/auth.ts](lib/api/generated/auth.ts) และตรวจ response ตอน runtime Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
 
 ```bash
 bash infra/app.sh generate-contracts
@@ -47,9 +47,9 @@ bash infra/app.sh generate-contracts
 
 Root layout อ่าน cookie `finance_theme` ก่อน render โดยยอมรับ `light`, `dark` และ `system` ค่าอื่นใช้ `system` Theme control เขียน cookie อายุ 1 ปีแบบ `SameSite=Strict`, `Path=/`, ไม่มี `Domain` และเพิ่ม `Secure` เมื่อหน้าใช้ HTTPS ระบบใช้ `prefers-color-scheme` กับค่า `system` จึงส่ง theme ที่ถูกต้องตั้งแต่ HTML แรกโดยไม่ใช้ inline bootstrap script
 
-[AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น reusable composition สำหรับงาน Auth/Onboarding ถัดไป AppShell ใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
+[AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น reusable composition ที่ `/sign-up` และ `/onboarding` ใช้งานแล้ว AppShell ใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
 
-Route groups `(public)` และ `(app)` มีเฉพาะ layout ไม่มี placeholder page Protected layout อ่าน current session ฝั่ง server, redirect ไป `/login` เฉพาะ response status `401` และแสดง recoverable error สำหรับ network/protocol/infrastructure failure หน้า `/` กับ `/system-status` จึงยังคงอยู่ที่เดิมจนกว่าจะมี consumer จริง
+หน้า `/sign-up` ตรวจ current session ฝั่ง server ก่อนโหลด availability ผู้มี valid session ถูก redirect ไป `/onboarding`; เมื่อปิดรับสมัครจะแสดง Alert และลิงก์ Login โดยไม่สร้างฟอร์ม เมื่อเปิดจึง hydrate ฟอร์ม React Hook Form/Zod ซึ่งใช้ shared browser transport, เก็บค่าหลัง failure, map stable field codes เป็นภาษาไทย และใช้ `location.replace("/onboarding")` หลังสำเร็จ Protected layout ของ `/onboarding` อ่าน current session ซ้ำและยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
 
 ## CSP และ response headers
 
@@ -91,12 +91,12 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | ตำแหน่ง | หน้าที่ |
 |---|---|
 | [components.json](components.json) | Configuration ของ shadcn CLI และ import aliases |
-| [components/ui/](components/ui/) | UI primitives จาก official shadcn registry รวม Button, Card, Badge, Spinner, Toggle Group, Avatar และ Skeleton |
+| [components/ui/](components/ui/) | UI primitives จาก official shadcn registry รวม Button, Card, Field, Input, Alert, Spinner, Toggle Group, Avatar และ Skeleton |
 | [components/shells/](components/shells/) | Auth/App shells และ responsive navigation model เดียว |
 | [components/theme/](components/theme/) และ [providers/](providers/) | Theme control/context และ browser-cookie persistence |
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [features/auth/](features/auth/) | Current-session reader และ protected-route failure classification; Auth pages ยังไม่มี |
+| [features/auth/](features/auth/) | Current-session/availability readers, Sign Up schema/API/form และ route-state classification |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -50,7 +50,6 @@ export function SignUpForm({
   submit?: SubmitSignUp;
   navigate?: (path: string) => void;
 }) {
-  const submitting = useRef(false);
   const [failure, setFailure] = useState<{
     message: string;
     retryable: boolean;
@@ -73,8 +72,6 @@ export function SignUpForm({
   });
 
   const onSubmit = async (values: SignUpFormValues) => {
-    if (submitting.current) return;
-    submitting.current = true;
     setFailure(undefined);
     try {
       await submit(values);
@@ -111,8 +108,6 @@ export function SignUpForm({
         retryable: presented.retryable,
         requestId: presented.requestId,
       });
-    } finally {
-      submitting.current = false;
     }
   };
 
