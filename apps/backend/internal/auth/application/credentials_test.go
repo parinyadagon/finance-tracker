@@ -1,6 +1,7 @@
 package application
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -117,5 +118,40 @@ func TestValidatePasswordCountsUnicodeWithoutTrimming(t *testing.T) {
 				t.Fatalf("ValidatePassword error = %v", err)
 			}
 		})
+	}
+}
+
+func TestHashPasswordReturnsRandomArgon2idPHCWithoutPlaintext(t *testing.T) {
+	password := "  รหัสผ่านที่ยาวพอ  "
+	first, err := HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("password hashes reused the same salt")
+	}
+	if strings.Contains(first, password) || strings.Contains(second, password) {
+		t.Fatal("password hash leaked plaintext")
+	}
+
+	parts := strings.Split(first, "$")
+	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" || parts[2] != "v=19" || parts[3] != "m=65536,t=3,p=2" {
+		t.Fatalf("unexpected PHC format: %q", first)
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil || len(salt) != 16 {
+		t.Fatalf("salt length/error = %d/%v; want 16 bytes", len(salt), err)
+	}
+	derived, err := base64.RawStdEncoding.DecodeString(parts[5])
+	if err != nil || len(derived) != 32 {
+		t.Fatalf("hash length/error = %d/%v; want 32 bytes", len(derived), err)
+	}
+
+	if _, err := HashPassword("too short"); err == nil {
+		t.Fatal("invalid password was hashed")
 	}
 }
