@@ -68,6 +68,8 @@ describe("web security proxy", () => {
     expect(directive(firstPolicy, "script-src")).toContain("'strict-dynamic'");
     expect(directive(firstPolicy, "script-src")).not.toContain("'unsafe-inline'");
     expect(directive(firstPolicy, "script-src")).not.toContain("'unsafe-eval'");
+    expect(directive(firstPolicy, "style-src")).toContain("'nonce-");
+    expect(directive(firstPolicy, "style-src")).not.toContain("'unsafe-inline'");
     expect(directive(firstPolicy, "style-src-attr")).toBe(
       "style-src-attr 'unsafe-inline'",
     );
@@ -86,6 +88,7 @@ describe("web security proxy", () => {
     expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
     expect(directive(policy, "script-src")).not.toContain("'unsafe-inline'");
     expect(directive(policy, "style-src")).toContain("'unsafe-inline'");
+    expect(directive(policy, "style-src")).not.toContain("'nonce-");
     expect(directive(policy, "connect-src")).toContain("ws:");
     expect(directive(policy, "connect-src")).toContain("wss:");
     expect(policy).not.toContain("upgrade-insecure-requests");
