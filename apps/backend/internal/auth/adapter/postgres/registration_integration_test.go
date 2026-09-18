@@ -3,11 +3,17 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	"finance-tracker/apps/api/internal/auth/application"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestRegistrationRepositoryCommitsUserSessionEventAndRateLimitOutcome(t *testing.T) {
@@ -194,5 +200,122 @@ func TestRegistrationRepositoryRecordsFailureWithoutCredentials(t *testing.T) {
 	}
 	if outcome != "failure" {
 		t.Fatalf("rate-limit outcome = %q; want failure", outcome)
+	}
+}
+
+func TestRegistrationRepositoryAllowsOnlyOneConcurrentDuplicateUsername(t *testing.T) {
+	migrator, runtime := isolatedAuthDatabase(t)
+	repository := authpostgres.NewRegistrationRepository(runtime)
+	rateLimits := authpostgres.NewRateLimitRepository(runtime)
+
+	const workers = 8
+	registrations := make([]application.SignupRegistration, 0, workers)
+	for i := range workers {
+		requestID := fmt.Sprintf("request-concurrent-%d", i)
+		request := rateLimitRequest(application.RateLimitSignupIP, requestID, 1, time.Hour, true)
+		request.RequestID = requestID
+		reservation, err := rateLimits.Reserve(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		registrations = append(registrations, application.SignupRegistration{
+			Username:               "concurrent_user",
+			Email:                  fmt.Sprintf("User%d@example.com", i),
+			EmailComparisonKey:     fmt.Sprintf("user%d@example.com", i),
+			PasswordHash:           "$argon2id$test",
+			SessionTokenHash:       application.HashSessionToken("token-" + requestID),
+			RateLimitReservationID: reservation.ReservationID,
+			RequestID:              requestID,
+		})
+	}
+
+	start := make(chan struct{})
+	errorsFound := make(chan error, workers)
+	var succeeded atomic.Int32
+	var duplicated atomic.Int32
+	var wg sync.WaitGroup
+	for _, registration := range registrations {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := repository.Register(context.Background(), registration)
+			switch {
+			case err == nil:
+				succeeded.Add(1)
+			case errors.Is(err, application.ErrDuplicateUsername):
+				duplicated.Add(1)
+			default:
+				errorsFound <- err
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errorsFound)
+	for err := range errorsFound {
+		t.Fatal(err)
+	}
+	if succeeded.Load() != 1 || duplicated.Load() != workers-1 {
+		t.Fatalf("success/duplicate = %d/%d; want 1/%d", succeeded.Load(), duplicated.Load(), workers-1)
+	}
+	for table, want := range map[string]int{"users": 1, "sessions": 1, "security_events": 1} {
+		var got int
+		if err := migrator.Get(&got, `SELECT count(*) FROM `+table); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("%s rows = %d; want %d", table, got, want)
+		}
+	}
+}
+
+func TestRegistrationRepositoryRollsBackWhenDependentInsertFails(t *testing.T) {
+	for _, deniedTable := range []string{"sessions", "security_events"} {
+		t.Run(deniedTable, func(t *testing.T) {
+			migrator, runtime := isolatedAuthDatabase(t)
+			role := pgx.Identifier{os.Getenv("TEST_DATABASE_RUNTIME_ROLE")}.Sanitize()
+			if _, err := migrator.Exec(`REVOKE INSERT ON TABLE ` + deniedTable + ` FROM ` + role); err != nil {
+				t.Fatal(err)
+			}
+
+			requestID := "request-denied-" + deniedTable
+			request := rateLimitRequest(application.RateLimitSignupIP, requestID, 1, time.Hour, true)
+			request.RequestID = requestID
+			reservation, err := authpostgres.NewRateLimitRepository(runtime).Reserve(context.Background(), request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = authpostgres.NewRegistrationRepository(runtime).Register(context.Background(), application.SignupRegistration{
+				Username:               "rollback_user",
+				Email:                  "rollback@example.com",
+				EmailComparisonKey:     "rollback@example.com",
+				PasswordHash:           "$argon2id$test",
+				SessionTokenHash:       application.HashSessionToken("token-" + requestID),
+				RateLimitReservationID: reservation.ReservationID,
+				RequestID:              requestID,
+			})
+			if err == nil {
+				t.Fatal("registration succeeded despite denied dependent insert")
+			}
+
+			for _, table := range []string{"users", "sessions", "security_events"} {
+				var rows int
+				if err := migrator.Get(&rows, `SELECT count(*) FROM `+table); err != nil {
+					t.Fatal(err)
+				}
+				if rows != 0 {
+					t.Fatalf("%s rows = %d; transaction left partial data", table, rows)
+				}
+			}
+			var outcome string
+			if err := migrator.Get(&outcome, `SELECT outcome FROM auth_rate_limit_attempts WHERE id = $1`,
+				reservation.ReservationID); err != nil {
+				t.Fatal(err)
+			}
+			if outcome != "pending" {
+				t.Fatalf("rate-limit outcome = %q; failed registration transaction must roll back", outcome)
+			}
+		})
 	}
 }
