@@ -13,6 +13,12 @@ type RateLimitedError struct {
 func (e *RateLimitedError) Error() string { return ErrSignUpLimited.Error() }
 func (e *RateLimitedError) Unwrap() error { return ErrSignUpLimited }
 
+type ValidationError struct {
+	FieldErrors map[string][]string
+}
+
+func (e *ValidationError) Error() string { return "signup validation failed" }
+
 var (
 	ErrSignUpDisabled = errors.New("signup disabled")
 	ErrSignUpLimited  = errors.New("signup rate limited")
@@ -78,21 +84,29 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		}
 		return SignUpResult{}, &RateLimitedError{RetryAfter: decision.RetryAfter}
 	}
-	username, err := NormalizeUsername(command.Username)
-	if err != nil {
-		return SignUpResult{}, err
+	fieldErrors := make(map[string][]string)
+	username, usernameErr := NormalizeUsername(command.Username)
+	if usernameErr != nil {
+		fieldErrors["username"] = []string{"invalid"}
 	}
-	email, err := NormalizeEmail(command.Email)
-	if err != nil {
-		return SignUpResult{}, err
+	email, emailErr := NormalizeEmail(command.Email)
+	if emailErr != nil {
+		fieldErrors["email"] = []string{"invalid"}
+	}
+	if err := ValidatePassword(command.Password); err != nil {
+		fieldErrors["password"] = []string{"invalid"}
+	}
+	if len(fieldErrors) > 0 {
+		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID,
+			&ValidationError{FieldErrors: fieldErrors})
 	}
 	passwordHash, err := HashPassword(command.Password)
 	if err != nil {
-		return SignUpResult{}, err
+		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID, err)
 	}
 	sessionToken, sessionTokenHash, err := GenerateSessionToken()
 	if err != nil {
-		return SignUpResult{}, err
+		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID, err)
 	}
 	registered, err := s.registrations.Register(ctx, SignupRegistration{
 		Username:               username,
@@ -104,7 +118,14 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		RequestID:              command.RequestID,
 	})
 	if err != nil {
-		return SignUpResult{}, err
+		failure := err
+		switch {
+		case errors.Is(err, ErrDuplicateUsername):
+			failure = &ValidationError{FieldErrors: map[string][]string{"username": {"duplicate"}}}
+		case errors.Is(err, ErrDuplicateEmail):
+			failure = &ValidationError{FieldErrors: map[string][]string{"email": {"duplicate"}}}
+		}
+		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID, failure)
 	}
 	return SignUpResult{
 		UserID:       registered.UserID,
@@ -112,4 +133,19 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		Email:        email.Value,
 		SessionToken: sessionToken,
 	}, nil
+}
+
+func (s *SignUpService) recordFailure(
+	ctx context.Context,
+	reservationID RateLimitReservationID,
+	requestID string,
+	failure error,
+) error {
+	if err := s.registrations.RecordFailure(ctx, SignupFailure{
+		RateLimitReservationID: reservationID,
+		RequestID:              requestID,
+	}); err != nil {
+		return err
+	}
+	return failure
 }
