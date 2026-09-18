@@ -1,0 +1,56 @@
+"use client";
+
+import { RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+export function SafeErrorPanel({
+  message,
+  onRetry,
+  requestId,
+  title,
+}: {
+  message: string;
+  onRetry: () => void;
+  requestId?: string;
+  title: string;
+}) {
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle role="heading" aria-level={1}>
+          {title}
+        </CardTitle>
+        <CardDescription>{message}</CardDescription>
+        <CardAction>
+          <TriangleAlertIcon
+            className="size-5 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {requestId ? (
+          <p className="text-xs text-muted-foreground">
+            Request ID: <code>{requestId}</code>
+          </p>
+        ) : null}
+      </CardContent>
+      <CardFooter>
+        <Button onClick={onRetry}>
+          <RefreshCwIcon data-icon="inline-start" />
+          ลองอีกครั้ง
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
