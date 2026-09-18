@@ -143,3 +143,66 @@ func TestSignUpServiceStopsDisabledAndRateLimitedRequestsBeforeRegistration(t *t
 		t.Fatalf("limited persistence calls/event = %v/%#v", limitedStore.calls, limitedStore.rateLimited)
 	}
 }
+
+func TestSignUpServiceRecordsValidationAndDuplicateFailures(t *testing.T) {
+	policy, err := NewRateLimitPolicy(5, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertCode := func(t *testing.T, validation *ValidationError, field, code string) {
+		t.Helper()
+		codes := validation.FieldErrors[field]
+		if len(codes) != 1 || codes[0] != code {
+			t.Fatalf("%s errors = %v; want [%s]", field, codes, code)
+		}
+	}
+
+	invalidStore := &recordingRegistrationStore{}
+	invalid := NewSignUpService(true, &recordingSignUpRateLimiter{
+		decision: RateLimitDecision{ReservationID: "reservation-invalid"},
+	}, invalidStore, policy)
+	_, err = invalid.SignUp(context.Background(), SignUpCommand{
+		Username: "x", Email: "not-an-email", Password: "short",
+		ClientIP: "203.0.113.10", RequestID: "request-invalid",
+	})
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("invalid input error = %v; want ValidationError", err)
+	}
+	assertCode(t, validation, "username", "invalid")
+	assertCode(t, validation, "email", "invalid")
+	assertCode(t, validation, "password", "invalid")
+	if len(invalidStore.calls) != 1 || invalidStore.calls[0] != "failure" ||
+		invalidStore.failure.RateLimitReservationID != "reservation-invalid" ||
+		invalidStore.failure.RequestID != "request-invalid" {
+		t.Fatalf("invalid failure record = %v/%#v", invalidStore.calls, invalidStore.failure)
+	}
+
+	for _, duplicate := range []struct {
+		name  string
+		err   error
+		field string
+	}{
+		{name: "username", err: ErrDuplicateUsername, field: "username"},
+		{name: "email", err: ErrDuplicateEmail, field: "email"},
+	} {
+		t.Run(duplicate.name, func(t *testing.T) {
+			store := &recordingRegistrationStore{registerErr: duplicate.err}
+			service := NewSignUpService(true, &recordingSignUpRateLimiter{
+				decision: RateLimitDecision{ReservationID: "reservation-duplicate"},
+			}, store, policy)
+			_, err := service.SignUp(context.Background(), SignUpCommand{
+				Username: "alice", Email: "alice@example.com", Password: "password1234",
+				ClientIP: "203.0.113.10", RequestID: "request-duplicate",
+			})
+			var validation *ValidationError
+			if !errors.As(err, &validation) {
+				t.Fatalf("duplicate error = %v; want ValidationError", err)
+			}
+			assertCode(t, validation, duplicate.field, "duplicate")
+			if len(store.calls) != 2 || store.calls[0] != "register" || store.calls[1] != "failure" {
+				t.Fatalf("duplicate calls = %v; want register then failure", store.calls)
+			}
+		})
+	}
+}
