@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -91,5 +92,55 @@ func TestRegistrationRepositoryCommitsUserSessionEventAndRateLimitOutcome(t *tes
 	}
 	if outcome != "success" {
 		t.Fatalf("rate-limit outcome = %q; want success", outcome)
+	}
+}
+
+func TestRegistrationRepositoryMapsDuplicateUsernameAndEmailWithoutPartialWrites(t *testing.T) {
+	migrator, runtime := isolatedAuthDatabase(t)
+	repository := authpostgres.NewRegistrationRepository(runtime)
+	rateLimits := authpostgres.NewRateLimitRepository(runtime)
+
+	register := func(username, email, requestID string) error {
+		t.Helper()
+		normalizedEmail, err := application.NormalizeEmail(email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := rateLimitRequest(application.RateLimitSignupIP, requestID, 5, time.Hour, true)
+		request.RequestID = requestID
+		reservation, err := rateLimits.Reserve(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = repository.Register(context.Background(), application.SignupRegistration{
+			Username:               username,
+			Email:                  normalizedEmail.Value,
+			EmailComparisonKey:     normalizedEmail.ComparisonKey,
+			PasswordHash:           "$argon2id$test",
+			SessionTokenHash:       application.HashSessionToken("token-" + requestID),
+			RateLimitReservationID: reservation.ReservationID,
+			RequestID:              requestID,
+		})
+		return err
+	}
+
+	if err := register("alice", "Alice@example.com", "request-original"); err != nil {
+		t.Fatal(err)
+	}
+	if err := register("alice", "other@example.com", "request-duplicate-username"); !errors.Is(err, application.ErrDuplicateUsername) {
+		t.Fatalf("duplicate username error = %v; want ErrDuplicateUsername", err)
+	}
+	if err := register("other", "ALICE@example.com", "request-duplicate-email"); !errors.Is(err, application.ErrDuplicateEmail) {
+		t.Fatalf("duplicate email error = %v; want ErrDuplicateEmail", err)
+	}
+
+	for table, want := range map[string]int{"users": 1, "sessions": 1, "security_events": 1} {
+		var got int
+		if err := migrator.Get(&got, `SELECT count(*) FROM `+table); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("%s rows = %d; want %d", table, got, want)
+		}
 	}
 }
