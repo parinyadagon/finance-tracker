@@ -34,6 +34,19 @@ func (p Policy) CSRFName(request *http.Request) string {
 	return developmentCSRFName
 }
 
+func (p Policy) Session(request *http.Request, value string, expires time.Time) *http.Cookie {
+	return &http.Cookie{
+		Name:     p.SessionName(request),
+		Value:    value,
+		Path:     "/",
+		Expires:  expires.UTC(),
+		MaxAge:   int(time.Until(expires).Round(time.Second) / time.Second),
+		HttpOnly: true,
+		Secure:   p.Secure(request),
+		SameSite: http.SameSiteStrictMode,
+	}
+}
+
 func (p Policy) ExpiredSession(request *http.Request) *http.Cookie {
 	return p.expired(request, p.SessionName(request), true)
 }
