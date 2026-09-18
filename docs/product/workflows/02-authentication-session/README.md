@@ -151,13 +151,13 @@ sequenceDiagram
 
 ## Acceptance Checklist
 
-- [ ] Sign Up ตรวจ environment toggle, rate limit, validation และ uniqueness ก่อนสร้าง user
-- [ ] Sign Up success สร้าง user/session แบบ atomic ส่ง secure cookie และเปิด Onboarding
-- [ ] Sign Up failure ไม่มี user หรือ session บางส่วน และ duplicate error ชี้ field ที่ถูกต้อง
+- [x] Sign Up ตรวจ environment toggle, rate limit, validation และ uniqueness ก่อนสร้าง user
+- [x] Sign Up success สร้าง user/session แบบ atomic ส่ง secure cookie และเปิด Onboarding
+- [x] Sign Up failure ไม่มี user หรือ session บางส่วน และ duplicate error ชี้ field ที่ถูกต้อง
 - [ ] Login success rotate Session ID และส่ง cookie ที่ตั้ง Secure, HttpOnly และ SameSite=Strict
 - [ ] Login ด้วย email หรือ username ได้ และ failure/rate limit ไม่เปิดเผย account existence
 - [ ] Sign Up/Login success, failure และ rate-limit rejection บันทึก security event โดยไม่ log credentials
 - [ ] Idle และ absolute expiry ถูกตรวจทุก authenticated request
 - [ ] Logout ยกเลิก session ปัจจุบันและล้าง cookie
-- [ ] Sign Up rollback ไม่ส่ง auth cookie และไม่เปิด Onboarding
+- [x] Sign Up rollback ไม่ส่ง auth cookie และไม่เปิด Onboarding
 - [ ] ผู้ใช้ที่ Login หลังหยุด Onboarding กลางทางต้องกลับ Onboarding จนสร้างบัญชีแรกสำเร็จ
