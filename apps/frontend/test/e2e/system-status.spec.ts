@@ -62,3 +62,89 @@ test("แสดงสถานะฐานข้อมูลเป็นไม�
   await expect(page.getByTestId("database-status")).toHaveText("ไม่ทราบสถานะ");
   await expect(page.locator("code")).toHaveCount(0);
 });
+
+test("ส่ง theme cookie ใน HTML แรกและรองรับ system color scheme", async ({
+  context,
+  page,
+}) => {
+  await context.addCookies([
+    {
+      name: "finance_theme",
+      value: "dark",
+      url: "https://preview.finance-tracker.localhost",
+      secure: true,
+      sameSite: "Strict",
+    },
+  ]);
+
+  const darkResponse = await page.goto("/system-status");
+  expect(await darkResponse?.text()).toContain('data-theme="dark"');
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+  ).toBe("dark");
+
+  await context.clearCookies();
+  await page.emulateMedia({ colorScheme: "dark" });
+  const systemResponse = await page.goto("/system-status");
+  expect(await systemResponse?.text()).toContain('data-theme="system"');
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+  ).toBe("dark");
+});
+
+test("บังคับ CSP nonce และรักษาเจ้าของ response headers", async ({ page }) => {
+  const policyViolations: string[] = [];
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      /content security policy|refused to/i.test(message.text())
+    ) {
+      policyViolations.push(message.text());
+    }
+  });
+
+  const firstResponse = await page.goto("/system-status");
+  const firstHeaders = firstResponse?.headers() ?? {};
+  const firstPolicy = firstHeaders["content-security-policy"] ?? "";
+  const firstNonce = firstPolicy.match(/'nonce-([^']+)'/)?.[1];
+
+  expect(firstNonce).toBeTruthy();
+  expect(firstPolicy).toContain("frame-ancestors 'none'");
+  expect(firstHeaders["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(firstHeaders["cache-control"]).toBe("private, no-store");
+  expect(firstHeaders["strict-transport-security"]).toContain("max-age=31536000");
+
+  const scriptNonces = await page.locator("script[nonce]").evaluateAll((scripts) =>
+    scripts.map((script) => (script as HTMLScriptElement).nonce),
+  );
+  expect(scriptNonces.length).toBeGreaterThan(0);
+  expect(new Set(scriptNonces)).toEqual(new Set([firstNonce]));
+
+  const secondResponse = await page.goto("/system-status?nonce-check=2");
+  const secondPolicy =
+    secondResponse?.headers()["content-security-policy"] ?? "";
+  expect(secondPolicy.match(/'nonce-([^']+)'/)?.[1]).not.toBe(firstNonce);
+
+  const stylesheetHref = await page
+    .locator('link[rel="stylesheet"]')
+    .first()
+    .getAttribute("href");
+  expect(stylesheetHref).toBeTruthy();
+  const stylesheetHeaders = await page.evaluate(async (href) => {
+    const response = await fetch(href);
+    return Object.fromEntries(response.headers.entries());
+  }, stylesheetHref!);
+  expect(stylesheetHeaders["content-security-policy"]).toBeUndefined();
+  expect(stylesheetHeaders["cache-control"]).not.toBe("private, no-store");
+
+  const apiHeaders = await page.evaluate(async () => {
+    const response = await fetch("/api/health/live");
+    return Object.fromEntries(response.headers.entries());
+  });
+  expect(apiHeaders["content-security-policy"]).toBeUndefined();
+  expect(apiHeaders["cache-control"]).toBe("no-store");
+  expect(apiHeaders["x-content-type-options"]).toBe("nosniff");
+  expect(policyViolations).toEqual([]);
+});

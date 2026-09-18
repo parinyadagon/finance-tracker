@@ -8,7 +8,7 @@
 |---|---|
 | [app.sh](app.sh) | Bash entrypoint กลางสำหรับ Git Bash บน Windows |
 | [compose.yaml](compose.yaml) | Dev/Preview profiles, PostgreSQL สองชุด, Preview images และ Caddy ร่วมกัน |
-| [Caddyfile](Caddyfile) | HTTPS และ same-origin routing ไปยัง Next.js/Go |
+| [Caddyfile](Caddyfile) | HTTPS, HSTS และ same-origin routing ไปยัง Next.js/Go โดยไม่ overwrite CSP/cache policy จาก upstream |
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
 | [production/](production/README.md) | Production Compose, server bootstrap, restricted SSH และ automatic GHCR delivery contract |
@@ -26,7 +26,7 @@
 
 Compose project ใช้ชื่อเดิม `finance-tracker-backend` เพื่อรักษา PostgreSQL และ Caddy volumes ที่มีอยู่ Caddy publish เฉพาะ `127.0.0.1:443`; PostgreSQL dev publish `127.0.0.1:5433` ส่วน Preview ไม่ publish API, Web หรือฐานข้อมูลออกจาก Docker
 
-Caddy ส่ง `/api/*` ไป Go API โดยคง path เดิม และส่ง path อื่นไป Next.js Dev เชื่อมกลับไปที่ `host.docker.internal:3000/8080` ส่วน Preview ใช้ Docker service names ภายใน network ค่า server-only `API_INTERNAL_URL` คือ `http://127.0.0.1:8080` ใน Dev และ `http://api-preview:8080` ใน Preview
+Caddy ส่ง `/api/*` ไป Go API โดยคง path เดิม ส่ง path อื่นไป Next.js และเป็นเจ้าของ HSTS ที่ HTTPS edge โดย preserve CSP, Referrer Policy และ cache headers จาก upstream Dev เชื่อมกลับไปที่ `host.docker.internal:3000/8080` ส่วน Preview ใช้ Docker service names ภายใน network ค่า server-only `API_INTERNAL_URL` คือ `http://127.0.0.1:8080` ใน Dev และ `http://api-preview:8080` ใน Preview
 
 Preview API และ Web ใช้ผู้ใช้ non-root, root filesystem แบบ read-only, ไม่มี Linux capabilities และมี writable temporary mounts เฉพาะที่ runtime ต้องใช้
 
@@ -129,18 +129,18 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดวันที่ 14 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดวันที่ 18 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
 
 | การตรวจ | ผล |
 |---|---|
-| Frontend ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
+| Frontend Vitest 60 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
 | Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants และ schema readiness |
 | Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Preview HTTPS | ผ่านทั้งฐานข้อมูลพร้อม, หยุด และฟื้น |
+| Playwright บน Preview HTTPS | ผ่าน 5 scenarios ครอบคลุม System Status, safe failure, initial theme, CSP nonce และ final response-header ownership |
 | เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |

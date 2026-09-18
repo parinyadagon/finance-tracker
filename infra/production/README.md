@@ -7,7 +7,7 @@
 | ไฟล์ | หน้าที่ |
 |---|---|
 | [compose.yaml](compose.yaml) | รัน one-shot migrator, Go API และ Next.js Web จาก immutable GHCR digests โดยไม่ publish service ports |
-| [Caddyfile](Caddyfile) | site block สำหรับ same-origin routing: `/api/*` ไป API และ path อื่นไป Web |
+| [Caddyfile](Caddyfile) | site block สำหรับ HSTS และ same-origin routing: `/api/*` ไป API และ path อื่นไป Web โดย preserve upstream security/cache headers |
 | [bootstrap.sh](bootstrap.sh) | สร้าง external networks, database/roles, runtime secret file และ restricted deploy key แบบ idempotent |
 | [deploy-ssh.sh](deploy-ssh.sh) | Forced-command allowlist ที่รับเฉพาะ `deploy-v1` พร้อม commit SHA และ image digests ที่รูปแบบถูกต้อง |
 | [deploy.sh](deploy.sh) | Pull images, รัน forward-only migrations, cut over containers, ตรวจ public HTTPS และ rollback application release เมื่อไม่ healthy |

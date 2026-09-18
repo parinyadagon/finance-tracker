@@ -51,6 +51,12 @@ Root layout อ่าน cookie `finance_theme` ก่อน render โดยย
 
 Route groups `(public)` และ `(app)` มีเฉพาะ layout ไม่มี placeholder page Protected layout อ่าน current session ฝั่ง server, redirect ไป `/login` เฉพาะ response status `401` และแสดง recoverable error สำหรับ network/protocol/infrastructure failure หน้า `/` กับ `/system-status` จึงยังคงอยู่ที่เดิมจนกว่าจะมี consumer จริง
 
+## CSP และ response headers
+
+[proxy.ts](proxy.ts) สร้าง nonce ใหม่ต่อ document request และส่ง Content Security Policy แบบ enforce ให้ Next.js ใส่ nonce กับ framework scripts/styles Proxy นี้ไม่ตรวจ session และไม่เรียก Go API โดย matcher ตัด `/api/*`, static assets, image optimization, favicon และ prefetch ออก
+
+Next.js เป็นเจ้าของ CSP, `Referrer-Policy` และ `private, no-store` ของ HTML; Caddy เป็นเจ้าของ TLS/HSTS; Go API เป็นเจ้าของ API `no-store`, `nosniff`, JSON content type และ request ID การทดสอบ Preview ตรวจ final response ผ่าน Caddy เพื่อป้องกัน header ซ้ำหรือถูก overwrite
+
 ## ตรวจโค้ด
 
 เรียก checks ทั้งโปรเจกต์จาก repository root:
@@ -76,7 +82,7 @@ Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` แล�
 pnpm test:e2e
 ```
 
-Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้ Go smoke client ยังคงตรวจ certificate chain และ hostname จริง
+Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce กับ final response headers ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง
 
 ## shadcn/ui และโครงสร้าง
 
