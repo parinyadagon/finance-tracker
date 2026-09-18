@@ -144,3 +144,55 @@ func TestRegistrationRepositoryMapsDuplicateUsernameAndEmailWithoutPartialWrites
 		}
 	}
 }
+
+func TestRegistrationRepositoryRecordsFailureWithoutCredentials(t *testing.T) {
+	migrator, runtime := isolatedAuthDatabase(t)
+	rateLimits := authpostgres.NewRateLimitRepository(runtime)
+	request := rateLimitRequest(application.RateLimitSignupIP, "198.51.100.8", 5, time.Hour, true)
+	request.RequestID = "request-failure"
+	reservation, err := rateLimits.Reserve(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repository := authpostgres.NewRegistrationRepository(runtime)
+	if err := repository.RecordFailure(context.Background(), application.SignupFailure{
+		RateLimitReservationID: reservation.ReservationID,
+		RequestID:              "request-failure",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, table := range []string{"users", "sessions"} {
+		var rows int
+		if err := migrator.Get(&rows, `SELECT count(*) FROM `+table); err != nil {
+			t.Fatal(err)
+		}
+		if rows != 0 {
+			t.Fatalf("%s rows = %d; failure must not create credentials", table, rows)
+		}
+	}
+	var event struct {
+		UserID    *string `db:"user_id"`
+		EventType string  `db:"event_type"`
+		Outcome   string  `db:"outcome"`
+		RequestID string  `db:"request_id"`
+		Metadata  string  `db:"metadata"`
+	}
+	if err := migrator.Get(&event, `SELECT user_id::text, event_type, outcome, request_id, metadata::text
+		FROM security_events WHERE request_id = 'request-failure'`); err != nil {
+		t.Fatal(err)
+	}
+	if event.UserID != nil || event.EventType != "signup" || event.Outcome != "failure" ||
+		event.RequestID != "request-failure" || event.Metadata != "{}" {
+		t.Fatalf("unexpected failure event: %#v", event)
+	}
+	var outcome string
+	if err := migrator.Get(&outcome, `SELECT outcome FROM auth_rate_limit_attempts WHERE id = $1`,
+		reservation.ReservationID); err != nil {
+		t.Fatal(err)
+	}
+	if outcome != "failure" {
+		t.Fatalf("rate-limit outcome = %q; want failure", outcome)
+	}
+}
