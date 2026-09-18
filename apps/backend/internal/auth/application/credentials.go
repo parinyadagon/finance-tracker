@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/mail"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -51,6 +52,10 @@ type NormalizedEmail struct {
 func NormalizeEmail(raw string) (NormalizedEmail, error) {
 	email := norm.NFC.String(strings.TrimSpace(raw))
 	if email == "" {
+		return NormalizedEmail{}, ErrInvalidEmail
+	}
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email {
 		return NormalizedEmail{}, ErrInvalidEmail
 	}
 	return NormalizedEmail{
