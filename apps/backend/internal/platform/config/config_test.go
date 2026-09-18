@@ -169,3 +169,60 @@ func TestLoadAuthRateLimitHMACSecret(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadSignUpConfiguration(t *testing.T) {
+	values := map[string]string{
+		"APP_ENV":                     "development",
+		"DATABASE_URL":                "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS":             "http://127.0.0.1:3000",
+		"AUTH_RATE_LIMIT_HMAC_SECRET": validAuthRateLimitSecret,
+	}
+	load := func() (Config, error) {
+		return Load(func(key string) string { return values[key] })
+	}
+
+	cfg, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SignUpEnabled || cfg.SignUpRateLimitAttempts != 5 || cfg.SignUpRateLimitWindow != time.Hour {
+		t.Fatalf("unexpected Sign Up defaults: %#v", cfg)
+	}
+	if cfg.TrustForwardedClientIP {
+		t.Fatal("development must use RemoteAddr")
+	}
+
+	values["AUTH_SIGNUP_ENABLED"] = "false"
+	values["AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS"] = "9"
+	values["AUTH_SIGNUP_RATE_LIMIT_WINDOW"] = "45m"
+	values["APP_ENV"] = "preview"
+	values["TRUSTED_ORIGINS"] = "https://preview.example.com"
+	cfg, err = load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SignUpEnabled || cfg.SignUpRateLimitAttempts != 9 || cfg.SignUpRateLimitWindow != 45*time.Minute {
+		t.Fatalf("unexpected Sign Up overrides: %#v", cfg)
+	}
+	if !cfg.TrustForwardedClientIP {
+		t.Fatal("preview must trust the Caddy-overwritten client IP")
+	}
+
+	for name, invalid := range map[string]map[string]string{
+		"enabled":  {"AUTH_SIGNUP_ENABLED": "yes"},
+		"attempts": {"AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS": "0"},
+		"window":   {"AUTH_SIGNUP_RATE_LIMIT_WINDOW": "not-a-duration"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			values["AUTH_SIGNUP_ENABLED"] = "true"
+			values["AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS"] = "5"
+			values["AUTH_SIGNUP_RATE_LIMIT_WINDOW"] = "1h"
+			for key, value := range invalid {
+				values[key] = value
+			}
+			if _, err := load(); err == nil {
+				t.Fatal("invalid Sign Up configuration was accepted")
+			}
+		})
+	}
+}
