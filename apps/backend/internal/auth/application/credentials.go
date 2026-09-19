@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -17,11 +18,12 @@ import (
 )
 
 var (
-	ErrInvalidUsername  = errors.New("invalid username")
-	ErrInvalidEmail     = errors.New("invalid email")
-	ErrInvalidPassword  = errors.New("invalid password")
-	ErrCredentialRandom = errors.New("credential random generation failed")
-	ErrInvalidHasher    = errors.New("invalid password hasher configuration")
+	ErrInvalidUsername     = errors.New("invalid username")
+	ErrInvalidEmail        = errors.New("invalid email")
+	ErrInvalidPassword     = errors.New("invalid password")
+	ErrCredentialRandom    = errors.New("credential random generation failed")
+	ErrInvalidHasher       = errors.New("invalid password hasher configuration")
+	ErrInvalidPasswordHash = errors.New("invalid password hash")
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{2,29}$`)
@@ -81,6 +83,10 @@ type PasswordHasher interface {
 	Hash(context.Context, string) (string, error)
 }
 
+type PasswordVerifier interface {
+	Verify(context.Context, string, string) (bool, error)
+}
+
 type Argon2PasswordHasher struct {
 	slots  chan struct{}
 	derive func([]byte, []byte, uint32, uint32, uint8, uint32) []byte
@@ -116,6 +122,38 @@ func (h *Argon2PasswordHasher) Hash(ctx context.Context, password string) (strin
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(derived),
 	), nil
+}
+
+func (h *Argon2PasswordHasher) Verify(ctx context.Context, password, encoded string) (bool, error) {
+	salt, expected, err := parseArgon2ID(encoded)
+	if err != nil {
+		return false, err
+	}
+	select {
+	case h.slots <- struct{}{}:
+		defer func() { <-h.slots }()
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	actual := h.derive([]byte(password), salt, 3, 64*1024, 2, 32)
+	return subtle.ConstantTimeCompare(actual, expected) == 1, nil
+}
+
+func parseArgon2ID(encoded string) ([]byte, []byte, error) {
+	parts := strings.Split(encoded, "$")
+	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" || parts[2] != "v=19" ||
+		parts[3] != "m=65536,t=3,p=2" {
+		return nil, nil, ErrInvalidPasswordHash
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil || len(salt) != 16 {
+		return nil, nil, ErrInvalidPasswordHash
+	}
+	hash, err := base64.RawStdEncoding.DecodeString(parts[5])
+	if err != nil || len(hash) != 32 {
+		return nil, nil, ErrInvalidPasswordHash
+	}
+	return salt, hash, nil
 }
 
 func GenerateSessionToken() (string, TokenHash, error) {

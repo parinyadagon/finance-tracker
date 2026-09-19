@@ -33,10 +33,19 @@ trap cleanup EXIT
 
 "${compose[@]}" config --quiet
 preview_config=$(AUTH_SIGNUP_ENABLED=false AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7 \
-  AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m "${compose[@]}" config)
+  AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=30 \
+  AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=20m AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=7 \
+  AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=25m AUTH_LOGIN_DELAY_BASE=100ms \
+  AUTH_LOGIN_DELAY_MAX=1500ms "${compose[@]}" config)
 grep -Eq 'AUTH_SIGNUP_ENABLED: "?false"?' <<< "$preview_config"
 grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$preview_config"
 grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW: "?30m"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS: "?30"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_IP_RATE_LIMIT_WINDOW: "?20m"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW: "?25m"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_DELAY_BASE: "?100ms"?' <<< "$preview_config"
+grep -Eq 'AUTH_LOGIN_DELAY_MAX: "?1500ms"?' <<< "$preview_config"
 unset preview_config
 "${compose[@]}" up -d --wait caddy postgres-dev
 "${compose[@]}" run --rm --no-deps db-provision-dev

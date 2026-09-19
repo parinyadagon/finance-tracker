@@ -38,6 +38,12 @@ AUTH_RATE_LIMIT_HMAC_SECRET=${auth_rate_limit_secret}
 AUTH_SIGNUP_ENABLED=false
 AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7
 AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m
+AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=30
+AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=20m
+AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=7
+AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=25m
+AUTH_LOGIN_DELAY_BASE=100ms
+AUTH_LOGIN_DELAY_MAX=1500ms
 EOF
     cat > "$tmp/release.env" <<EOF
 DEPLOY_SHA=1111111111111111111111111111111111111111
@@ -53,6 +59,18 @@ EOF
         { printf 'production_check: Sign Up attempts override was not rendered\n' >&2; exit 1; }
     grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW: "?30m"?' <<< "$rendered" ||
         { printf 'production_check: Sign Up window override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS: "?30"?' <<< "$rendered" ||
+        { printf 'production_check: Login IP attempts override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_IP_RATE_LIMIT_WINDOW: "?20m"?' <<< "$rendered" ||
+        { printf 'production_check: Login IP window override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$rendered" ||
+        { printf 'production_check: Login account attempts override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW: "?25m"?' <<< "$rendered" ||
+        { printf 'production_check: Login account window override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_DELAY_BASE: "?100ms"?' <<< "$rendered" ||
+        { printf 'production_check: Login delay base override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_LOGIN_DELAY_MAX: "?1500ms"?' <<< "$rendered" ||
+        { printf 'production_check: Login delay max override was not rendered\n' >&2; exit 1; }
     unset runtime_password migrator_password auth_rate_limit_secret digest
 elif [[ $# -ne 0 ]]; then
     printf 'production_check: usage: check.sh [--compose]\n' >&2

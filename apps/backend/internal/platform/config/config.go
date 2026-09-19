@@ -14,18 +14,24 @@ import (
 
 // Config contains runtime settings only; business configuration belongs to its module.
 type Config struct {
-	HTTPAddress             string
-	DatabaseURL             string
-	Environment             string
-	SecureCookies           bool
-	TrustForwardedClientIP  bool
-	TrustedOrigins          []string
-	AuthRateLimitHMACSecret [sha256.Size]byte
-	SignUpEnabled           bool
-	SignUpRateLimitAttempts int
-	SignUpRateLimitWindow   time.Duration
-	ReadinessTimeout        time.Duration
-	ShutdownTimeout         time.Duration
+	HTTPAddress                   string
+	DatabaseURL                   string
+	Environment                   string
+	SecureCookies                 bool
+	TrustForwardedClientIP        bool
+	TrustedOrigins                []string
+	AuthRateLimitHMACSecret       [sha256.Size]byte
+	SignUpEnabled                 bool
+	SignUpRateLimitAttempts       int
+	SignUpRateLimitWindow         time.Duration
+	LoginIPRateLimitAttempts      int
+	LoginIPRateLimitWindow        time.Duration
+	LoginAccountRateLimitAttempts int
+	LoginAccountRateLimitWindow   time.Duration
+	LoginDelayBase                time.Duration
+	LoginDelayMax                 time.Duration
+	ReadinessTimeout              time.Duration
+	ShutdownTimeout               time.Duration
 }
 
 type MigrationConfig struct {
@@ -94,6 +100,36 @@ func Load(getenv func(string) string) (Config, error) {
 		getenv("AUTH_SIGNUP_RATE_LIMIT_WINDOW"), time.Hour,
 	); err != nil {
 		return Config{}, errors.New("AUTH_SIGNUP_RATE_LIMIT_WINDOW must be a positive duration")
+	}
+	if cfg.LoginIPRateLimitAttempts, err = parsePositiveIntWithDefault(
+		getenv("AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS"), 20,
+	); err != nil {
+		return Config{}, errors.New("AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS must be a positive integer")
+	}
+	if cfg.LoginIPRateLimitWindow, err = parsePositiveDurationWithDefault(
+		getenv("AUTH_LOGIN_IP_RATE_LIMIT_WINDOW"), 15*time.Minute,
+	); err != nil {
+		return Config{}, errors.New("AUTH_LOGIN_IP_RATE_LIMIT_WINDOW must be a positive duration")
+	}
+	if cfg.LoginAccountRateLimitAttempts, err = parsePositiveIntWithDefault(
+		getenv("AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS"), 5,
+	); err != nil {
+		return Config{}, errors.New("AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS must be a positive integer")
+	}
+	if cfg.LoginAccountRateLimitWindow, err = parsePositiveDurationWithDefault(
+		getenv("AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW"), 15*time.Minute,
+	); err != nil {
+		return Config{}, errors.New("AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW must be a positive duration")
+	}
+	if cfg.LoginDelayBase, err = parsePositiveDurationWithDefault(
+		getenv("AUTH_LOGIN_DELAY_BASE"), 250*time.Millisecond,
+	); err != nil {
+		return Config{}, errors.New("AUTH_LOGIN_DELAY_BASE must be a positive duration")
+	}
+	if cfg.LoginDelayMax, err = parsePositiveDurationWithDefault(
+		getenv("AUTH_LOGIN_DELAY_MAX"), 2*time.Second,
+	); err != nil || cfg.LoginDelayMax < cfg.LoginDelayBase {
+		return Config{}, errors.New("AUTH_LOGIN_DELAY_MAX must be a positive duration greater than or equal to AUTH_LOGIN_DELAY_BASE")
 	}
 	return cfg, nil
 }
