@@ -209,6 +209,23 @@ func TestSignUpRejectsUnknownFieldsAndUsesTrustedForwardedIP(t *testing.T) {
 	}
 }
 
+func TestSignUpRejectsOversizedAndMalformedBodiesBeforeUseCase(t *testing.T) {
+	useCase := &stubSignUpUseCase{enabled: true}
+	server := newSignUpServer(useCase, nil, webcookie.NewPolicy(false), false)
+
+	tooLarge := performSignUp(server, `{"username":"`+strings.Repeat("a", 16<<10)+`"}`, nil)
+	assertErrorResponse(t, tooLarge, http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE")
+	if len(useCase.calls) != 0 {
+		t.Fatal("oversized request reached the Sign Up use case")
+	}
+
+	malformed := performSignUp(server, `{"username":`, nil)
+	assertErrorResponse(t, malformed, http.StatusBadRequest, "BAD_REQUEST")
+	if len(useCase.calls) != 0 {
+		t.Fatal("malformed request reached the Sign Up use case")
+	}
+}
+
 func newSignUpServer(
 	useCase authhttp.SignUpUseCase,
 	lookup authhttp.CurrentSessionLookup,

@@ -19,6 +19,8 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
+const maxSignUpRequestBytes int64 = 16 << 10
+
 type SignUpUseCase interface {
 	Availability() bool
 	SignUp(context.Context, application.SignUpCommand) (application.SignUpResult, error)
@@ -52,7 +54,11 @@ func RegisterSignUp(
 			}
 		}
 		var request SignUpRequest
-		if err := decodeSignUpRequest(c.Request(), &request); err != nil {
+		if err := decodeSignUpRequest(c.Response(), c.Request(), &request); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
+			}
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 		}
 		clientIP, err := canonicalClientIP(c.Request(), trustForwardedClientIP)
@@ -90,7 +96,8 @@ func RegisterSignUp(
 	})
 }
 
-func decodeSignUpRequest(request *http.Request, destination *SignUpRequest) error {
+func decodeSignUpRequest(response http.ResponseWriter, request *http.Request, destination *SignUpRequest) error {
+	request.Body = http.MaxBytesReader(response, request.Body, maxSignUpRequestBytes)
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
