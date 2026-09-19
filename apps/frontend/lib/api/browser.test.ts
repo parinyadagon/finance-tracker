@@ -88,6 +88,51 @@ describe("browser transport", () => {
     expect(bootstrapCount).toBe(1);
   });
 
+  it("accepts only 204 for void mutations", async () => {
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () =>
+        HttpResponse.json({ token: csrfToken }),
+      ),
+      http.post(
+        `${origin}/api/void`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.post(`${origin}/api/not-void`, () => HttpResponse.json({ ok: true })),
+    );
+    const { api } = transport();
+    await expect(
+      api.requestVoid("/api/void", {
+        method: "POST",
+        session: "required",
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      api.requestVoid("/api/not-void", {
+        method: "POST",
+        session: "required",
+      }),
+    ).rejects.toMatchObject({ kind: "protocol", status: 200 });
+  });
+
+  it("uses the same reset and redirect boundary for a required void request", async () => {
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () =>
+        HttpResponse.json({ token: csrfToken }),
+      ),
+      http.post(`${origin}/api/auth/logout`, () =>
+        backendError(401, "UNAUTHENTICATED"),
+      ),
+    );
+    const { api, replace } = transport();
+    await expect(
+      api.requestVoid("/api/auth/logout", {
+        method: "POST",
+        session: "required",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(replace).toHaveBeenCalledWith("/login");
+  });
+
   it("shares one pending CSRF bootstrap across concurrent mutations", async () => {
     let bootstrapCount = 0;
     let mutationCount = 0;

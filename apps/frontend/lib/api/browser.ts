@@ -27,6 +27,14 @@ export type BrowserJSONRequest<T> = {
   validate: (value: unknown) => value is T;
 };
 
+export type BrowserVoidRequest = {
+  method: Method;
+  session: SessionMode;
+  signal?: AbortSignal;
+};
+
+type BrowserRequest = BrowserVoidRequest & { body?: unknown };
+
 const unsafeMethods = new Set<Method>(["POST", "PUT", "PATCH", "DELETE"]);
 
 function isAPIPath(path: string): boolean {
@@ -67,11 +75,11 @@ export function createBrowserTransport({
     pendingCSRF = undefined;
   }
 
-  async function perform<T>(
+  async function perform(
     path: string,
-    request: BrowserJSONRequest<T>,
+    request: BrowserRequest,
     token?: string,
-  ): Promise<T> {
+  ): Promise<Response> {
     if (!isAPIPath(path)) {
       throw APIError.network();
     }
@@ -125,7 +133,7 @@ export function createBrowserTransport({
       throw error;
     }
 
-    return readSuccessJSON(response, request.validate);
+    return response;
   }
 
   async function bootstrapCSRF(): Promise<string> {
@@ -137,7 +145,7 @@ export function createBrowserTransport({
     }
 
     const generation = csrfGeneration;
-    const bootstrap = perform("/api/auth/csrf", {
+    const bootstrap = requestJSON("/api/auth/csrf", {
       method: "GET",
       session: "public",
       validate: isCSRFResponse,
@@ -169,10 +177,28 @@ export function createBrowserTransport({
     if (generation !== csrfGeneration) {
       throw APIError.network();
     }
-    return perform(path, request, token);
+    const response = await perform(path, request, token);
+    return readSuccessJSON(response, request.validate);
   }
 
-  return { requestJSON, clearSessionState };
+  async function requestVoid(
+    path: string,
+    request: BrowserVoidRequest,
+  ): Promise<void> {
+    const generation = csrfGeneration;
+    const token = unsafeMethods.has(request.method)
+      ? await bootstrapCSRF()
+      : undefined;
+    if (generation !== csrfGeneration) {
+      throw APIError.network();
+    }
+    const response = await perform(path, request, token);
+    if (response.status !== 204) {
+      throw APIError.protocol(response.status);
+    }
+  }
+
+  return { requestJSON, requestVoid, clearSessionState };
 }
 
 let defaultTransport: ReturnType<typeof createBrowserTransport> | undefined;
@@ -190,6 +216,13 @@ export function requestBrowserJSON<T>(
   request: BrowserJSONRequest<T>,
 ) {
   return browserTransport().requestJSON(path, request);
+}
+
+export function requestBrowserVoid(
+  path: string,
+  request: BrowserVoidRequest,
+) {
+  return browserTransport().requestVoid(path, request);
 }
 
 export function clearBrowserSessionState() {

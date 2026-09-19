@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeControl } from "@/components/theme/theme-control";
+import { LogoutButton } from "@/features/auth/logout/logout-button";
 
 import { AppNavigation } from "./app-navigation";
 
@@ -29,7 +30,10 @@ export function AppShell({
             </span>
             <span className="font-semibold">Finance Tracker</span>
           </div>
-          <ThemeControl />
+          <div className="flex items-center justify-end gap-2">
+            <ThemeControl />
+            <LogoutButton />
+          </div>
         </header>
 
         <AppNavigation />
