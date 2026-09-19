@@ -145,6 +145,8 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		loginDelayPolicy,
 	)
 	authhttp.RegisterLogin(handler, login, cookiePolicy, cfg.TrustForwardedClientIP)
+	logout := authapplication.NewLogoutService(authpostgres.NewLogoutRepository(db))
+	authhttp.RegisterLogout(handler, logout, cookiePolicy)
 	return handler, nil
 }
 
