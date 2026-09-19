@@ -41,7 +41,7 @@ bash infra/app.sh init
 bash infra/app.sh dev
 ```
 
-`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js ค่า Sign Up และ Login policies override ผ่าน environment ของคำสั่ง `dev`/`preview` ได้: Sign Up เริ่มที่ `5` ครั้งต่อ `1h`; Login เริ่มที่ `20` ครั้งต่อ IP และ `5` ครั้งต่อ identifier ภายใน `15m` พร้อม delay `250ms` ถึง `2s` ชื่อ environment และ validation contract ดูใน [Backend README](../apps/backend/README.md)
+`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js ค่า Sign Up และ Login policies override ผ่าน environment ของคำสั่ง `dev`/`preview` ได้: Sign Up เริ่มที่ `5` ครั้งต่อ `1h`; Login เริ่มที่ `20` ครั้งต่อ IP และ `5` ครั้งต่อบัญชีภายใน `15m` พร้อม delay `250ms` ถึง `2s` ชื่อ environment และ validation contract ดูใน [Backend README](../apps/backend/README.md)
 
 Secret keys ที่ local lifecycle จัดการประกอบด้วย database admin/runtime/migrator credentials และ `DEV_AUTH_RATE_LIMIT_HMAC_SECRET`/`PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ทั้งหมดอยู่ในไฟล์ที่ Git ignore โดย API รับเฉพาะ runtime database password กับ HMAC secret ของ environment นั้น
 

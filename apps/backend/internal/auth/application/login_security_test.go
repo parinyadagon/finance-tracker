@@ -5,12 +5,17 @@ import (
 	"time"
 )
 
-func TestCanonicalLoginAccountKeyNormalizesWithoutLeakingIntoPersistence(t *testing.T) {
-	if got := CanonicalLoginAccountKey("  USE\u0301R@Example.COM  "); got != "identifier:usér@example.com" {
-		t.Fatalf("canonical key = %q", got)
+func TestLoginAccountRateLimitKeyUsesStableAccountIdentityAndSafeFallback(t *testing.T) {
+	for _, identifier := range []string{"alice", "Alice@example.com"} {
+		if got := LoginAccountRateLimitKey("user-1", identifier); got != "user:user-1" {
+			t.Fatalf("account key for %q = %q", identifier, got)
+		}
 	}
-	if got := CanonicalLoginAccountKey("   "); got != "identifier:" {
-		t.Fatalf("blank canonical key = %q", got)
+	if got := LoginAccountRateLimitKey("", "  USE\u0301R@Example.COM  "); got != "identifier:usér@example.com" {
+		t.Fatalf("fallback key = %q", got)
+	}
+	if got := LoginAccountRateLimitKey("", "   "); got != "identifier:" {
+		t.Fatalf("blank fallback key = %q", got)
 	}
 }
 

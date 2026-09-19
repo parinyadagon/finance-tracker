@@ -36,7 +36,10 @@ func (p ProgressiveDelayPolicy) Delay(activeAttempts int) time.Duration {
 	return delay
 }
 
-func CanonicalLoginAccountKey(identifier string) string {
+func LoginAccountRateLimitKey(userID, identifier string) string {
+	if userID != "" {
+		return "user:" + userID
+	}
 	return "identifier:" + NormalizeLoginIdentifier(identifier)
 }
 

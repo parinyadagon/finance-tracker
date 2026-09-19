@@ -116,29 +116,43 @@ func NewLoginService(
 }
 
 func (s *LoginService) Login(ctx context.Context, command LoginCommand) (LoginResult, error) {
-	reservations, decisions, err := s.reserve(ctx, command)
+	var reservations LoginReservations
+	var decisions [2]RateLimitDecision
+	var err error
+	decisions[0], err = s.rateLimiter.Reserve(
+		ctx, RateLimitLoginIP, command.ClientIP, command.RequestID, s.ipPolicy,
+	)
 	if err != nil {
 		return LoginResult{}, err
 	}
-	delay := s.delayPolicy.Delay(maxAttempts(decisions))
-	if decisions[0].Limited || decisions[1].Limited {
-		retryAfter := maxRetryAfter(decisions)
-		err := s.store.RecordFailure(ctx, LoginFailure{
-			Reservations: reservations, RequestID: command.RequestID, Outcome: "rate_limited",
-		})
-		if err != nil {
-			return LoginResult{}, err
-		}
-		return LoginResult{}, &LoginRateLimitedError{Delay: delay, RetryAfter: retryAfter}
+	reservations.IP = decisions[0].ReservationID
+	if decisions[0].Limited {
+		return s.rateLimited(ctx, reservations, decisions, command.RequestID)
 	}
 
-	account, lookupErr := s.store.FindAccount(ctx, NormalizeLoginIdentifier(command.Identifier))
+	normalizedIdentifier := NormalizeLoginIdentifier(command.Identifier)
+	account, lookupErr := s.store.FindAccount(ctx, normalizedIdentifier)
 	passwordHash := account.PasswordHash
 	if errors.Is(lookupErr, ErrAccountMissing) {
 		passwordHash = s.dummyHash
 	} else if lookupErr != nil {
 		return LoginResult{}, s.recordFailure(ctx, reservations, command.RequestID, "", lookupErr)
 	}
+	decisions[1], err = s.rateLimiter.Reserve(
+		ctx,
+		RateLimitLoginAccount,
+		LoginAccountRateLimitKey(account.UserID, normalizedIdentifier),
+		command.RequestID,
+		s.accountPolicy,
+	)
+	if err != nil {
+		return LoginResult{}, s.recordFailure(ctx, reservations, command.RequestID, "", err)
+	}
+	reservations.Account = decisions[1].ReservationID
+	if decisions[1].Limited {
+		return s.rateLimited(ctx, reservations, decisions, command.RequestID)
+	}
+	delay := s.delayPolicy.Delay(maxAttempts(decisions))
 	matched, verifyErr := s.passwords.Verify(ctx, command.Password, passwordHash)
 	if verifyErr != nil {
 		return LoginResult{}, s.recordFailure(ctx, reservations, command.RequestID, account.UserID, verifyErr)
@@ -172,33 +186,21 @@ func (s *LoginService) Login(ctx context.Context, command LoginCommand) (LoginRe
 	}, nil
 }
 
-func (s *LoginService) reserve(
+func (s *LoginService) rateLimited(
 	ctx context.Context,
-	command LoginCommand,
-) (LoginReservations, [2]RateLimitDecision, error) {
-	var reservations LoginReservations
-	var decisions [2]RateLimitDecision
-	var err error
-	decisions[0], err = s.rateLimiter.Reserve(
-		ctx, RateLimitLoginIP, command.ClientIP, command.RequestID, s.ipPolicy,
-	)
-	if err != nil {
-		return reservations, decisions, err
+	reservations LoginReservations,
+	decisions [2]RateLimitDecision,
+	requestID string,
+) (LoginResult, error) {
+	if err := s.store.RecordFailure(ctx, LoginFailure{
+		Reservations: reservations, RequestID: requestID, Outcome: "rate_limited",
+	}); err != nil {
+		return LoginResult{}, err
 	}
-	reservations.IP = decisions[0].ReservationID
-	decisions[1], err = s.rateLimiter.Reserve(
-		ctx, RateLimitLoginAccount, CanonicalLoginAccountKey(command.Identifier), command.RequestID, s.accountPolicy,
-	)
-	if err != nil {
-		if failureErr := s.store.RecordFailure(ctx, LoginFailure{
-			Reservations: reservations, RequestID: command.RequestID, Outcome: "failure",
-		}); failureErr != nil {
-			return reservations, decisions, failureErr
-		}
-		return reservations, decisions, err
+	return LoginResult{}, &LoginRateLimitedError{
+		Delay:      s.delayPolicy.Delay(maxAttempts(decisions)),
+		RetryAfter: maxRetryAfter(decisions),
 	}
-	reservations.Account = decisions[1].ReservationID
-	return reservations, decisions, nil
 }
 
 func (s *LoginService) recordFailure(
