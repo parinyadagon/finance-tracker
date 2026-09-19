@@ -57,7 +57,9 @@ func (r *RateLimitRepository) Reserve(
 				OR ($6::boolean AND attempts.outcome = 'success')
 			  )
 		), capacity AS MATERIALIZED (
-			SELECT count(*) < $4::bigint AS allowed, min(expires_at) AS retry_at
+			SELECT count(*) AS active_attempts,
+			       count(*) < $4::bigint AS allowed,
+			       min(expires_at) AS retry_at
 			FROM active
 		), inserted AS (
 			INSERT INTO auth_rate_limit_attempts
@@ -71,6 +73,7 @@ func (r *RateLimitRepository) Reserve(
 		)
 		SELECT COALESCE((SELECT id::text FROM inserted), '') AS reservation_id,
 		       NOT capacity.allowed AS limited,
+		       capacity.active_attempts + CASE WHEN capacity.allowed THEN 1 ELSE 0 END AS active_attempts,
 		       CASE
 			   WHEN capacity.allowed THEN 0
 			   ELSE GREATEST(1, ceil(extract(epoch FROM (capacity.retry_at - clock.checked_at))))::bigint
@@ -81,6 +84,7 @@ func (r *RateLimitRepository) Reserve(
 	var row struct {
 		ReservationID     string `db:"reservation_id"`
 		Limited           bool   `db:"limited"`
+		ActiveAttempts    int    `db:"active_attempts"`
 		RetryAfterSeconds int64  `db:"retry_after_seconds"`
 	}
 	if err := tx.GetContext(ctx, &row, query,
@@ -97,9 +101,10 @@ func (r *RateLimitRepository) Reserve(
 		return application.RateLimitDecision{}, errors.New("rate limit commit failed")
 	}
 	return application.RateLimitDecision{
-		ReservationID: application.RateLimitReservationID(row.ReservationID),
-		Limited:       row.Limited,
-		RetryAfter:    time.Duration(row.RetryAfterSeconds) * time.Second,
+		ReservationID:  application.RateLimitReservationID(row.ReservationID),
+		Limited:        row.Limited,
+		RetryAfter:     time.Duration(row.RetryAfterSeconds) * time.Second,
+		ActiveAttempts: row.ActiveAttempts,
 	}, nil
 }
 

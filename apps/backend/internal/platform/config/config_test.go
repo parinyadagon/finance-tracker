@@ -228,3 +228,64 @@ func TestLoadSignUpConfiguration(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadLoginConfiguration(t *testing.T) {
+	values := map[string]string{
+		"APP_ENV":                     "development",
+		"DATABASE_URL":                "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS":             "http://127.0.0.1:3000",
+		"AUTH_RATE_LIMIT_HMAC_SECRET": validAuthRateLimitSecret,
+	}
+	load := func() (Config, error) { return Load(func(key string) string { return values[key] }) }
+	cfg, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.LoginIPRateLimitAttempts != 20 || cfg.LoginIPRateLimitWindow != 15*time.Minute ||
+		cfg.LoginAccountRateLimitAttempts != 5 || cfg.LoginAccountRateLimitWindow != 15*time.Minute ||
+		cfg.LoginDelayBase != 250*time.Millisecond || cfg.LoginDelayMax != 2*time.Second {
+		t.Fatalf("unexpected Login defaults: %#v", cfg)
+	}
+
+	overrides := map[string]string{
+		"AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS":      "30",
+		"AUTH_LOGIN_IP_RATE_LIMIT_WINDOW":        "20m",
+		"AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS": "7",
+		"AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW":   "25m",
+		"AUTH_LOGIN_DELAY_BASE":                  "100ms",
+		"AUTH_LOGIN_DELAY_MAX":                   "1500ms",
+	}
+	for key, value := range overrides {
+		values[key] = value
+	}
+	cfg, err = load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.LoginIPRateLimitAttempts != 30 || cfg.LoginIPRateLimitWindow != 20*time.Minute ||
+		cfg.LoginAccountRateLimitAttempts != 7 || cfg.LoginAccountRateLimitWindow != 25*time.Minute ||
+		cfg.LoginDelayBase != 100*time.Millisecond || cfg.LoginDelayMax != 1500*time.Millisecond {
+		t.Fatalf("unexpected Login overrides: %#v", cfg)
+	}
+
+	for name, invalid := range map[string]map[string]string{
+		"IP attempts":      {"AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS": "0"},
+		"IP window":        {"AUTH_LOGIN_IP_RATE_LIMIT_WINDOW": "invalid"},
+		"account attempts": {"AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS": "-1"},
+		"account window":   {"AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW": "0s"},
+		"delay base":       {"AUTH_LOGIN_DELAY_BASE": "0s"},
+		"delay max":        {"AUTH_LOGIN_DELAY_MAX": "50ms"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for key, value := range overrides {
+				values[key] = value
+			}
+			for key, value := range invalid {
+				values[key] = value
+			}
+			if _, err := load(); err == nil {
+				t.Fatal("invalid Login configuration was accepted")
+			}
+		})
+	}
+}

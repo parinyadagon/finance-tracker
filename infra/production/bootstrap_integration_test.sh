@@ -57,6 +57,12 @@ first_auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runt
 grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'Sign Up toggle default is missing'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'Sign Up attempts default is missing'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'Sign Up window default is missing'
+grep -Fxq 'AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=20' "$tmp/root/.runtime.env" || fail 'Login IP attempts default is missing'
+grep -Fxq 'AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=15m' "$tmp/root/.runtime.env" || fail 'Login IP window default is missing'
+grep -Fxq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'Login account attempts default is missing'
+grep -Fxq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=15m' "$tmp/root/.runtime.env" || fail 'Login account window default is missing'
+grep -Fxq 'AUTH_LOGIN_DELAY_BASE=250ms' "$tmp/root/.runtime.env" || fail 'Login delay base default is missing'
+grep -Fxq 'AUTH_LOGIN_DELAY_MAX=2s' "$tmp/root/.runtime.env" || fail 'Login delay max default is missing'
 grep -v '^AUTH_' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
 mv "$tmp/runtime.legacy" "$tmp/root/.runtime.env"
 database_before=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
@@ -68,6 +74,12 @@ auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.en
 grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up toggle'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'upgrade did not add Sign Up attempts'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up window'
+grep -Fxq 'AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=20' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login IP attempts'
+grep -Fxq 'AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=15m' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login IP window'
+grep -Fxq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login account attempts'
+grep -Fxq 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=15m' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login account window'
+grep -Fxq 'AUTH_LOGIN_DELAY_BASE=250ms' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login delay base'
+grep -Fxq 'AUTH_LOGIN_DELAY_MAX=2s' "$tmp/root/.runtime.env" || fail 'upgrade did not add Login delay max'
 cp -- "$tmp/root/.runtime.env" "$tmp/runtime.before"
 output+=$(run_bootstrap)
 cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'bootstrap rotated existing credentials'

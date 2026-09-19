@@ -165,6 +165,24 @@ func TestHashPasswordReturnsRandomArgon2idPHCWithoutPlaintext(t *testing.T) {
 	if _, err := hasher.Hash(context.Background(), "too short"); err == nil {
 		t.Fatal("invalid password was hashed")
 	}
+	matched, err := hasher.Verify(context.Background(), password, first)
+	if err != nil || !matched {
+		t.Fatalf("matching password result/error = %v/%v", matched, err)
+	}
+	matched, err = hasher.Verify(context.Background(), "wrong password", first)
+	if err != nil || matched {
+		t.Fatalf("wrong password result/error = %v/%v", matched, err)
+	}
+	for _, malformed := range []string{
+		"",
+		"$argon2i$v=19$m=65536,t=3,p=2$invalid$invalid",
+		"$argon2id$v=19$m=1,t=3,p=2$invalid$invalid",
+		"$argon2id$v=19$m=65536,t=3,p=2$c2hvcnQ$aGFzaA",
+	} {
+		if _, err := hasher.Verify(context.Background(), password, malformed); !errors.Is(err, ErrInvalidPasswordHash) {
+			t.Fatalf("Verify malformed hash error = %v; want ErrInvalidPasswordHash", err)
+		}
+	}
 }
 
 func TestArgon2PasswordHasherBoundsConcurrencyAndHonorsCancellation(t *testing.T) {
@@ -220,6 +238,10 @@ func TestArgon2PasswordHasherBoundsConcurrencyAndHonorsCancellation(t *testing.T
 	cancel()
 	if _, err := blocked.Hash(ctx, "password1234"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled waiter error = %v; want context.Canceled", err)
+	}
+	encoded := "$argon2id$v=19$m=65536,t=3,p=2$MDEyMzQ1Njc4OWFiY2RlZg$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	if _, err := blocked.Verify(ctx, "password1234", encoded); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled verifier error = %v; want context.Canceled", err)
 	}
 	if _, err := NewArgon2PasswordHasher(0); !errors.Is(err, ErrInvalidHasher) {
 		t.Fatalf("invalid hasher error = %v; want ErrInvalidHasher", err)

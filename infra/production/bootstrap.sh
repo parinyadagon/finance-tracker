@@ -69,6 +69,12 @@ if [[ ! -e "$runtime_env" ]]; then
         printf 'AUTH_SIGNUP_ENABLED=true\n'
         printf 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5\n'
         printf 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h\n'
+        printf 'AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=20\n'
+        printf 'AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=15m\n'
+        printf 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=5\n'
+        printf 'AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=15m\n'
+        printf 'AUTH_LOGIN_DELAY_BASE=250ms\n'
+        printf 'AUTH_LOGIN_DELAY_MAX=2s\n'
     } > "$runtime_env"
 fi
 chmod 600 "$runtime_env"
@@ -105,15 +111,34 @@ ensure_runtime_default() {
 ensure_runtime_default AUTH_SIGNUP_ENABLED true
 ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS 5
 ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_WINDOW 1h
+ensure_runtime_default AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS 20
+ensure_runtime_default AUTH_LOGIN_IP_RATE_LIMIT_WINDOW 15m
+ensure_runtime_default AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS 5
+ensure_runtime_default AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW 15m
+ensure_runtime_default AUTH_LOGIN_DELAY_BASE 250ms
+ensure_runtime_default AUTH_LOGIN_DELAY_MAX 2s
 auth_signup_enabled=$(sed -n 's|^AUTH_SIGNUP_ENABLED=||p' "$runtime_env")
 auth_signup_attempts=$(sed -n 's|^AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=||p' "$runtime_env")
 auth_signup_window=$(sed -n 's|^AUTH_SIGNUP_RATE_LIMIT_WINDOW=||p' "$runtime_env")
+auth_login_ip_attempts=$(sed -n 's|^AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS=||p' "$runtime_env")
+auth_login_ip_window=$(sed -n 's|^AUTH_LOGIN_IP_RATE_LIMIT_WINDOW=||p' "$runtime_env")
+auth_login_account_attempts=$(sed -n 's|^AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS=||p' "$runtime_env")
+auth_login_account_window=$(sed -n 's|^AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW=||p' "$runtime_env")
+auth_login_delay_base=$(sed -n 's|^AUTH_LOGIN_DELAY_BASE=||p' "$runtime_env")
+auth_login_delay_max=$(sed -n 's|^AUTH_LOGIN_DELAY_MAX=||p' "$runtime_env")
 [[ "$auth_signup_enabled" == true || "$auth_signup_enabled" == false ]] ||
     fail 'AUTH_SIGNUP_ENABLED must be true or false'
 [[ "$auth_signup_attempts" =~ ^[1-9][0-9]*$ ]] ||
     fail 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS must be a positive integer'
 [[ "$auth_signup_window" =~ ^([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+$ && "$auth_signup_window" =~ [1-9] ]] ||
     fail 'AUTH_SIGNUP_RATE_LIMIT_WINDOW must be a positive Go duration'
+for login_attempts in "$auth_login_ip_attempts" "$auth_login_account_attempts"; do
+    [[ "$login_attempts" =~ ^[1-9][0-9]*$ ]] || fail 'Login rate-limit attempts must be positive integers'
+done
+for login_duration in "$auth_login_ip_window" "$auth_login_account_window" "$auth_login_delay_base" "$auth_login_delay_max"; do
+    [[ "$login_duration" =~ ^([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+$ && "$login_duration" =~ [1-9] ]] ||
+        fail 'Login rate-limit windows and delays must be positive Go durations'
+done
 
 docker exec -i "$postgres_container" psql --quiet --username "$postgres_admin_role" \
     --dbname postgres --set=ON_ERROR_STOP=1 <<SQL

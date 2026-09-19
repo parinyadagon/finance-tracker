@@ -40,6 +40,9 @@ func TestRateLimitRepositoryReservesUntilThresholdWithoutRecordingRejections(t *
 	if first.Limited || second.Limited || first.ReservationID == "" || second.ReservationID == "" {
 		t.Fatalf("first two reservations must be allowed: %#v %#v", first, second)
 	}
+	if first.ActiveAttempts != 1 || second.ActiveAttempts != 2 || third.ActiveAttempts != 2 {
+		t.Fatalf("active attempts = %d/%d/%d; want 1/2/2", first.ActiveAttempts, second.ActiveAttempts, third.ActiveAttempts)
+	}
 	if !third.Limited || third.ReservationID != "" || third.RetryAfter <= 0 || third.RetryAfter > time.Minute {
 		t.Fatalf("unexpected limited decision: %#v", third)
 	}

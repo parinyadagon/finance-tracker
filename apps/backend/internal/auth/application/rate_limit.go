@@ -79,9 +79,10 @@ type RateLimitReservationRequest struct {
 }
 
 type RateLimitDecision struct {
-	ReservationID RateLimitReservationID
-	Limited       bool
-	RetryAfter    time.Duration
+	ReservationID  RateLimitReservationID
+	Limited        bool
+	RetryAfter     time.Duration
+	ActiveAttempts int
 }
 
 type RateLimitReservationStore interface {
