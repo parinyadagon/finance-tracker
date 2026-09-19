@@ -52,8 +52,8 @@ func (r *LoginRepository) Authenticate(ctx context.Context, success application.
 	defer func() { _ = tx.Rollback() }()
 
 	if success.PreviousSessionTokenHash != nil {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1 AND user_id = $2`,
-			success.PreviousSessionTokenHash[:], success.Account.UserID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1`,
+			success.PreviousSessionTokenHash[:]); err != nil {
 			return errors.New("login previous session rotation failed")
 		}
 	}
