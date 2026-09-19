@@ -66,6 +66,9 @@ if [[ ! -e "$runtime_env" ]]; then
             "$migrator_password"
         printf 'DATABASE_RUNTIME_ROLE=finance_tracker_runtime\n'
         printf 'AUTH_RATE_LIMIT_HMAC_SECRET=%s\n' "$auth_rate_limit_secret"
+        printf 'AUTH_SIGNUP_ENABLED=true\n'
+        printf 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5\n'
+        printf 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h\n'
     } > "$runtime_env"
 fi
 chmod 600 "$runtime_env"
@@ -89,6 +92,28 @@ elif [[ "$auth_rate_limit_count" -ne 1 ]]; then
 fi
 auth_rate_limit_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$runtime_env")
 [[ "$auth_rate_limit_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
+
+ensure_runtime_default() {
+    local key=$1 fallback=$2 count
+    count=$(grep -c "^${key}=" "$runtime_env" || :)
+    if [[ "$count" -eq 0 ]]; then
+        printf '%s=%s\n' "$key" "$fallback" >> "$runtime_env"
+    elif [[ "$count" -ne 1 ]]; then
+        fail "$key must appear exactly once"
+    fi
+}
+ensure_runtime_default AUTH_SIGNUP_ENABLED true
+ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS 5
+ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_WINDOW 1h
+auth_signup_enabled=$(sed -n 's|^AUTH_SIGNUP_ENABLED=||p' "$runtime_env")
+auth_signup_attempts=$(sed -n 's|^AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=||p' "$runtime_env")
+auth_signup_window=$(sed -n 's|^AUTH_SIGNUP_RATE_LIMIT_WINDOW=||p' "$runtime_env")
+[[ "$auth_signup_enabled" == true || "$auth_signup_enabled" == false ]] ||
+    fail 'AUTH_SIGNUP_ENABLED must be true or false'
+[[ "$auth_signup_attempts" =~ ^[1-9][0-9]*$ ]] ||
+    fail 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS must be a positive integer'
+[[ "$auth_signup_window" =~ ^([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+$ && "$auth_signup_window" =~ [1-9] ]] ||
+    fail 'AUTH_SIGNUP_RATE_LIMIT_WINDOW must be a positive Go duration'
 
 docker exec -i "$postgres_container" psql --quiet --username "$postgres_admin_role" \
     --dbname postgres --set=ON_ERROR_STOP=1 <<SQL
@@ -115,6 +140,7 @@ GRANT USAGE ON SCHEMA public TO finance_tracker_runtime;
 GRANT USAGE, CREATE ON SCHEMA public TO finance_tracker_migrator;
 SQL
 unset runtime_password migrator_password auth_rate_limit_secret auth_rate_limit_count runtime_line migrator_line
+unset auth_signup_enabled auth_signup_attempts auth_signup_window
 
 read -r key_type key_data _ < "$public_key_file"
 [[ "$key_type" == ssh-ed25519 && "$key_data" =~ ^[A-Za-z0-9+/=]+$ ]] || fail 'deploy key must be an Ed25519 public key'

@@ -18,8 +18,12 @@ type Config struct {
 	DatabaseURL             string
 	Environment             string
 	SecureCookies           bool
+	TrustForwardedClientIP  bool
 	TrustedOrigins          []string
 	AuthRateLimitHMACSecret [sha256.Size]byte
+	SignUpEnabled           bool
+	SignUpRateLimitAttempts int
+	SignUpRateLimitWindow   time.Duration
 	ReadinessTimeout        time.Duration
 	ShutdownTimeout         time.Duration
 }
@@ -43,8 +47,10 @@ func Load(getenv func(string) string) (Config, error) {
 	switch cfg.Environment {
 	case "development":
 		cfg.SecureCookies = false
+		cfg.TrustForwardedClientIP = false
 	case "preview", "production":
 		cfg.SecureCookies = true
+		cfg.TrustForwardedClientIP = true
 	default:
 		return Config{}, errors.New("APP_ENV must be development, preview or production")
 	}
@@ -76,7 +82,56 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("AUTH_RATE_LIMIT_HMAC_SECRET must contain exactly 64 lowercase hexadecimal characters")
 	}
 	copy(cfg.AuthRateLimitHMACSecret[:], decoded)
+	if cfg.SignUpEnabled, err = parseBoolWithDefault(getenv("AUTH_SIGNUP_ENABLED"), true); err != nil {
+		return Config{}, errors.New("AUTH_SIGNUP_ENABLED must be true or false")
+	}
+	if cfg.SignUpRateLimitAttempts, err = parsePositiveIntWithDefault(
+		getenv("AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS"), 5,
+	); err != nil {
+		return Config{}, errors.New("AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS must be a positive integer")
+	}
+	if cfg.SignUpRateLimitWindow, err = parsePositiveDurationWithDefault(
+		getenv("AUTH_SIGNUP_RATE_LIMIT_WINDOW"), time.Hour,
+	); err != nil {
+		return Config{}, errors.New("AUTH_SIGNUP_RATE_LIMIT_WINDOW must be a positive duration")
+	}
 	return cfg, nil
+}
+
+func parseBoolWithDefault(value string, fallback bool) (bool, error) {
+	if value == "" {
+		return fallback, nil
+	}
+	switch value {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, errors.New("invalid boolean")
+	}
+}
+
+func parsePositiveIntWithDefault(value string, fallback int) (int, error) {
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return 0, errors.New("invalid positive integer")
+	}
+	return parsed, nil
+}
+
+func parsePositiveDurationWithDefault(value string, fallback time.Duration) (time.Duration, error) {
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := time.ParseDuration(value)
+	if err != nil || parsed <= 0 {
+		return 0, errors.New("invalid positive duration")
+	}
+	return parsed, nil
 }
 
 func parseTrustedOrigins(raw string, requireHTTPS bool) ([]string, error) {

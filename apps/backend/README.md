@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, current-session lookup, PostgreSQL rate-limit guard, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation และ Public Sign Up: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, current-session lookup, PostgreSQL rate-limit guard, atomic registration, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, การอ่าน session ปัจจุบัน และ rate-limit reservation engine บน PostgreSQL แต่ยังไม่มี Sign Up, Login/Logout, session creation, protected-route middleware หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, การอ่าน session ปัจจุบัน และ Public Sign Up ที่สร้าง user/session/security event พร้อม finalize rate limit ใน transaction เดียว แต่ยังไม่มี Login/Logout, protected-route middleware หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -50,6 +50,8 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ Auth migration version/required columns ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
 | `GET /api/auth/csrf` | คืน random token 32 bytes ใน JSON และ CSRF cookie ที่ JavaScript อ่านได้; ใช้ cookie เดิมเมื่อ token ยังมีรูปแบบถูกต้องและไม่เรียกฐานข้อมูล |
 | `GET /api/auth/session` | Hash session cookie ด้วย SHA-256 แล้วตรวจ PostgreSQL ทุกครั้ง; session ที่ valid ตอบเฉพาะ `username`/`email`, ส่วน missing/invalid/expired/revoked ตอบ `401 UNAUTHENTICATED` |
+| `GET /api/auth/sign-up` | ตอบสถานะเปิดรับสมัครเป็น `{"enabled": boolean}` โดยไม่จอง rate limit |
+| `POST /api/auth/sign-up` | รับเฉพาะ `username`, `email`, `password`; ตรวจ CSRF/Origin/session/rate limit แล้วสร้างบัญชีและ session cookie อายุ 30 วัน |
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
@@ -60,6 +62,9 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | `HTTP_ADDR` | ที่อยู่ HTTP listener; ค่าเริ่มต้น `127.0.0.1:8080` สำหรับ Dev ส่วน Preview กำหนด `0.0.0.0:8080` ภายใน container |
 | `DATABASE_URL` | ต้องเป็น PostgreSQL URL ที่มี host, user และ database; Bash entrypoint/Compose จัดให้ |
 | `AUTH_RATE_LIMIT_HMAC_SECRET` | lowercase hexadecimal 64 ตัวอักษรสำหรับ HMAC-SHA-256 ของ rate-limit keys; บังคับตั้งแต่ API startup และต้องแยกต่อ environment |
+| `AUTH_SIGNUP_ENABLED` | เปิด/ปิด Public Sign Up; ค่าเริ่มต้น `true` และรับเฉพาะ `true`/`false` |
+| `AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS` | จำนวนครั้งต่อ canonical client IP ภายใน window; ค่าเริ่มต้น `5` และต้องเป็นจำนวนเต็มบวก |
+| `AUTH_SIGNUP_RATE_LIMIT_WINDOW` | Go duration ของหน้าต่าง Sign Up; ค่าเริ่มต้น `1h` และต้องมากกว่าศูนย์ |
 | `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
 | `DATABASE_RUNTIME_ROLE` | ชื่อ role ตัวพิมพ์เล็กที่ migrator จะ grant สิทธิ์ DML/SELECT ที่จำเป็น |
 | `TEST_DATABASE_URL` | ใช้เฉพาะ PostgreSQL integration test; `check --database` ตั้งให้จาก credentials ของ Dev |
@@ -76,13 +81,13 @@ migrate status
 
 ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่ Auth foundation ต้องใช้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
-API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time
+API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
 
 Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
 
-Rate-limit guard รับ canonical IP/account key จาก Sign Up/Login use case ในอนาคตแล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure`; Sign Up นับ `pending`/`success`/`failure` ส่วน limit/window จริงยังเป็นหน้าที่ของ FT-05/FT-06 และยังไม่มี HTTP endpoint ใช้ guard นี้
+Rate-limit guard รับ canonical IP/account key แล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure`; Sign Up นับ `pending`/`success`/`failure` และใช้ค่า `5` ครั้งต่อ `1h` โดยปริยาย Development ใช้ `RemoteAddr`; Preview/Production เชื่อถือ `X-Forwarded-For` ค่าเดียวที่ Caddy overwrite จาก peer address Argon2id คงค่า `m=65536,t=3,p=2` และจำกัดการ hash พร้อมกันหนึ่งงานต่อ API process เพื่อไม่ให้เกิน memory budget ของ production container
 
 ตัวอย่าง readiness failure:
 
@@ -95,7 +100,7 @@ Rate-limit guard รับ canonical IP/account key จาก Sign Up/Login use 
 }
 ```
 
-Error responses ใช้ข้อความทั่วไปโดยไม่เปิดเผย credentials, connection string หรือ raw driver errors Error code ที่ foundation รองรับคือ `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `RATE_LIMITED`, `SERVICE_NOT_READY` และ `INTERNAL_ERROR` ส่วน request protection ใช้ `REQUEST_ORIGIN_INVALID` หรือ `CSRF_INVALID` หาก API process หยุดสนิท Caddy อาจตอบ proxy error ซึ่งเป็น infrastructure response
+Error responses ใช้ข้อความทั่วไปโดยไม่เปิดเผย credentials, connection string หรือ raw driver errors Error code ที่รองรับรวม `SIGNUP_DISABLED`, `ALREADY_AUTHENTICATED`, `VALIDATION_ERROR`, `RATE_LIMITED`, `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_NOT_READY` และ `INTERNAL_ERROR` ส่วน request protection ใช้ `REQUEST_ORIGIN_INVALID` หรือ `CSRF_INVALID` หาก API process หยุดสนิท Caddy อาจตอบ proxy error ซึ่งเป็น infrastructure response
 
 JSON logs บันทึก request ID, route ที่รู้จัก, HTTP status และระยะเวลา โดยไม่บันทึก raw URL, query, headers, driver errors หรือ connection string Panic recovery ไม่ส่ง panic message/stack ให้ client เมื่อได้รับ interrupt/SIGTERM API จะหยุดรับ request ใหม่และรอ request ที่กำลังทำงานไม่เกิน shutdown timeout
 

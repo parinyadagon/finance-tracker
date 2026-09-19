@@ -11,3 +11,24 @@ export interface CurrentSessionResponse {
   username: string;
   email: string;
 }
+/**
+ * SignUpAvailabilityResponse reports whether public registration is accepting requests.
+ */
+export interface SignUpAvailabilityResponse {
+  enabled: boolean;
+}
+/**
+ * SignUpRequest contains the only fields accepted by public registration.
+ */
+export interface SignUpRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+/**
+ * SignUpResponse contains the new user's display identity without credentials.
+ */
+export interface SignUpResponse {
+  username: string;
+  email: string;
+}

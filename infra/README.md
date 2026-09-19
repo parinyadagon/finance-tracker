@@ -41,7 +41,7 @@ bash infra/app.sh init
 bash infra/app.sh dev
 ```
 
-`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js
+`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js ค่า `AUTH_SIGNUP_ENABLED`, `AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS` และ `AUTH_SIGNUP_RATE_LIMIT_WINDOW` override ผ่าน environment ของคำสั่ง `dev`/`preview` ได้ โดยมีค่าเริ่มต้น `true`, `5` และ `1h`
 
 Secret keys ที่ local lifecycle จัดการประกอบด้วย database admin/runtime/migrator credentials และ `DEV_AUTH_RATE_LIMIT_HMAC_SECRET`/`PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ทั้งหมดอยู่ในไฟล์ที่ Git ignore โดย API รับเฉพาะ runtime database password กับ HMAC secret ของ environment นั้น
 
@@ -79,7 +79,7 @@ bash infra/app.sh smoke
 | `cert-export` | export เฉพาะ public Caddy root certificate |
 | `trust` | export และ trust root certificate ใน Windows Current User |
 
-`Ctrl+C` ใน terminal ของ `dev` ปิด Air/Go, Next.js และ log followers แต่คง Docker infrastructure ให้ใช้ต่อ `stop-dev` จากอีก terminal หยุด runner และฐานข้อมูล Dev สคริปต์เก็บ PID พร้อมเวลาเริ่มและหยุดเฉพาะ process tree ที่ตัวเองสร้าง ไม่ค้นหาและปิดทุก process จากชื่อ executable
+`Ctrl+C` ใน terminal ของ `dev` ปิด Air/Go, Next.js และ log followers แต่คง Docker infrastructure ให้ใช้ต่อ `stop-dev` จากอีก terminal หยุด runner และฐานข้อมูล Dev สคริปต์เก็บ PID พร้อมเวลาเริ่มของ runner และ native child process แต่ละตัว จึงกู้และปิด process tree เดิมได้แม้ runner หลักถูก terminate ไปก่อน โดยจะตรวจ identity ก่อนปิด ไม่ค้นหา process จากชื่อ executable และตรวจยืนยันว่าพอร์ต `3000`/`8080` ว่างหลังหยุด
 
 ## HTTPS และ local CA
 

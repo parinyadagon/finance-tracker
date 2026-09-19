@@ -18,6 +18,9 @@ import (
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/postgres"
 	"finance-tracker/apps/api/internal/platform/webcookie"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/labstack/echo/v5"
 )
 
 func main() {
@@ -41,14 +44,10 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
-	schema := authpostgres.NewSchemaChecker(db)
-	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
-	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
-		Cookies:        cookiePolicy,
-		TrustedOrigins: cfg.TrustedOrigins,
-	})
-	authhttp.RegisterCurrentSession(handler,
-		authapplication.NewCurrentSessionService(authpostgres.NewSessionRepository(db)), cookiePolicy)
+	handler, err := newAPIHandler(cfg, db, logger)
+	if err != nil {
+		return err
+	}
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -78,6 +77,43 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		logger.Info("api_shutdown_complete")
 		return nil
 	}
+}
+
+func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.Echo, error) {
+	const passwordHashConcurrency = 1
+
+	schema := authpostgres.NewSchemaChecker(db)
+	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
+	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
+		Cookies:        cookiePolicy,
+		TrustedOrigins: cfg.TrustedOrigins,
+	})
+	sessions := authapplication.NewCurrentSessionService(authpostgres.NewSessionRepository(db))
+	authhttp.RegisterCurrentSession(handler, sessions, cookiePolicy)
+	ratePolicy, err := authapplication.NewRateLimitPolicy(
+		cfg.SignUpRateLimitAttempts,
+		cfg.SignUpRateLimitWindow,
+	)
+	if err != nil {
+		return nil, errors.New("Sign Up rate-limit configuration is invalid")
+	}
+	rateLimits := authapplication.NewRateLimitGuard(
+		authpostgres.NewRateLimitRepository(db),
+		authapplication.RateLimitHMACSecret(cfg.AuthRateLimitHMACSecret),
+	)
+	passwords, err := authapplication.NewArgon2PasswordHasher(passwordHashConcurrency)
+	if err != nil {
+		return nil, errors.New("password hasher configuration is invalid")
+	}
+	signUp := authapplication.NewSignUpService(
+		cfg.SignUpEnabled,
+		rateLimits,
+		authpostgres.NewRegistrationRepository(db),
+		passwords,
+		ratePolicy,
+	)
+	authhttp.RegisterSignUp(handler, signUp, sessions, cookiePolicy, cfg.TrustForwardedClientIP)
+	return handler, nil
 }
 
 type discardWriter struct{}

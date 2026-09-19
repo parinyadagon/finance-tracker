@@ -35,15 +35,24 @@ DATABASE_URL=postgres://finance_tracker_runtime:${runtime_password}@finance-trac
 MIGRATION_DATABASE_URL=postgres://finance_tracker_migrator:${migrator_password}@finance-tracker-postgres:5432/finance_tracker?sslmode=disable
 DATABASE_RUNTIME_ROLE=finance_tracker_runtime
 AUTH_RATE_LIMIT_HMAC_SECRET=${auth_rate_limit_secret}
+AUTH_SIGNUP_ENABLED=false
+AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7
+AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m
 EOF
     cat > "$tmp/release.env" <<EOF
 DEPLOY_SHA=1111111111111111111111111111111111111111
 API_IMAGE=ghcr.io/parinyadagon/finance-tracker-api@sha256:${digest}
 WEB_IMAGE=ghcr.io/parinyadagon/finance-tracker-web@sha256:${digest}
 EOF
-    docker compose --project-name finance-tracker-production-check \
+    rendered=$(docker compose --project-name finance-tracker-production-check \
         --file "$script_dir/compose.yaml" --env-file "$tmp/runtime.env" \
-        --env-file "$tmp/release.env" config --quiet
+        --env-file "$tmp/release.env" config)
+    grep -Eq 'AUTH_SIGNUP_ENABLED: "?false"?' <<< "$rendered" ||
+        { printf 'production_check: Sign Up toggle override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$rendered" ||
+        { printf 'production_check: Sign Up attempts override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW: "?30m"?' <<< "$rendered" ||
+        { printf 'production_check: Sign Up window override was not rendered\n' >&2; exit 1; }
     unset runtime_password migrator_password auth_rate_limit_secret digest
 elif [[ $# -ne 0 ]]; then
     printf 'production_check: usage: check.sh [--compose]\n' >&2

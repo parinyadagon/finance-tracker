@@ -6,9 +6,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"finance-tracker/apps/api/internal/platform/config"
+
+	"github.com/jmoiron/sqlx"
 )
 
 func TestShutdownReleasesListener(t *testing.T) {
@@ -61,4 +66,41 @@ func TestShutdownReleasesListener(t *testing.T) {
 	if !strings.Contains(logs.String(), "api_shutdown_complete") || strings.Contains(logs.String(), "VERY_SECRET") {
 		t.Fatal("shutdown logging was missing or exposed credentials")
 	}
+}
+
+func TestAPIHandlerExposesConfiguredSignUpAvailability(t *testing.T) {
+	db, err := sqlx.Open("pgx", "postgres://unused:unused@127.0.0.1:1/unused?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var secret [32]byte
+	secret[0] = 1
+	handler, err := newAPIHandler(config.Config{
+		Environment:             "development",
+		TrustedOrigins:          []string{"http://127.0.0.1:3000"},
+		AuthRateLimitHMACSecret: secret,
+		SignUpEnabled:           false,
+		SignUpRateLimitAttempts: 5,
+		SignUpRateLimitWindow:   time.Hour,
+		ReadinessTimeout:        time.Second,
+	}, db, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.Get(newTestServerURL(t, handler) + "/api/auth/sign-up")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("Sign Up availability status = %d; want 200", response.StatusCode)
+	}
+}
+
+func newTestServerURL(t *testing.T, handler http.Handler) string {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return server.URL
 }

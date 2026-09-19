@@ -28,7 +28,9 @@ https://preview.finance-tracker.localhost {
 	tls internal
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	handle /api/* {
-		reverse_proxy api-preview:8080
+		reverse_proxy api-preview:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 	handle {
 		reverse_proxy web-preview:3000

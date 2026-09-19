@@ -31,5 +31,5 @@ func (s *CurrentSessionService) Lookup(ctx context.Context, rawToken string) (Cu
 	if rawToken == "" {
 		return CurrentSession{}, ErrUnauthenticated
 	}
-	return s.repository.Current(ctx, sha256.Sum256([]byte(rawToken)))
+	return s.repository.Current(ctx, HashSessionToken(rawToken))
 }

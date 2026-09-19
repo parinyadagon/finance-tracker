@@ -26,7 +26,7 @@ Bootstrap เป็นงานของ server operator และต้อง�
 สคริปต์ทำสิ่งต่อไปนี้โดยไม่ restart shared containers:
 
 - สร้าง `finance-tracker-edge` และ `finance-tracker-data` พร้อม ownership label แล้ว attach shared Caddy/PostgreSQL ด้วย aliases ที่กำหนด
-- สร้าง database `finance_tracker`, roles `finance_tracker_runtime`/`finance_tracker_migrator` และ `AUTH_RATE_LIMIT_HMAC_SECRET` แบบ random ใน `.runtime.env` mode `600`; installation เดิมที่ขาด HMAC secret จะได้เฉพาะ key ใหม่นี้โดยไม่ rotate database credentials
+- สร้าง database `finance_tracker`, roles `finance_tracker_runtime`/`finance_tracker_migrator` และ `AUTH_RATE_LIMIT_HMAC_SECRET` แบบ random ใน `.runtime.env` mode `600` พร้อมค่า `AUTH_SIGNUP_ENABLED=true`, `AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5` และ `AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h`; installation เดิมที่ขาด Auth keys จะได้เฉพาะ key ที่ขาดโดยไม่ rotate database credentials หรือเขียนทับ operational overrides
 - จำกัด runtime role ไม่ให้ทำ DDL; migrator ได้ `CREATE` เฉพาะ schema ที่ migrations ใช้ และ migrations เป็นผู้ grant สิทธิ์รายตาราง
 - เพิ่ม public key ใน `authorized_keys` ด้วย `restrict` และ forced command; key นี้เปิด shell หรือเรียกคำสั่งอื่นไม่ได้
 

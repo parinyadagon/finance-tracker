@@ -8,9 +8,9 @@ function contentSecurityPolicy(nonce: string) {
       development ? " 'unsafe-eval'" : ""
     }`,
     "script-src-attr 'none'",
-    `style-src 'self' 'nonce-${nonce}'${
-      development ? " 'unsafe-inline'" : ""
-    }`,
+    development
+      ? "style-src 'self' 'unsafe-inline'"
+      : `style-src 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",

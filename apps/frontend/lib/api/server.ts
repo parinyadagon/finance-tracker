@@ -61,14 +61,26 @@ function isAPIPath(path: string): boolean {
   }
 }
 
-function selectedSessionCookie(store: CookieStore): string | undefined {
+type SelectedSessionCookie = {
+  header: string;
+  secure: boolean;
+};
+
+function selectedSessionCookie(
+  store: CookieStore,
+): SelectedSessionCookie | undefined {
   const secure = store.get("__Host-finance_session")?.value;
   if (secure) {
-    return `__Host-finance_session=${secure}`;
+    return {
+      header: `__Host-finance_session=${secure}`,
+      secure: true,
+    };
   }
 
   const development = store.get("finance_session")?.value;
-  return development ? `finance_session=${development}` : undefined;
+  return development
+    ? { header: `finance_session=${development}`, secure: false }
+    : undefined;
 }
 
 export function createServerTransport({
@@ -85,15 +97,18 @@ export function createServerTransport({
       throw APIError.network();
     }
 
-    let cookie: string | undefined;
+    let sessionCookie: SelectedSessionCookie | undefined;
     try {
-      cookie = selectedSessionCookie(await readCookies());
+      sessionCookie = selectedSessionCookie(await readCookies());
     } catch {
       throw APIError.network();
     }
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (cookie) {
-      headers.Cookie = cookie;
+    if (sessionCookie) {
+      headers.Cookie = sessionCookie.header;
+      if (sessionCookie.secure) {
+        headers["X-Forwarded-Proto"] = "https";
+      }
     }
 
     let response: Response;
