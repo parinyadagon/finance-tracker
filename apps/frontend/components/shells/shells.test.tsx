@@ -59,5 +59,6 @@ describe("AppShell", () => {
     expect(screen.getByText("owner@example.com")).toBeVisible();
     expect(screen.getByRole("heading", { name: "หน้าจริง" })).toBeVisible();
     expect(screen.getByRole("group", { name: "เลือกธีม" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
   });
 });
