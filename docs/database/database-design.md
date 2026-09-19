@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Sign Up registration adapter ที่ commit User, Session, success security event กับ rate-limit outcome ใน `READ COMMITTED` transaction เดียวกันแล้ว โดยใช้ schema versions 1–2 เดิมและไม่ต้องเพิ่ม migration แต่ยังไม่กำหนด numerical thresholds ของ Login, hosting provider หรือ logging backend
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Auth adapters ที่ใช้ `READ COMMITTED`: Sign Up commit User/Session/event/outcome, Login rotate Session พร้อม event/outcomes และ Logout ลบ Session พร้อม event แบบ atomic โดยใช้ schema versions 1–2 เดิม Login กำหนดค่าเริ่มต้น 20 ครั้งต่อ IP และ 5 ครั้งต่อ canonical identifier ภายใน 15 นาที ส่วน hosting provider และ logging backend ยังไม่ได้กำหนด
 
 ## Aggregate กับ Persistence Model
 
@@ -424,11 +424,11 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 
 ## Operational State
 
-- Migration `00002` สร้าง `auth_rate_limit_attempts` ด้วย scope `signup_ip`, `login_ip`, `login_account`, `key_hash` 32 bytes, outcome `pending`/`success`/`failure`, request ID และ attempt/expiry timestamps โดยไม่เก็บ raw IP หรือ identifier ปัจจุบันมี application guard และ PostgreSQL adapter สำหรับ sliding-window reservation แล้ว ส่วน numerical thresholds จะมาจาก Sign Up/Login use cases ใน FT-05/FT-06
+- Migration `00002` สร้าง `auth_rate_limit_attempts` ด้วย scope `signup_ip`, `login_ip`, `login_account`, `key_hash` 32 bytes, outcome `pending`/`success`/`failure`, request ID และ attempt/expiry timestamps โดยไม่เก็บ raw IP หรือ identifier ปัจจุบันมี application guard และ PostgreSQL adapter สำหรับ sliding-window reservation แล้ว Sign Up ใช้ 5 ครั้งต่อ 1 ชั่วโมง ส่วน Login ใช้ 20 ครั้งต่อ IP และ 5 ครั้งต่อ canonical identifier ภายใน 15 นาทีเป็นค่าเริ่มต้น
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumer สำหรับ current-session lookup แล้ว และ `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome แล้ว Sign Up application/HTTP/registration adapter เขียน `users`, `sessions`, success `security_events` และ success outcome แบบ atomic รวมทั้งบันทึก failure event กับ failure outcome โดยไม่รับ credentials ส่วน Login consumer และ Sign Up UI ยังไม่มี จึงยังไม่หมายความว่า Authentication flow พร้อมใช้งานครบ
+ตาราง `sessions` มี application/PostgreSQL consumers สำหรับ current-session lookup, Login session rotation และ Logout revocation แล้ว `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome Sign Up/Login/Logout adapters เขียน session, `security_events` และ rate-limit outcomes ตาม transaction boundary ของ workflow โดยไม่ส่ง raw password, identifier, IP หรือ token เข้า persistence metadata ทั้งสาม flow มี HTTP/UI consumers แล้ว ส่วน Password Change/Profile และ Finance APIs ยังไม่ implement
 
 ## Migration Order และสถานะ
 

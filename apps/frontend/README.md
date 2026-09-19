@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up` และ protected placeholder ที่ `/onboarding` แล้ว Login, Logout, Password Change, Onboarding จริง และ business screens ยังไม่ได้ implement ส่วน API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout ใน AppShell และ protected placeholder ที่ `/onboarding` แล้ว Password Change, Onboarding จริง และ business screens ยังไม่ได้ implement ส่วน API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -33,7 +33,7 @@ pnpm dev
 | Browser transport | รับเฉพาะ `/api/*`, bootstrap/cache CSRF ก่อน mutation, แยก public/required session และไม่ retry unsafe request |
 | Error handling | แปลง HTTP/network/protocol failure เป็น typed error และ presenter ภาษาไทยโดยไม่เก็บ raw backend message หรือ response body |
 
-[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [Auth server API](features/auth/api/server.ts) และ [Sign Up browser API](features/auth/signup/api.ts) ใช้ DTO จาก [generated/auth.ts](lib/api/generated/auth.ts) และตรวจ response ตอน runtime Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
+[health.ts](lib/api/health.ts) import `HealthResponse` และ `ErrorResponse` จาก [generated/platform.ts](lib/api/generated/platform.ts) พร้อมตรวจ shape ของ payload ตอน runtime ส่วน [Auth server API](features/auth/api/server.ts), [Sign Up browser API](features/auth/signup/api.ts), [Login browser API](features/auth/login/api.ts) และ [Logout browser API](features/auth/logout/api.ts) ใช้ DTO/transport contract จาก [generated/auth.ts](lib/api/generated/auth.ts) และตรวจ response ตอน runtime Generated files เป็นผลลัพธ์จาก Go DTO ใน Backend และห้ามแก้ด้วยมือ ใช้คำสั่งนี้เมื่อ contract เปลี่ยน:
 
 ```bash
 bash infra/app.sh generate-contracts
@@ -49,7 +49,7 @@ Root layout อ่าน cookie `finance_theme` ก่อน render โดยย
 
 [AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น reusable composition ที่ `/sign-up` และ `/onboarding` ใช้งานแล้ว AppShell ใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
 
-หน้า `/sign-up` ตรวจ current session ฝั่ง server ก่อนโหลด availability ผู้มี valid session ถูก redirect ไป `/onboarding`; เมื่อปิดรับสมัครจะแสดง Alert และลิงก์ Login โดยไม่สร้างฟอร์ม เมื่อเปิดจึง hydrate ฟอร์ม React Hook Form/Zod ซึ่งใช้ shared browser transport, เก็บค่าหลัง failure, map stable field codes เป็นภาษาไทย และใช้ `location.replace("/onboarding")` หลังสำเร็จ Protected layout ของ `/onboarding` อ่าน current session ซ้ำและยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
+หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง serverก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding`; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace("/onboarding")` หลัง authenticated identity เปลี่ยน Logout ใน AppShell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error Protected layout ของ `/onboarding` อ่าน current session ซ้ำทุก request และยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
 
 ## CSP และ response headers
 
@@ -82,7 +82,7 @@ Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` แล�
 pnpm test:e2e
 ```
 
-Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce กับ final response headers ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง Sign Up E2E ใช้ `SIGNUP_E2E_MODE=enabled|disabled|skip` โดยค่าเริ่มต้นคือ `enabled`; mode `disabled` ต้องเริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false` และ `skip` ใช้กับ fixture ที่ฐานข้อมูลไม่พร้อมหรือรอบ recovery ที่ต้องรักษา rate-limit state เดิม
+Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce, final response headers รวมถึง Sign Up → session rotation → Logout → Login ด้วย email/username บน HTTPS Preview ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง Auth E2E ใช้ `SIGNUP_E2E_MODE=enabled|disabled|skip` โดยค่าเริ่มต้นคือ `enabled`; mode `disabled` ต้องเริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false` และ `skip` ใช้กับ fixture ที่ฐานข้อมูลไม่พร้อมหรือรอบ recovery ที่ต้องรักษา rate-limit state เดิม
 
 ## shadcn/ui และโครงสร้าง
 
@@ -96,7 +96,7 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [components/theme/](components/theme/) และ [providers/](providers/) | Theme control/context และ browser-cookie persistence |
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [features/auth/](features/auth/) | Current-session/availability readers, Sign Up schema/API/form และ route-state classification |
+| [features/auth/](features/auth/) | Current-session/availability readers, Sign Up/Login schema/API/form, Logout action และ route-state classification |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |

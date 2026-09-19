@@ -1,6 +1,6 @@
 # Database
 
-หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations สำหรับ Auth persistence foundation (`users`, `sessions`, `security_events`, `auth_rate_limit_attempts`) และ schema-aware readiness แล้ว แต่ยังไม่มี Sign Up/Login use cases หรือ Finance persistence
+หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations สำหรับ Auth persistence (`users`, `sessions`, `security_events`, `auth_rate_limit_attempts`), schema-aware readiness และ PostgreSQL adapters สำหรับ Sign Up/Login/Logout แล้ว โดย FT-06 ใช้ schema version 2 เดิมและไม่เพิ่ม migration ส่วน Finance persistence ยังไม่มี implementation
 
 ## เอกสารหลัก
 

@@ -41,7 +41,7 @@ bash infra/app.sh init
 bash infra/app.sh dev
 ```
 
-`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js ค่า `AUTH_SIGNUP_ENABLED`, `AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS` และ `AUTH_SIGNUP_RATE_LIMIT_WINDOW` override ผ่าน environment ของคำสั่ง `dev`/`preview` ได้ โดยมีค่าเริ่มต้น `true`, `5` และ `1h`
+`init` สร้าง `infra/.env.local` ด้วย random admin/runtime/migrator credentials และ Auth rate-limit HMAC secrets โดยไม่เขียนทับค่าเดิม หากไฟล์จากเวอร์ชันก่อนยังขาด key คำสั่งจะ append เฉพาะ key นั้น `dev` provision roles และรัน migrations ก่อนเริ่ม Air/Next.js ค่า Sign Up และ Login policies override ผ่าน environment ของคำสั่ง `dev`/`preview` ได้: Sign Up เริ่มที่ `5` ครั้งต่อ `1h`; Login เริ่มที่ `20` ครั้งต่อ IP และ `5` ครั้งต่อ identifier ภายใน `15m` พร้อม delay `250ms` ถึง `2s` ชื่อ environment และ validation contract ดูใน [Backend README](../apps/backend/README.md)
 
 Secret keys ที่ local lifecycle จัดการประกอบด้วย database admin/runtime/migrator credentials และ `DEV_AUTH_RATE_LIMIT_HMAC_SECRET`/`PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ทั้งหมดอยู่ในไฟล์ที่ Git ignore โดย API รับเฉพาะ runtime database password กับ HMAC secret ของ environment นั้น
 
@@ -129,18 +129,18 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดวันที่ 18 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดวันที่ 19 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
 
 | การตรวจ | ผล |
 |---|---|
-| Frontend Vitest 60 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants และ schema readiness |
-| Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error DTOs |
+| Frontend Vitest 108 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants, schema readiness และ Login/Logout transactions |
+| Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error/Auth DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Preview HTTPS | ผ่าน 5 scenarios ครอบคลุม System Status, safe failure, initial theme, CSP nonce และ final response-header ownership |
+| Playwright บน Preview HTTPS | ผ่าน 8 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login, session rotation, generic Login failure/rate limit, Logout, email/username Login, secure cookie, CSP nonce และ final response-header ownership |
 | เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
