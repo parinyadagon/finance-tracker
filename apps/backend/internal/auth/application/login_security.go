@@ -37,5 +37,9 @@ func (p ProgressiveDelayPolicy) Delay(activeAttempts int) time.Duration {
 }
 
 func CanonicalLoginAccountKey(identifier string) string {
+	return "identifier:" + NormalizeLoginIdentifier(identifier)
+}
+
+func NormalizeLoginIdentifier(identifier string) string {
 	return strings.ToLower(norm.NFC.String(strings.TrimSpace(identifier)))
 }

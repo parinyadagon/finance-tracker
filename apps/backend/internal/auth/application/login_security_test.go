@@ -6,8 +6,11 @@ import (
 )
 
 func TestCanonicalLoginAccountKeyNormalizesWithoutLeakingIntoPersistence(t *testing.T) {
-	if got := CanonicalLoginAccountKey("  USE\u0301R@Example.COM  "); got != "usér@example.com" {
+	if got := CanonicalLoginAccountKey("  USE\u0301R@Example.COM  "); got != "identifier:usér@example.com" {
 		t.Fatalf("canonical key = %q", got)
+	}
+	if got := CanonicalLoginAccountKey("   "); got != "identifier:" {
+		t.Fatalf("blank canonical key = %q", got)
 	}
 }
 

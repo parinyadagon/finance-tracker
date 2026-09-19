@@ -1,0 +1,129 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"finance-tracker/apps/api/internal/auth/application"
+
+	"github.com/jmoiron/sqlx"
+)
+
+type LoginRepository struct {
+	db *sqlx.DB
+}
+
+var _ application.LoginStore = (*LoginRepository)(nil)
+
+func NewLoginRepository(db *sqlx.DB) *LoginRepository {
+	return &LoginRepository{db: db}
+}
+
+func (r *LoginRepository) FindAccount(
+	ctx context.Context,
+	normalizedIdentifier string,
+) (application.LoginAccount, error) {
+	var row struct {
+		UserID       string `db:"user_id"`
+		Username     string `db:"username"`
+		Email        string `db:"email"`
+		PasswordHash string `db:"password_hash"`
+	}
+	if err := r.db.GetContext(ctx, &row, `SELECT id AS user_id, username, email, password_hash
+		FROM users
+		WHERE username = $1 OR email_normalized = $1
+		LIMIT 1`, normalizedIdentifier); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return application.LoginAccount{}, application.ErrAccountMissing
+		}
+		return application.LoginAccount{}, errors.New("login account lookup failed")
+	}
+	return application.LoginAccount{
+		UserID: row.UserID, Username: row.Username, Email: row.Email, PasswordHash: row.PasswordHash,
+	}, nil
+}
+
+func (r *LoginRepository) Authenticate(ctx context.Context, success application.LoginSuccess) error {
+	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return errors.New("login transaction failed")
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if success.PreviousSessionTokenHash != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1 AND user_id = $2`,
+			success.PreviousSessionTokenHash[:], success.Account.UserID); err != nil {
+			return errors.New("login previous session rotation failed")
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `WITH clock AS MATERIALIZED (
+		SELECT statement_timestamp() AS created_at
+	)
+	INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at)
+	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + interval '30 days'
+	FROM clock`, success.SessionTokenHash[:], success.Account.UserID); err != nil {
+		return errors.New("login session insert failed")
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
+		(user_id, event_type, outcome, request_id)
+		VALUES ($1, 'login', 'success', $2)`, success.Account.UserID, success.RequestID); err != nil {
+		return errors.New("login success event insert failed")
+	}
+	if err := finalizeLoginReservations(ctx, tx, success.Reservations.IDs(), application.RateLimitSuccess); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.New("login commit failed")
+	}
+	return nil
+}
+
+func (r *LoginRepository) RecordFailure(ctx context.Context, failure application.LoginFailure) error {
+	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return errors.New("login failure transaction failed")
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if failure.Outcome != "failure" && failure.Outcome != "rate_limited" {
+		return errors.New("login failure outcome invalid")
+	}
+	var userID any
+	if failure.UserID != "" {
+		userID = failure.UserID
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
+		(user_id, event_type, outcome, request_id)
+		VALUES ($1, 'login', $2, $3)`, userID, failure.Outcome, failure.RequestID); err != nil {
+		return errors.New("login failure event insert failed")
+	}
+	if err := finalizeLoginReservations(ctx, tx, failure.Reservations.IDs(), application.RateLimitFailure); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.New("login failure commit failed")
+	}
+	return nil
+}
+
+func finalizeLoginReservations(
+	ctx context.Context,
+	tx *sqlx.Tx,
+	reservations []application.RateLimitReservationID,
+	outcome application.RateLimitOutcome,
+) error {
+	for _, reservationID := range reservations {
+		result, err := tx.ExecContext(ctx, `UPDATE auth_rate_limit_attempts
+			SET outcome = $2
+			WHERE id = $1 AND outcome = 'pending'`, reservationID, outcome)
+		if err != nil {
+			return errors.New("login rate limit finalization failed")
+		}
+		updated, err := result.RowsAffected()
+		if err != nil || updated != 1 {
+			return application.ErrRateLimitReservationMissing
+		}
+	}
+	return nil
+}
