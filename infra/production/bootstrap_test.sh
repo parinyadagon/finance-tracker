@@ -72,10 +72,13 @@ output=$(run_bootstrap)
 [[ "$(stat -c '%a' "$tmp/root/.runtime.env")" == 600 ]] || fail 'runtime environment mode is not 600'
 first_auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
 [[ "$first_auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
+grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'Sign Up toggle default is missing'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'Sign Up attempts default is missing'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'Sign Up window default is missing'
 
-# An existing installation may predate the HMAC secret. Upgrade it without
+# An existing installation may predate the Auth settings. Upgrade it without
 # replacing either database credential, then keep the completed file stable.
-grep -v '^AUTH_RATE_LIMIT_HMAC_SECRET=' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
+grep -v '^AUTH_' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
 mv "$tmp/runtime.legacy" "$tmp/root/.runtime.env"
 database_before=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
 output+=$(run_bootstrap)
@@ -83,10 +86,33 @@ database_after=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME
 [[ "$database_after" == "$database_before" ]] || fail 'HMAC upgrade changed database configuration'
 auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
 [[ "$auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'HMAC upgrade did not add a valid secret'
+grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up toggle'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'upgrade did not add Sign Up attempts'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up window'
 cp "$tmp/root/.runtime.env" "$tmp/runtime.before"
 
 output+=$(run_bootstrap)
 cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'idempotent bootstrap rotated runtime credentials'
+
+sed -i 's/^AUTH_SIGNUP_ENABLED=.*/AUTH_SIGNUP_ENABLED=false/; s/^AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=.*/AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7/; s/^AUTH_SIGNUP_RATE_LIMIT_WINDOW=.*/AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m/' "$tmp/root/.runtime.env"
+output+=$(run_bootstrap)
+grep -Fxq 'AUTH_SIGNUP_ENABLED=false' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the Sign Up toggle override'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the attempts override'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the window override'
+cp "$tmp/root/.runtime.env" "$tmp/runtime.valid"
+assert_invalid_runtime_setting() {
+    local key=$1 value=$2
+    cp "$tmp/runtime.valid" "$tmp/root/.runtime.env"
+    sed -i "s/^${key}=.*/${key}=${value}/" "$tmp/root/.runtime.env"
+    if PATH="$tmp/bin:$PATH" HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" \
+        "$bootstrap" postgres-service caddy-service database_admin "$tmp/deploy.pub" >/dev/null 2>&1; then
+        fail "bootstrap accepted invalid $key"
+    fi
+}
+assert_invalid_runtime_setting AUTH_SIGNUP_ENABLED invalid
+assert_invalid_runtime_setting AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS 0
+assert_invalid_runtime_setting AUTH_SIGNUP_RATE_LIMIT_WINDOW 0h
+mv "$tmp/runtime.valid" "$tmp/root/.runtime.env"
 [[ $(grep -c '^network create ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'networks were not created exactly once'
 [[ $(grep -c '^network connect ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'containers were not attached exactly once'
 grep -q 'CREATE DATABASE' "$FAKE_SQL_LOG" || fail 'database provisioning SQL is missing'

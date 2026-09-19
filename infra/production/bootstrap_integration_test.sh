@@ -54,7 +54,10 @@ run_bootstrap() {
 output=$(run_bootstrap)
 first_auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
 [[ "$first_auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'rate-limit HMAC secret has an unexpected shape'
-grep -v '^AUTH_RATE_LIMIT_HMAC_SECRET=' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
+grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'Sign Up toggle default is missing'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'Sign Up attempts default is missing'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'Sign Up window default is missing'
+grep -v '^AUTH_' "$tmp/root/.runtime.env" > "$tmp/runtime.legacy"
 mv "$tmp/runtime.legacy" "$tmp/root/.runtime.env"
 database_before=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME_ROLE)=' "$tmp/root/.runtime.env")
 output+=$(run_bootstrap)
@@ -62,6 +65,9 @@ database_after=$(grep -E '^(DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_RUNTIME
 [[ "$database_after" == "$database_before" ]] || fail 'HMAC upgrade changed database configuration'
 auth_secret=$(sed -n 's|^AUTH_RATE_LIMIT_HMAC_SECRET=||p' "$tmp/root/.runtime.env")
 [[ "$auth_secret" =~ ^[0-9a-f]{64}$ ]] || fail 'HMAC upgrade did not add a valid secret'
+grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up toggle'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5' "$tmp/root/.runtime.env" || fail 'upgrade did not add Sign Up attempts'
+grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h' "$tmp/root/.runtime.env" || fail 'upgrade did not add the Sign Up window'
 cp -- "$tmp/root/.runtime.env" "$tmp/runtime.before"
 output+=$(run_bootstrap)
 cmp -s "$tmp/runtime.before" "$tmp/root/.runtime.env" || fail 'bootstrap rotated existing credentials'

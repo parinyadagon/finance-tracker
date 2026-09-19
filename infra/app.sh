@@ -392,9 +392,9 @@ start_dev() {
     APP_ENV=development \
         TRUSTED_ORIGINS=http://127.0.0.1:3000,https://dev.finance-tracker.localhost \
         AUTH_RATE_LIMIT_HMAC_SECRET="$DEV_AUTH_RATE_LIMIT_HMAC_SECRET" \
-        AUTH_SIGNUP_ENABLED=true \
-        AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=5 \
-        AUTH_SIGNUP_RATE_LIMIT_WINDOW=1h \
+        AUTH_SIGNUP_ENABLED="${AUTH_SIGNUP_ENABLED:-true}" \
+        AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS="${AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS:-5}" \
+        AUTH_SIGNUP_RATE_LIMIT_WINDOW="${AUTH_SIGNUP_RATE_LIMIT_WINDOW:-1h}" \
         HTTP_ADDR=127.0.0.1:8080 \
         DATABASE_URL="postgres://finance_dev:$DEV_DB_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable" \
         "$air" -c .air.toml > "$state_dir/dev-api.log" 2>&1 &

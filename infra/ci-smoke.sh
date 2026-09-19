@@ -32,6 +32,12 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" config --quiet
+preview_config=$(AUTH_SIGNUP_ENABLED=false AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7 \
+  AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m "${compose[@]}" config)
+grep -Eq 'AUTH_SIGNUP_ENABLED: "?false"?' <<< "$preview_config"
+grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$preview_config"
+grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW: "?30m"?' <<< "$preview_config"
+unset preview_config
 "${compose[@]}" up -d --wait caddy postgres-dev
 "${compose[@]}" run --rm --no-deps db-provision-dev
 export TEST_DATABASE_URL="postgres://finance_dev:${DEV_DB_PASSWORD}@127.0.0.1:5433/finance_dev?sslmode=disable"
