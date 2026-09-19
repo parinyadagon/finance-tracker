@@ -80,6 +80,8 @@ func run(ctx context.Context, logger *slog.Logger) error {
 }
 
 func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.Echo, error) {
+	const passwordHashConcurrency = 1
+
 	schema := authpostgres.NewSchemaChecker(db)
 	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
 	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
@@ -99,10 +101,15 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		authpostgres.NewRateLimitRepository(db),
 		authapplication.RateLimitHMACSecret(cfg.AuthRateLimitHMACSecret),
 	)
+	passwords, err := authapplication.NewArgon2PasswordHasher(passwordHashConcurrency)
+	if err != nil {
+		return nil, errors.New("password hasher configuration is invalid")
+	}
 	signUp := authapplication.NewSignUpService(
 		cfg.SignUpEnabled,
 		rateLimits,
 		authpostgres.NewRegistrationRepository(db),
+		passwords,
 		ratePolicy,
 	)
 	authhttp.RegisterSignUp(handler, signUp, sessions, cookiePolicy, cfg.TrustForwardedClientIP)

@@ -41,6 +41,21 @@ type recordingRegistrationStore struct {
 	rateLimitErr error
 }
 
+type recordingPasswordHasher struct {
+	hash  string
+	err   error
+	calls []string
+}
+
+func (h *recordingPasswordHasher) Hash(_ context.Context, password string) (string, error) {
+	h.calls = append(h.calls, password)
+	return h.hash, h.err
+}
+
+func testPasswordHasher() *recordingPasswordHasher {
+	return &recordingPasswordHasher{hash: "$argon2id$v=19$m=65536,t=3,p=2$test$test"}
+}
+
 func (s *recordingRegistrationStore) Register(_ context.Context, registration SignupRegistration) (RegisteredUser, error) {
 	s.calls = append(s.calls, "register")
 	s.registration = registration
@@ -68,7 +83,8 @@ func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t 
 		decision: RateLimitDecision{ReservationID: "reservation-1"},
 	}
 	store := &recordingRegistrationStore{registered: RegisteredUser{UserID: "user-1"}}
-	service := NewSignUpService(true, limiter, store, policy)
+	passwords := testPasswordHasher()
+	service := NewSignUpService(true, limiter, store, passwords, policy)
 
 	result, err := service.SignUp(context.Background(), SignUpCommand{
 		Username:  "Alice_01",
@@ -93,7 +109,8 @@ func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t 
 		registration.RateLimitReservationID != "reservation-1" || registration.RequestID != "request-1" {
 		t.Fatalf("unexpected registration: %#v", registration)
 	}
-	if registration.PasswordHash == "" || strings.Contains(registration.PasswordHash, "รหัสผ่านที่ยาวพอ") {
+	if registration.PasswordHash != passwords.hash || strings.Contains(registration.PasswordHash, "รหัสผ่านที่ยาวพอ") ||
+		len(passwords.calls) != 1 || passwords.calls[0] != "  รหัสผ่านที่ยาวพอ  " {
 		t.Fatal("registration did not contain a safe password hash")
 	}
 	if result.UserID != "user-1" || result.Username != "alice_01" ||
@@ -116,12 +133,14 @@ func TestSignUpServiceStopsDisabledAndRateLimitedRequestsBeforeRegistration(t *t
 
 	disabledLimiter := &recordingSignUpRateLimiter{}
 	disabledStore := &recordingRegistrationStore{}
-	disabled := NewSignUpService(false, disabledLimiter, disabledStore, policy)
+	disabledPasswords := testPasswordHasher()
+	disabled := NewSignUpService(false, disabledLimiter, disabledStore, disabledPasswords, policy)
 	_, err = disabled.SignUp(context.Background(), SignUpCommand{
 		Username: "alice", Email: "alice@example.com", Password: "password1234",
 		ClientIP: "203.0.113.10", RequestID: "request-disabled",
 	})
-	if !errors.Is(err, ErrSignUpDisabled) || len(disabledLimiter.calls) != 0 || len(disabledStore.calls) != 0 {
+	if !errors.Is(err, ErrSignUpDisabled) || len(disabledLimiter.calls) != 0 || len(disabledStore.calls) != 0 ||
+		len(disabledPasswords.calls) != 0 {
 		t.Fatalf("disabled result/calls = %v/%v/%v", err, disabledLimiter.calls, disabledStore.calls)
 	}
 
@@ -129,7 +148,8 @@ func TestSignUpServiceStopsDisabledAndRateLimitedRequestsBeforeRegistration(t *t
 		Limited: true, RetryAfter: 17 * time.Second,
 	}}
 	limitedStore := &recordingRegistrationStore{}
-	limited := NewSignUpService(true, limitedLimiter, limitedStore, policy)
+	limitedPasswords := testPasswordHasher()
+	limited := NewSignUpService(true, limitedLimiter, limitedStore, limitedPasswords, policy)
 	_, err = limited.SignUp(context.Background(), SignUpCommand{
 		Username: "alice", Email: "alice@example.com", Password: "password1234",
 		ClientIP: "203.0.113.10", RequestID: "request-limited",
@@ -160,7 +180,7 @@ func TestSignUpServiceRecordsValidationAndDuplicateFailures(t *testing.T) {
 	invalidStore := &recordingRegistrationStore{}
 	invalid := NewSignUpService(true, &recordingSignUpRateLimiter{
 		decision: RateLimitDecision{ReservationID: "reservation-invalid"},
-	}, invalidStore, policy)
+	}, invalidStore, testPasswordHasher(), policy)
 	_, err = invalid.SignUp(context.Background(), SignUpCommand{
 		Username: "x", Email: "not-an-email", Password: "short",
 		ClientIP: "203.0.113.10", RequestID: "request-invalid",
@@ -178,6 +198,20 @@ func TestSignUpServiceRecordsValidationAndDuplicateFailures(t *testing.T) {
 		t.Fatalf("invalid failure record = %v/%#v", invalidStore.calls, invalidStore.failure)
 	}
 
+	hashFailure := errors.New("hash capacity unavailable")
+	hashStore := &recordingRegistrationStore{}
+	hashService := NewSignUpService(true, &recordingSignUpRateLimiter{
+		decision: RateLimitDecision{ReservationID: "reservation-hash"},
+	}, hashStore, &recordingPasswordHasher{err: hashFailure}, policy)
+	_, err = hashService.SignUp(context.Background(), SignUpCommand{
+		Username: "alice", Email: "alice@example.com", Password: "password1234",
+		ClientIP: "203.0.113.10", RequestID: "request-hash",
+	})
+	if !errors.Is(err, hashFailure) || len(hashStore.calls) != 1 || hashStore.calls[0] != "failure" ||
+		hashStore.failure.RateLimitReservationID != "reservation-hash" {
+		t.Fatalf("hash failure result/record = %v/%v/%#v", err, hashStore.calls, hashStore.failure)
+	}
+
 	for _, duplicate := range []struct {
 		name  string
 		err   error
@@ -190,7 +224,7 @@ func TestSignUpServiceRecordsValidationAndDuplicateFailures(t *testing.T) {
 			store := &recordingRegistrationStore{registerErr: duplicate.err}
 			service := NewSignUpService(true, &recordingSignUpRateLimiter{
 				decision: RateLimitDecision{ReservationID: "reservation-duplicate"},
-			}, store, policy)
+			}, store, testPasswordHasher(), policy)
 			_, err := service.SignUp(context.Background(), SignUpCommand{
 				Username: "alice", Email: "alice@example.com", Password: "password1234",
 				ClientIP: "203.0.113.10", RequestID: "request-duplicate",

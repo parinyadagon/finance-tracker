@@ -47,6 +47,7 @@ type SignUpService struct {
 	enabled       bool
 	rateLimiter   SignUpRateLimiter
 	registrations RegistrationStore
+	passwords     PasswordHasher
 	policy        RateLimitPolicy
 }
 
@@ -54,12 +55,14 @@ func NewSignUpService(
 	enabled bool,
 	rateLimiter SignUpRateLimiter,
 	registrations RegistrationStore,
+	passwords PasswordHasher,
 	policy RateLimitPolicy,
 ) *SignUpService {
 	return &SignUpService{
 		enabled:       enabled,
 		rateLimiter:   rateLimiter,
 		registrations: registrations,
+		passwords:     passwords,
 		policy:        policy,
 	}
 }
@@ -100,7 +103,7 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID,
 			&ValidationError{FieldErrors: fieldErrors})
 	}
-	passwordHash, err := HashPassword(command.Password)
+	passwordHash, err := s.passwords.Hash(ctx, command.Password)
 	if err != nil {
 		return SignUpResult{}, s.recordFailure(ctx, decision.ReservationID, command.RequestID, err)
 	}

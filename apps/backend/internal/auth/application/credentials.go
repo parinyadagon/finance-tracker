@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -20,6 +21,7 @@ var (
 	ErrInvalidEmail     = errors.New("invalid email")
 	ErrInvalidPassword  = errors.New("invalid password")
 	ErrCredentialRandom = errors.New("credential random generation failed")
+	ErrInvalidHasher    = errors.New("invalid password hasher configuration")
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{2,29}$`)
@@ -75,15 +77,40 @@ func ValidatePassword(password string) error {
 	return nil
 }
 
-func HashPassword(password string) (string, error) {
+type PasswordHasher interface {
+	Hash(context.Context, string) (string, error)
+}
+
+type Argon2PasswordHasher struct {
+	slots  chan struct{}
+	derive func([]byte, []byte, uint32, uint32, uint8, uint32) []byte
+}
+
+func NewArgon2PasswordHasher(maxConcurrent int) (*Argon2PasswordHasher, error) {
+	if maxConcurrent <= 0 {
+		return nil, ErrInvalidHasher
+	}
+	return &Argon2PasswordHasher{
+		slots:  make(chan struct{}, maxConcurrent),
+		derive: argon2.IDKey,
+	}, nil
+}
+
+func (h *Argon2PasswordHasher) Hash(ctx context.Context, password string) (string, error) {
 	if err := ValidatePassword(password); err != nil {
 		return "", err
+	}
+	select {
+	case h.slots <- struct{}{}:
+		defer func() { <-h.slots }()
+	case <-ctx.Done():
+		return "", ctx.Err()
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", ErrCredentialRandom
 	}
-	derived := argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
+	derived := h.derive([]byte(password), salt, 3, 64*1024, 2, 32)
 	return fmt.Sprintf("$argon2id$v=%d$m=65536,t=3,p=2$%s$%s",
 		argon2.Version,
 		base64.RawStdEncoding.EncodeToString(salt),

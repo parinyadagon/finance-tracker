@@ -87,7 +87,7 @@ Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance
 
 Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
 
-Rate-limit guard รับ canonical IP/account key แล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure`; Sign Up นับ `pending`/`success`/`failure` และใช้ค่า `5` ครั้งต่อ `1h` โดยปริยาย Development ใช้ `RemoteAddr`; Preview/Production เชื่อถือ `X-Forwarded-For` ค่าเดียวที่ Caddy overwrite จาก peer address
+Rate-limit guard รับ canonical IP/account key แล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure`; Sign Up นับ `pending`/`success`/`failure` และใช้ค่า `5` ครั้งต่อ `1h` โดยปริยาย Development ใช้ `RemoteAddr`; Preview/Production เชื่อถือ `X-Forwarded-For` ค่าเดียวที่ Caddy overwrite จาก peer address Argon2id คงค่า `m=65536,t=3,p=2` และจำกัดการ hash พร้อมกันหนึ่งงานต่อ API process เพื่อไม่ให้เกิน memory budget ของ production container
 
 ตัวอย่าง readiness failure:
 
