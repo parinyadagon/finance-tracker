@@ -40,13 +40,15 @@ func (s *loginLimiterStub) Reserve(
 type loginStoreStub struct {
 	account         LoginAccount
 	findErr         error
+	findIdentifiers []string
 	success         LoginSuccess
 	failures        []LoginFailure
 	authenticateErr error
 	recordErr       error
 }
 
-func (s *loginStoreStub) FindAccount(context.Context, string) (LoginAccount, error) {
+func (s *loginStoreStub) FindAccount(_ context.Context, identifier string) (LoginAccount, error) {
+	s.findIdentifiers = append(s.findIdentifiers, identifier)
 	return s.account, s.findErr
 }
 
@@ -117,8 +119,11 @@ func TestLoginAuthenticatesAndRotatesOnlyThePresentedSession(t *testing.T) {
 		t.Fatal("presented session was not scoped for rotation")
 	}
 	if len(limiter.calls) != 2 || limiter.calls[0].scope != RateLimitLoginIP || limiter.calls[1].scope != RateLimitLoginAccount ||
-		limiter.calls[1].key != "identifier:alice" {
+		limiter.calls[1].key != "user:user-1" {
 		t.Fatalf("unexpected rate-limit calls: %#v", limiter.calls)
+	}
+	if len(store.findIdentifiers) != 1 || store.findIdentifiers[0] != "alice" {
+		t.Fatalf("unexpected account lookups: %#v", store.findIdentifiers)
 	}
 }
 
@@ -128,12 +133,14 @@ func TestLoginUsesTheSameFailureForMissingAccountAndWrongPassword(t *testing.T) 
 		store    *loginStoreStub
 		verifier *passwordVerifierStub
 		wantHash string
+		wantKey  string
 	}{
-		{name: "missing account", store: &loginStoreStub{findErr: ErrAccountMissing}, verifier: &passwordVerifierStub{}, wantHash: "dummy-hash"},
-		{name: "wrong password", store: &loginStoreStub{account: LoginAccount{UserID: "user-1", PasswordHash: "stored-hash"}}, verifier: &passwordVerifierStub{}, wantHash: "stored-hash"},
+		{name: "missing account", store: &loginStoreStub{findErr: ErrAccountMissing}, verifier: &passwordVerifierStub{}, wantHash: "dummy-hash", wantKey: "identifier:alice"},
+		{name: "wrong password", store: &loginStoreStub{account: LoginAccount{UserID: "user-1", PasswordHash: "stored-hash"}}, verifier: &passwordVerifierStub{}, wantHash: "stored-hash", wantKey: "user:user-1"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			service := newLoginTestService(allowedLoginLimiter(), tt.store, tt.verifier)
+			limiter := allowedLoginLimiter()
+			service := newLoginTestService(limiter, tt.store, tt.verifier)
 			_, err := service.Login(context.Background(), LoginCommand{
 				Identifier: "alice", Password: "wrong", ClientIP: "127.0.0.1", RequestID: "request-1",
 			})
@@ -144,17 +151,43 @@ func TestLoginUsesTheSameFailureForMissingAccountAndWrongPassword(t *testing.T) 
 			if tt.verifier.hash != tt.wantHash || len(tt.store.failures) != 1 || tt.store.failures[0].Outcome != "failure" {
 				t.Fatalf("unexpected verification/failure: %#v %#v", tt.verifier, tt.store.failures)
 			}
+			if limiter.calls[1].key != tt.wantKey {
+				t.Fatalf("account rate-limit key = %q; want %q", limiter.calls[1].key, tt.wantKey)
+			}
 		})
 	}
 }
 
-func TestLoginRateLimitUsesTheStrictestDecisionAndFinalizesAllowedReservation(t *testing.T) {
+func TestLoginIPRateLimitStopsBeforeAccountLookupAndReservation(t *testing.T) {
+	limiter := &loginLimiterStub{decisions: []RateLimitDecision{
+		{Limited: true, ActiveAttempts: 20, RetryAfter: 9 * time.Second},
+	}}
+	store := &loginStoreStub{account: LoginAccount{UserID: "user-1"}}
+	verifier := &passwordVerifierStub{matched: true}
+	service := newLoginTestService(limiter, store, verifier)
+	_, err := service.Login(context.Background(), LoginCommand{
+		Identifier: "alice", Password: "correct", ClientIP: "127.0.0.1", RequestID: "request-1",
+	})
+	var limited *LoginRateLimitedError
+	if !errors.As(err, &limited) || limited.Delay != 2*time.Second || limited.RetryAfter != 9*time.Second {
+		t.Fatalf("login error = %#v", err)
+	}
+	if len(limiter.calls) != 1 || limiter.calls[0].scope != RateLimitLoginIP || len(store.findIdentifiers) != 0 || verifier.hash != "" {
+		t.Fatalf("IP-limited request crossed the IP gate: %#v %#v %#v", limiter.calls, store.findIdentifiers, verifier)
+	}
+	if len(store.failures) != 1 || store.failures[0].Outcome != "rate_limited" || len(store.failures[0].Reservations.IDs()) != 0 {
+		t.Fatalf("unexpected IP-limited record: %#v", store.failures)
+	}
+}
+
+func TestLoginAccountRateLimitUsesTheStrictestDecisionAndFinalizesIPReservation(t *testing.T) {
 	limiter := &loginLimiterStub{decisions: []RateLimitDecision{
 		{ReservationID: "ip-reservation", ActiveAttempts: 4},
 		{Limited: true, ActiveAttempts: 5, RetryAfter: 9 * time.Second},
 	}}
-	store := &loginStoreStub{}
-	service := newLoginTestService(limiter, store, &passwordVerifierStub{})
+	store := &loginStoreStub{findErr: ErrAccountMissing}
+	verifier := &passwordVerifierStub{}
+	service := newLoginTestService(limiter, store, verifier)
 	_, err := service.Login(context.Background(), LoginCommand{
 		Identifier: " ", Password: "wrong", ClientIP: "127.0.0.1", RequestID: "request-1",
 	})
@@ -169,6 +202,9 @@ func TestLoginRateLimitUsesTheStrictestDecisionAndFinalizesAllowedReservation(t 
 	if limiter.calls[1].key != "identifier:" {
 		t.Fatalf("blank identifier was not canonicalized safely: %#v", limiter.calls)
 	}
+	if verifier.hash != "" {
+		t.Fatalf("account-limited request verified a password: %#v", verifier)
+	}
 }
 
 func TestLoginFinalizesTheFirstReservationWhenTheSecondReservationFails(t *testing.T) {
@@ -177,7 +213,7 @@ func TestLoginFinalizesTheFirstReservationWhenTheSecondReservationFails(t *testi
 		decisions: []RateLimitDecision{{ReservationID: "ip-reservation"}, {}},
 		errors:    []error{nil, want},
 	}
-	store := &loginStoreStub{}
+	store := &loginStoreStub{account: LoginAccount{UserID: "user-1"}}
 	service := newLoginTestService(limiter, store, &passwordVerifierStub{})
 	_, err := service.Login(context.Background(), LoginCommand{
 		Identifier: "alice", Password: "wrong", ClientIP: "127.0.0.1", RequestID: "request-1",

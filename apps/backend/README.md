@@ -68,7 +68,7 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | `AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS` | จำนวนครั้งต่อ canonical client IP ภายใน window; ค่าเริ่มต้น `5` และต้องเป็นจำนวนเต็มบวก |
 | `AUTH_SIGNUP_RATE_LIMIT_WINDOW` | Go duration ของหน้าต่าง Sign Up; ค่าเริ่มต้น `1h` และต้องมากกว่าศูนย์ |
 | `AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS` / `AUTH_LOGIN_IP_RATE_LIMIT_WINDOW` | Login limit ต่อ canonical IP; ค่าเริ่มต้น `20` ครั้งต่อ `15m` |
-| `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS` / `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW` | Login limit ต่อ canonical identifier; ค่าเริ่มต้น `5` ครั้งต่อ `15m` |
+| `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS` / `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW` | Login limit ต่อบัญชี; ค่าเริ่มต้น `5` ครั้งต่อ `15m` |
 | `AUTH_LOGIN_DELAY_BASE` / `AUTH_LOGIN_DELAY_MAX` | progressive failure delay; ค่าเริ่มต้น `250ms` และสูงสุด `2s` |
 | `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
 | `DATABASE_RUNTIME_ROLE` | ชื่อ role ตัวพิมพ์เล็กที่ migrator จะ grant สิทธิ์ DML/SELECT ที่จำเป็น |
@@ -92,7 +92,7 @@ Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance
 
 Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
 
-Rate-limit guard รับ canonical IP/account key แล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure` และใช้ค่า `20` ครั้งต่อ IP กับ `5` ครั้งต่อ identifier ภายใน `15m`; Sign Up นับ `pending`/`success`/`failure` และใช้ค่า `5` ครั้งต่อ `1h` โดยปริยาย Login failure หน่วง `250ms`, `500ms`, `1s` แล้วสูงสุด `2s` Development ใช้ `RemoteAddr`; Preview/Production เชื่อถือ `X-Forwarded-For` ค่าเดียวที่ Caddy overwrite จาก peer address Argon2id คงค่า `m=65536,t=3,p=2` และจำกัดงาน hash/verify พร้อมกันหนึ่งงานต่อ API process เพื่อไม่ให้เกิน memory budget ของ production container
+Rate-limit guard รับ canonical IP/account key แล้วสร้าง HMAC-SHA-256 ที่แยก namespace ตาม `signup_ip`, `login_ip` และ `login_account` PostgreSQL serialize การจองต่อ `scope + key_hash`, บันทึกเฉพาะ request ที่ผ่านเป็น `pending` และคืน `RetryAfter` จาก database clock เมื่อเต็มโดยไม่เพิ่ม rejected row Login นับ `pending`/`failure` และใช้ค่า `20` ครั้งต่อ IP กับ `5` ครั้งต่อบัญชีภายใน `15m`; identifier ที่พบบัญชีใช้ User ID เดียวกันทั้ง email/username ส่วน identifier ที่ไม่พบใช้ normalized fallback ก่อน HMAC Sign Up นับ `pending`/`success`/`failure` และใช้ค่า `5` ครั้งต่อ `1h` โดยปริยาย Login failure หน่วง `250ms`, `500ms`, `1s` แล้วสูงสุด `2s` Development ใช้ `RemoteAddr`; Preview/Production เชื่อถือ `X-Forwarded-For` ค่าเดียวที่ Caddy overwrite จาก peer address Argon2id คงค่า `m=65536,t=3,p=2` และจำกัดงาน hash/verify พร้อมกันหนึ่งงานต่อ API process เพื่อไม่ให้เกิน memory budget ของ production container
 
 ตัวอย่าง readiness failure:
 
