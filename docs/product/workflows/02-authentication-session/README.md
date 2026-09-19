@@ -160,4 +160,4 @@ sequenceDiagram
 - [x] Idle และ absolute expiry ถูกตรวจทุก authenticated request
 - [x] Logout ยกเลิก session ปัจจุบันและล้าง cookie
 - [x] Sign Up rollback ไม่ส่ง auth cookie และไม่เปิด Onboarding
-- [x] ผู้ใช้ที่ Login หลังหยุด Onboarding กลางทางต้องกลับ Onboarding จนสร้างบัญชีแรกสำเร็จ
+- [ ] ผู้ใช้ที่ Login หลังหยุด Onboarding กลางทางต้องกลับ Onboarding จนสร้างบัญชีแรกสำเร็จ
