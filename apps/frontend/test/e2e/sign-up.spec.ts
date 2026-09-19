@@ -1,4 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  request as requestFactory,
+  test,
+  type Page,
+} from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
@@ -24,6 +29,32 @@ async function submit(page: Page, username: string, email: string) {
   return response;
 }
 
+async function login(
+  page: Page,
+  identifier: string,
+  submittedPassword = password,
+) {
+  await page.getByLabel("อีเมลหรือชื่อผู้ใช้").fill(identifier);
+  await page.getByLabel("รหัสผ่าน").fill(submittedPassword);
+  const response = page.waitForResponse(
+    (candidate) =>
+      candidate.url().endsWith("/api/auth/login") &&
+      candidate.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  return response;
+}
+
+async function logout(page: Page) {
+  const response = page.waitForResponse(
+    (candidate) =>
+      candidate.url().endsWith("/api/auth/logout") &&
+      candidate.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  return response;
+}
+
 test.describe("enabled public Sign Up", () => {
   test.skip(signUpMode !== "enabled", "enabled Sign Up scenarios are not selected");
 
@@ -40,6 +71,9 @@ test.describe("enabled public Sign Up", () => {
         page.getByRole("heading", { name: "สร้างบัญชีใหม่" }),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "สร้างบัญชี" })).toBeVisible();
+      await page.goto("/login");
+      await expect(page.getByRole("heading", { name: "เข้าสู่ระบบ" })).toBeVisible();
+      await expect(page.getByLabel("อีเมลหรือชื่อผู้ใช้")).toBeVisible();
     }
   });
 
@@ -79,6 +113,7 @@ test.describe("enabled public Sign Up", () => {
     context,
     page,
   }) => {
+    test.setTimeout(60_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
 
@@ -101,6 +136,106 @@ test.describe("enabled public Sign Up", () => {
     expect(session?.expires ?? 0).toBeGreaterThan(
       Date.now() / 1000 + 29 * 86400,
     );
+
+    const rotation = await page.evaluate(async ({ identifier, password }) => {
+      const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
+      const csrf = (await csrfResponse.json()) as { token: string };
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrf.token,
+        },
+        body: JSON.stringify({ identifier, password }),
+      });
+      return { status: response.status, payload: await response.json() };
+    }, { identifier: username, password });
+    expect(rotation.status).toBe(200);
+    expect(rotation.payload).toEqual({ username, email });
+
+    const rotatedSession = (await context.cookies()).find((cookie) =>
+      cookie.name.endsWith("finance_session"),
+    );
+    expect(rotatedSession?.value).toBeTruthy();
+    expect(rotatedSession?.value).not.toBe(session?.value);
+    const staleSessionContext = await requestFactory.newContext({
+      baseURL: "https://127.0.0.1",
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: {
+        Host: "preview.finance-tracker.localhost",
+        Cookie: `${session?.name}=${session?.value}`,
+      },
+    });
+    expect((await staleSessionContext.get("/api/auth/session")).status()).toBe(401);
+    await staleSessionContext.dispose();
+
+    const firstLogout = await logout(page);
+    expect(firstLogout.status()).toBe(204);
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/onboarding");
+    await expect(page).toHaveURL(/\/login$/);
+
+    const wrongPassword = await login(page, email, "wrong-password");
+    expect(wrongPassword.status()).toBe(401);
+    const wrongPasswordPayload = await wrongPassword.json();
+    const unknownIdentifier = `missing_${suffix}`;
+    const unknownAccount = await login(
+      page,
+      unknownIdentifier,
+      "wrong-password",
+    );
+    expect(unknownAccount.status()).toBe(401);
+    const unknownAccountPayload = await unknownAccount.json();
+    expect({
+      code: unknownAccountPayload.code,
+      message: unknownAccountPayload.message,
+      fieldErrors: unknownAccountPayload.fieldErrors,
+    }).toEqual({
+      code: wrongPasswordPayload.code,
+      message: wrongPasswordPayload.message,
+      fieldErrors: wrongPasswordPayload.fieldErrors,
+    });
+    await expect(
+      page.getByText("ไม่สามารถยืนยันตัวตนได้ กรุณาตรวจสอบข้อมูลแล้วลองใหม่"),
+    ).toBeVisible();
+
+    for (let attempt = 2; attempt <= 5; attempt += 1) {
+      const failure = await login(
+        page,
+        unknownIdentifier,
+        "wrong-password",
+      );
+      expect(failure.status()).toBe(401);
+    }
+    const limitedLogin = await login(
+      page,
+      unknownIdentifier,
+      "wrong-password",
+    );
+    expect(limitedLogin.status()).toBe(429);
+    expect(Number(limitedLogin.headers()["retry-after"])).toBeGreaterThan(0);
+    await expect(page.getByText("มีการลองหลายครั้งเกินไป")).toBeVisible();
+
+    const emailLogin = await login(page, email);
+    expect(emailLogin.status()).toBe(200);
+    await expect(page).toHaveURL(/\/onboarding$/);
+    const loginSession = (await context.cookies()).find((cookie) =>
+      cookie.name.endsWith("finance_session"),
+    );
+    expect(loginSession).toMatchObject({
+      name: "__Host-finance_session",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+      path: "/",
+    });
+
+    const secondLogout = await logout(page);
+    expect(secondLogout.status()).toBe(204);
+    await expect(page).toHaveURL(/\/login$/);
+    const usernameLogin = await login(page, username.toUpperCase());
+    expect(usernameLogin.status()).toBe(200);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     await page.goto("/sign-up");
     await expect(page).toHaveURL(/\/onboarding$/);

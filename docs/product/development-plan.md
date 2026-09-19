@@ -23,8 +23,8 @@
 
 | ส่วน | สถานะปัจจุบัน |
 |---|---|
-| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, current-session lookup, PostgreSQL rate-limit guard และ generated contracts; ยังไม่มี Sign Up/Login/Logout หรือ business API ตาม [Backend README](../../apps/backend/README.md) |
-| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells และ public/protected route layouts; หน้า `/` ยังเป็น starter และยังไม่มี Auth/Onboarding หรือ business screens ตาม [Frontend README](../../apps/frontend/README.md) |
+| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout, current-session lookup, PostgreSQL rate-limit guard และ generated contracts; ยังไม่มี Profile/Password Change หรือ business API ตาม [Backend README](../../apps/backend/README.md) |
+| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout และ public/protected route layouts; `/onboarding` ยังเป็น placeholder และหน้า `/`/business screens ยังไม่ได้ implement ตาม [Frontend README](../../apps/frontend/README.md) |
 | Infrastructure | มี Dev/Preview, local HTTPS และ production deployment foundation; release จริงต้องผ่าน workflow/HTTPS health ส่วน operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
 | CI | มี [workflow](../../.github/workflows/ci.yml) สำหรับ Windows/Linux checks, PostgreSQL/HTTPS integration และ production publish/deploy; ผลของ release แต่ละรอบต้องยืนยันจาก GitHub Actions จริง |
 
@@ -194,7 +194,7 @@
 
 เริ่ม `FT-01` เพื่อยืนยันข้อจำกัดของ server และข้อมูล deployment ขณะเดียวกันงาน local ที่ไม่รอ server คือ `FT-03` เตรียม Auth persistence/migrations และ contract pipeline ให้ consumer แรก จากนั้นเดินตาม dependencies ไป `FT-04` และ `FT-05` จนมี Sign Up ที่ทดลองผ่าน UI ได้
 
-ก่อนเริ่มแต่ละงานให้อัปเดตสถานะจริงและแตกงานลูกเฉพาะเมื่อจำเป็น แผนฉบับนี้บันทึกการวางแผนและ backlog เท่านั้น ยังไม่ได้สร้าง business implementation หรือเปิดใช้งานระบบตามรายการข้างต้น
+ก่อนเริ่มแต่ละงานให้อัปเดตสถานะจริงและแตกงานลูกเฉพาะเมื่อจำเป็น แผนฉบับนี้บันทึก baseline และ backlog; สถานะ implementation ปัจจุบันให้ยึดตาราง “สถานะที่ตรวจจาก repository” และ README ของแต่ละส่วน ไม่อนุมานว่างานถัดไปเสร็จจากรายการในแผน
 
 ## การติดตามงานบน Linear
 
