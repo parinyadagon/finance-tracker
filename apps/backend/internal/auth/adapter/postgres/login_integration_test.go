@@ -31,17 +31,18 @@ func TestLoginRepositoryFindsAccountByUsernameOrEmail(t *testing.T) {
 	}
 }
 
-func TestLoginRepositoryCommitsSessionRotationEventAndRateLimitsAtomically(t *testing.T) {
+func TestLoginRepositoryRotatesPresentedSessionAcrossAccountsAtomically(t *testing.T) {
 	migrator, runtime := isolatedAuthDatabase(t)
-	userID := insertLoginUser(t, migrator, "alice", "Alice@example.com", "stored-hash")
+	previousUserID := insertLoginUser(t, migrator, "alice", "Alice@example.com", "stored-hash")
+	authenticatedUserID := insertLoginUser(t, migrator, "bob", "Bob@example.com", "stored-hash")
 	oldHash := application.HashSessionToken("old-session")
-	insertLoginSession(t, migrator, userID, oldHash)
+	insertLoginSession(t, migrator, previousUserID, oldHash)
 	rateRepository := authpostgres.NewRateLimitRepository(runtime)
 	reservations := reserveLoginAttempts(t, rateRepository)
 	newHash := application.HashSessionToken("new-session")
 
 	err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
-		Account:          application.LoginAccount{UserID: userID, Username: "alice", Email: "Alice@example.com"},
+		Account:          application.LoginAccount{UserID: authenticatedUserID, Username: "bob", Email: "Bob@example.com"},
 		SessionTokenHash: newHash, PreviousSessionTokenHash: &oldHash,
 		Reservations: reservations, RequestID: "login-success",
 	})
@@ -49,6 +50,13 @@ func TestLoginRepositoryCommitsSessionRotationEventAndRateLimitsAtomically(t *te
 		t.Fatal(err)
 	}
 	assertLoginState(t, migrator, oldHash, newHash, "success", "success", "success")
+	var newSessionUserID string
+	if err := migrator.Get(&newSessionUserID, `SELECT user_id FROM sessions WHERE token_hash = $1`, newHash[:]); err != nil {
+		t.Fatal(err)
+	}
+	if newSessionUserID != authenticatedUserID {
+		t.Fatalf("new session user = %q; want %q", newSessionUserID, authenticatedUserID)
+	}
 }
 
 func TestLoginRepositoryRollsBackRotationWhenRateLimitFinalizationFails(t *testing.T) {
