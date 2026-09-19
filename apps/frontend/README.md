@@ -82,7 +82,7 @@ Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` แล�
 pnpm test:e2e
 ```
 
-Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce กับ final response headers ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง
+Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce กับ final response headers ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง Sign Up E2E ใช้ `SIGNUP_E2E_MODE=enabled|disabled|skip` โดยค่าเริ่มต้นคือ `enabled`; mode `disabled` ต้องเริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false` และ `skip` ใช้กับ fixture ที่ฐานข้อมูลไม่พร้อมหรือรอบ recovery ที่ต้องรักษา rate-limit state เดิม
 
 ## shadcn/ui และโครงสร้าง
 

@@ -68,24 +68,24 @@ done
 test -s infra/.state/ci-root.crt
 smoke=(infra/.state/smoke -ca infra/.state/ci-root.crt -mode preview)
 "${smoke[@]}" -ready-code 503
-(cd apps/frontend && EXPECTED_DATABASE_STATUS=unavailable pnpm test:e2e)
+(cd apps/frontend && EXPECTED_DATABASE_STATUS=unavailable SIGNUP_E2E_MODE=skip pnpm test:e2e)
 "${compose[@]}" up -d --wait postgres-preview
 "${compose[@]}" run --rm --no-deps db-provision-preview
 "${compose[@]}" run --rm --no-deps migrate-preview
 "${smoke[@]}"
-(cd apps/frontend && EXPECTED_DATABASE_STATUS=available pnpm test:e2e)
+(cd apps/frontend && EXPECTED_DATABASE_STATUS=available SIGNUP_E2E_MODE=enabled pnpm test:e2e)
 
 dev_id=$("${compose[@]}" exec -T postgres-dev psql -U postgres -d finance_dev -Atc 'SELECT system_identifier FROM pg_control_system()')
 preview_id=$("${compose[@]}" exec -T postgres-preview psql -U postgres -d finance_preview -Atc 'SELECT system_identifier FROM pg_control_system()')
 test "$dev_id" != "$preview_id"
 "${compose[@]}" stop postgres-preview
 "${smoke[@]}" -ready-code 503
-(cd apps/frontend && EXPECTED_DATABASE_STATUS=unavailable pnpm test:e2e)
+(cd apps/frontend && EXPECTED_DATABASE_STATUS=unavailable SIGNUP_E2E_MODE=skip pnpm test:e2e)
 "${compose[@]}" start postgres-preview
 "${compose[@]}" run --rm --no-deps db-provision-preview
 "${compose[@]}" run --rm --no-deps migrate-preview
 "${smoke[@]}"
-(cd apps/frontend && EXPECTED_DATABASE_STATUS=available pnpm test:e2e)
+(cd apps/frontend && EXPECTED_DATABASE_STATUS=available SIGNUP_E2E_MODE=skip pnpm test:e2e)
 after_restart=$("${compose[@]}" exec -T postgres-preview psql -U postgres -d finance_preview -Atc 'SELECT system_identifier FROM pg_control_system()')
 test "$preview_id" = "$after_restart"
 
