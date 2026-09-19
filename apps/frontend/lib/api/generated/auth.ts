@@ -12,6 +12,20 @@ export interface CurrentSessionResponse {
   email: string;
 }
 /**
+ * LoginRequest contains the only credentials accepted by Login.
+ */
+export interface LoginRequest {
+  identifier: string;
+  password: string;
+}
+/**
+ * LoginResponse contains the authenticated user's display identity without credentials.
+ */
+export interface LoginResponse {
+  username: string;
+  email: string;
+}
+/**
  * SignUpAvailabilityResponse reports whether public registration is accepting requests.
  */
 export interface SignUpAvailabilityResponse {

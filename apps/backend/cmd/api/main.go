@@ -113,6 +113,38 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		ratePolicy,
 	)
 	authhttp.RegisterSignUp(handler, signUp, sessions, cookiePolicy, cfg.TrustForwardedClientIP)
+	loginIPPolicy, err := authapplication.NewRateLimitPolicy(
+		cfg.LoginIPRateLimitAttempts,
+		cfg.LoginIPRateLimitWindow,
+	)
+	if err != nil {
+		return nil, errors.New("Login IP rate-limit configuration is invalid")
+	}
+	loginAccountPolicy, err := authapplication.NewRateLimitPolicy(
+		cfg.LoginAccountRateLimitAttempts,
+		cfg.LoginAccountRateLimitWindow,
+	)
+	if err != nil {
+		return nil, errors.New("Login account rate-limit configuration is invalid")
+	}
+	loginDelayPolicy, err := authapplication.NewProgressiveDelayPolicy(cfg.LoginDelayBase, cfg.LoginDelayMax)
+	if err != nil {
+		return nil, errors.New("Login delay configuration is invalid")
+	}
+	dummyHash, err := passwords.Hash(context.Background(), "dummy-login-password-never-used")
+	if err != nil {
+		return nil, errors.New("Login dummy password hash initialization failed")
+	}
+	login := authapplication.NewLoginService(
+		rateLimits,
+		authpostgres.NewLoginRepository(db),
+		passwords,
+		dummyHash,
+		loginIPPolicy,
+		loginAccountPolicy,
+		loginDelayPolicy,
+	)
+	authhttp.RegisterLogin(handler, login, cookiePolicy, cfg.TrustForwardedClientIP)
 	return handler, nil
 }
 

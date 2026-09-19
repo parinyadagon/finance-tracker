@@ -77,13 +77,19 @@ func TestAPIHandlerExposesConfiguredSignUpAvailability(t *testing.T) {
 	var secret [32]byte
 	secret[0] = 1
 	handler, err := newAPIHandler(config.Config{
-		Environment:             "development",
-		TrustedOrigins:          []string{"http://127.0.0.1:3000"},
-		AuthRateLimitHMACSecret: secret,
-		SignUpEnabled:           false,
-		SignUpRateLimitAttempts: 5,
-		SignUpRateLimitWindow:   time.Hour,
-		ReadinessTimeout:        time.Second,
+		Environment:                   "development",
+		TrustedOrigins:                []string{"http://127.0.0.1:3000"},
+		AuthRateLimitHMACSecret:       secret,
+		SignUpEnabled:                 false,
+		SignUpRateLimitAttempts:       5,
+		SignUpRateLimitWindow:         time.Hour,
+		LoginIPRateLimitAttempts:      20,
+		LoginIPRateLimitWindow:        15 * time.Minute,
+		LoginAccountRateLimitAttempts: 5,
+		LoginAccountRateLimitWindow:   15 * time.Minute,
+		LoginDelayBase:                250 * time.Millisecond,
+		LoginDelayMax:                 2 * time.Second,
+		ReadinessTimeout:              time.Second,
 	}, db, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
 	if err != nil {
 		t.Fatal(err)
