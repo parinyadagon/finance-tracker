@@ -108,6 +108,50 @@ ensure_runtime_default() {
         fail "$key must appear exactly once"
     fi
 }
+
+duration_at_least() {
+    local minimum=${1//µs/us} candidate=${2//µs/us}
+    awk -v minimum="$minimum" -v candidate="$candidate" '
+        function seconds(duration, total, value, length_number, multiplier) {
+            total = 0
+            while (length(duration) > 0) {
+                if (!match(duration, /^[0-9]+([.][0-9]+)?/)) return -1
+                length_number = RLENGTH
+                value = substr(duration, 1, length_number) + 0
+                duration = substr(duration, length_number + 1)
+                if (substr(duration, 1, 2) == "ns") {
+                    multiplier = 0.000000001
+                    duration = substr(duration, 3)
+                } else if (substr(duration, 1, 2) == "us") {
+                    multiplier = 0.000001
+                    duration = substr(duration, 3)
+                } else if (substr(duration, 1, 2) == "ms") {
+                    multiplier = 0.001
+                    duration = substr(duration, 3)
+                } else if (substr(duration, 1, 1) == "s") {
+                    multiplier = 1
+                    duration = substr(duration, 2)
+                } else if (substr(duration, 1, 1) == "m") {
+                    multiplier = 60
+                    duration = substr(duration, 2)
+                } else if (substr(duration, 1, 1) == "h") {
+                    multiplier = 3600
+                    duration = substr(duration, 2)
+                } else {
+                    return -1
+                }
+                total += value * multiplier
+            }
+            return total
+        }
+        BEGIN {
+            minimum_seconds = seconds(minimum)
+            candidate_seconds = seconds(candidate)
+            exit !(minimum_seconds >= 0 && candidate_seconds >= minimum_seconds)
+        }
+    '
+}
+
 ensure_runtime_default AUTH_SIGNUP_ENABLED true
 ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS 5
 ensure_runtime_default AUTH_SIGNUP_RATE_LIMIT_WINDOW 1h
@@ -139,6 +183,8 @@ for login_duration in "$auth_login_ip_window" "$auth_login_account_window" "$aut
     [[ "$login_duration" =~ ^([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+$ && "$login_duration" =~ [1-9] ]] ||
         fail 'Login rate-limit windows and delays must be positive Go durations'
 done
+duration_at_least "$auth_login_delay_base" "$auth_login_delay_max" ||
+    fail 'AUTH_LOGIN_DELAY_MAX must be greater than or equal to AUTH_LOGIN_DELAY_BASE'
 
 docker exec -i "$postgres_container" psql --quiet --username "$postgres_admin_role" \
     --dbname postgres --set=ON_ERROR_STOP=1 <<SQL

@@ -111,6 +111,10 @@ output+=$(run_bootstrap)
 grep -Fxq 'AUTH_SIGNUP_ENABLED=false' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the Sign Up toggle override'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS=7' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the attempts override'
 grep -Fxq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW=30m' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the window override'
+sed -i 's/^AUTH_LOGIN_DELAY_BASE=.*/AUTH_LOGIN_DELAY_BASE=1500ms/; s/^AUTH_LOGIN_DELAY_MAX=.*/AUTH_LOGIN_DELAY_MAX=2s/' "$tmp/root/.runtime.env"
+output+=$(run_bootstrap)
+grep -Fxq 'AUTH_LOGIN_DELAY_BASE=1500ms' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the Login delay base override'
+grep -Fxq 'AUTH_LOGIN_DELAY_MAX=2s' "$tmp/root/.runtime.env" || fail 'bootstrap replaced the Login delay max override'
 cp "$tmp/root/.runtime.env" "$tmp/runtime.valid"
 assert_invalid_runtime_setting() {
     local key=$1 value=$2
@@ -130,6 +134,12 @@ assert_invalid_runtime_setting AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS 0
 assert_invalid_runtime_setting AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW 0m
 assert_invalid_runtime_setting AUTH_LOGIN_DELAY_BASE 0s
 assert_invalid_runtime_setting AUTH_LOGIN_DELAY_MAX 0s
+cp "$tmp/runtime.valid" "$tmp/root/.runtime.env"
+sed -i 's/^AUTH_LOGIN_DELAY_BASE=.*/AUTH_LOGIN_DELAY_BASE=2s/; s/^AUTH_LOGIN_DELAY_MAX=.*/AUTH_LOGIN_DELAY_MAX=1s/' "$tmp/root/.runtime.env"
+if PATH="$tmp/bin:$PATH" HOME="$tmp/home" DEPLOY_ROOT="$tmp/root" \
+    "$bootstrap" postgres-service caddy-service database_admin "$tmp/deploy.pub" >/dev/null 2>&1; then
+    fail 'bootstrap accepted Login delay max below its base'
+fi
 mv "$tmp/runtime.valid" "$tmp/root/.runtime.env"
 [[ $(grep -c '^network create ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'networks were not created exactly once'
 [[ $(grep -c '^network connect ' "$FAKE_DOCKER_LOG" || :) -eq 2 ]] || fail 'containers were not attached exactly once'

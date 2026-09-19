@@ -69,7 +69,7 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | `AUTH_SIGNUP_RATE_LIMIT_WINDOW` | Go duration ของหน้าต่าง Sign Up; ค่าเริ่มต้น `1h` และต้องมากกว่าศูนย์ |
 | `AUTH_LOGIN_IP_RATE_LIMIT_ATTEMPTS` / `AUTH_LOGIN_IP_RATE_LIMIT_WINDOW` | Login limit ต่อ canonical IP; ค่าเริ่มต้น `20` ครั้งต่อ `15m` |
 | `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_ATTEMPTS` / `AUTH_LOGIN_ACCOUNT_RATE_LIMIT_WINDOW` | Login limit ต่อบัญชี; ค่าเริ่มต้น `5` ครั้งต่อ `15m` |
-| `AUTH_LOGIN_DELAY_BASE` / `AUTH_LOGIN_DELAY_MAX` | progressive failure delay; ค่าเริ่มต้น `250ms` และสูงสุด `2s` |
+| `AUTH_LOGIN_DELAY_BASE` / `AUTH_LOGIN_DELAY_MAX` | progressive failure delay; ค่าเริ่มต้น `250ms` และ `2s`; ทั้งคู่ต้องมากกว่าศูนย์และ max ต้องไม่น้อยกว่า base |
 | `MIGRATION_DATABASE_URL` | PostgreSQL URL ของ migrator; ใช้เฉพาะ `cmd/migrate` และไม่ส่งเข้า API runtime |
 | `DATABASE_RUNTIME_ROLE` | ชื่อ role ตัวพิมพ์เล็กที่ migrator จะ grant สิทธิ์ DML/SELECT ที่จำเป็น |
 | `TEST_DATABASE_URL` | ใช้เฉพาะ PostgreSQL integration test; `check --database` ตั้งให้จาก credentials ของ Dev |
