@@ -46,6 +46,7 @@ describe("server transport", () => {
         expect(request.headers.get("Cookie")).toBe(
           "__Host-finance_session=secure-token",
         );
+        expect(request.headers.get("X-Forwarded-Proto")).toBe("https");
         expect(request.headers.get("X-CSRF-Token")).toBeNull();
         expect(request.headers.get("X-Other")).toBeNull();
         return HttpResponse.json({ ok: true });
@@ -71,6 +72,7 @@ describe("server transport", () => {
         expect(request.headers.get("Cookie")).toBe(
           "finance_session=dev-token",
         );
+        expect(request.headers.get("X-Forwarded-Proto")).toBeNull();
         return HttpResponse.json({ ok: true });
       }),
     );
@@ -173,17 +175,25 @@ describe("server transport", () => {
 });
 
 describe("readCurrentSession", () => {
-  it("returns a validated generated CurrentSessionResponse", async () => {
+  it("reads a session through the HTTPS transport after secure Sign Up", async () => {
     server.use(
-      http.get(`${origin}/api/auth/session`, () =>
-        HttpResponse.json({ username: "alice", email: "alice@example.com" }),
-      ),
+      http.get(`${origin}/api/auth/session`, ({ request }) => {
+        expect(request.headers.get("Cookie")).toBe(
+          "__Host-finance_session=secure-token",
+        );
+        expect(request.headers.get("X-Forwarded-Proto")).toBe("https");
+        return HttpResponse.json({
+          username: "alice",
+          email: "alice@example.com",
+        });
+      }),
     );
 
-    await expect(readCurrentSession(transport())).resolves.toEqual({
-      username: "alice",
-      email: "alice@example.com",
-    });
+    await expect(
+      readCurrentSession(
+        transport({ "__Host-finance_session": "secure-token" }),
+      ),
+    ).resolves.toEqual({ username: "alice", email: "alice@example.com" });
   });
 
   it("rejects malformed session payloads as protocol errors", async () => {
