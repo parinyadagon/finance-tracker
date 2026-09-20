@@ -56,6 +56,18 @@ func TestChangePasswordReturnsNoContentAndExpiresAuthCookies(t *testing.T) {
 	}
 }
 
+func TestChangePasswordExpiresCookiesForInvalidSession(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{err: application.ErrUnauthenticated}
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &bytes.Buffer{})
+	request := newChangePasswordRequest(server, `{"password":"password1234"}`)
+	request.AddCookie(&http.Cookie{Name: "finance_session", Value: "invalid-session"})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+
+	assertErrorResponse(t, response, http.StatusUnauthorized, "UNAUTHENTICATED")
+	assertExpiredCookies(t, response, false, "finance_session", "finance_csrf")
+}
+
 func newChangePasswordServer(
 	useCase authhttp.ChangePasswordUseCase,
 	cookies webcookie.Policy,
