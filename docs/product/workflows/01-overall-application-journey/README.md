@@ -68,7 +68,7 @@ flowchart TD
 ## Acceptance Checklist
 
 - [x] Sign Up ที่เปิดอยู่สร้าง user/session แบบ atomic และไป Onboarding
-- [ ] Sign Up ที่ปิดอยู่ไม่สร้าง user และผู้ใช้เดิมยัง Login ได้
+- [x] Sign Up ที่ปิดอยู่ไม่สร้าง user และผู้ใช้เดิมยัง Login ได้
 - [ ] First-time user ไป Onboarding และ returning user ไป Dashboard
 - [ ] ผู้ใช้เข้าถึง Transactions, Budget, Reports และ Settings จาก navigation หลักได้
-- [ ] Logout และ session expiry กลับไป Login
+- [x] Logout และ session expiry กลับไป Login
