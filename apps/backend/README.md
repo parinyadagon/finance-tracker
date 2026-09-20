@@ -11,7 +11,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [cmd/api](cmd/api/main.go) | Composition root: อ่าน configuration, ประกอบ dependencies และจัดการ HTTP server กับการปิด process |
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
-| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; ปัจจุบันมี Auth persistence versions 1–2 |
+| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; ปัจจุบันมี Auth persistence versions 1–3 โดย version 3 ซ่อม `security_events` constraint ของฐาน version 2 เดิม |
 | [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
@@ -56,7 +56,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 
 Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
-Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
+Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 3 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
 | Environment | การใช้งาน |
 |---|---|

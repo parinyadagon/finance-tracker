@@ -2,7 +2,7 @@
 
 เอกสารนี้ออกแบบ logical และ physical data model เป้าหมายของ Finance Tracker จาก Aggregate และ business rules ที่ยืนยันแล้ว โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของพฤติกรรมผลิตภัณฑ์ และ [Backend Architecture](../architecture/backend-architecture.md) เป็น source ของ Bounded Context, Aggregate และ transaction boundaries
 
-ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–2 เป็น source of truth ของ Auth physical schema ที่ implement แล้ว ส่วน Finance tables ในเอกสารนี้ยังเป็น design baseline และยังไม่มี migrations
+ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema ที่ implement แล้ว ส่วน Finance tables ในเอกสารนี้ยังเป็น design baseline และยังไม่มี migrations
 
 ## เป้าหมายและขอบเขต
 
@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Auth adapters ที่ใช้ `READ COMMITTED`: Sign Up commit User/Session/event/outcome, Login rotate Session พร้อม event/outcomes และ Logout ลบ Session พร้อม event แบบ atomic โดยใช้ schema versions 1–2 เดิม Login กำหนดค่าเริ่มต้น 20 ครั้งต่อ IP และ 5 ครั้งต่อบัญชีภายใน 15 นาที ส่วน hosting provider และ logging backend ยังไม่ได้กำหนด
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Auth adapters ที่ใช้ `READ COMMITTED`: Sign Up commit User/Session/event/outcome, Login rotate Session พร้อม event/outcomes, Logout ลบ Session พร้อม event และ Change Password อัปเดต hash พร้อมยกเลิกทุก Session แบบ atomic โดยใช้ schema versions 1–3 Login กำหนดค่าเริ่มต้น 20 ครั้งต่อ IP และ 5 ครั้งต่อบัญชีภายใน 15 นาที ส่วน hosting provider และ logging backend ยังไม่ได้กำหนด
 
 ## Aggregate กับ Persistence Model
 
@@ -428,17 +428,18 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumers สำหรับ current-session lookup, Login session rotation และ Logout revocation แล้ว `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome Sign Up/Login/Logout adapters เขียน session, `security_events` และ rate-limit outcomes ตาม transaction boundary ของ workflow โดยไม่ส่ง raw password, identifier, IP หรือ token เข้า persistence metadata ทั้งสาม flow มี HTTP/UI consumers แล้ว ส่วน Password Change/Profile และ Finance APIs ยังไม่ implement
+ตาราง `sessions` มี application/PostgreSQL consumers สำหรับ current-session lookup, Login session rotation, Logout และ Change Password revocation แล้ว `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome Sign Up/Login/Logout/Change Password adapters เขียน session, `security_events` และ rate-limit outcomes ตาม transaction boundary ของ workflow โดยไม่ส่ง raw password, identifier, IP หรือ token เข้า persistence metadata Auth ทั้งสี่ flow มี HTTP/UI consumers แล้ว และ Settings แสดง profile แบบ read-only ส่วน Finance APIs ยังไม่ implement
 
 ## Migration Order และสถานะ
 
 1. `00001_create_users.sql` สร้าง `users` แล้ว
 2. `00002_create_auth_support.sql` สร้าง `sessions`, `security_events` และ `auth_rate_limit_attempts` แล้ว
-3. สร้าง `accounts`, `categories` และ `budgets`
-4. สร้าง `transactions` และ composite ownership foreign keys
-5. สร้าง `budget_items`
-6. สร้าง `idempotency_records`
-7. เพิ่ม indexes, constraint names และ PostgreSQL integration tests พร้อม migration ที่เป็นเจ้าของ schema นั้น
+3. `00003_update_security_event_types.sql` ซ่อม `security_events_type_check` ของฐาน version 2 ให้รองรับ `password_change` แล้ว
+4. สร้าง `accounts`, `categories` และ `budgets`
+5. สร้าง `transactions` และ composite ownership foreign keys
+6. สร้าง `budget_items`
+7. สร้าง `idempotency_records`
+8. เพิ่ม indexes, constraint names และ PostgreSQL integration tests พร้อม migration ที่เป็นเจ้าของ schema นั้น
 
 Goose runner เปิดเฉพาะ `up` และ `status`, ใช้ advisory session lock และไม่มี destructive `down` การแก้ schema ที่เผยแพร่แล้วใช้ migration version ใหม่ Preview ใช้ one-shot migration gate ก่อน API ส่วน shared deployment ยังไม่อยู่ในขอบเขตนี้
 

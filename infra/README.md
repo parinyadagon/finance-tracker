@@ -129,12 +129,12 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดวันที่ 20 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดวันที่ 21 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
 
 | การตรวจ | ผล |
 |---|---|
 | Frontend Vitest 117 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants, schema readiness และ Login/Logout/Change Password transactions |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, legacy version-2 constraint upgrade, concurrent migration, constraints, grants, schema readiness และ Login/Logout/Change Password transactions |
 | Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error/Auth DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
