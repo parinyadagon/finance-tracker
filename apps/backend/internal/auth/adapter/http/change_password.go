@@ -39,6 +39,11 @@ func RegisterChangePassword(server *echo.Echo, changePassword ChangePasswordUseC
 			Password:         request.Password,
 			RequestID:        c.Response().Header().Get("X-Request-ID"),
 		}); err != nil {
+			if errors.Is(err, application.ErrUnauthenticated) {
+				c.SetCookie(cookies.ExpiredSession(c.Request()))
+				c.SetCookie(cookies.ExpiredCSRF(c.Request()))
+				return echo.ErrUnauthorized
+			}
 			return err
 		}
 		c.SetCookie(cookies.ExpiredSession(c.Request()))
