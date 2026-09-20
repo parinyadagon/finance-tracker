@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login และ Logout; session transport, public auth routes, protected layout, `/onboarding` placeholder และ shells มี implementation แล้ว แต่ Onboarding จริง, Password Change และ business flows ยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout และ Settings/Password Change; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, `/settings`, `/onboarding` placeholder และ shells มี implementation แล้ว แต่ Onboarding จริงและ business flows ยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -84,6 +84,7 @@ app/
 │  ├─ login/page.tsx
 │  └─ sign-up/page.tsx
 ├─ (onboarding)/
+│  ├─ layout.tsx                       # authenticated shell ไม่มี main navigation
 │  └─ onboarding/page.tsx
 ├─ (app)/
 │  ├─ layout.tsx
@@ -126,9 +127,14 @@ Target directory รักษา `app/` ที่ repository ใช้อยู�
 apps/frontend/
 ├─ app/                                # routing และ application composition
 ├─ components/
-│  └─ ui/                              # shadcn/ui primitives เท่านั้น
+│  ├─ ui/                              # shadcn/ui primitives เท่านั้น
+│  ├─ shells/                          # presentation-only shells
+│  ├─ errors/                          # safe recoverable error UI
+│  └─ theme/                           # theme controls
 ├─ features/
 │  ├─ auth/
+│  │  ├─ server.ts                    # public server-only entrypoint
+│  │  └─ client.ts                    # public client entrypoint
 │  ├─ ledger/
 │  │  ├─ accounts/
 │  │  ├─ categories/
@@ -166,10 +172,11 @@ Onboarding และ Settings เป็น application composition ตาม Bac
 1. `app/` import public modules ของ capabilities, providers และ UI primitives ได้
 2. Capability import `components/ui`, `lib/api`, `lib/money` และ `lib/date-time` ได้
 3. Capability หนึ่งห้าม import internal path ของอีก capability โดย Cross-capability composition อยู่ใน `app/`
-4. `components/ui` และ `lib` ห้าม import `features` หรือ `app`
+4. `components`, `providers` และ `lib` ห้าม import `features` หรือ `app`; shells รับ feature actions ผ่าน props แล้วให้ `app/` เป็นผู้ประกอบ
 5. `lib/api/generated` ห้าม import handwritten application code และ generated files ห้ามแก้ด้วยมือ
-6. แยก public entry points ฝั่ง server และ client เพื่อไม่ให้ `server-only` module หลุดเข้า client graph และไม่ใช้ barrel เดียว export ทั้งสอง runtime
-7. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
+6. แต่ละ capability แยก public entrypoints เป็น `server.ts` และ `client.ts` เพื่อไม่ให้ `server-only` module หลุดเข้า client graph และ `app/` ห้าม import capability internals โดยตรง
+7. Handwritten code ใช้ relative import เฉพาะไฟล์ใน directory เดียวกัน และใช้ alias `@/` เมื่อข้าม directory เพื่อให้ boundary rules ตรวจได้
+8. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
 
 ## API Contract และ Transport
 
@@ -192,11 +199,11 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
-Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap และ Auth current-session reader มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน endpoint Auth อื่นและ business consumers ยังไม่มี
+Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน business consumers ยังไม่มี
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
-TypeScript generation และ CI drift check เป็น target work ที่ต้องทำพร้อม Go DTO ตัวแรก โดย Generated output ต้อง commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน
+TypeScript generation และ contract drift check มี implementation แล้วสำหรับ Platform/Auth DTOs โดย Generated output commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน เมื่อเพิ่ม contract ใหม่ต้อง generate output และรักษา drift check เดิม
 
 ### Frontend–Backend contract prerequisites
 
@@ -383,7 +390,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement `GET /api/auth/csrf`, `GET /api/auth/session`, cookie policy และ `X-CSRF-Token` แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียวและ server-side Auth API มี current-session reader Protected layout, Auth/App shells และ responsive navigation foundation มีแล้ว แต่ยังไม่มี Auth หรือ business child routes
+Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints, Sign Up/Login/Logout/Change Password consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation foundation ส่วน Onboarding จริงและ business child routes ยังไม่มี
 
 ### Client data handling
 

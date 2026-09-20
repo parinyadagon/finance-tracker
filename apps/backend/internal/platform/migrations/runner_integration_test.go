@@ -57,20 +57,57 @@ func TestAuthMigrationsAndRuntimePrivileges(t *testing.T) {
 	for count := range counts {
 		total += count
 	}
-	if total != 2 {
-		t.Fatalf("concurrent runners applied %d migrations; want 2 in total", total)
+	if total != 3 {
+		t.Fatalf("concurrent runners applied %d migrations; want 3 in total", total)
 	}
 	if count, err := runner.Up(context.Background()); err != nil || count != 0 {
 		t.Fatalf("repeated up = %d, %v; want no-op", count, err)
 	}
 
 	statuses, err := runner.Status(context.Background())
-	if err != nil || len(statuses) != 2 || statuses[0].State != "applied" || statuses[1].State != "applied" {
+	if err != nil || len(statuses) != 3 || statuses[0].State != "applied" ||
+		statuses[1].State != "applied" || statuses[2].State != "applied" {
 		t.Fatalf("unexpected migration status: %#v, %v", statuses, err)
 	}
 	assertSchemaObjects(t, migrator)
 	assertRuntimePrivileges(t, migrator, runtime)
 	assertConstraints(t, migrator)
+}
+
+func TestAuthMigrationUpgradesLegacySecurityEventConstraint(t *testing.T) {
+	migrator, _, _, cleanup := isolatedDatabases(t)
+	defer cleanup()
+	runner := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE"))
+
+	if count, err := runner.Up(context.Background()); err != nil || count != 3 {
+		t.Fatalf("initial migration count = %d, %v; want 3", count, err)
+	}
+	if _, err := migrator.Exec(`ALTER TABLE security_events
+		DROP CONSTRAINT security_events_type_check,
+		ADD CONSTRAINT security_events_type_check
+		CHECK (event_type IN ('signup', 'login', 'logout', 'session_rejected'))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrator.Exec(`INSERT INTO security_events
+		(event_type, outcome, request_id) VALUES ('login', 'success', 'legacy-login')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrator.Exec(`DELETE FROM goose_db_version WHERE version_id = 3`); err != nil {
+		t.Fatal(err)
+	}
+
+	if count, err := runner.Up(context.Background()); err != nil || count != 1 {
+		t.Fatalf("upgrade migration count = %d, %v; want 1", count, err)
+	}
+	if _, err := migrator.Exec(`INSERT INTO security_events
+		(event_type, outcome, request_id) VALUES ('password_change', 'success', 'password-change')`); err != nil {
+		t.Fatalf("password change event after upgrade: %v", err)
+	}
+	var events int
+	if err := migrator.Get(&events, `SELECT count(*) FROM security_events
+		WHERE request_id IN ('legacy-login', 'password-change')`); err != nil || events != 2 {
+		t.Fatalf("preserved and new event count = %d, %v; want 2", events, err)
+	}
 }
 
 func TestReadinessRequiresCurrentAuthSchema(t *testing.T) {

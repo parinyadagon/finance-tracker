@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import {
+  loadSignUpPageState,
   readCurrentSession,
   readSignUpAvailability,
-} from "@/features/auth/api/server";
-import { loadSignUpPageState } from "@/features/auth/signup/page-state";
-import { SignUpPageContent } from "@/features/auth/signup/sign-up-page-content";
+  SignUpPageContent,
+} from "@/features/auth/server";
 
 export default async function SignUpPage() {
   const state = await loadSignUpPageState(

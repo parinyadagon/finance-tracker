@@ -129,18 +129,18 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดวันที่ 19 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดวันที่ 21 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
 
 | การตรวจ | ผล |
 |---|---|
-| Frontend Vitest 108 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, concurrent migration, constraints, grants, schema readiness และ Login/Logout transactions |
+| Frontend Vitest 117 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, legacy version-2 constraint upgrade, concurrent migration, constraints, grants, schema readiness และ Login/Logout/Change Password transactions |
 | Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error/Auth DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Preview HTTPS | ผ่าน 8 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login, session rotation, generic Login failure/rate limit, Logout, email/username Login, secure cookie, CSP nonce และ final response-header ownership |
+| Playwright บน Preview HTTPS | ผ่าน 8 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login, session rotation, generic Login failure/rate limit, Logout, email/username Login, Change Password จาก Settings, multi-session invalidation, old/new password Login, secure cookie, CSP nonce และ final response-header ownership |
 | เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |

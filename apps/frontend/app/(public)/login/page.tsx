@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
-import { readCurrentSession } from "@/features/auth/api/server";
-import { LoginPageContent } from "@/features/auth/login/login-page-content";
-import { loadLoginPageState } from "@/features/auth/login/page-state";
+import {
+  loadLoginPageState,
+  LoginPageContent,
+  readCurrentSession,
+} from "@/features/auth/server";
 
 export default async function LoginPage() {
   const state = await loadLoginPageState(readCurrentSession);

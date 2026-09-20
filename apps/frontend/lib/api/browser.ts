@@ -30,6 +30,7 @@ export type BrowserJSONRequest<T> = {
 export type BrowserVoidRequest = {
   method: Method;
   session: SessionMode;
+  body?: unknown;
   signal?: AbortSignal;
 };
 
