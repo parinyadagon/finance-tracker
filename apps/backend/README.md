@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation และ Auth lifecycle ตั้งแต่ Public Sign Up, Login, current-session lookup จนถึง Logout: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation และ Auth lifecycle ตั้งแต่ Public Sign Up, Login, current-session lookup, Logout จนถึง Change Password: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry และ Logout ที่ยกเลิก session ปัจจุบัน โดยยังไม่มี Profile/Password Change ของ FT-07, generic middleware สำหรับ protected business APIs หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic โดยยังไม่มี Profile/Settings UI, generic middleware สำหรับ protected business APIs หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -54,6 +54,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `POST /api/auth/sign-up` | รับเฉพาะ `username`, `email`, `password`; ตรวจ CSRF/Origin/session/rate limit แล้วสร้างบัญชีและ session cookie อายุ 30 วัน |
 | `POST /api/auth/login` | รับเฉพาะ `identifier`, `password`; ตรวจ rate limit แยก IP/account, verify Argon2id แบบไม่เปิดเผย account existence, rotate session แล้วตอบ identity กับ cookie ใหม่ |
 | `POST /api/auth/logout` | ยกเลิก session ปัจจุบันและบันทึก security event แบบ atomic แล้วตอบ `204`; missing/invalid token เป็น idempotent response โดยไม่เปิดเผย token state |
+| `POST /api/auth/change-password` | รับเฉพาะ `password` จาก authenticated session; เปลี่ยน Argon2id hash, ยกเลิกทุก session และบันทึก security event แบบ atomic แล้วตอบ `204` พร้อมล้าง session/CSRF cookies |
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
@@ -86,7 +87,7 @@ migrate status
 
 ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่ Auth foundation ต้องใช้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
-API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up/Login รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
+API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
 

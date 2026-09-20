@@ -23,7 +23,7 @@
 
 | ส่วน | สถานะปัจจุบัน |
 |---|---|
-| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout, current-session lookup, PostgreSQL rate-limit guard และ generated contracts; ยังไม่มี Profile/Password Change หรือ business API ตาม [Backend README](../../apps/backend/README.md) |
+| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout/Change Password, current-session lookup, PostgreSQL rate-limit guard และ generated contracts; ยังไม่มี Profile/Settings UI หรือ business API ตาม [Backend README](../../apps/backend/README.md) |
 | Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout และ public/protected route layouts; `/onboarding` ยังเป็น placeholder และหน้า `/`/business screens ยังไม่ได้ implement ตาม [Frontend README](../../apps/frontend/README.md) |
 | Infrastructure | มี Dev/Preview, local HTTPS และ production deployment foundation; release จริงต้องผ่าน workflow/HTTPS health ส่วน operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
 | CI | มี [workflow](../../.github/workflows/ci.yml) สำหรับ Windows/Linux checks, PostgreSQL/HTTPS integration และ production publish/deploy; ผลของ release แต่ละรอบต้องยืนยันจาก GitHub Actions จริง |

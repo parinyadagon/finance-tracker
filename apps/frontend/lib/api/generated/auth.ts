@@ -5,6 +5,12 @@
 // source: contract.go
 
 /**
+ * ChangePasswordRequest contains the new password accepted for an authenticated user.
+ */
+export interface ChangePasswordRequest {
+  password: string;
+}
+/**
  * CurrentSessionResponse contains the display identity for an authenticated user.
  */
 export interface CurrentSessionResponse {

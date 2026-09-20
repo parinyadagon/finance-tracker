@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -88,6 +89,76 @@ func TestChangePasswordMapsPasswordValidationErrorWithoutClearingCookies(t *test
 	}
 	if len(response.Header().Values("Set-Cookie")) != 0 {
 		t.Fatal("validation failure cleared auth cookies")
+	}
+}
+
+func TestChangePasswordRejectsMissingSessionBeforeUseCase(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{}
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &bytes.Buffer{})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, newChangePasswordRequest(server, `{"password":"password1234"}`))
+
+	assertErrorResponse(t, response, http.StatusUnauthorized, "UNAUTHENTICATED")
+	if len(useCase.calls) != 0 || len(response.Header().Values("Set-Cookie")) != 0 {
+		t.Fatalf("missing-session calls/cookies = %d/%v", len(useCase.calls), response.Header().Values("Set-Cookie"))
+	}
+}
+
+func TestChangePasswordRejectsUnsafeAndInvalidRequestsBeforeUseCase(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{}
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &bytes.Buffer{})
+
+	unsafeRequest := newChangePasswordRequest(server, `{"password":"password1234"}`)
+	unsafeRequest.Header.Set("Origin", "https://evil.example")
+	unsafeRequest.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+	unsafeResponse := httptest.NewRecorder()
+	server.ServeHTTP(unsafeResponse, unsafeRequest)
+	assertErrorResponse(t, unsafeResponse, http.StatusForbidden, "REQUEST_ORIGIN_INVALID")
+
+	missingCSRF := httptest.NewRequest(http.MethodPost, "/api/auth/change-password",
+		strings.NewReader(`{"password":"password1234"}`))
+	missingCSRF.Header.Set("Origin", "http://127.0.0.1:3000")
+	missingCSRF.Header.Set("Sec-Fetch-Site", "same-origin")
+	missingCSRF.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+	missingCSRFResponse := httptest.NewRecorder()
+	server.ServeHTTP(missingCSRFResponse, missingCSRF)
+	assertErrorResponse(t, missingCSRFResponse, http.StatusForbidden, "CSRF_INVALID")
+
+	for _, body := range []string{
+		`{"password":"password1234","extra":true}`,
+		`{"password":"password1234"} {"password":"password5678"}`,
+		`{"password":`,
+	} {
+		request := newChangePasswordRequest(server, body)
+		request.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, request)
+		assertErrorResponse(t, response, http.StatusBadRequest, "BAD_REQUEST")
+	}
+	request := newChangePasswordRequest(server,
+		`{"password":"`+strings.Repeat("a", 16<<10)+`"}`)
+	request.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	assertErrorResponse(t, response, http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE")
+	if len(useCase.calls) != 0 {
+		t.Fatalf("unsafe or invalid requests reached the use case: %#v", useCase.calls)
+	}
+}
+
+func TestChangePasswordInfrastructureFailureKeepsCookiesAndSecretsSafe(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{err: errors.New("postgres://app:VERY_SECRET@database/finance")}
+	var logs bytes.Buffer
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &logs)
+	request := newChangePasswordRequest(server, `{"password":"VERY_SECRET_PASSWORD"}`)
+	request.AddCookie(&http.Cookie{Name: "finance_session", Value: "VERY_SECRET_SESSION"})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+
+	assertErrorResponse(t, response, http.StatusInternalServerError, "INTERNAL_ERROR")
+	if len(response.Header().Values("Set-Cookie")) != 0 || strings.Contains(response.Body.String(), "VERY_SECRET") ||
+		strings.Contains(logs.String(), "VERY_SECRET") {
+		t.Fatal("infrastructure failure cleared cookies or leaked secrets")
 	}
 }
 

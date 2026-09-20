@@ -19,3 +19,5 @@ packages:
       - "login_test.go"
       - "logout.go"
       - "logout_test.go"
+      - "change_password.go"
+      - "change_password_test.go"
