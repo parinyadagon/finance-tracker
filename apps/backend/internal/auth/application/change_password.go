@@ -34,6 +34,11 @@ func NewChangePasswordService(store PasswordChangeStore, passwords PasswordHashe
 }
 
 func (s *ChangePasswordService) ChangePassword(ctx context.Context, command ChangePasswordCommand) error {
+	if err := ValidatePassword(command.Password); err != nil {
+		return s.recordFailure(ctx, command, &ValidationError{
+			FieldErrors: map[string][]string{"password": {"invalid"}},
+		})
+	}
 	passwordHash, err := s.passwords.Hash(ctx, command.Password)
 	if err != nil {
 		return err
@@ -43,4 +48,18 @@ func (s *ChangePasswordService) ChangePassword(ctx context.Context, command Chan
 		PasswordHash:     passwordHash,
 		RequestID:        command.RequestID,
 	})
+}
+
+func (s *ChangePasswordService) recordFailure(
+	ctx context.Context,
+	command ChangePasswordCommand,
+	failure error,
+) error {
+	if err := s.store.RecordFailure(ctx, PasswordChangeFailure{
+		SessionTokenHash: command.SessionTokenHash,
+		RequestID:        command.RequestID,
+	}); err != nil {
+		return err
+	}
+	return failure
 }
