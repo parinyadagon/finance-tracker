@@ -2,7 +2,7 @@
 
 Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation และ Auth lifecycle ตั้งแต่ Public Sign Up, Login, current-session lookup, Logout จนถึง Change Password: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic โดยยังไม่มี Profile/Settings UI, generic middleware สำหรับ protected business APIs หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว แต่ Backend ยังไม่มี API แก้ username/email, generic middleware สำหรับ protected business APIs หรือฟีเจอร์การเงิน โครงสร้าง business modules ใน [Backend Architecture](../../docs/architecture/backend-architecture.md) เป็นแนวทางสำหรับงานภายหลัง ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -53,6 +53,8 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `POST /api/auth/login` | รับเฉพาะ `identifier`, `password`; ตรวจ rate limit แยก IP/account, verify Argon2id แบบไม่เปิดเผย account existence, rotate session แล้วตอบ identity กับ cookie ใหม่ |
 | `POST /api/auth/logout` | ยกเลิก session ปัจจุบันและบันทึก security event แบบ atomic แล้วตอบ `204`; missing/invalid token เป็น idempotent response โดยไม่เปิดเผย token state |
 | `POST /api/auth/change-password` | รับเฉพาะ `password` จาก authenticated session; เปลี่ยน Argon2id hash, ยกเลิกทุก session และบันทึก security event แบบ atomic แล้วตอบ `204` พร้อมล้าง session/CSRF cookies |
+
+Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 2 หรือ Auth columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
