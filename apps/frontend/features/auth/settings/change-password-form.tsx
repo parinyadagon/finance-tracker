@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { isAPIError } from "@/lib/api/error";
+import { presentAPIError } from "@/lib/api/error-presenter";
 
 import { submitPasswordChange } from "./api";
 import {
@@ -34,7 +35,7 @@ export function ChangePasswordForm({
   submit?: (values: ChangePasswordFormValues) => Promise<void>;
   navigate?: (path: string) => void;
 }) {
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<{ requestId?: string }>();
   const {
     register,
     handleSubmit,
@@ -48,7 +49,7 @@ export function ChangePasswordForm({
   });
 
   const onSubmit = async (values: ChangePasswordFormValues) => {
-    setFailure(false);
+    setFailure(undefined);
     try {
       await submit(values);
       clearBrowserSessionState();
@@ -67,7 +68,8 @@ export function ChangePasswordForm({
         setFocus("password");
         return;
       }
-      setFailure(true);
+      const presented = presentAPIError(error);
+      setFailure({ requestId: presented.requestId });
     }
   };
 
@@ -101,7 +103,12 @@ export function ChangePasswordForm({
           <Alert variant="destructive">
             <AlertTitle>ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้</AlertTitle>
             <AlertDescription>
-              กรุณาตรวจสอบการเชื่อมต่อ แล้วเข้าสู่ระบบใหม่ก่อนลองอีกครั้ง
+              <p>
+                กรุณาตรวจสอบการเชื่อมต่อ แล้วเข้าสู่ระบบใหม่ก่อนลองอีกครั้ง
+              </p>
+              {failure.requestId && (
+                <p>รหัสอ้างอิง: {failure.requestId}</p>
+              )}
             </AlertDescription>
           </Alert>
         )}
