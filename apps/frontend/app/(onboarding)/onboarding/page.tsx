@@ -8,7 +8,7 @@ import {
 
 export default function OnboardingPage() {
   return (
-    <Card className="mx-auto max-w-2xl">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h1 className="text-xl font-semibold">เตรียมเริ่มต้นใช้งาน</h1>

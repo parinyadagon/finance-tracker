@@ -122,6 +122,9 @@ test.describe("enabled public Sign Up", () => {
     expect(success.status()).toBe(201);
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByText("บัญชีของคุณพร้อมใช้งานแล้ว")).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "เมนูหลัก" }),
+    ).toHaveCount(0);
 
     const session = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
