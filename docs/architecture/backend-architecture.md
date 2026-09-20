@@ -1,6 +1,6 @@
 # Backend Architecture
 
-เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบันมี composition root, Platform foundation และ Authentication vertical slice สำหรับ current-session lookup ตาม [README ของ Backend](../../apps/backend/README.md) ส่วน capability อื่นและโครงสร้างเป้าหมายที่ยังไม่มี implementation เป็น design baseline
+เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบันมี composition root, Platform foundation และ Authentication lifecycle ตั้งแต่ Public Sign Up, Login, current-session lookup, Logout จนถึง Change Password ตาม [README ของ Backend](../../apps/backend/README.md) ส่วน capability การเงินและโครงสร้างเป้าหมายที่ยังไม่มี implementation เป็น design baseline
 
 [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements และ business rules ส่วน [คำศัพท์กลางของโดเมน](../product/domain-glossary.md) เป็นแหล่งอ้างอิงชื่อและความหมายที่ใช้ใน architecture และ source code
 
@@ -149,7 +149,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 
 ## Target Directory Blueprint
 
-โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations และ current-session slice แล้วตาม [README ของ Backend](../../apps/backend/README.md) ส่วน module/capability อื่นที่ยังไม่มี implementation เป็น design baseline:
+โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations และ Auth lifecycle ตั้งแต่ Sign Up ถึง Change Password แล้วตาม [README ของ Backend](../../apps/backend/README.md) ส่วน Ledger, Budgeting, Reporting และ capability การเงินอื่นที่ยังไม่มี implementation เป็น design baseline:
 
 ~~~text
 apps/backend/

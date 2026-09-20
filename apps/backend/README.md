@@ -12,11 +12,9 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
 | [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; ปัจจุบันมี Auth persistence versions 1–2 |
-| [internal/auth/application](internal/auth/application/current_session.go) | Current-session use case และ output port; hash raw token ก่อนออกจาก application boundary |
-| [internal/auth/adapter/http](internal/auth/adapter/http/current_session.go) | Auth HTTP route/DTO และ session-cookie handling |
-| [internal/auth/adapter/postgres](internal/auth/adapter/postgres/current_session.go) | ตรวจ session ด้วย PostgreSQL time, อ่าน identity และแตะ `last_seen_at` ตาม policy; schema checker ยังอยู่ใน module เดียวกัน |
-| [internal/auth/application/rate_limit.go](internal/auth/application/rate_limit.go) | Rate-limit guard, typed policy และ output port; HMAC canonical key ก่อนส่งออกจาก application boundary |
-| [internal/auth/adapter/postgres/rate_limit.go](internal/auth/adapter/postgres/rate_limit.go) | จอง sliding-window attempt แบบ concurrency-safe และ finalize outcome ด้วย PostgreSQL clock |
+| [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
+| [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
+| [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และ Auth schema check ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |

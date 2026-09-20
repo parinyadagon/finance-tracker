@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout ใน AppShell และ protected placeholder ที่ `/onboarding` แล้ว Password Change, Onboarding จริง และ business screens ยังไม่ได้ implement ส่วน API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action ที่ protected layouts เป็นผู้ประกอบ และ protected placeholder ที่ `/onboarding` แล้ว Password Change, Onboarding จริง และ business screens ยังไม่ได้ implement ส่วน API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -47,9 +47,9 @@ bash infra/app.sh generate-contracts
 
 Root layout อ่าน cookie `finance_theme` ก่อน render โดยยอมรับ `light`, `dark` และ `system` ค่าอื่นใช้ `system` Theme control เขียน cookie อายุ 1 ปีแบบ `SameSite=Strict`, `Path=/`, ไม่มี `Domain` และเพิ่ม `Secure` เมื่อหน้าใช้ HTTPS ระบบใช้ `prefers-color-scheme` กับค่า `system` จึงส่ง theme ที่ถูกต้องตั้งแต่ HTML แรกโดยไม่ใช้ inline bootstrap script
 
-[AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น reusable composition ที่ `/sign-up` และ `/onboarding` ใช้งานแล้ว AppShell ใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
+[AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น presentation-only composition ที่รับ feature actions ผ่าน props โดย `/sign-up`, `/login` และ route group ของ `/onboarding` ใช้ AuthShell ส่วน protected business layout เตรียม AppShell ซึ่งใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
 
-หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง serverก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding`; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace("/onboarding")` หลัง authenticated identity เปลี่ยน Logout ใน AppShell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error Protected layout ของ `/onboarding` อ่าน current session ซ้ำทุก request และยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
+หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง server ก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding`; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace("/onboarding")` หลัง authenticated identity เปลี่ยน Logout action ที่ protected layouts ส่งให้ shell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error Route group แยกของ `/onboarding` อ่าน current session ซ้ำทุก request และไม่แสดง main application navigation โดยหน้านี้ยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
 
 ## CSP และ response headers
 
@@ -96,11 +96,12 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [components/theme/](components/theme/) และ [providers/](providers/) | Theme control/context และ browser-cookie persistence |
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [features/auth/](features/auth/) | Current-session/availability readers, Sign Up/Login schema/API/form, Logout action และ route-state classification |
+| [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login schema/API/form, Logout action และ route-state classification |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |
 | [app/globals.css](app/globals.css) | Semantic theme tokens และ animations |
+| [eslint.config.mjs](eslint.config.mjs) | ESLint defaults และ dependency-boundary rules สำหรับ app, features, shared layers กับ generated contracts |
 | [Dockerfile](Dockerfile) | Multi-stage standalone build และ runtime แบบ non-root |
 
 เมื่อต้องการเพิ่ม component ให้ใช้ registry ทางการจากโฟลเดอร์ Frontend เช่น:
