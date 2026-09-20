@@ -5,6 +5,8 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { changePassword } from "./password-change-fixture";
+
 test.describe.configure({ mode: "serial" });
 
 const signUpMode = process.env.SIGNUP_E2E_MODE ?? "enabled";
@@ -14,6 +16,7 @@ if (!["enabled", "disabled", "skip"].includes(signUpMode)) {
 
 const suffix = Date.now().toString(36);
 const password = "password1234";
+const changedPassword = "changed-password-1234";
 
 async function submit(page: Page, username: string, email: string) {
   await page.getByLabel("ชื่อผู้ใช้").fill(username);
@@ -109,11 +112,12 @@ test.describe("enabled public Sign Up", () => {
     expect((await untrusted.json()).code).toBe("REQUEST_ORIGIN_INVALID");
   });
 
-  test("completes registration, handles duplicates, and rate limits attempt six", async ({
+  test("completes registration, rate limits, and changes password across sessions", async ({
+    browser,
     context,
     page,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
 
@@ -279,6 +283,63 @@ test.describe("enabled public Sign Up", () => {
     expect(limited.status()).toBe(429);
     expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
     await expect(page.getByText("มีการลองหลายครั้งเกินไป")).toBeVisible();
+
+    await page.goto("/login");
+    const firstLogin = await login(page, email);
+    expect(firstLogin.status()).toBe(200);
+    await expect(page).toHaveURL(/\/onboarding$/);
+    const firstSession = (await context.cookies()).find((cookie) =>
+      cookie.name.endsWith("finance_session"),
+    );
+    expect(firstSession?.value).toBeTruthy();
+
+    const secondContext = await browser.newContext({
+      baseURL: "https://preview.finance-tracker.localhost",
+      ignoreHTTPSErrors: true,
+    });
+    const secondPage = await secondContext.newPage();
+    await secondPage.goto("/login");
+    const secondLogin = await login(secondPage, username);
+    expect(secondLogin.status()).toBe(200);
+    const secondSession = (await secondContext.cookies()).find((cookie) =>
+      cookie.name.endsWith("finance_session"),
+    );
+    expect(secondSession?.value).toBeTruthy();
+    expect(secondSession?.value).not.toBe(firstSession?.value);
+    await secondContext.close();
+
+    await page.goto("/settings");
+    const passwordChange = await changePassword(page, changedPassword);
+    expect(passwordChange.status()).toBe(204);
+    expect(passwordChange.headers()["x-request-id"]).toBeTruthy();
+    await expect(page).toHaveURL(/\/login$/);
+
+    for (const staleSession of [firstSession, secondSession]) {
+      const staleSessionContext = await requestFactory.newContext({
+        baseURL: "https://127.0.0.1",
+        ignoreHTTPSErrors: true,
+        extraHTTPHeaders: {
+          Host: "preview.finance-tracker.localhost",
+          Cookie: `${staleSession?.name}=${staleSession?.value}`,
+        },
+      });
+      expect(
+        (await staleSessionContext.get("/api/auth/session")).status(),
+      ).toBe(401);
+      await staleSessionContext.dispose();
+    }
+
+    await page.goto("/settings");
+    await expect(page).toHaveURL(/\/login$/);
+    const oldPasswordLogin = await login(page, email);
+    expect(oldPasswordLogin.status()).toBe(401);
+    await expect(
+      page.getByText("ไม่สามารถยืนยันตัวตนได้ กรุณาตรวจสอบข้อมูลแล้วลองใหม่"),
+    ).toBeVisible();
+
+    const changedPasswordLogin = await login(page, email, changedPassword);
+    expect(changedPasswordLogin.status()).toBe(200);
+    await expect(page).toHaveURL(/\/onboarding$/);
   });
 });
 
