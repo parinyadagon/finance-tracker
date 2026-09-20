@@ -1,5 +1,10 @@
 package authhttp
 
+// ChangePasswordRequest contains the new password accepted for an authenticated user.
+type ChangePasswordRequest struct {
+	Password string `json:"password"`
+}
+
 // CurrentSessionResponse contains the display identity for an authenticated user.
 type CurrentSessionResponse struct {
 	Username string `json:"username"`
