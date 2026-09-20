@@ -146,6 +146,30 @@ func TestChangePasswordRejectsUnsafeAndInvalidRequestsBeforeUseCase(t *testing.T
 	}
 }
 
+func TestChangePasswordRejectsNonObjectJSONBeforeUseCase(t *testing.T) {
+	for name, body := range map[string]string{
+		"null":    `null`,
+		"array":   `[]`,
+		"string":  `"password1234"`,
+		"number":  `123`,
+		"boolean": `true`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			useCase := &stubChangePasswordUseCase{}
+			server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &bytes.Buffer{})
+			request := newChangePasswordRequest(server, body)
+			request.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, request)
+
+			assertErrorResponse(t, response, http.StatusBadRequest, "BAD_REQUEST")
+			if len(useCase.calls) != 0 {
+				t.Fatalf("non-object JSON reached the use case: %#v", useCase.calls)
+			}
+		})
+	}
+}
+
 func TestChangePasswordInfrastructureFailureKeepsCookiesAndSecretsSafe(t *testing.T) {
 	useCase := &stubChangePasswordUseCase{err: errors.New("postgres://app:VERY_SECRET@database/finance")}
 	var logs bytes.Buffer
