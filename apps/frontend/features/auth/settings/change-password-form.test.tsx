@@ -34,4 +34,40 @@ describe("ChangePasswordForm", () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.queryByText("invalid")).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      "server failure",
+      APIError.http(503, "INTERNAL_ERROR", {}, "request-safe"),
+      "request-safe",
+    ],
+    ["network failure", APIError.network(), undefined],
+    ["unknown failure", new Error("VERY_SECRET_PASSWORD"), undefined],
+  ])("presents %s without claiming rollback or exposing secrets", async (
+    _name,
+    failure,
+    requestId,
+  ) => {
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ChangePasswordForm
+        submit={() => Promise.reject(failure)}
+        navigate={navigate}
+      />,
+    );
+
+    await user.type(screen.getByLabelText("รหัสผ่านใหม่"), "password1234");
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้");
+    expect(alert).not.toHaveTextContent(/rollback|ย้อนกลับ|VERY_SECRET/i);
+    if (requestId) {
+      expect(alert).toHaveTextContent(`รหัสอ้างอิง: ${requestId}`);
+    } else {
+      expect(alert).not.toHaveTextContent("รหัสอ้างอิง:");
+    }
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });
