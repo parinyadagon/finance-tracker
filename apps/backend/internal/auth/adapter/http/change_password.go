@@ -44,6 +44,14 @@ func RegisterChangePassword(server *echo.Echo, changePassword ChangePasswordUseC
 				c.SetCookie(cookies.ExpiredCSRF(c.Request()))
 				return echo.ErrUnauthorized
 			}
+			var validation *application.ValidationError
+			if errors.As(err, &validation) {
+				return httpapi.NewPublicError(
+					http.StatusUnprocessableEntity,
+					"VALIDATION_ERROR",
+					validation.FieldErrors,
+				)
+			}
 			return err
 		}
 		c.SetCookie(cookies.ExpiredSession(c.Request()))
