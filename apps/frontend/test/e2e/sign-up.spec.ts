@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { changePassword } from "./password-change-fixture";
+import { resolveAPIRequestTarget } from "./request-target";
 
 test.describe.configure({ mode: "serial" });
 
@@ -87,6 +88,8 @@ test.describe("enabled public Sign Up", () => {
       password,
     };
     await page.goto("/sign-up");
+    const targetOrigin = new URL(page.url()).origin;
+    const requestTarget = resolveAPIRequestTarget(targetOrigin);
     const missingCSRF = await page.evaluate(async (body) => {
       const response = await fetch("/api/auth/sign-up", {
         method: "POST",
@@ -98,16 +101,13 @@ test.describe("enabled public Sign Up", () => {
     expect(missingCSRF.status).toBe(403);
     expect(missingCSRF.payload.code).toBe("CSRF_INVALID");
 
-    const untrusted = await request.post(
-      "https://127.0.0.1/api/auth/sign-up",
-      {
-        data: payload,
-        headers: {
-          Host: "preview.finance-tracker.localhost",
-          Origin: "https://attacker.invalid",
-        },
+    const untrusted = await request.post(`${requestTarget.baseURL}/api/auth/sign-up`, {
+      data: payload,
+      headers: {
+        Host: requestTarget.host,
+        Origin: "https://attacker.invalid",
       },
-    );
+    });
     expect(untrusted.status()).toBe(403);
     expect((await untrusted.json()).code).toBe("REQUEST_ORIGIN_INVALID");
   });
@@ -122,6 +122,8 @@ test.describe("enabled public Sign Up", () => {
     const email = `e2e-${suffix}@example.com`;
 
     await page.goto("/sign-up");
+    const targetOrigin = new URL(page.url()).origin;
+    const requestTarget = resolveAPIRequestTarget(targetOrigin);
     const success = await submit(page, username, email);
     expect(success.status()).toBe(201);
     await expect(page).toHaveURL(/\/onboarding$/);
@@ -166,10 +168,10 @@ test.describe("enabled public Sign Up", () => {
     expect(rotatedSession?.value).toBeTruthy();
     expect(rotatedSession?.value).not.toBe(session?.value);
     const staleSessionContext = await requestFactory.newContext({
-      baseURL: "https://127.0.0.1",
+      baseURL: requestTarget.baseURL,
       ignoreHTTPSErrors: true,
       extraHTTPHeaders: {
-        Host: "preview.finance-tracker.localhost",
+        Host: requestTarget.host,
         Cookie: `${session?.name}=${session?.value}`,
       },
     });
@@ -294,7 +296,7 @@ test.describe("enabled public Sign Up", () => {
     expect(firstSession?.value).toBeTruthy();
 
     const secondContext = await browser.newContext({
-      baseURL: "https://preview.finance-tracker.localhost",
+      baseURL: targetOrigin,
       ignoreHTTPSErrors: true,
     });
     const secondPage = await secondContext.newPage();
@@ -316,10 +318,10 @@ test.describe("enabled public Sign Up", () => {
 
     for (const staleSession of [firstSession, secondSession]) {
       const staleSessionContext = await requestFactory.newContext({
-        baseURL: "https://127.0.0.1",
+        baseURL: requestTarget.baseURL,
         ignoreHTTPSErrors: true,
         extraHTTPHeaders: {
-          Host: "preview.finance-tracker.localhost",
+          Host: requestTarget.host,
           Cookie: `${staleSession?.name}=${staleSession?.value}`,
         },
       });
