@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login และ Logout; session transport, public Auth routes, Auth server/client entrypoints, protected App/Onboarding layouts, `/onboarding` placeholder และ shells มี implementation แล้ว แต่ Onboarding จริง, Password Change UI และ business flows ยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout และ Settings/Password Change; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, `/settings`, `/onboarding` placeholder และ shells มี implementation แล้ว แต่ Onboarding จริงและ business flows ยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -199,7 +199,7 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
-Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login กับ Logout มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน Password Change UI และ business consumers ยังไม่มี
+Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน business consumers ยังไม่มี
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
@@ -390,7 +390,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints, Sign Up/Login/Logout consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation foundation ส่วน Password Change UI, Onboarding จริง และ business child routes ยังไม่มี
+Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints, Sign Up/Login/Logout/Change Password consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation foundation ส่วน Onboarding จริงและ business child routes ยังไม่มี
 
 ### Client data handling
 
