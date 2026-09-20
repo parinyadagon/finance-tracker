@@ -68,6 +68,29 @@ func TestChangePasswordExpiresCookiesForInvalidSession(t *testing.T) {
 	assertExpiredCookies(t, response, false, "finance_session", "finance_csrf")
 }
 
+func TestChangePasswordMapsPasswordValidationErrorWithoutClearingCookies(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{err: &application.ValidationError{
+		FieldErrors: map[string][]string{"password": {"invalid"}},
+	}}
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(false), &bytes.Buffer{})
+	request := newChangePasswordRequest(server, `{"password":"short"}`)
+	request.AddCookie(&http.Cookie{Name: "finance_session", Value: "session-token"})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+
+	assertErrorResponse(t, response, http.StatusUnprocessableEntity, "VALIDATION_ERROR")
+	var payload httpapi.ErrorResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if codes := payload.FieldErrors["password"]; len(codes) != 1 || codes[0] != "invalid" {
+		t.Fatalf("password errors = %v; want [invalid]", codes)
+	}
+	if len(response.Header().Values("Set-Cookie")) != 0 {
+		t.Fatal("validation failure cleared auth cookies")
+	}
+}
+
 func newChangePasswordServer(
 	useCase authhttp.ChangePasswordUseCase,
 	cookies webcookie.Policy,
