@@ -1,6 +1,7 @@
 package authhttp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -67,12 +68,18 @@ func decodeChangePasswordRequest(
 ) error {
 	request.Body = http.MaxBytesReader(response, request.Body, maxChangePasswordRequestBytes)
 	decoder := json.NewDecoder(request.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
+	var payload json.RawMessage
+	if err := decoder.Decode(&payload); err != nil {
 		return err
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return errors.New("request body must contain exactly one JSON object")
 	}
-	return nil
+	trimmedPayload := bytes.TrimSpace(payload)
+	if len(trimmedPayload) == 0 || trimmedPayload[0] != '{' {
+		return errors.New("request body must contain a JSON object")
+	}
+	objectDecoder := json.NewDecoder(bytes.NewReader(trimmedPayload))
+	objectDecoder.DisallowUnknownFields()
+	return objectDecoder.Decode(destination)
 }
