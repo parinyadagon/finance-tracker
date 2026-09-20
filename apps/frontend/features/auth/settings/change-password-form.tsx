@@ -1,0 +1,93 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { clearBrowserSessionState } from "@/lib/api/browser";
+
+import { submitPasswordChange } from "./api";
+import {
+  changePasswordFormSchema,
+  type ChangePasswordFormValues,
+} from "./schema";
+
+type ChangePasswordFormInput = z.input<typeof changePasswordFormSchema>;
+
+export function ChangePasswordForm({
+  submit = submitPasswordChange,
+  navigate = (path) => window.location.replace(path),
+}: {
+  submit?: (values: ChangePasswordFormValues) => Promise<void>;
+  navigate?: (path: string) => void;
+}) {
+  const [failure, setFailure] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    formState: { errors, isSubmitting },
+  } = useForm<ChangePasswordFormInput, unknown, ChangePasswordFormValues>({
+    resolver: zodResolver(changePasswordFormSchema),
+    defaultValues: { password: "" },
+  });
+
+  const onSubmit = async (values: ChangePasswordFormValues) => {
+    setFailure(false);
+    try {
+      await submit(values);
+      clearBrowserSessionState();
+      resetField("password", { defaultValue: "" });
+      navigate("/login");
+    } catch {
+      setFailure(true);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <FieldGroup>
+        <Field data-invalid={Boolean(errors.password)}>
+          <FieldLabel htmlFor="settings-new-password">รหัสผ่านใหม่</FieldLabel>
+          <Input
+            id="settings-new-password"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={Boolean(errors.password)}
+            {...register("password")}
+          />
+          <FieldDescription>
+            ใช้ Unicode และช่องว่างได้ ความยาว 12–128 ตัวอักษร
+          </FieldDescription>
+          <FieldError errors={[errors.password]} />
+        </Field>
+
+        {failure && (
+          <Alert variant="destructive">
+            <AlertTitle>ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้</AlertTitle>
+            <AlertDescription>
+              กรุณาตรวจสอบการเชื่อมต่อ แล้วเข้าสู่ระบบใหม่ก่อนลองอีกครั้ง
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting && <Spinner aria-label="กำลังเปลี่ยนรหัสผ่าน" />}
+          {isSubmitting ? "กำลังเปลี่ยนรหัสผ่าน" : "เปลี่ยนรหัสผ่าน"}
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}

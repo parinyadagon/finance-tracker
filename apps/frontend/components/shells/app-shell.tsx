@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeControl } from "@/components/theme/theme-control";
+import { AuthenticatedUserProvider } from "@/providers/authenticated-user-provider";
 
 import { AppNavigation } from "./app-navigation";
 
@@ -22,6 +23,7 @@ export function AppShell({
   username: string;
 }) {
   return (
+    <AuthenticatedUserProvider session={{ username, email }}>
     <div className="min-h-dvh bg-background md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
       <aside className="contents md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:bg-sidebar">
         <header className="fixed inset-x-0 top-0 flex h-16 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur md:static md:h-auto md:flex-col md:items-stretch md:border-b-0 md:bg-transparent md:px-4 md:py-5 md:backdrop-blur-none">
@@ -54,5 +56,6 @@ export function AppShell({
         {children}
       </main>
     </div>
+    </AuthenticatedUserProvider>
   );
 }

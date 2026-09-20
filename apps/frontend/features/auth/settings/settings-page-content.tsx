@@ -1,0 +1,77 @@
+"use client";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useAuthenticatedUser } from "@/providers/authenticated-user-provider";
+
+import { ChangePasswordForm } from "./change-password-form";
+
+export function SettingsPageContent({
+  navigate,
+}: {
+  navigate?: (path: string) => void;
+}) {
+  const session = useAuthenticatedUser();
+
+  return (
+    <section className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">การตั้งค่า</h1>
+        <p className="text-sm text-muted-foreground">
+          ตรวจสอบข้อมูลบัญชีและจัดการรหัสผ่านของคุณ
+        </p>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>ข้อมูลบัญชี</CardTitle>
+            <CardDescription>
+              ชื่อผู้ใช้และอีเมลไม่สามารถแก้ไขได้ในขณะนี้
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="settings-username">ชื่อผู้ใช้</FieldLabel>
+                <Input
+                  id="settings-username"
+                  value={session.username}
+                  readOnly
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="settings-email">อีเมล</FieldLabel>
+                <Input
+                  id="settings-email"
+                  type="email"
+                  value={session.email}
+                  readOnly
+                />
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>เปลี่ยนรหัสผ่าน</CardTitle>
+            <CardDescription>
+              หลังเปลี่ยนสำเร็จ ทุก session จะสิ้นสุดและต้องเข้าสู่ระบบใหม่
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm navigate={navigate} />
+          </CardContent>
+        </Card>
+      </div>
+    </section>
+  );
+}
