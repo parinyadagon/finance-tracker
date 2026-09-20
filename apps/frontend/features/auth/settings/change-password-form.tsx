@@ -66,12 +66,20 @@ export function ChangePasswordForm({
             type="password"
             autoComplete="new-password"
             aria-invalid={Boolean(errors.password)}
+            aria-describedby={
+              errors.password
+                ? "settings-new-password-help settings-new-password-error"
+                : "settings-new-password-help"
+            }
             {...register("password")}
           />
-          <FieldDescription>
+          <FieldDescription id="settings-new-password-help">
             ใช้ Unicode และช่องว่างได้ ความยาว 12–128 ตัวอักษร
           </FieldDescription>
-          <FieldError errors={[errors.password]} />
+          <FieldError
+            id="settings-new-password-error"
+            errors={[errors.password]}
+          />
         </Field>
 
         {failure && (
