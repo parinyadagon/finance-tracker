@@ -2,12 +2,14 @@ package application
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
 type recordingPasswordChangeStore struct {
-	change PasswordChange
-	calls  []string
+	change  PasswordChange
+	failure PasswordChangeFailure
+	calls   []string
 }
 
 func (s *recordingPasswordChangeStore) Change(_ context.Context, change PasswordChange) error {
@@ -18,6 +20,7 @@ func (s *recordingPasswordChangeStore) Change(_ context.Context, change Password
 
 func (s *recordingPasswordChangeStore) RecordFailure(_ context.Context, failure PasswordChangeFailure) error {
 	s.calls = append(s.calls, "failure")
+	s.failure = failure
 	return nil
 }
 
@@ -44,5 +47,32 @@ func TestChangePasswordServiceHashesPasswordBeforeAtomicChange(t *testing.T) {
 	if store.change.SessionTokenHash != tokenHash || store.change.PasswordHash != passwords.hash ||
 		store.change.RequestID != "password-change-success" {
 		t.Fatalf("unexpected password change: %#v", store.change)
+	}
+}
+
+func TestChangePasswordServiceRecordsValidationFailureWithoutHashing(t *testing.T) {
+	store := &recordingPasswordChangeStore{}
+	passwords := testPasswordHasher()
+	service := NewChangePasswordService(store, passwords)
+	tokenHash := HashSessionToken("session-token")
+
+	err := service.ChangePassword(context.Background(), ChangePasswordCommand{
+		SessionTokenHash: tokenHash,
+		Password:         "สั้น",
+		RequestID:        "password-change-invalid",
+	})
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("error = %v; want ValidationError", err)
+	}
+	if codes := validation.FieldErrors["password"]; len(codes) != 1 || codes[0] != "invalid" {
+		t.Fatalf("password errors = %v; want [invalid]", codes)
+	}
+	if len(passwords.calls) != 0 {
+		t.Fatalf("invalid password was hashed: %#v", passwords.calls)
+	}
+	if len(store.calls) != 1 || store.calls[0] != "failure" ||
+		store.failure.SessionTokenHash != tokenHash || store.failure.RequestID != "password-change-invalid" {
+		t.Fatalf("failure record = %v/%#v", store.calls, store.failure)
 	}
 }
