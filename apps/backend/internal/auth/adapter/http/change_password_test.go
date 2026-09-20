@@ -1,0 +1,87 @@
+package authhttp_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	authhttp "finance-tracker/apps/api/internal/auth/adapter/http"
+	"finance-tracker/apps/api/internal/auth/application"
+	"finance-tracker/apps/api/internal/platform/health"
+	"finance-tracker/apps/api/internal/platform/httpapi"
+	"finance-tracker/apps/api/internal/platform/webcookie"
+)
+
+type stubChangePasswordUseCase struct {
+	err   error
+	calls []application.ChangePasswordCommand
+}
+
+func (s *stubChangePasswordUseCase) ChangePassword(
+	_ context.Context,
+	command application.ChangePasswordCommand,
+) error {
+	s.calls = append(s.calls, command)
+	return s.err
+}
+
+func TestChangePasswordReturnsNoContentAndExpiresAuthCookies(t *testing.T) {
+	useCase := &stubChangePasswordUseCase{}
+	var logs bytes.Buffer
+	server := newChangePasswordServer(useCase, webcookie.NewPolicy(true), &logs)
+	request := newChangePasswordRequest(server, `{"password":"VERY_SECRET_PASSWORD"}`)
+	request.Header.Set("X-Forwarded-Proto", "https")
+	request.AddCookie(&http.Cookie{Name: "__Host-finance_session", Value: "VERY_SECRET_SESSION"})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent || response.Body.Len() != 0 || len(useCase.calls) != 1 {
+		t.Fatalf("Change Password status/body/calls = %d/%q/%d", response.Code, response.Body.String(), len(useCase.calls))
+	}
+	command := useCase.calls[0]
+	if command.SessionTokenHash != application.HashSessionToken("VERY_SECRET_SESSION") ||
+		command.Password != "VERY_SECRET_PASSWORD" || command.RequestID == "" {
+		t.Fatalf("unexpected Change Password command: %#v", command)
+	}
+	assertExpiredCookies(t, response, true, "__Host-finance_session", "__Host-finance_csrf")
+	if !strings.Contains(logs.String(), `"route":"/api/auth/change-password"`) ||
+		strings.Contains(logs.String(), "VERY_SECRET") {
+		t.Fatalf("Change Password was not logged safely: %s", logs.String())
+	}
+}
+
+func newChangePasswordServer(
+	useCase authhttp.ChangePasswordUseCase,
+	cookies webcookie.Policy,
+	logs *bytes.Buffer,
+) http.Handler {
+	server := httpapi.New(
+		health.New(available{}, available{}, time.Second),
+		slog.New(slog.NewJSONHandler(logs, nil)),
+		httpapi.SecurityOptions{Cookies: cookies, TrustedOrigins: []string{"http://127.0.0.1:3000"}},
+	)
+	authhttp.RegisterChangePassword(server, useCase, cookies)
+	return server
+}
+
+func newChangePasswordRequest(server http.Handler, body string) *http.Request {
+	bootstrap := httptest.NewRecorder()
+	server.ServeHTTP(bootstrap, httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil))
+	var csrf httpapi.CSRFResponse
+	if err := json.Unmarshal(bootstrap.Body.Bytes(), &csrf); err != nil {
+		panic(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/auth/change-password", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", "http://127.0.0.1:3000")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	request.Header.Set("X-CSRF-Token", csrf.Token)
+	request.AddCookie(bootstrap.Result().Cookies()[0])
+	return request
+}
