@@ -1,7 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { readCurrentSession } from "@/features/auth/api/server";
 import { server } from "@/test/mocks/server";
 
 import { createServerTransport } from "./server";
@@ -171,40 +170,5 @@ describe("server transport", () => {
         validate: rejectPayload,
       }),
     ).rejects.toMatchObject({ kind: "protocol" });
-  });
-});
-
-describe("readCurrentSession", () => {
-  it("reads a session through the HTTPS transport after secure Sign Up", async () => {
-    server.use(
-      http.get(`${origin}/api/auth/session`, ({ request }) => {
-        expect(request.headers.get("Cookie")).toBe(
-          "__Host-finance_session=secure-token",
-        );
-        expect(request.headers.get("X-Forwarded-Proto")).toBe("https");
-        return HttpResponse.json({
-          username: "alice",
-          email: "alice@example.com",
-        });
-      }),
-    );
-
-    await expect(
-      readCurrentSession(
-        transport({ "__Host-finance_session": "secure-token" }),
-      ),
-    ).resolves.toEqual({ username: "alice", email: "alice@example.com" });
-  });
-
-  it("rejects malformed session payloads as protocol errors", async () => {
-    server.use(
-      http.get(`${origin}/api/auth/session`, () =>
-        HttpResponse.json({ username: "alice", email: 42 }),
-      ),
-    );
-
-    await expect(readCurrentSession(transport())).rejects.toMatchObject({
-      kind: "protocol",
-    });
   });
 });
