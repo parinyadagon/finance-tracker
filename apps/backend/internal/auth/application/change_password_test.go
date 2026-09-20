@@ -7,9 +7,10 @@ import (
 )
 
 type recordingPasswordChangeStore struct {
-	change  PasswordChange
-	failure PasswordChangeFailure
-	calls   []string
+	change     PasswordChange
+	failure    PasswordChangeFailure
+	failureErr error
+	calls      []string
 }
 
 func (s *recordingPasswordChangeStore) Change(_ context.Context, change PasswordChange) error {
@@ -21,7 +22,27 @@ func (s *recordingPasswordChangeStore) Change(_ context.Context, change Password
 func (s *recordingPasswordChangeStore) RecordFailure(_ context.Context, failure PasswordChangeFailure) error {
 	s.calls = append(s.calls, "failure")
 	s.failure = failure
-	return nil
+	return s.failureErr
+}
+
+func TestChangePasswordServiceRecordsHashFailure(t *testing.T) {
+	hashFailure := errors.New("hash capacity unavailable")
+	store := &recordingPasswordChangeStore{}
+	service := NewChangePasswordService(store, &recordingPasswordHasher{err: hashFailure})
+	tokenHash := HashSessionToken("session-token")
+
+	err := service.ChangePassword(context.Background(), ChangePasswordCommand{
+		SessionTokenHash: tokenHash,
+		Password:         "รหัสผ่านใหม่ยาวพอ",
+		RequestID:        "password-change-hash-failure",
+	})
+	if !errors.Is(err, hashFailure) {
+		t.Fatalf("error = %v; want hash failure", err)
+	}
+	if len(store.calls) != 1 || store.calls[0] != "failure" ||
+		store.failure.SessionTokenHash != tokenHash || store.failure.RequestID != "password-change-hash-failure" {
+		t.Fatalf("failure record = %v/%#v", store.calls, store.failure)
+	}
 }
 
 func TestChangePasswordServiceHashesPasswordBeforeAtomicChange(t *testing.T) {
