@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { Button } from "@/components/ui/button";
 import { ThemeProvider } from "@/providers/theme-provider";
 
 import { AppShell } from "./app-shell";
@@ -30,12 +31,28 @@ describe("AuthShell", () => {
     expect(screen.getByRole("group", { name: "เลือกธีม" })).toBeVisible();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
+
+  it("renders actions supplied by the route composition", () => {
+    renderWithTheme(
+      <AuthShell actions={<Button>ออกจากระบบทดสอบ</Button>}>
+        <h1>เตรียมเริ่มต้นใช้งาน</h1>
+      </AuthShell>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "ออกจากระบบทดสอบ" }),
+    ).toBeVisible();
+  });
 });
 
 describe("AppShell", () => {
   it("renders one navigation tree from the shared model", () => {
     renderWithTheme(
-      <AppShell username="parinya" email="owner@example.com">
+      <AppShell
+        actions={<Button>ออกจากระบบทดสอบ</Button>}
+        username="parinya"
+        email="owner@example.com"
+      >
         <h1>หน้าจริง</h1>
       </AppShell>,
     );
@@ -59,6 +76,8 @@ describe("AppShell", () => {
     expect(screen.getByText("owner@example.com")).toBeVisible();
     expect(screen.getByRole("heading", { name: "หน้าจริง" })).toBeVisible();
     expect(screen.getByRole("group", { name: "เลือกธีม" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "ออกจากระบบทดสอบ" }),
+    ).toBeVisible();
   });
 });

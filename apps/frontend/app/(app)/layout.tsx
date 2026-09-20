@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import { AppShell } from "@/components/shells/app-shell";
-import { readCurrentSession } from "@/features/auth/api/server";
-import { classifyProtectedSessionFailure } from "@/features/auth/route-boundary";
+import { LogoutButton } from "@/features/auth/client";
+import {
+  classifyProtectedSessionFailure,
+  readCurrentSession,
+} from "@/features/auth/server";
 
 export default async function ProtectedLayout({
   children,
@@ -26,7 +29,11 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <AppShell username={session.username} email={session.email}>
+    <AppShell
+      actions={<LogoutButton />}
+      username={session.username}
+      email={session.email}
+    >
       {children}
     </AppShell>
   );

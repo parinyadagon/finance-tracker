@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeControl } from "@/components/theme/theme-control";
-import { LogoutButton } from "@/features/auth/logout/logout-button";
 
 import { AppNavigation } from "./app-navigation";
 
@@ -12,10 +11,12 @@ function avatarFallback(username: string) {
 }
 
 export function AppShell({
+  actions,
   children,
   email,
   username,
 }: {
+  actions?: ReactNode;
   children: ReactNode;
   email: string;
   username: string;
@@ -32,7 +33,7 @@ export function AppShell({
           </div>
           <div className="flex items-center justify-end gap-2">
             <ThemeControl />
-            <LogoutButton />
+            {actions}
           </div>
         </header>
 
