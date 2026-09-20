@@ -104,6 +104,40 @@ func TestAPIHandlerExposesConfiguredSignUpAvailability(t *testing.T) {
 	}
 }
 
+func TestAPIHandlerRegistersChangePasswordRoute(t *testing.T) {
+	db, err := sqlx.Open("pgx", "postgres://unused:unused@127.0.0.1:1/unused?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var secret [32]byte
+	secret[0] = 1
+	handler, err := newAPIHandler(config.Config{
+		Environment:                   "development",
+		TrustedOrigins:                []string{"http://127.0.0.1:3000"},
+		AuthRateLimitHMACSecret:       secret,
+		SignUpEnabled:                 false,
+		SignUpRateLimitAttempts:       5,
+		SignUpRateLimitWindow:         time.Hour,
+		LoginIPRateLimitAttempts:      20,
+		LoginIPRateLimitWindow:        15 * time.Minute,
+		LoginAccountRateLimitAttempts: 5,
+		LoginAccountRateLimitWindow:   15 * time.Minute,
+		LoginDelayBase:                250 * time.Millisecond,
+		LoginDelayMax:                 2 * time.Second,
+		ReadinessTimeout:              time.Second,
+	}, db, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range handler.Router().Routes() {
+		if route.Method == http.MethodPost && route.Path == "/api/auth/change-password" {
+			return
+		}
+	}
+	t.Fatal("POST /api/auth/change-password was not registered")
+}
+
 func newTestServerURL(t *testing.T, handler http.Handler) string {
 	t.Helper()
 	server := httptest.NewServer(handler)
