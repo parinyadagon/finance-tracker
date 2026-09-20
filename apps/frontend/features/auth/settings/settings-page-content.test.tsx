@@ -55,4 +55,27 @@ describe("SettingsPageContent", () => {
     await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
     expect(bootstrapCount).toBe(2);
   });
+
+  it("associates and focuses the client-side password error", async () => {
+    const user = userEvent.setup();
+    render(
+      <AuthenticatedUserProvider
+        session={{ username: "alice", email: "alice@example.com" }}
+      >
+        <SettingsPageContent navigate={vi.fn()} />
+      </AuthenticatedUserProvider>,
+    );
+
+    const password = screen.getByLabelText("รหัสผ่านใหม่");
+    await user.type(password, "ก".repeat(11));
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
+
+    const error = await screen.findByText("รหัสผ่านต้องมีอย่างน้อย 12 ตัวอักษร");
+    expect(error).toHaveAttribute("id", "settings-new-password-error");
+    expect(password).toHaveAttribute(
+      "aria-describedby",
+      "settings-new-password-help settings-new-password-error",
+    );
+    expect(password).toHaveFocus();
+  });
 });
