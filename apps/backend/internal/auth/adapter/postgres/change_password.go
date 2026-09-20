@@ -52,7 +52,7 @@ func (r *PasswordChangeRepository) Change(ctx context.Context, change applicatio
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
 		return errors.New("password change session revocation failed")
 	}
-	if err := insertPasswordChangeEvent(ctx, tx, userID, "success", change.RequestID); err != nil {
+	if err := insertPasswordChangeEvent(ctx, tx, &userID, "success", change.RequestID); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -71,10 +71,10 @@ func (r *PasswordChangeRepository) RecordFailure(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var userID any
+	var userID *string
 	activeUserID, err := activePasswordChangeUser(ctx, tx, failure.SessionTokenHash)
 	if err == nil {
-		userID = activeUserID
+		userID = &activeUserID
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -129,7 +129,7 @@ func queryActivePasswordChangeUser(
 func insertPasswordChangeEvent(
 	ctx context.Context,
 	tx *sqlx.Tx,
-	userID any,
+	userID *string,
 	outcome string,
 	requestID string,
 ) error {
