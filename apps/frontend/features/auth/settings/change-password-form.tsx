@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { clearBrowserSessionState } from "@/lib/api/browser";
+import { isAPIError } from "@/lib/api/error";
 
 import { submitPasswordChange } from "./api";
 import {
@@ -38,6 +39,8 @@ export function ChangePasswordForm({
     register,
     handleSubmit,
     resetField,
+    setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordFormInput, unknown, ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordFormSchema),
@@ -51,7 +54,19 @@ export function ChangePasswordForm({
       clearBrowserSessionState();
       resetField("password", { defaultValue: "" });
       navigate("/login");
-    } catch {
+    } catch (error) {
+      if (
+        isAPIError(error) &&
+        error.kind === "http" &&
+        (error.fieldErrors.password?.length ?? 0) > 0
+      ) {
+        setError("password", {
+          type: "server",
+          message: "รหัสผ่านต้องมีความยาว 12–128 ตัวอักษร",
+        });
+        setFocus("password");
+        return;
+      }
       setFailure(true);
     }
   };
