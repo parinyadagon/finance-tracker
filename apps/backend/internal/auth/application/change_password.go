@@ -41,7 +41,7 @@ func (s *ChangePasswordService) ChangePassword(ctx context.Context, command Chan
 	}
 	passwordHash, err := s.passwords.Hash(ctx, command.Password)
 	if err != nil {
-		return err
+		return s.recordFailure(ctx, command, err)
 	}
 	return s.store.Change(ctx, PasswordChange{
 		SessionTokenHash: command.SessionTokenHash,
