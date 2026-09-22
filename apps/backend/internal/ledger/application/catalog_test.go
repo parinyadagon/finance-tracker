@@ -35,6 +35,7 @@ func TestDefaultCategoryCatalogIsCanonical(t *testing.T) {
 	}
 	seen := make(map[string]struct{}, len(got))
 	for index := range expected {
+		expected[index].ComparisonKey = expected[index].Name
 		if got[index] != expected[index] {
 			t.Fatalf("catalog[%d] = %#v; want %#v", index, got[index], expected[index])
 		}
