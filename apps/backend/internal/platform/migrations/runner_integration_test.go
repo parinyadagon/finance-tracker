@@ -14,6 +14,7 @@ import (
 	"time"
 
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
+	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
@@ -117,31 +118,48 @@ func TestAuthMigrationUpgradesLegacySecurityEventConstraint(t *testing.T) {
 	}
 }
 
-func TestReadinessRequiresCurrentAuthSchema(t *testing.T) {
-	migrator, runtime, _, cleanup := isolatedDatabases(t)
-	defer cleanup()
-	checker := health.New(runtime, authpostgres.NewSchemaChecker(runtime), time.Second)
-	server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		httpapi.SecurityOptions{Cookies: webcookie.NewPolicy(false), TrustedOrigins: []string{"http://127.0.0.1:3000"}})
-	request := func() int {
-		response := httptest.NewRecorder()
-		server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))
-		return response.Code
+func TestReadinessRequiresCurrentApplicationSchema(t *testing.T) {
+	tests := []struct {
+		name   string
+		breaks string
+	}{
+		{name: "latest migration", breaks: `DELETE FROM goose_db_version WHERE version_id = 4`},
+		{name: "auth column", breaks: `ALTER TABLE sessions DROP COLUMN last_seen_at`},
+		{name: "ledger column", breaks: `ALTER TABLE accounts DROP COLUMN opening_balance_minor`},
 	}
-	if got := request(); got != 503 {
-		t.Fatalf("readiness before migration = %d; want 503", got)
-	}
-	if _, err := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE")).Up(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if got := request(); got != 200 {
-		t.Fatalf("readiness after migration = %d; want 200", got)
-	}
-	if _, err := migrator.Exec(`ALTER TABLE sessions DROP COLUMN last_seen_at`); err != nil {
-		t.Fatal(err)
-	}
-	if got := request(); got != 503 {
-		t.Fatalf("readiness with a required column missing = %d; want 503", got)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			migrator, runtime, _, cleanup := isolatedDatabases(t)
+			defer cleanup()
+			schema := health.CombineSchemaCheckers(
+				platformmigrations.NewSchemaChecker(runtime),
+				authpostgres.NewSchemaChecker(runtime),
+				ledgerpostgres.NewSchemaChecker(runtime),
+			)
+			checker := health.New(runtime, schema, time.Second)
+			server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)),
+				httpapi.SecurityOptions{Cookies: webcookie.NewPolicy(false), TrustedOrigins: []string{"http://127.0.0.1:3000"}})
+			request := func() int {
+				response := httptest.NewRecorder()
+				server.ServeHTTP(response, httptest.NewRequest("GET", "/api/health/ready", nil))
+				return response.Code
+			}
+			if got := request(); got != 503 {
+				t.Fatalf("readiness before migration = %d; want 503", got)
+			}
+			if _, err := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE")).Up(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := request(); got != 200 {
+				t.Fatalf("readiness after migration = %d; want 200", got)
+			}
+			if _, err := migrator.Exec(test.breaks); err != nil {
+				t.Fatal(err)
+			}
+			if got := request(); got != 503 {
+				t.Fatalf("readiness with missing %s = %d; want 503", test.name, got)
+			}
+		})
 	}
 }
 

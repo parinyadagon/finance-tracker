@@ -112,7 +112,7 @@ bash infra/app.sh db-stop --mode preview
 bash infra/app.sh db-start --mode preview
 ```
 
-เมื่อฐานข้อมูลหยุด Liveness ยังตอบ `200`, Readiness ตอบ `503` และหน้า `/system-status` แสดงว่า API ยังทำงานแต่ PostgreSQL ไม่พร้อม หากฐานข้อมูลกลับมาแต่ Auth schema หายหรือล้าสมัย readiness ยังคง `503` หลัง `db-start` provision/migrate สำเร็จให้กด “ตรวจอีกครั้ง” เพื่อเห็น readiness ฟื้น ไม่มี polling อัตโนมัติ
+เมื่อฐานข้อมูลหยุด Liveness ยังตอบ `200`, Readiness ตอบ `503` และหน้า `/system-status` แสดงว่า API ยังทำงานแต่ PostgreSQL ไม่พร้อม หากฐานข้อมูลกลับมาแต่ migration/Auth/Ledger schema หายหรือล้าสมัย readiness ยังคง `503` หลัง `db-start` provision/migrate สำเร็จให้กด “ตรวจอีกครั้ง” เพื่อเห็น readiness ฟื้น ไม่มี polling อัตโนมัติ
 
 ## แก้ปัญหาที่พบบ่อย
 
@@ -134,7 +134,7 @@ bash infra/app.sh db-start --mode preview
 | การตรวจ | ผล |
 |---|---|
 | Frontend Vitest 117 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม fresh schema, legacy version-2 constraint upgrade, concurrent migration, constraints, grants, schema readiness และ Login/Logout/Change Password transactions |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม migrations 1–4 บน fresh schema, legacy version-2 constraint upgrade, concurrent/repeated migration, Auth/Ledger constraints, ownership/name isolation, least-privilege grants, schema readiness และ Login/Logout/Change Password transactions |
 | Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error/Auth DTOs |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |

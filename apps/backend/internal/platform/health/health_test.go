@@ -67,3 +67,28 @@ func TestReadySkipsSchemaWhenPingFails(t *testing.T) {
 		t.Fatal("ping failure was not preserved")
 	}
 }
+
+func TestCombinedSchemaCheckersStopAtFirstFailure(t *testing.T) {
+	want := errors.New("ledger schema missing")
+	order := make([]string, 0, 3)
+	combined := CombineSchemaCheckers(
+		schemaFunc(func(context.Context) error {
+			order = append(order, "migrations")
+			return nil
+		}),
+		schemaFunc(func(context.Context) error {
+			order = append(order, "ledger")
+			return want
+		}),
+		schemaFunc(func(context.Context) error {
+			order = append(order, "unexpected")
+			return nil
+		}),
+	)
+	if err := combined.CheckSchema(context.Background()); !errors.Is(err, want) {
+		t.Fatalf("combined schema error = %v; want %v", err, want)
+	}
+	if got := len(order); got != 2 || order[0] != "migrations" || order[1] != "ledger" {
+		t.Fatalf("checker order = %v", order)
+	}
+}

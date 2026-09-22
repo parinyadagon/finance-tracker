@@ -13,9 +13,11 @@ import (
 	authhttp "finance-tracker/apps/api/internal/auth/adapter/http"
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	authapplication "finance-tracker/apps/api/internal/auth/application"
+	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
+	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	"finance-tracker/apps/api/internal/platform/postgres"
 	"finance-tracker/apps/api/internal/platform/webcookie"
 
@@ -82,7 +84,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.Echo, error) {
 	const passwordHashConcurrency = 1
 
-	schema := authpostgres.NewSchemaChecker(db)
+	schema := health.CombineSchemaCheckers(
+		platformmigrations.NewSchemaChecker(db),
+		authpostgres.NewSchemaChecker(db),
+		ledgerpostgres.NewSchemaChecker(db),
+	)
 	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
 	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
 		Cookies:        cookiePolicy,
