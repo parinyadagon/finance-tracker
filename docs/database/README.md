@@ -1,6 +1,6 @@
 # Database
 
-หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations versions 1–3 สำหรับ Auth persistence (`users`, `sessions`, `security_events`, `auth_rate_limit_attempts`) และ version 4 สำหรับ Ledger foundation (`accounts`, `categories`) พร้อม migration/Auth/Ledger schema readiness Migration `00003` ซ่อม `security_events_type_check` ของฐาน version 2 เดิมโดยรักษาข้อมูลเดิม ส่วน `00004_create_ledger_foundation.sql` บังคับ ownership, normalized-name uniqueness และ lifecycle/version fields แล้ว โดย migrator ให้ runtime role เฉพาะ `SELECT, INSERT` กับสองตารางนี้ แต่ Finance repositories, application services, APIs, `budgets` และ `transactions` ยังไม่มี implementation
+หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations versions 1–3 สำหรับ Auth persistence (`users`, `sessions`, `security_events`, `auth_rate_limit_attempts`) และ version 4 สำหรับ Ledger foundation (`accounts`, `categories`) พร้อม migration/Auth/Ledger schema readiness Migration `00003` ซ่อม `security_events_type_check` ของฐาน version 2 เดิมโดยรักษาข้อมูลเดิม ส่วน `00004_create_ledger_foundation.sql` บังคับ ownership, normalized-name uniqueness และ lifecycle/version fields แล้ว โดย migrator ให้ runtime role เฉพาะ `SELECT, INSERT` กับสองตารางนี้ Ledger มี application service และ PostgreSQL repository สำหรับ default categories, บัญชีแรก และ active-account query แล้ว แต่ยังไม่มี Finance API, `budgets` หรือ `transactions`
 
 ## เอกสารหลัก
 
