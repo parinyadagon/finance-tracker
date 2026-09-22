@@ -51,7 +51,7 @@ func (r *Repository) ListActiveAccounts(
 ) ([]application.AccountResult, error) {
 	rows := make([]accountRow, 0)
 	if err := r.db.SelectContext(ctx, &rows, `SELECT id::text, name, type,
-		opening_balance_minor, tracking_start_date::text, version
+		opening_balance_minor, to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version
 		FROM accounts
 		WHERE user_id = $1 AND archived_at IS NULL
 		ORDER BY created_at, id`, ownerID); err != nil {
@@ -119,7 +119,8 @@ func (t *ledgerTransaction) InsertAccount(
 	err := t.tx.GetContext(ctx, &row, `INSERT INTO accounts
 		(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date)
 		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
-		RETURNING id::text, name, type, opening_balance_minor, tracking_start_date::text, version`,
+		RETURNING id::text, name, type, opening_balance_minor,
+			to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version`,
 		account.OwnerID,
 		account.Name.Value(),
 		account.Name.ComparisonKey(),

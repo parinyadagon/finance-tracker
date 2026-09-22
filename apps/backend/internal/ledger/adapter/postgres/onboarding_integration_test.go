@@ -126,8 +126,12 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		assertTableCount(t, migrator, "categories", 18)
 	})
 
-	t.Run("round trip zero opening balance and tracking start date", func(t *testing.T) {
+	t.Run("round trip zero opening balance and tracking date with non-ISO database date style", func(t *testing.T) {
 		migrator, runtime := isolatedLedgerDatabase(t)
+		runtime.SetMaxOpenConns(1)
+		if _, err := runtime.Exec(`SET DateStyle TO 'SQL, DMY'`); err != nil {
+			t.Fatal(err)
+		}
 		userID := insertLedgerUser(t, migrator, "zero_balance")
 		otherUserID := insertLedgerUser(t, migrator, "zero_balance_other")
 		repository := ledgerpostgres.NewRepository(runtime)
