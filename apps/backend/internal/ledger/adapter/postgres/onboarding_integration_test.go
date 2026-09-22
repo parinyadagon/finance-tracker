@@ -1,0 +1,275 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
+	"finance-tracker/apps/api/internal/ledger/application"
+	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
+	platformpostgres "finance-tracker/apps/api/internal/platform/postgres"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jmoiron/sqlx"
+)
+
+func TestOnboardingRepositoryContract(t *testing.T) {
+	t.Run("prepare categories idempotently under concurrency", func(t *testing.T) {
+		migrator, runtime := isolatedLedgerDatabase(t)
+		userID := insertLedgerUser(t, migrator, "prepare")
+		service := application.NewService(ledgerpostgres.NewRepository(runtime), nil)
+
+		const workers = 8
+		start := make(chan struct{})
+		errorsFound := make(chan error, workers)
+		var wg sync.WaitGroup
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				if err := service.PrepareDefaultCategories(context.Background(), userID); err != nil {
+					errorsFound <- err
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		close(errorsFound)
+		for err := range errorsFound {
+			t.Fatal(err)
+		}
+
+		var total, systemDefaults int
+		if err := migrator.Get(&total, `SELECT count(*) FROM categories WHERE user_id = $1`, userID); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrator.Get(&systemDefaults, `SELECT count(*) FROM categories
+			WHERE user_id = $1 AND is_system_default`, userID); err != nil {
+			t.Fatal(err)
+		}
+		if total != 18 || systemDefaults != 2 {
+			t.Fatalf("categories/system defaults = %d/%d; want 18/2", total, systemDefaults)
+		}
+
+		if _, err := migrator.Exec(`UPDATE categories SET color = '#737373'
+			WHERE user_id = $1 AND type = 'income' AND name = 'เงินเดือน'`, userID); err != nil {
+			t.Fatal(err)
+		}
+		if err := service.PrepareDefaultCategories(context.Background(), userID); err != nil {
+			t.Fatal(err)
+		}
+		var color string
+		if err := migrator.Get(&color, `SELECT color FROM categories
+			WHERE user_id = $1 AND type = 'income' AND name = 'เงินเดือน'`, userID); err != nil {
+			t.Fatal(err)
+		}
+		if color != "#737373" {
+			t.Fatalf("retry reset customized color to %q", color)
+		}
+	})
+
+	t.Run("complete onboarding once under concurrency", func(t *testing.T) {
+		migrator, runtime := isolatedLedgerDatabase(t)
+		userID := insertLedgerUser(t, migrator, "complete")
+		service := application.NewService(ledgerpostgres.NewRepository(runtime), ledgerpostgres.NewRepository(runtime))
+		input := application.CreateFirstAccountInput{
+			Name:                "  Cafe\u0301  ",
+			AccountType:         "bank",
+			OpeningBalanceMinor: -125075,
+			TrackingStartDate:   "2026-09-22",
+		}
+
+		const workers = 8
+		start := make(chan struct{})
+		errorsFound := make(chan error, workers)
+		var succeeded atomic.Int32
+		var conflicted atomic.Int32
+		var wg sync.WaitGroup
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				result, err := service.CreateFirstAccount(context.Background(), userID, input)
+				switch {
+				case err == nil:
+					if result.Name != "Café" || result.OpeningBalanceMinor != -125075 || result.BalanceMinor != -125075 {
+						errorsFound <- fmt.Errorf("unexpected result: %#v", result)
+						return
+					}
+					succeeded.Add(1)
+				case errors.Is(err, application.ErrOnboardingAlreadyCompleted):
+					conflicted.Add(1)
+				default:
+					errorsFound <- err
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		close(errorsFound)
+		for err := range errorsFound {
+			t.Fatal(err)
+		}
+		if succeeded.Load() != 1 || conflicted.Load() != workers-1 {
+			t.Fatalf("success/conflict = %d/%d; want 1/%d", succeeded.Load(), conflicted.Load(), workers-1)
+		}
+		assertTableCount(t, migrator, "accounts", 1)
+		assertTableCount(t, migrator, "categories", 18)
+	})
+
+	t.Run("roll back categories when account insert fails", func(t *testing.T) {
+		migrator, runtime := isolatedLedgerDatabase(t)
+		userID := insertLedgerUser(t, migrator, "rollback")
+		role := pgx.Identifier{os.Getenv("TEST_DATABASE_RUNTIME_ROLE")}.Sanitize()
+		if _, err := migrator.Exec(`REVOKE INSERT ON TABLE accounts FROM ` + role); err != nil {
+			t.Fatal(err)
+		}
+		service := application.NewService(ledgerpostgres.NewRepository(runtime), nil)
+		if _, err := service.CreateFirstAccount(context.Background(), userID, application.CreateFirstAccountInput{
+			Name:                "Cash",
+			AccountType:         "cash",
+			OpeningBalanceMinor: 0,
+			TrackingStartDate:   "2026-09-22",
+		}); err == nil {
+			t.Fatal("account creation succeeded without INSERT privilege")
+		}
+		assertTableCount(t, migrator, "accounts", 0)
+		assertTableCount(t, migrator, "categories", 0)
+	})
+
+	t.Run("list active accounts in owner order", func(t *testing.T) {
+		migrator, runtime := isolatedLedgerDatabase(t)
+		firstUserID := insertLedgerUser(t, migrator, "reader_a")
+		secondUserID := insertLedgerUser(t, migrator, "reader_b")
+		repository := ledgerpostgres.NewRepository(runtime)
+		service := application.NewService(repository, repository)
+
+		created, err := service.CreateFirstAccount(context.Background(), firstUserID, application.CreateFirstAccountInput{
+			Name:                "Primary",
+			AccountType:         "cash",
+			OpeningBalanceMinor: -500,
+			TrackingStartDate:   "2026-09-20",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.CreateFirstAccount(context.Background(), secondUserID, application.CreateFirstAccountInput{
+			Name:                "Other user",
+			AccountType:         "bank",
+			OpeningBalanceMinor: 999,
+			TrackingStartDate:   "2026-09-20",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := migrator.Exec(`INSERT INTO accounts
+			(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date, created_at)
+			VALUES ('10000000-0000-0000-0000-000000000001', $1, 'Earlier', 'earlier', 'e_wallet', 250, '2026-09-01', '2026-01-01')`, firstUserID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := migrator.Exec(`UPDATE accounts SET created_at = '2026-02-01' WHERE id = $1`, created.ID); err != nil {
+			t.Fatal(err)
+		}
+
+		accounts, err := service.ListActiveAccounts(context.Background(), firstUserID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(accounts) != 2 || accounts[0].Name != "Earlier" || accounts[1].Name != "Primary" ||
+			accounts[0].BalanceMinor != 250 || accounts[1].BalanceMinor != -500 {
+			t.Fatalf("active accounts = %#v", accounts)
+		}
+		if _, err := migrator.Exec(`UPDATE accounts SET archived_at = now() WHERE id = $1`, created.ID); err != nil {
+			t.Fatal(err)
+		}
+		accounts, err = service.ListActiveAccounts(context.Background(), firstUserID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(accounts) != 1 || accounts[0].Name != "Earlier" {
+			t.Fatalf("accounts after archive = %#v", accounts)
+		}
+	})
+}
+
+func isolatedLedgerDatabase(t *testing.T) (*sqlx.DB, *sqlx.DB) {
+	t.Helper()
+	baseMigration := os.Getenv("TEST_MIGRATION_DATABASE_URL")
+	baseRuntime := os.Getenv("TEST_DATABASE_URL")
+	role := os.Getenv("TEST_DATABASE_RUNTIME_ROLE")
+	if baseMigration == "" || baseRuntime == "" || role == "" {
+		t.Skip("set TEST_MIGRATION_DATABASE_URL, TEST_DATABASE_URL and TEST_DATABASE_RUNTIME_ROLE")
+	}
+	admin, err := platformpostgres.Open(baseMigration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := fmt.Sprintf("ft08b_%d_%d", os.Getpid(), time.Now().UnixNano())
+	quoted := pgx.Identifier{schema}.Sanitize()
+	if _, err := admin.Exec(`CREATE SCHEMA ` + quoted); err != nil {
+		admin.Close()
+		t.Fatal(err)
+	}
+	var migrator, runtime *sqlx.DB
+	t.Cleanup(func() {
+		if runtime != nil {
+			runtime.Close()
+		}
+		if migrator != nil {
+			migrator.Close()
+		}
+		_, _ = admin.Exec(`DROP SCHEMA ` + quoted + ` CASCADE`)
+		admin.Close()
+	})
+	setSearchPath := func(raw string) string {
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		query := parsed.Query()
+		query.Set("search_path", schema)
+		parsed.RawQuery = query.Encode()
+		return parsed.String()
+	}
+	migrator, err = platformpostgres.Open(setSearchPath(baseMigration))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime, err = platformpostgres.Open(setSearchPath(baseRuntime))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := platformmigrations.New(migrator.DB, role).Up(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return migrator, runtime
+}
+
+func insertLedgerUser(t *testing.T, db *sqlx.DB, username string) string {
+	t.Helper()
+	var userID string
+	if err := db.Get(&userID, `INSERT INTO users (username, email, email_normalized, password_hash)
+		VALUES ($1, $2, $2, '$argon2id$test') RETURNING id`, username, username+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	return userID
+}
+
+func assertTableCount(t *testing.T, db *sqlx.DB, table string, want int) {
+	t.Helper()
+	var got int
+	if err := db.Get(&got, `SELECT count(*) FROM `+table); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("%s rows = %d; want %d", table, got, want)
+	}
+}
