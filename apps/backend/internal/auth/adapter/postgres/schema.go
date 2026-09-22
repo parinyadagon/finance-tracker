@@ -4,15 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-
-	embeddedmigrations "finance-tracker/apps/api/migrations"
 )
-
-const requiredMigrationVersion int64 = embeddedmigrations.LatestVersion
 
 type Queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
 // SchemaChecker owns the Auth-specific side of the Platform readiness boundary.
@@ -25,15 +20,6 @@ func NewSchemaChecker(db Queryer) *SchemaChecker {
 }
 
 func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
-	var version int64
-	if err := c.db.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(version_id), 0) FROM goose_db_version WHERE is_applied`).Scan(&version); err != nil {
-		return errors.New("auth schema version is unavailable")
-	}
-	if version < requiredMigrationVersion {
-		return errors.New("auth schema migration is required")
-	}
-
 	rows, err := c.db.QueryContext(ctx, `
 		SELECT u.id, u.username, u.email, u.email_normalized, u.password_hash, u.created_at,
 		       s.token_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at,

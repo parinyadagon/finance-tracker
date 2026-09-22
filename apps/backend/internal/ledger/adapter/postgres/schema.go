@@ -1,0 +1,37 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+type Queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+// SchemaChecker owns the Ledger-specific side of the Platform readiness boundary.
+type SchemaChecker struct {
+	db Queryer
+}
+
+func NewSchemaChecker(db Queryer) *SchemaChecker {
+	return &SchemaChecker{db: db}
+}
+
+func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
+	rows, err := c.db.QueryContext(ctx, `
+		SELECT a.id, a.user_id, a.name, a.name_normalized, a.type,
+		       a.opening_balance_minor, a.tracking_start_date, a.first_used_at,
+		       a.archived_at, a.version, a.created_at, a.updated_at,
+		       c.id, c.user_id, c.type, c.name, c.name_normalized, c.color,
+		       c.icon, c.is_system_default, c.first_used_at, c.archived_at,
+		       c.version, c.created_at, c.updated_at
+		FROM accounts AS a
+		LEFT JOIN categories AS c ON false
+		WHERE false`)
+	if err != nil {
+		return errors.New("ledger schema columns are unavailable")
+	}
+	return rows.Close()
+}
