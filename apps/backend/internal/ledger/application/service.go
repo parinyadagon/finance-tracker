@@ -73,10 +73,7 @@ func (s *Service) PrepareDefaultCategories(ctx context.Context, rawUserID string
 	if err != nil {
 		return err
 	}
-	return s.unitOfWork.WithinTransaction(ctx, func(tx Transaction) error {
-		if err := tx.LockOwner(ctx, ownerID); err != nil {
-			return err
-		}
+	return s.withLockedOwner(ctx, ownerID, func(tx Transaction) error {
 		return tx.EnsureCategories(ctx, ownerID, DefaultCategoryCatalog())
 	})
 }
@@ -115,10 +112,7 @@ func (s *Service) CreateFirstAccount(
 		TrackingStartDate:   trackingStartDate,
 	}
 	var created AccountResult
-	err := s.unitOfWork.WithinTransaction(ctx, func(tx Transaction) error {
-		if err := tx.LockOwner(ctx, ownerID); err != nil {
-			return err
-		}
+	err := s.withLockedOwner(ctx, ownerID, func(tx Transaction) error {
 		exists, err := tx.HasAnyAccount(ctx, ownerID)
 		if err != nil {
 			return err
@@ -152,6 +146,19 @@ func (s *Service) ListActiveAccounts(ctx context.Context, rawUserID string) ([]A
 		accounts[index].BalanceMinor = accounts[index].OpeningBalanceMinor
 	}
 	return accounts, nil
+}
+
+func (s *Service) withLockedOwner(
+	ctx context.Context,
+	ownerID domain.UserID,
+	operation func(Transaction) error,
+) error {
+	return s.unitOfWork.WithinTransaction(ctx, func(tx Transaction) error {
+		if err := tx.LockOwner(ctx, ownerID); err != nil {
+			return err
+		}
+		return operation(tx)
+	})
 }
 
 func validatedOwnerID(raw string) (domain.UserID, error) {
