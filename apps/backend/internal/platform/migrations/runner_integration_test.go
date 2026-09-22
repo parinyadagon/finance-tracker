@@ -19,12 +19,14 @@ import (
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	platformpostgres "finance-tracker/apps/api/internal/platform/postgres"
 	"finance-tracker/apps/api/internal/platform/webcookie"
+	embedded "finance-tracker/apps/api/migrations"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jmoiron/sqlx"
+	"github.com/pressly/goose/v3"
 )
 
-func TestAuthMigrationsAndRuntimePrivileges(t *testing.T) {
+func TestMigrationsAndRuntimePrivileges(t *testing.T) {
 	migrator, runtime, scopedDSN, cleanup := isolatedDatabases(t)
 	defer cleanup()
 	runner := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE"))
@@ -57,17 +59,21 @@ func TestAuthMigrationsAndRuntimePrivileges(t *testing.T) {
 	for count := range counts {
 		total += count
 	}
-	if total != 3 {
-		t.Fatalf("concurrent runners applied %d migrations; want 3 in total", total)
+	if total != 4 {
+		t.Fatalf("concurrent runners applied %d migrations; want 4 in total", total)
 	}
 	if count, err := runner.Up(context.Background()); err != nil || count != 0 {
 		t.Fatalf("repeated up = %d, %v; want no-op", count, err)
 	}
 
 	statuses, err := runner.Status(context.Background())
-	if err != nil || len(statuses) != 3 || statuses[0].State != "applied" ||
-		statuses[1].State != "applied" || statuses[2].State != "applied" {
+	if err != nil || len(statuses) != 4 {
 		t.Fatalf("unexpected migration status: %#v, %v", statuses, err)
+	}
+	for index, status := range statuses {
+		if status.Version != int64(index+1) || status.State != "applied" {
+			t.Fatalf("unexpected migration status: %#v", statuses)
+		}
 	}
 	assertSchemaObjects(t, migrator)
 	assertRuntimePrivileges(t, migrator, runtime)
@@ -79,8 +85,13 @@ func TestAuthMigrationUpgradesLegacySecurityEventConstraint(t *testing.T) {
 	defer cleanup()
 	runner := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE"))
 
-	if count, err := runner.Up(context.Background()); err != nil || count != 3 {
-		t.Fatalf("initial migration count = %d, %v; want 3", count, err)
+	provider, err := goose.NewProvider(goose.DialectPostgres, migrator.DB, embedded.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := provider.UpTo(context.Background(), 2)
+	if err != nil || len(results) != 2 {
+		t.Fatalf("legacy migration count = %d, %v; want 2", len(results), err)
 	}
 	if _, err := migrator.Exec(`ALTER TABLE security_events
 		DROP CONSTRAINT security_events_type_check,
@@ -92,12 +103,8 @@ func TestAuthMigrationUpgradesLegacySecurityEventConstraint(t *testing.T) {
 		(event_type, outcome, request_id) VALUES ('login', 'success', 'legacy-login')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := migrator.Exec(`DELETE FROM goose_db_version WHERE version_id = 3`); err != nil {
-		t.Fatal(err)
-	}
-
-	if count, err := runner.Up(context.Background()); err != nil || count != 1 {
-		t.Fatalf("upgrade migration count = %d, %v; want 1", count, err)
+	if count, err := runner.Up(context.Background()); err != nil || count != 2 {
+		t.Fatalf("upgrade migration count = %d, %v; want 2", count, err)
 	}
 	if _, err := migrator.Exec(`INSERT INTO security_events
 		(event_type, outcome, request_id) VALUES ('password_change', 'success', 'password-change')`); err != nil {
@@ -201,6 +208,8 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 		"sessions":                 {"token_hash", "user_id", "created_at", "last_seen_at", "expires_at"},
 		"security_events":          {"id", "user_id", "event_type", "outcome", "request_id", "metadata", "occurred_at"},
 		"auth_rate_limit_attempts": {"id", "scope", "key_hash", "outcome", "request_id", "attempted_at", "expires_at"},
+		"accounts":                 {"id", "user_id", "name", "name_normalized", "type", "opening_balance_minor", "tracking_start_date", "first_used_at", "archived_at", "version", "created_at", "updated_at"},
+		"categories":               {"id", "user_id", "type", "name", "name_normalized", "color", "icon", "is_system_default", "first_used_at", "archived_at", "version", "created_at", "updated_at"},
 	} {
 		for _, column := range columns {
 			var exists bool
@@ -211,10 +220,48 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 			}
 		}
 	}
+	definitions := []struct {
+		table, column, dataType, nullable string
+	}{
+		{"accounts", "id", "uuid", "NO"},
+		{"accounts", "user_id", "uuid", "NO"},
+		{"accounts", "opening_balance_minor", "bigint", "NO"},
+		{"accounts", "tracking_start_date", "date", "NO"},
+		{"accounts", "first_used_at", "timestamp with time zone", "YES"},
+		{"accounts", "archived_at", "timestamp with time zone", "YES"},
+		{"accounts", "version", "integer", "NO"},
+		{"accounts", "created_at", "timestamp with time zone", "NO"},
+		{"accounts", "updated_at", "timestamp with time zone", "NO"},
+		{"categories", "id", "uuid", "NO"},
+		{"categories", "user_id", "uuid", "NO"},
+		{"categories", "is_system_default", "boolean", "NO"},
+		{"categories", "first_used_at", "timestamp with time zone", "YES"},
+		{"categories", "archived_at", "timestamp with time zone", "YES"},
+		{"categories", "version", "integer", "NO"},
+		{"categories", "created_at", "timestamp with time zone", "NO"},
+		{"categories", "updated_at", "timestamp with time zone", "NO"},
+	}
+	for _, definition := range definitions {
+		var got struct {
+			DataType   string `db:"data_type"`
+			IsNullable string `db:"is_nullable"`
+		}
+		if err := db.Get(&got, `SELECT data_type, is_nullable FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`,
+			definition.table, definition.column); err != nil ||
+			got.DataType != definition.dataType || got.IsNullable != definition.nullable {
+			t.Fatalf("unexpected %s.%s definition: %#v, %v", definition.table, definition.column, got, err)
+		}
+	}
 	for _, name := range []string{
 		"users_username_format_check", "users_username_reserved_check", "users_email_normalized_key",
 		"sessions_user_id_fkey", "sessions_expiry_time_check", "security_events_metadata_object_check",
 		"auth_rate_limit_attempts_scope_check", "auth_rate_limit_attempts_key_hash_length_check",
+		"accounts_user_id_fkey", "accounts_user_id_id_key", "accounts_name_check",
+		"accounts_name_normalized_check", "accounts_type_check", "accounts_version_check",
+		"categories_user_id_fkey", "categories_user_id_id_key", "categories_user_id_id_type_key",
+		"categories_type_check", "categories_name_check", "categories_name_normalized_check",
+		"categories_color_check", "categories_icon_check", "categories_version_check",
 	} {
 		var exists bool
 		if err := db.Get(&exists, `SELECT EXISTS (
@@ -226,12 +273,25 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 	for _, name := range []string{
 		"sessions_user_id_idx", "sessions_expires_at_idx", "security_events_user_id_occurred_at_idx",
 		"security_events_occurred_at_idx", "auth_rate_limit_attempts_lookup_idx", "auth_rate_limit_attempts_expires_at_idx",
+		"accounts_active_name_key", "categories_active_type_name_key",
 	} {
 		var exists bool
 		if err := db.Get(&exists, `SELECT EXISTS (
 			SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = $1)`, name); err != nil || !exists {
 			t.Fatalf("missing index %s: %v", name, err)
 		}
+	}
+	for _, table := range []string{"budgets", "transactions"} {
+		var exists bool
+		if err := db.Get(&exists, `SELECT to_regclass(current_schema() || '.' || $1) IS NOT NULL`, table); err != nil || exists {
+			t.Fatalf("unexpected table %s: exists=%v, err=%v", table, exists, err)
+		}
+	}
+	var currentBalanceExists bool
+	if err := db.Get(&currentBalanceExists, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'accounts' AND column_name = 'current_balance')`); err != nil || currentBalanceExists {
+		t.Fatalf("unexpected accounts.current_balance: exists=%v, err=%v", currentBalanceExists, err)
 	}
 }
 
@@ -251,6 +311,10 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		{`SELECT has_table_privilege($1, current_schema() || '.security_events', 'UPDATE,DELETE')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'SELECT')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'INSERT,UPDATE,DELETE')`, []any{role}, false},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT')`, []any{role}, true},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
+		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'SELECT,INSERT')`, []any{role}, true},
+		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 	}
 	for _, check := range checks {
 		var got bool
@@ -260,6 +324,27 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 	}
 	if _, err := runtime.Exec(`CREATE TABLE runtime_must_not_create (id integer)`); err == nil {
 		t.Fatal("runtime role unexpectedly has DDL privileges")
+	}
+	var userID string
+	if err := migrator.Get(&userID, `INSERT INTO users (username, email, email_normalized, password_hash)
+		VALUES ('runtime_owner', 'runtime@example.com', 'runtime@example.com', '$argon2id$hash') RETURNING id`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.Exec(`INSERT INTO accounts
+		(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date)
+		VALUES ('10000000-0000-0000-0000-000000000001', $1, 'Runtime cash', 'runtime cash', 'cash', -100, '2026-09-21')`, userID); err != nil {
+		t.Fatalf("runtime account insert: %v", err)
+	}
+	if _, err := runtime.Exec(`INSERT INTO categories
+		(id, user_id, type, name, name_normalized, color, icon, is_system_default)
+		VALUES ('20000000-0000-0000-0000-000000000001', $1, 'expense', 'Runtime category', 'runtime category', '#737373', 'circle', false)`, userID); err != nil {
+		t.Fatalf("runtime category insert: %v", err)
+	}
+	if _, err := runtime.Exec(`UPDATE accounts SET name = 'forbidden' WHERE user_id = $1`, userID); err == nil {
+		t.Fatal("runtime role unexpectedly updated accounts")
+	}
+	if _, err := runtime.Exec(`DELETE FROM categories WHERE user_id = $1`, userID); err == nil {
+		t.Fatal("runtime role unexpectedly deleted categories")
 	}
 }
 
@@ -289,5 +374,87 @@ func assertConstraints(t *testing.T, db *sqlx.DB) {
 		if _, err := db.Exec(statement); err == nil {
 			t.Fatalf("invalid row was accepted: %s", strings.Split(statement, " VALUES")[0])
 		}
+	}
+	assertLedgerConstraints(t, db, userID)
+}
+
+func assertLedgerConstraints(t *testing.T, db *sqlx.DB, firstUserID string) {
+	t.Helper()
+	var secondUserID string
+	if err := db.Get(&secondUserID, `INSERT INTO users (username, email, email_normalized, password_hash)
+		VALUES ('ledger_user', 'ledger@example.com', 'ledger@example.com', '$argon2id$hash') RETURNING id`); err != nil {
+		t.Fatal(err)
+	}
+	insertAccount := `INSERT INTO accounts
+		(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date)
+		VALUES ($1, $2, $3, $4, $5, $6, '2026-09-21')`
+	if _, err := db.Exec(insertAccount, "30000000-0000-0000-0000-000000000001", firstUserID, "Straße", "strasse", "bank", int64(-5000)); err != nil {
+		t.Fatalf("valid signed account: %v", err)
+	}
+	if _, err := db.Exec(insertAccount, "30000000-0000-0000-0000-000000000002", firstUserID, "STRASSE", "strasse", "cash", int64(0)); err == nil {
+		t.Fatal("duplicate active account name for one owner was accepted")
+	}
+	if _, err := db.Exec(insertAccount, "30000000-0000-0000-0000-000000000003", secondUserID, "STRASSE", "strasse", "e_wallet", int64(5000)); err != nil {
+		t.Fatalf("same account name for another owner: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE accounts SET archived_at = now() WHERE id = '30000000-0000-0000-0000-000000000001'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(insertAccount, "30000000-0000-0000-0000-000000000004", firstUserID, "STRASSE", "strasse", "cash", int64(0)); err != nil {
+		t.Fatalf("archived account name reuse: %v", err)
+	}
+
+	insertCategory := `INSERT INTO categories
+		(id, user_id, type, name, name_normalized, color, icon, is_system_default)
+		VALUES ($1, $2, $3, $4, $5, '#737373', 'circle', false)`
+	if _, err := db.Exec(insertCategory, "40000000-0000-0000-0000-000000000001", firstUserID, "income", "Café", "café"); err != nil {
+		t.Fatalf("valid category: %v", err)
+	}
+	if _, err := db.Exec(insertCategory, "40000000-0000-0000-0000-000000000002", firstUserID, "income", "CAFE", "café"); err == nil {
+		t.Fatal("duplicate active category name within owner and type was accepted")
+	}
+	if _, err := db.Exec(insertCategory, "40000000-0000-0000-0000-000000000003", firstUserID, "expense", "Café", "café"); err != nil {
+		t.Fatalf("same category name in another type: %v", err)
+	}
+	if _, err := db.Exec(insertCategory, "40000000-0000-0000-0000-000000000004", secondUserID, "income", "Café", "café"); err != nil {
+		t.Fatalf("same category name for another owner: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE categories SET archived_at = now() WHERE id = '40000000-0000-0000-0000-000000000001'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(insertCategory, "40000000-0000-0000-0000-000000000005", firstUserID, "income", "CAFE", "café"); err != nil {
+		t.Fatalf("archived category name reuse: %v", err)
+	}
+
+	invalid := []struct {
+		name  string
+		query string
+		args  []any
+	}{
+		{name: "account owner", query: insertAccount, args: []any{"30000000-0000-0000-0000-000000000010", "00000000-0000-0000-0000-000000000000", "Missing owner", "missing owner", "cash", int64(0)}},
+		{name: "account type", query: insertAccount, args: []any{"30000000-0000-0000-0000-000000000011", firstUserID, "Card", "card", "credit_card", int64(0)}},
+		{name: "account name", query: insertAccount, args: []any{"30000000-0000-0000-0000-000000000012", firstUserID, " padded ", "padded", "cash", int64(0)}},
+		{name: "account version", query: `INSERT INTO accounts
+			(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date, version)
+			VALUES ('30000000-0000-0000-0000-000000000013', $1, 'Version', 'version', 'cash', 0, '2026-09-21', 0)`, args: []any{firstUserID}},
+		{name: "category owner", query: insertCategory, args: []any{"40000000-0000-0000-0000-000000000010", "00000000-0000-0000-0000-000000000000", "income", "Missing owner", "missing owner"}},
+		{name: "category type", query: insertCategory, args: []any{"40000000-0000-0000-0000-000000000011", firstUserID, "transfer", "Transfer", "transfer"}},
+		{name: "category name", query: `INSERT INTO categories
+			(id, user_id, type, name, name_normalized, color, icon, is_system_default)
+			VALUES ('40000000-0000-0000-0000-000000000012', $1, 'income', ' padded ', 'padded', '#737373', 'circle', false)`, args: []any{firstUserID}},
+		{name: "category color", query: `INSERT INTO categories
+			(id, user_id, type, name, name_normalized, color, icon, is_system_default)
+			VALUES ('40000000-0000-0000-0000-000000000013', $1, 'income', 'Color', 'color', ' ', 'circle', false)`, args: []any{firstUserID}},
+		{name: "category icon", query: `INSERT INTO categories
+			(id, user_id, type, name, name_normalized, color, icon, is_system_default)
+			VALUES ('40000000-0000-0000-0000-000000000014', $1, 'income', 'Icon', 'icon', '#737373', ' ', false)`, args: []any{firstUserID}},
+	}
+	for _, test := range invalid {
+		if _, err := db.Exec(test.query, test.args...); err == nil {
+			t.Fatalf("invalid %s was accepted", test.name)
+		}
+	}
+	if _, err := db.Exec(`DELETE FROM users WHERE id = $1`, firstUserID); err == nil {
+		t.Fatal("owner with ledger records was deleted despite RESTRICT ownership foreign keys")
 	}
 }
