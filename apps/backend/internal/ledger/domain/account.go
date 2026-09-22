@@ -1,0 +1,75 @@
+package domain
+
+import "time"
+
+type FinancialAccount struct {
+	id                  AccountID
+	ownerID             UserID
+	name                AccountName
+	accountType         AccountType
+	openingBalanceMinor OpeningBalanceMinor
+	trackingStartDate   LocalDate
+	firstUsedAt         *time.Time
+	archivedAt          *time.Time
+	version             Version
+}
+
+func NewFinancialAccount(
+	id AccountID,
+	ownerID UserID,
+	name AccountName,
+	accountType AccountType,
+	openingBalanceMinor OpeningBalanceMinor,
+	trackingStartDate LocalDate,
+) (FinancialAccount, error) {
+	return ReconstituteFinancialAccount(
+		id, ownerID, name, accountType, openingBalanceMinor, trackingStartDate,
+		nil, nil, InitialVersion,
+	)
+}
+
+func ReconstituteFinancialAccount(
+	id AccountID,
+	ownerID UserID,
+	name AccountName,
+	accountType AccountType,
+	openingBalanceMinor OpeningBalanceMinor,
+	trackingStartDate LocalDate,
+	firstUsedAt *time.Time,
+	archivedAt *time.Time,
+	version Version,
+) (FinancialAccount, error) {
+	if !validID(string(id)) || !validID(string(ownerID)) || !name.Valid() ||
+		!accountType.Valid() || !trackingStartDate.Valid() || !version.Valid() {
+		return FinancialAccount{}, ErrInvalidFinancialAccount
+	}
+	return FinancialAccount{
+		id:                  id,
+		ownerID:             ownerID,
+		name:                name,
+		accountType:         accountType,
+		openingBalanceMinor: openingBalanceMinor,
+		trackingStartDate:   trackingStartDate,
+		firstUsedAt:         cloneTime(firstUsedAt),
+		archivedAt:          cloneTime(archivedAt),
+		version:             version,
+	}, nil
+}
+
+func (a FinancialAccount) ID() AccountID                            { return a.id }
+func (a FinancialAccount) OwnerID() UserID                          { return a.ownerID }
+func (a FinancialAccount) Name() AccountName                        { return a.name }
+func (a FinancialAccount) Type() AccountType                        { return a.accountType }
+func (a FinancialAccount) OpeningBalanceMinor() OpeningBalanceMinor { return a.openingBalanceMinor }
+func (a FinancialAccount) TrackingStartDate() LocalDate             { return a.trackingStartDate }
+func (a FinancialAccount) Version() Version                         { return a.version }
+func (a FinancialAccount) IsActive() bool                           { return a.archivedAt == nil }
+func (a FinancialAccount) HasBeenUsed() bool                        { return a.firstUsedAt != nil }
+
+func cloneTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
