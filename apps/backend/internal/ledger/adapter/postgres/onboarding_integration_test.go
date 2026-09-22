@@ -126,6 +126,52 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		assertTableCount(t, migrator, "categories", 18)
 	})
 
+	t.Run("round trip zero opening balance and tracking start date", func(t *testing.T) {
+		migrator, runtime := isolatedLedgerDatabase(t)
+		userID := insertLedgerUser(t, migrator, "zero_balance")
+		otherUserID := insertLedgerUser(t, migrator, "zero_balance_other")
+		repository := ledgerpostgres.NewRepository(runtime)
+		service := application.NewService(repository, repository)
+
+		created, err := service.CreateFirstAccount(context.Background(), userID, application.CreateFirstAccountInput{
+			Name:                "Cash",
+			AccountType:         "cash",
+			OpeningBalanceMinor: 0,
+			TrackingStartDate:   "2026-09-22",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if created.ID == "" || created.Name != "Cash" || created.AccountType != "cash" ||
+			created.OpeningBalanceMinor != 0 || created.BalanceMinor != 0 ||
+			created.TrackingStartDate != "2026-09-22" || created.Version != 1 {
+			t.Fatalf("created account = %#v", created)
+		}
+
+		if _, err := service.CreateFirstAccount(context.Background(), otherUserID, application.CreateFirstAccountInput{
+			Name:                "Other user's cash",
+			AccountType:         "cash",
+			OpeningBalanceMinor: 500,
+			TrackingStartDate:   "2026-09-21",
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		accounts, err := service.ListActiveAccounts(context.Background(), userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(accounts) != 1 {
+			t.Fatalf("active account count = %d; want 1", len(accounts))
+		}
+		account := accounts[0]
+		if account.ID != created.ID || account.Name != "Cash" || account.AccountType != "cash" ||
+			account.OpeningBalanceMinor != 0 || account.BalanceMinor != 0 ||
+			account.TrackingStartDate != "2026-09-22" || account.Version != 1 {
+			t.Fatalf("round-trip account = %#v", account)
+		}
+	})
+
 	t.Run("roll back categories when account insert fails", func(t *testing.T) {
 		migrator, runtime := isolatedLedgerDatabase(t)
 		userID := insertLedgerUser(t, migrator, "rollback")
