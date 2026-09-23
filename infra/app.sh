@@ -486,7 +486,7 @@ checks() {
         export TEST_DATABASE_RUNTIME_ROLE=finance_dev
     fi
     local unformatted suffix='' before_platform_contract after_platform_contract
-    local before_auth_contract after_auth_contract
+    local before_auth_contract after_auth_contract before_ledger_contract after_ledger_contract
     "$windows" && suffix=.exe
     cd -- "$api_root"
     unformatted=$(gofmt -l cmd internal migrations)
@@ -498,11 +498,14 @@ checks() {
     go build -trimpath -o "bin/migrate$suffix" ./cmd/migrate
     before_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
     before_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
+    before_ledger_contract=$(sha256sum "$web_root/lib/api/generated/ledger.ts")
     generate_contracts
     after_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
     after_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
+    after_ledger_contract=$(sha256sum "$web_root/lib/api/generated/ledger.ts")
     [[ "$before_platform_contract" == "$after_platform_contract" ]] || fail 'Generated Platform TypeScript contract drifted; commit the regenerated file.'
     [[ "$before_auth_contract" == "$after_auth_contract" ]] || fail 'Generated Auth TypeScript contract drifted; commit the regenerated file.'
+    [[ "$before_ledger_contract" == "$after_ledger_contract" ]] || fail 'Generated Ledger TypeScript contract drifted; commit the regenerated file.'
     cd -- "$web_root"
     corepack pnpm install --frozen-lockfile
     corepack pnpm test
