@@ -13,7 +13,9 @@ import (
 	authhttp "finance-tracker/apps/api/internal/auth/adapter/http"
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	authapplication "finance-tracker/apps/api/internal/auth/application"
+	ledgerhttp "finance-tracker/apps/api/internal/ledger/adapter/http"
 	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
+	ledgerapplication "finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
@@ -158,6 +160,9 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		passwords,
 	)
 	authhttp.RegisterChangePassword(handler, changePassword, cookiePolicy)
+	ledgerRepository := ledgerpostgres.NewRepository(db)
+	ledger := ledgerapplication.NewService(ledgerRepository, ledgerRepository)
+	ledgerhttp.Register(handler, ledger, sessions, cookiePolicy)
 	return handler, nil
 }
 
