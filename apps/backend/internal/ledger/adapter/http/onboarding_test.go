@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,9 @@ func (f sessionLookup) Lookup(ctx context.Context, token string) (authapplicatio
 
 type ledgerStub struct {
 	prepareOwners []string
+	createdOwner string
+	createdInput ledgerapplication.CreateFirstAccountInput
+	createdResult ledgerapplication.AccountResult
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -38,8 +42,9 @@ func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) e
 	return nil
 }
 
-func (s *ledgerStub) CreateFirstAccount(context.Context, string, ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error) {
-	return ledgerapplication.AccountResult{}, nil
+func (s *ledgerStub) CreateFirstAccount(_ context.Context, owner string, input ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error) {
+	s.createdOwner, s.createdInput = owner, input
+	return s.createdResult, nil
 }
 
 func (s *ledgerStub) ListActiveAccounts(context.Context, string) ([]ledgerapplication.AccountResult, error) {
@@ -86,5 +91,42 @@ func TestPrepareUsesAuthenticatedOwnerAndReturnsNoContent(t *testing.T) {
 	}
 	if len(service.prepareOwners) != 1 || service.prepareOwners[0] != "owner-1" {
 		t.Fatalf("prepare owners = %#v", service.prepareOwners)
+	}
+}
+
+func TestCompleteCreatesFirstAccountWithStringMoney(t *testing.T) {
+	service := &ledgerStub{createdResult: ledgerapplication.AccountResult{
+		ID: "account-1", Name: "เงินสด", AccountType: "cash", OpeningBalanceMinor: -125075,
+		BalanceMinor: -125075, TrackingStartDate: "2026-09-22", Version: 1,
+	}}
+	lookup := sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+		return authapplication.CurrentSession{UserID: "owner-1"}, nil
+	})
+	var logs bytes.Buffer
+	server := newLedgerServer(service, lookup, &logs)
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/complete",
+		`{"name":"เงินสด","type":"cash","openingBalanceMinor":"-125075","trackingStartDate":"2026-09-22"}`))
+	if response.Code != http.StatusCreated {
+		t.Fatalf("complete response = %d %q", response.Code, response.Body.String())
+	}
+	if service.createdOwner != "owner-1" || service.createdInput.OpeningBalanceMinor != -125075 ||
+		service.createdInput.Name != "เงินสด" || service.createdInput.AccountType != "cash" ||
+		service.createdInput.TrackingStartDate != "2026-09-22" {
+		t.Fatalf("complete command = %q %#v", service.createdOwner, service.createdInput)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload) != 7 || payload["id"] != "account-1" || payload["name"] != "เงินสด" ||
+		payload["type"] != "cash" || payload["openingBalanceMinor"] != "-125075" ||
+		payload["balanceMinor"] != "-125075" || payload["trackingStartDate"] != "2026-09-22" ||
+		payload["version"] != float64(1) {
+		t.Fatalf("complete payload = %#v", payload)
+	}
+	if bytes.Contains(logs.Bytes(), []byte("owner-1")) || bytes.Contains(logs.Bytes(), []byte("-125075")) ||
+		bytes.Contains(logs.Bytes(), []byte("SECRET_SESSION")) {
+		t.Fatalf("sensitive data in logs: %s", logs.String())
 	}
 }
