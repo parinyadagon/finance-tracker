@@ -23,7 +23,7 @@ func NewSessionRepository(db *sqlx.DB) *SessionRepository {
 func (r *SessionRepository) Current(ctx context.Context, tokenHash application.TokenHash) (application.CurrentSession, error) {
 	const query = `
 		WITH active_session AS MATERIALIZED (
-			SELECT s.token_hash, u.username, u.email, statement_timestamp() AS checked_at
+			SELECT s.token_hash, s.user_id, u.username, u.email, statement_timestamp() AS checked_at
 			FROM sessions AS s
 			JOIN users AS u ON u.id = s.user_id
 			WHERE s.token_hash = $1
@@ -38,7 +38,7 @@ func (r *SessionRepository) Current(ctx context.Context, tokenHash application.T
 			  AND s.last_seen_at <= active_session.checked_at - interval '15 minutes'
 			RETURNING s.token_hash
 		)
-		SELECT active_session.username, active_session.email
+		SELECT active_session.user_id, active_session.username, active_session.email
 		FROM active_session
 		LEFT JOIN touch ON touch.token_hash = active_session.token_hash`
 
