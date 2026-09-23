@@ -43,7 +43,7 @@ func TestCurrentSessionRepositoryReturnsValidSessionAndTouchesStaleActivity(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Username != "alice" || current.Email != "Alice@example.com" {
+	if current.UserID != userID || current.Username != "alice" || current.Email != "Alice@example.com" {
 		t.Fatalf("unexpected current session: %#v", current)
 	}
 	var after time.Time
