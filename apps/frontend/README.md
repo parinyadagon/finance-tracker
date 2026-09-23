@@ -2,7 +2,7 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว ส่วน `/onboarding` ยังเป็น placeholder และหน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว Backend มี Onboarding API และ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) สำหรับ UI งานถัดไป ส่วน `/onboarding` ยังเป็น placeholder และหน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -39,7 +39,7 @@ pnpm dev
 bash infra/app.sh generate-contracts
 ```
 
-คำสั่ง `check` generate ซ้ำ ตรวจ drift ของทั้ง Platform/Auth contracts แล้วรัน Frontend test/lint/build
+คำสั่ง `check` generate ซ้ำ ตรวจ drift ของ Platform/Auth/Ledger contracts แล้วรัน Frontend test/lint/build
 
 `API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose `APP_ACCESS_MODE=maintenance` ทำให้ document routes ยกเว้น `/system-status` ตอบหน้า Maintenance ภาษาไทยด้วย `503`, `Retry-After` และ `no-store`; ค่าที่ไม่กำหนดใช้ `live` และค่าอื่นถูกปฏิเสธ
 
