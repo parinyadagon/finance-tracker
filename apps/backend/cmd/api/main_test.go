@@ -158,9 +158,9 @@ func TestAPIHandlerRegistersOnboardingAndAccountRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{
-		"POST /api/onboarding/prepare": false,
+		"POST /api/onboarding/prepare":  false,
 		"POST /api/onboarding/complete": false,
-		"GET /api/accounts": false,
+		"GET /api/accounts":             false,
 	}
 	for _, route := range handler.Router().Routes() {
 		key := route.Method + " " + route.Path

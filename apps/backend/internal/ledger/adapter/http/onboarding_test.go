@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	ledgerhttp "finance-tracker/apps/api/internal/ledger/adapter/http"
 	authapplication "finance-tracker/apps/api/internal/auth/application"
+	ledgerhttp "finance-tracker/apps/api/internal/ledger/adapter/http"
 	ledgerapplication "finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
@@ -34,12 +34,12 @@ func (f sessionLookup) Lookup(ctx context.Context, token string) (authapplicatio
 
 type ledgerStub struct {
 	prepareOwners []string
-	createdOwner string
-	createdInput ledgerapplication.CreateFirstAccountInput
+	createdOwner  string
+	createdInput  ledgerapplication.CreateFirstAccountInput
 	createdResult ledgerapplication.AccountResult
-	createdCalls int
-	createErr error
-	listedOwner string
+	createdCalls  int
+	createErr     error
+	listedOwner   string
 	listedResults []ledgerapplication.AccountResult
 }
 
@@ -139,12 +139,56 @@ func TestCompleteCreatesFirstAccountWithStringMoney(t *testing.T) {
 	}
 }
 
+func TestCompletePreservesSignedInt64MoneyBounds(t *testing.T) {
+	for _, tc := range []struct {
+		wire  string
+		value int64
+	}{
+		{"0", 0}, {"9223372036854775807", 9223372036854775807},
+		{"-9223372036854775808", -9223372036854775808},
+	} {
+		t.Run(tc.wire, func(t *testing.T) {
+			service := &ledgerStub{createdResult: ledgerapplication.AccountResult{OpeningBalanceMinor: tc.value, BalanceMinor: tc.value}}
+			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+				return authapplication.CurrentSession{UserID: "owner-1"}, nil
+			}), &bytes.Buffer{})
+			response := httptest.NewRecorder()
+			body := `{"name":"Cash","type":"cash","openingBalanceMinor":"` + tc.wire + `","trackingStartDate":"2026-09-22"}`
+			server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/complete", body))
+			if response.Code != http.StatusCreated || service.createdInput.OpeningBalanceMinor != tc.value ||
+				!strings.Contains(response.Body.String(), `"balanceMinor":"`+tc.wire+`"`) {
+				t.Fatalf("money round trip = %d, %#v, %s", response.Code, service.createdInput, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestPrepareRejectsBusinessBody(t *testing.T) {
+	for _, tc := range []struct {
+		body   string
+		status int
+	}{
+		{`{}`, http.StatusBadRequest},
+		{strings.Repeat("x", 17<<10), http.StatusRequestEntityTooLarge},
+	} {
+		service := &ledgerStub{}
+		server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+			return authapplication.CurrentSession{UserID: "owner-1"}, nil
+		}), &bytes.Buffer{})
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/prepare", tc.body))
+		if response.Code != tc.status || len(service.prepareOwners) != 0 {
+			t.Fatalf("prepare body response = %d, calls = %#v", response.Code, service.prepareOwners)
+		}
+	}
+}
+
 func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T) {
 	valid := `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`
 	cases := []struct {
 		name, body, field string
-		status int
-		code string
+		status            int
+		code              string
 	}{
 		{"empty", "", "", 400, "BAD_REQUEST"},
 		{"array", `[]`, "", 400, "BAD_REQUEST"},
@@ -181,10 +225,10 @@ func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T)
 
 func TestCompleteMapsLedgerValidationAndConflict(t *testing.T) {
 	cases := []struct {
-		name string
+		name         string
 		serviceError error
-		status int
-		code, field string
+		status       int
+		code, field  string
 	}{
 		{"invalid fields", &ledgerapplication.ValidationError{FieldErrors: map[string][]string{
 			"name": {"invalid"}, "accountType": {"invalid"}, "trackingStartDate": {"invalid"},
@@ -221,9 +265,9 @@ func TestCompleteMapsLedgerValidationAndConflict(t *testing.T) {
 
 func TestAccountsListsOnlyCurrentOwnerWithArrayResponse(t *testing.T) {
 	for _, tc := range []struct {
-		name string
+		name     string
 		accounts []ledgerapplication.AccountResult
-		want int
+		want     int
 	}{
 		{"before onboarding", nil, 0},
 		{"active account", []ledgerapplication.AccountResult{{

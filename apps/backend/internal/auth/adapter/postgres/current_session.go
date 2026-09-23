@@ -42,12 +42,16 @@ func (r *SessionRepository) Current(ctx context.Context, tokenHash application.T
 		FROM active_session
 		LEFT JOIN touch ON touch.token_hash = active_session.token_hash`
 
-	var current application.CurrentSession
-	if err := r.db.GetContext(ctx, &current, query, tokenHash[:]); err != nil {
+	var row struct {
+		UserID   string `db:"user_id"`
+		Username string `db:"username"`
+		Email    string `db:"email"`
+	}
+	if err := r.db.GetContext(ctx, &row, query, tokenHash[:]); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return application.CurrentSession{}, application.ErrUnauthenticated
 		}
 		return application.CurrentSession{}, errors.New("current session query failed")
 	}
-	return current, nil
+	return application.CurrentSession{UserID: row.UserID, Username: row.Username, Email: row.Email}, nil
 }
