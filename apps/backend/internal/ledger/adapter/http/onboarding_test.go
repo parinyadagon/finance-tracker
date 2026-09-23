@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -37,6 +38,7 @@ type ledgerStub struct {
 	createdInput ledgerapplication.CreateFirstAccountInput
 	createdResult ledgerapplication.AccountResult
 	createdCalls int
+	createErr error
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -47,7 +49,7 @@ func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) e
 func (s *ledgerStub) CreateFirstAccount(_ context.Context, owner string, input ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error) {
 	s.createdOwner, s.createdInput = owner, input
 	s.createdCalls++
-	return s.createdResult, nil
+	return s.createdResult, s.createErr
 }
 
 func (s *ledgerStub) ListActiveAccounts(context.Context, string) ([]ledgerapplication.AccountResult, error) {
@@ -169,6 +171,46 @@ func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T)
 			}
 			if tc.field != "" && len(payload.FieldErrors[tc.field]) == 0 {
 				t.Fatalf("missing %s error in %#v", tc.field, payload.FieldErrors)
+			}
+		})
+	}
+}
+
+func TestCompleteMapsLedgerValidationAndConflict(t *testing.T) {
+	cases := []struct {
+		name string
+		serviceError error
+		status int
+		code, field string
+	}{
+		{"invalid fields", &ledgerapplication.ValidationError{FieldErrors: map[string][]string{
+			"name": {"invalid"}, "accountType": {"invalid"}, "trackingStartDate": {"invalid"},
+		}}, 422, "VALIDATION_ERROR", "type"},
+		{"completed", ledgerapplication.ErrOnboardingAlreadyCompleted, 409, "ONBOARDING_ALREADY_COMPLETED", ""},
+		{"database failure", errors.New("postgres://VERY_SECRET"), 500, "INTERNAL_ERROR", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &ledgerStub{createErr: tc.serviceError}
+			var logs bytes.Buffer
+			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+				return authapplication.CurrentSession{UserID: "owner-1"}, nil
+			}), &logs)
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/complete",
+				`{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`))
+			var payload httpapi.ErrorResponse
+			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if response.Code != tc.status || payload.Code != tc.code || service.createdCalls != 1 {
+				t.Fatalf("response = %d %#v, create calls = %d", response.Code, payload, service.createdCalls)
+			}
+			if tc.field != "" && (len(payload.FieldErrors[tc.field]) == 0 || len(payload.FieldErrors["accountType"]) != 0) {
+				t.Fatalf("field mapping = %#v", payload.FieldErrors)
+			}
+			if strings.Contains(response.Body.String()+logs.String(), "VERY_SECRET") {
+				t.Fatal("database details leaked")
 			}
 		})
 	}
