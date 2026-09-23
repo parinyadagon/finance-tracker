@@ -80,6 +80,21 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 		}
 		return c.JSON(http.StatusCreated, accountSummary(result))
 	})
+	server.GET("/api/accounts", func(c *echo.Context) error {
+		owner, err := authenticatedOwner(c, sessions, cookies)
+		if err != nil {
+			return err
+		}
+		accounts, err := ledger.ListActiveAccounts(c.Request().Context(), owner)
+		if err != nil {
+			return publicLedgerError(err)
+		}
+		response := make([]AccountSummaryResponse, len(accounts))
+		for index := range accounts {
+			response[index] = accountSummary(accounts[index])
+		}
+		return c.JSON(http.StatusOK, response)
+	})
 }
 
 func publicLedgerError(err error) error {
