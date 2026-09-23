@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +36,7 @@ type ledgerStub struct {
 	createdOwner string
 	createdInput ledgerapplication.CreateFirstAccountInput
 	createdResult ledgerapplication.AccountResult
+	createdCalls int
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -44,6 +46,7 @@ func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) e
 
 func (s *ledgerStub) CreateFirstAccount(_ context.Context, owner string, input ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error) {
 	s.createdOwner, s.createdInput = owner, input
+	s.createdCalls++
 	return s.createdResult, nil
 }
 
@@ -128,5 +131,45 @@ func TestCompleteCreatesFirstAccountWithStringMoney(t *testing.T) {
 	if bytes.Contains(logs.Bytes(), []byte("owner-1")) || bytes.Contains(logs.Bytes(), []byte("-125075")) ||
 		bytes.Contains(logs.Bytes(), []byte("SECRET_SESSION")) {
 		t.Fatalf("sensitive data in logs: %s", logs.String())
+	}
+}
+
+func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T) {
+	valid := `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`
+	cases := []struct {
+		name, body, field string
+		status int
+		code string
+	}{
+		{"empty", "", "", 400, "BAD_REQUEST"},
+		{"array", `[]`, "", 400, "BAD_REQUEST"},
+		{"null", `null`, "", 400, "BAD_REQUEST"},
+		{"unknown field", `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22","userId":"other"}`, "", 400, "BAD_REQUEST"},
+		{"trailing object", valid + `{}`, "", 400, "BAD_REQUEST"},
+		{"trailing garbage", valid + `?`, "", 400, "BAD_REQUEST"},
+		{"oversized", valid + strings.Repeat(" ", 17<<10), "", 413, "REQUEST_TOO_LARGE"},
+		{"missing opening balance", `{"name":"Cash","type":"cash","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
+		{"fraction", `{"name":"Cash","type":"cash","openingBalanceMinor":"1.5","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
+		{"overflow", `{"name":"Cash","type":"cash","openingBalanceMinor":"9223372036854775808","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &ledgerStub{}
+			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+				return authapplication.CurrentSession{UserID: "owner-1"}, nil
+			}), &bytes.Buffer{})
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/complete", tc.body))
+			var payload httpapi.ErrorResponse
+			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if response.Code != tc.status || payload.Code != tc.code || service.createdCalls != 0 {
+				t.Fatalf("response = %d %#v, create calls = %d", response.Code, payload, service.createdCalls)
+			}
+			if tc.field != "" && len(payload.FieldErrors[tc.field]) == 0 {
+				t.Fatalf("missing %s error in %#v", tc.field, payload.FieldErrors)
+			}
+		})
 	}
 }
