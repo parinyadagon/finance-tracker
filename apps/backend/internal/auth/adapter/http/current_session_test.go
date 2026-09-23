@@ -40,7 +40,7 @@ func TestCurrentSessionReturnsOnlyDisplayIdentity(t *testing.T) {
 		if rawToken != "VERY_SECRET_SESSION" {
 			t.Fatalf("unexpected raw token: %q", rawToken)
 		}
-		return application.CurrentSession{Username: "alice", Email: "Alice@example.com"}, nil
+		return application.CurrentSession{UserID: "internal-owner-id", Username: "alice", Email: "Alice@example.com"}, nil
 	}), webcookie.NewPolicy(false))
 
 	request := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
