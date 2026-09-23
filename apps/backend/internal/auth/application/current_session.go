@@ -11,6 +11,7 @@ var ErrUnauthenticated = errors.New("unauthenticated")
 type TokenHash [sha256.Size]byte
 
 type CurrentSession struct {
+	UserID   string `db:"user_id"`
 	Username string
 	Email    string
 }
