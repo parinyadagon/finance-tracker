@@ -98,7 +98,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				}
 				route := "unmatched"
 				switch c.Request().URL.Path {
-				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session", "/api/auth/sign-up", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password":
+				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session", "/api/auth/sign-up", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/api/onboarding/prepare", "/api/onboarding/complete", "/api/accounts":
 					route = c.Request().URL.Path
 				}
 				logger.Info("http_request", "requestId", requestID, "route", route,
