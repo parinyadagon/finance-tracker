@@ -252,3 +252,80 @@ func TestAccountsListsOnlyCurrentOwnerWithArrayResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestLedgerRoutesEnforceSessionAndSafeRequestBoundary(t *testing.T) {
+	for _, route := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/onboarding/prepare", ""},
+		{http.MethodPost, "/api/onboarding/complete", `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`},
+		{http.MethodGet, "/api/accounts", ""},
+	} {
+		t.Run(route.path, func(t *testing.T) {
+			service := &ledgerStub{}
+			lookupCalls := 0
+			lookupError := error(nil)
+			lookup := sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+				lookupCalls++
+				if lookupError != nil {
+					return authapplication.CurrentSession{}, lookupError
+				}
+				return authapplication.CurrentSession{UserID: "owner-1"}, nil
+			})
+			var logs bytes.Buffer
+			server := newLedgerServer(service, lookup, &logs)
+			call := func(request *http.Request, want int) *httptest.ResponseRecorder {
+				t.Helper()
+				response := httptest.NewRecorder()
+				server.ServeHTTP(response, request)
+				if response.Code != want {
+					t.Fatalf("%s response = %d %q; want %d", route.path, response.Code, response.Body.String(), want)
+				}
+				return response
+			}
+			missing := authorizedRequest(route.method, route.path, route.body)
+			if route.method == http.MethodGet {
+				missing.Header.Del("Cookie")
+			} else {
+				missing.Header.Set("Cookie", "finance_csrf="+missing.Header.Get("X-CSRF-Token"))
+			}
+			call(missing, http.StatusUnauthorized)
+			if lookupCalls != 0 {
+				t.Fatal("missing session reached lookup")
+			}
+			lookupError = authapplication.ErrUnauthenticated
+			invalid := call(authorizedRequest(route.method, route.path, route.body), http.StatusUnauthorized)
+			if len(invalid.Result().Cookies()) != 2 {
+				t.Fatal("invalid session did not expire both auth cookies")
+			}
+			lookupError = errors.New("postgres://VERY_SECRET")
+			infrastructure := call(authorizedRequest(route.method, route.path, route.body), http.StatusInternalServerError)
+			if len(infrastructure.Result().Cookies()) != 0 {
+				t.Fatal("infrastructure failure expired auth cookies")
+			}
+			lookupError = nil
+			if route.method == http.MethodPost {
+				for _, change := range []func(*http.Request){
+					func(r *http.Request) { r.Header.Del("X-CSRF-Token") },
+					func(r *http.Request) { r.Header.Del("Origin") },
+					func(r *http.Request) { r.Header.Set("Origin", "https://other.example") },
+					func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") },
+				} {
+					before := lookupCalls
+					request := authorizedRequest(route.method, route.path, route.body)
+					change(request)
+					call(request, http.StatusForbidden)
+					if lookupCalls != before {
+						t.Fatal("unsafe request reached session lookup")
+					}
+				}
+			}
+			call(authorizedRequest(route.method, route.path, route.body), map[string]int{
+				"/api/onboarding/prepare": 204, "/api/onboarding/complete": 201, "/api/accounts": 200,
+			}[route.path])
+			if !strings.Contains(logs.String(), `"route":"`+route.path+`"`) ||
+				strings.Contains(logs.String(), "SECRET_SESSION") || strings.Contains(logs.String(), "VERY_SECRET") ||
+				strings.Contains(logs.String(), "openingBalanceMinor") {
+				t.Fatalf("unsafe or unmatched request log: %s", logs.String())
+			}
+		})
+	}
+}
