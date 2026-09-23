@@ -48,7 +48,7 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 			return echo.ErrBadRequest
 		}
 		if err := ledger.PrepareDefaultCategories(c.Request().Context(), owner); err != nil {
-			return err
+			return publicLedgerError(err)
 		}
 		return c.NoContent(http.StatusNoContent)
 	})
@@ -76,10 +76,35 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 			OpeningBalanceMinor: openingBalance, TrackingStartDate: request.TrackingStartDate,
 		})
 		if err != nil {
-			return err
+			return publicLedgerError(err)
 		}
 		return c.JSON(http.StatusCreated, accountSummary(result))
 	})
+}
+
+func publicLedgerError(err error) error {
+	var validation *ledgerapplication.ValidationError
+	if errors.As(err, &validation) {
+		fields := make(map[string][]string)
+		for name, codes := range validation.FieldErrors {
+			switch name {
+			case "accountType":
+				fields["type"] = append([]string(nil), codes...)
+			case "name", "trackingStartDate", "openingBalanceMinor":
+				fields[name] = append([]string(nil), codes...)
+			}
+		}
+		return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", fields)
+	}
+	if errors.Is(err, ledgerapplication.ErrOnboardingAlreadyCompleted) {
+		return httpapi.NewPublicError(http.StatusConflict, "ONBOARDING_ALREADY_COMPLETED", nil)
+	}
+	if errors.Is(err, ledgerapplication.ErrAccountNameConflict) {
+		return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
+			"name": {"duplicate"},
+		})
+	}
+	return err
 }
 
 func decodeCompleteRequest(response http.ResponseWriter, request *http.Request, destination *CompleteOnboardingRequest) error {
