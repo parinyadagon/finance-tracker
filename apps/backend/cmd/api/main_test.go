@@ -138,6 +138,43 @@ func TestAPIHandlerRegistersChangePasswordRoute(t *testing.T) {
 	t.Fatal("POST /api/auth/change-password was not registered")
 }
 
+func TestAPIHandlerRegistersOnboardingAndAccountRoutes(t *testing.T) {
+	db, err := sqlx.Open("pgx", "postgres://unused:unused@127.0.0.1:1/unused?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var secret [32]byte
+	secret[0] = 1
+	handler, err := newAPIHandler(config.Config{
+		Environment: "development", TrustedOrigins: []string{"http://127.0.0.1:3000"},
+		AuthRateLimitHMACSecret: secret, SignUpRateLimitAttempts: 5, SignUpRateLimitWindow: time.Hour,
+		LoginIPRateLimitAttempts: 20, LoginIPRateLimitWindow: 15 * time.Minute,
+		LoginAccountRateLimitAttempts: 5, LoginAccountRateLimitWindow: 15 * time.Minute,
+		LoginDelayBase: 250 * time.Millisecond, LoginDelayMax: 2 * time.Second,
+		ReadinessTimeout: time.Second,
+	}, db, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{
+		"POST /api/onboarding/prepare": false,
+		"POST /api/onboarding/complete": false,
+		"GET /api/accounts": false,
+	}
+	for _, route := range handler.Router().Routes() {
+		key := route.Method + " " + route.Path
+		if _, exists := want[key]; exists {
+			want[key] = true
+		}
+	}
+	for route, registered := range want {
+		if !registered {
+			t.Fatalf("%s was not registered", route)
+		}
+	}
+}
+
 func newTestServerURL(t *testing.T, handler http.Handler) string {
 	t.Helper()
 	server := httptest.NewServer(handler)
