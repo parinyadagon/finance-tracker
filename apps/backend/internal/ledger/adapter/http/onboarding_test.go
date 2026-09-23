@@ -39,6 +39,8 @@ type ledgerStub struct {
 	createdResult ledgerapplication.AccountResult
 	createdCalls int
 	createErr error
+	listedOwner string
+	listedResults []ledgerapplication.AccountResult
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -52,8 +54,9 @@ func (s *ledgerStub) CreateFirstAccount(_ context.Context, owner string, input l
 	return s.createdResult, s.createErr
 }
 
-func (s *ledgerStub) ListActiveAccounts(context.Context, string) ([]ledgerapplication.AccountResult, error) {
-	return nil, nil
+func (s *ledgerStub) ListActiveAccounts(_ context.Context, owner string) ([]ledgerapplication.AccountResult, error) {
+	s.listedOwner = owner
+	return s.listedResults, nil
 }
 
 func newLedgerServer(service *ledgerStub, lookup sessionLookup, logs *bytes.Buffer) http.Handler {
@@ -211,6 +214,40 @@ func TestCompleteMapsLedgerValidationAndConflict(t *testing.T) {
 			}
 			if strings.Contains(response.Body.String()+logs.String(), "VERY_SECRET") {
 				t.Fatal("database details leaked")
+			}
+		})
+	}
+}
+
+func TestAccountsListsOnlyCurrentOwnerWithArrayResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		accounts []ledgerapplication.AccountResult
+		want int
+	}{
+		{"before onboarding", nil, 0},
+		{"active account", []ledgerapplication.AccountResult{{
+			ID: "account-1", Name: "Bank", AccountType: "bank", OpeningBalanceMinor: 5000,
+			BalanceMinor: 5000, TrackingStartDate: "2026-09-22", Version: 1,
+		}}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &ledgerStub{listedResults: tc.accounts}
+			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+				return authapplication.CurrentSession{UserID: "owner-1"}, nil
+			}), &bytes.Buffer{})
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, authorizedRequest(http.MethodGet, "/api/accounts", ""))
+			var payload []map[string]any
+			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if response.Code != http.StatusOK || payload == nil || len(payload) != tc.want || service.listedOwner != "owner-1" {
+				t.Fatalf("list response = %d %#v, owner = %q", response.Code, payload, service.listedOwner)
+			}
+			if tc.want == 1 && (len(payload[0]) != 7 || payload[0]["openingBalanceMinor"] != "5000" ||
+				payload[0]["balanceMinor"] != "5000") {
+				t.Fatalf("account representation = %#v", payload[0])
 			}
 		})
 	}
