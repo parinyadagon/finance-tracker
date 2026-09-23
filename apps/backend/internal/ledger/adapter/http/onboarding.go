@@ -148,8 +148,8 @@ func accountSummary(result ledgerapplication.AccountResult) AccountSummaryRespon
 	return AccountSummaryResponse{
 		ID: result.ID, Name: result.Name, Type: result.AccountType,
 		OpeningBalanceMinor: strconv.FormatInt(result.OpeningBalanceMinor, 10),
-		BalanceMinor: strconv.FormatInt(result.BalanceMinor, 10),
-		TrackingStartDate: result.TrackingStartDate, Version: result.Version,
+		BalanceMinor:        strconv.FormatInt(result.BalanceMinor, 10),
+		TrackingStartDate:   result.TrackingStartDate, Version: result.Version,
 	}
 }
 
