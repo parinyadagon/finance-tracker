@@ -2,9 +2,11 @@ package ledgerhttp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
 	authapplication "finance-tracker/apps/api/internal/auth/application"
 	ledgerapplication "finance-tracker/apps/api/internal/ledger/application"
@@ -49,6 +51,39 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 		}
 		return c.NoContent(http.StatusNoContent)
 	})
+	server.POST("/api/onboarding/complete", func(c *echo.Context) error {
+		owner, err := authenticatedOwner(c, sessions, cookies)
+		if err != nil {
+			return err
+		}
+		var request CompleteOnboardingRequest
+		if err := json.NewDecoder(c.Request().Body).Decode(&request); err != nil {
+			return echo.ErrBadRequest
+		}
+		openingBalance, err := strconv.ParseInt(request.OpeningBalanceMinor, 10, 64)
+		if err != nil {
+			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
+				"openingBalanceMinor": {"invalid"},
+			})
+		}
+		result, err := ledger.CreateFirstAccount(c.Request().Context(), owner, ledgerapplication.CreateFirstAccountInput{
+			Name: request.Name, AccountType: request.Type,
+			OpeningBalanceMinor: openingBalance, TrackingStartDate: request.TrackingStartDate,
+		})
+		if err != nil {
+			return err
+		}
+		return c.JSON(http.StatusCreated, accountSummary(result))
+	})
+}
+
+func accountSummary(result ledgerapplication.AccountResult) AccountSummaryResponse {
+	return AccountSummaryResponse{
+		ID: result.ID, Name: result.Name, Type: result.AccountType,
+		OpeningBalanceMinor: strconv.FormatInt(result.OpeningBalanceMinor, 10),
+		BalanceMinor: strconv.FormatInt(result.BalanceMinor, 10),
+		TrackingStartDate: result.TrackingStartDate, Version: result.Version,
+	}
 }
 
 func authenticatedOwner(c *echo.Context, sessions CurrentSessionLookup, cookies webcookie.Policy) (string, error) {
