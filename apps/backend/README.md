@@ -1,8 +1,8 @@
 # Backend
 
-Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence สำหรับ Onboarding กับบัญชีแรก: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
+Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence/HTTP สำหรับ Onboarding กับบัญชีแรก: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger เตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe และอ่าน active accounts พร้อม balance จาก Opening Balance ผ่าน application ports กับ PostgreSQL adapter แล้ว แต่ยังไม่มี Ledger HTTP route หรือ generated finance contract รวมถึงยังไม่มี `budgets`, `transactions` หรือ `current_balance` ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe และอ่าน active accounts พร้อม balance จาก Opening Balance; มี generated Ledger contract แล้ว แต่ Frontend Onboarding ยังเป็น placeholder และยังไม่มี `budgets`, `transactions` หรือ `current_balance` ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -17,6 +17,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
 | [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names และ date-only value object |
 | [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding use cases, transaction ports และ active-account result ที่ derive balance จาก Opening Balance |
+| [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account routes, strict JSON decoding, public DTOs และ error mapping |
 | [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness และ PostgreSQL repository สำหรับ default categories, first-account transaction กับ per-user lock และ active-account query |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger schema checks ภายใน timeout เดียว |
@@ -56,6 +57,11 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `POST /api/auth/login` | รับเฉพาะ `identifier`, `password`; ตรวจ rate limit แยก IP/account, verify Argon2id แบบไม่เปิดเผย account existence, rotate session แล้วตอบ identity กับ cookie ใหม่ |
 | `POST /api/auth/logout` | ยกเลิก session ปัจจุบันและบันทึก security event แบบ atomic แล้วตอบ `204`; missing/invalid token เป็น idempotent response โดยไม่เปิดเผย token state |
 | `POST /api/auth/change-password` | รับเฉพาะ `password` จาก authenticated session; เปลี่ยน Argon2id hash, ยกเลิกทุก session และบันทึก security event แบบ atomic แล้วตอบ `204` พร้อมล้าง session/CSRF cookies |
+| `POST /api/onboarding/prepare` | เตรียม default categories ของ session owner แบบ idempotent; ไม่รับ business body และตอบ `204` |
+| `POST /api/onboarding/complete` | รับ `name`, `type`, `openingBalanceMinor` แบบ signed decimal string และ `trackingStartDate`; สร้างบัญชีแรกแล้วตอบ `201` เป็น account summary; บัญชีที่มีอยู่แล้วตอบ `409 ONBOARDING_ALREADY_COMPLETED` |
+| `GET /api/accounts` | คืน array ของ active account summaries เฉพาะ session owner; ก่อน Onboarding ตอบ `[]` |
+
+Ledger routes ใช้ session ที่ตรวจ PostgreSQL ทุกครั้ง; POST ใช้ CSRF, Origin และ Fetch Metadata guard เดิม Complete จำกัด body 16 KiB และปฏิเสธ unknown fields, trailing JSON และ payload ที่ไม่ใช่ object เดียว Response ไม่คืน `userId`; `openingBalanceMinor`/`balanceMinor` เป็น decimal strings, `trackingStartDate` เป็น `YYYY-MM-DD` และมี `version`
 
 Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 

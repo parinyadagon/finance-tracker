@@ -129,13 +129,13 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดวันที่ 21 กันยายน 2026 ตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop:
+ผล local ล่าสุดตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop: Backend/Frontend/contract ตรวจซ้ำวันที่ 23 กันยายน 2026 ส่วน infrastructure checks อื่นในตารางเป็นผลวันที่ 21 กันยายน 2026
 
 | การตรวจ | ผล |
 |---|---|
 | Frontend Vitest 117 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม migrations 1–4 บน fresh schema, legacy version-2 constraint upgrade, concurrent/repeated migration, Auth/Ledger constraints, ownership/name isolation, least-privilege grants, schema readiness และ Login/Logout/Change Password transactions |
-| Tygo generation และ generated contract drift | ผ่าน; Frontend compile โดย import generated health/error/Auth DTOs |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม migrations 1–4 บน fresh schema, legacy version-2 constraint upgrade, concurrent/repeated migration, Auth/Ledger constraints, ownership/name isolation, least-privilege grants, schema readiness, Login/Logout/Change Password transactions และ Onboarding HTTP กับ PostgreSQL |
+| Tygo generation และ generated contract drift | ผ่านสำหรับ Platform/Auth/Ledger DTOs; Frontend compile โดย import generated health/error/Auth DTOs ส่วน Ledger DTOs ยังรอ UI consumer |
 | Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |

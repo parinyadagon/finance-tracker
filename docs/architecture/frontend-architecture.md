@@ -203,7 +203,7 @@ Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, 
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
-TypeScript generation และ contract drift check มี implementation แล้วสำหรับ Platform/Auth DTOs โดย Generated output commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน เมื่อเพิ่ม contract ใหม่ต้อง generate output และรักษา drift check เดิม
+TypeScript generation และ contract drift check มี implementation แล้วสำหรับ Platform/Auth/Ledger DTOs โดย Generated output commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน Ledger DTOs ยังไม่มี Frontend consumer; เมื่อเพิ่ม contract ใหม่ต้อง generate output และรักษา drift check เดิม
 
 ### Frontend–Backend contract prerequisites
 
