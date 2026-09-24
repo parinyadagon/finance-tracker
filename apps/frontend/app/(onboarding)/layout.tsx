@@ -8,14 +8,17 @@ import {
   classifyProtectedSessionFailure,
   readCurrentSession,
 } from "@/features/auth/server";
+import { accountGateDestination, readAccounts } from "@/features/onboarding/server";
 
 export default async function OnboardingLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  let destination;
   try {
     await readCurrentSession();
+    destination = accountGateDestination("onboarding", await readAccounts());
   } catch (error) {
     const failure = classifyProtectedSessionFailure(error);
     if (failure.kind === "redirect-login") {
@@ -26,6 +29,7 @@ export default async function OnboardingLayout({
     }
     throw failure.error;
   }
+  if (destination) redirect(destination);
 
   return <AuthShell actions={<LogoutButton />}>{children}</AuthShell>;
 }

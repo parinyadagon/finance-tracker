@@ -1,0 +1,18 @@
+import { redirect } from "next/navigation";
+
+import { RouteUnavailable } from "@/components/errors/route-unavailable";
+import { classifyProtectedSessionFailure } from "@/features/auth/server";
+import { currentBangkokMonth, Dashboard, readAccounts } from "@/features/onboarding/server";
+
+export default async function HomePage() {
+  let accounts;
+  try {
+    accounts = await readAccounts();
+  } catch (error) {
+    const failure = classifyProtectedSessionFailure(error);
+    if (failure.kind === "redirect-login") redirect("/login");
+    if (failure.kind === "unavailable") return <RouteUnavailable requestId={failure.requestId} />;
+    throw error;
+  }
+  return <Dashboard accounts={accounts} month={currentBangkokMonth()} />;
+}
