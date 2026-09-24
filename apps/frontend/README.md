@@ -1,8 +1,8 @@
 # Frontend
 
-Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` ยังคงเป็น starter เดิม
+Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` เป็น Dashboard เริ่มต้นที่แสดงยอดคงเหลือของ active accounts
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว Backend มี Onboarding API และ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) สำหรับ UI งานถัดไป ส่วน `/onboarding` ยังเป็น placeholder และหน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 ## เริ่ม Full Stack
 
@@ -51,7 +51,9 @@ Root layout อ่าน cookie `finance_theme` ก่อน render โดยย
 
 หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง server ก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding`; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace("/onboarding")` หลัง authenticated identity เปลี่ยน Logout action ที่ protected layouts ส่งให้ shell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error
 
-หน้า `/settings` อยู่ใต้ protected App layout และใช้ identity จาก `GET /api/auth/session` ที่ layout อ่านอยู่แล้วผ่าน authenticated-user context เพื่อแสดง username/email แบบ read-only ฟอร์มเปลี่ยนรหัสผ่านมีเฉพาะรหัสผ่านใหม่ นับ Unicode code points 12–128 โดยไม่ trim ส่งผ่าน required-session transport และหลัง `204` จะล้าง browser session state พร้อม `location.replace("/login")`; network/unknown outcome แสดงข้อความที่ไม่กล่าวอ้างว่า rollback แล้ว Route group แยกของ `/onboarding` อ่าน current session ซ้ำทุก request และไม่แสดง main application navigation โดยหน้านี้ยังเป็น placeholder ที่ไม่สร้างหมวดหรือบัญชีการเงิน
+หน้า `/settings` อยู่ใต้ protected App layout และใช้ identity จาก `GET /api/auth/session` ที่ layout อ่านอยู่แล้วผ่าน authenticated-user context เพื่อแสดง username/email แบบ read-only ฟอร์มเปลี่ยนรหัสผ่านมีเฉพาะรหัสผ่านใหม่ นับ Unicode code points 12–128 โดยไม่ trim ส่งผ่าน required-session transport และหลัง `204` จะล้าง browser session state พร้อม `location.replace("/login")`; network/unknown outcome แสดงข้อความที่ไม่กล่าวอ้างว่า rollback แล้ว
+
+Protected App layout และ Onboarding layout อ่าน session กับ active accounts จาก API ฝั่ง server ทุก request เพื่อบังคับ account gate: ผู้ใช้ที่ไม่มีบัญชีไป `/onboarding` และผู้ใช้ที่มีบัญชีแล้วไป `/` หน้า Onboarding เรียก prepare แบบ idempotent ผ่าน required-session browser transport ก่อนแสดงฟอร์มบัญชีแรก ฟอร์มตรวจชื่อ ประเภท ยอดตั้งต้นแบบ signed minor units โดยไม่ใช้ floating point และ ISO date ก่อนส่ง `POST /api/onboarding/complete` เมื่อสำเร็จใช้ `location.replace("/")`; เมื่อผลลัพธ์ไม่แน่ชัด การลองใหม่ตรวจบัญชีที่มีอยู่ก่อนส่ง mutation ซ้ำ หน้า `/` แสดง Dashboard เดือนปัจจุบัน ยอดรวมและ active accounts จาก `GET /api/accounts` โดยยอดตั้งต้นเป็น balance และไม่แสดงเป็น Income การปรับ Budget/Category, Transaction, Dashboard เต็ม และ account lifecycle ยังเป็นงานถัดไป
 
 ## CSP และ response headers
 
@@ -99,6 +101,7 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
 | [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/form, Logout action และ route-state classification |
+| [features/onboarding/](features/onboarding/) | Account gate, Ledger API adapters, ฟอร์ม Onboarding, money/date validation และ Dashboard เริ่มต้น |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |

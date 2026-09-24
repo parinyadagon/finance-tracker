@@ -1,0 +1,72 @@
+import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+const accountTypeNames: Record<string, string> = {
+  cash: "เงินสด",
+  bank: "บัญชีธนาคาร",
+  e_wallet: "กระเป๋าเงินอิเล็กทรอนิกส์",
+};
+
+export function formatBaht(minor: bigint): string {
+  const negative = minor < BigInt(0);
+  const magnitude = negative ? -minor : minor;
+  const whole = new Intl.NumberFormat("th-TH", { numberingSystem: "latn" }).format(magnitude / BigInt(100));
+  return `${negative ? "−" : ""}฿${whole}.${(magnitude % BigInt(100)).toString().padStart(2, "0")}`;
+}
+
+export function currentBangkokMonth(now = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit" }).format(now);
+}
+
+function monthLabel(month: string) {
+  return new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", year: "numeric", month: "long" }).format(new Date(`${month}-01T12:00:00+07:00`));
+}
+
+export function Dashboard({ accounts, month }: { accounts: AccountSummaryResponse[]; month: string }) {
+  const total = accounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0));
+  const hasNegative = accounts.some((account) => BigInt(account.balanceMinor) < BigInt(0));
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">ภาพรวมเดือน{monthLabel(month)}</h1>
+        <p className="text-muted-foreground">ยอดคงเหลือปัจจุบันจากบัญชีการเงินที่ใช้งาน</p>
+      </header>
+      <Card>
+        <CardHeader>
+          <CardTitle>ยอดเงินรวม</CardTitle>
+          <CardDescription>รวมยอดคงเหลือของบัญชีที่ใช้งาน</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-3xl font-semibold tabular-nums" aria-label={`ยอดเงินรวม ${formatBaht(total)}`}>
+            {formatBaht(total)}
+          </p>
+        </CardContent>
+      </Card>
+      {hasNegative && (
+        <Alert>
+          <AlertTitle>มียอดติดลบ</AlertTitle>
+          <AlertDescription>ยอดติดลบสามารถบันทึกได้ กรุณาตรวจสอบยอดบัญชีด้านล่าง</AlertDescription>
+        </Alert>
+      )}
+      <section aria-labelledby="active-accounts-title" className="flex flex-col gap-3">
+        <h2 id="active-accounts-title" className="text-lg font-semibold">บัญชีที่ใช้งาน</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {accounts.map((account) => (
+            <Card key={account.id}>
+              <CardHeader>
+                <CardTitle>{account.name}</CardTitle>
+                <CardDescription>{accountTypeNames[account.type] ?? account.type}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-xl font-medium tabular-nums">{formatBaht(BigInt(account.balanceMinor))}</p>
+                {BigInt(account.balanceMinor) < BigInt(0) && <p className="text-sm text-muted-foreground">ยอดติดลบ</p>}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

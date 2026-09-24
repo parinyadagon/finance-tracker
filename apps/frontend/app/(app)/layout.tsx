@@ -8,6 +8,7 @@ import {
   classifyProtectedSessionFailure,
   readCurrentSession,
 } from "@/features/auth/server";
+import { accountGateDestination, readAccounts } from "@/features/onboarding/server";
 
 export default async function ProtectedLayout({
   children,
@@ -15,8 +16,10 @@ export default async function ProtectedLayout({
   children: ReactNode;
 }) {
   let session;
+  let destination;
   try {
     session = await readCurrentSession();
+    destination = accountGateDestination("app", await readAccounts());
   } catch (error) {
     const failure = classifyProtectedSessionFailure(error);
     if (failure.kind === "redirect-login") {
@@ -27,6 +30,7 @@ export default async function ProtectedLayout({
     }
     throw failure.error;
   }
+  if (destination) redirect(destination);
 
   return (
     <AppShell

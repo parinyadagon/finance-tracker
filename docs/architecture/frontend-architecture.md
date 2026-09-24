@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout และ Settings/Password Change; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, `/settings`, `/onboarding` placeholder และ shells มี implementation แล้ว แต่ Onboarding จริงและ business flows ยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change และ Onboarding; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, account gate, `/settings`, `/onboarding` และ Dashboard เริ่มต้นมี implementation แล้ว ส่วน business flows หลังสร้างบัญชีแรกยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -203,7 +203,7 @@ Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, 
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
-TypeScript generation และ contract drift check มี implementation แล้วสำหรับ Platform/Auth/Ledger DTOs โดย Generated output commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน Ledger DTOs ยังไม่มี Frontend consumer; เมื่อเพิ่ม contract ใหม่ต้อง generate output และรักษา drift check เดิม
+TypeScript generation และ contract drift check มี implementation แล้วสำหรับ Platform/Auth/Ledger DTOs โดย Generated output commit ตามกติกาของ DEC-0005 เพื่อให้ checkout หนึ่ง build ได้จาก contract version ที่ตรงกัน Onboarding และ Dashboard เริ่มต้นใช้ Ledger DTOs แล้ว; เมื่อเพิ่ม contract ใหม่ต้อง generate output และรักษา drift check เดิม
 
 ### Frontend–Backend contract prerequisites
 
@@ -212,7 +212,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Contract ที่ต้องมี | เนื้อหาที่ Frontend ต้องใช้ | Consumer หลัก | สถานะปัจจุบัน |
 |---|---|---|---|
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
-| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader, protected layout และ `/onboarding` placeholder มีแล้ว; onboarding state จริงยังไม่มี |
+| Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ account gate ผ่าน `GET /api/accounts` ใน protected layouts มีแล้ว |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
