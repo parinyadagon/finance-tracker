@@ -87,9 +87,10 @@ grep -Fxq 'APP_ACCESS_MODE=maintenance' "$tmp/root/.current.env" || fail 'curren
 grep -Fxq 'AUTH_SIGNUP_ENABLED=false' "$tmp/root/.current.env" || fail 'maintenance release did not disable Sign Up'
 [[ "$output" != *'workflow-token'* ]] || fail 'workflow token leaked to deployment output'
 
-output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" \
-    "$release_sha" "$api_image" "$web_image" live 2>&1)
-[[ $? -eq 0 ]] || fail "live deployment failed: $output"
+if ! output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" \
+    "$release_sha" "$api_image" "$web_image" live 2>&1); then
+    fail "live deployment failed: $output"
+fi
 grep -Fxq 'APP_ACCESS_MODE=live' "$tmp/root/.current.env" || fail 'live release is missing its access mode'
 grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.current.env" || fail 'live release did not enable Sign Up'
 
