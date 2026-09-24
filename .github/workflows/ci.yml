@@ -2,10 +2,17 @@ name: Full-stack CI
 
 on:
   push:
-    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/ci.yml', '.gitattributes']
+    branches: ['**']
+    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/**', '.gitattributes']
   pull_request:
-    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/ci.yml', '.gitattributes']
+    paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/**', '.gitattributes']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        description: Exact commit or ref to validate when called by another workflow
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -31,6 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.checkout_ref || github.sha }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
@@ -60,6 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.checkout_ref || github.sha }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
@@ -81,8 +90,7 @@ jobs:
             /infra/app.sh /infra/ci-smoke.sh /infra/postgres-init.sh \
             /infra/production/bootstrap.sh /infra/production/bootstrap_test.sh \
             /infra/production/bootstrap_integration_test.sh \
-            /infra/production/check.sh /infra/production/delivery-changed.sh \
-            /infra/production/delivery-changed_test.sh /infra/production/deploy.sh \
+            /infra/production/check.sh /infra/production/deploy.sh \
             /infra/production/deploy-ssh.sh /infra/production/deploy-ssh_test.sh \
             /infra/production/deploy_test.sh
       - name: Validate production deployment contract
@@ -101,132 +109,3 @@ jobs:
             apps/frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
-
-  delivery-changes:
-    name: Detect production delivery changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      deliver: ${{ steps.changes.outputs.deliver }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changes
-        name: Classify changed paths
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
-          DELIVERY_ELIGIBLE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        run: |
-          if [[ "$DELIVERY_ELIGIBLE" != true ]]; then
-            printf 'deliver=false\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
-            deliver=$(git ls-files | bash infra/production/delivery-changed.sh)
-          else
-            deliver=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" | bash infra/production/delivery-changed.sh)
-          fi
-          printf 'deliver=%s\n' "$deliver" >> "$GITHUB_OUTPUT"
-
-  publish-images:
-    name: Publish immutable production images
-    needs: [checks, integration, delivery-changes]
-    if: needs.delivery-changes.outputs.deliver == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      api-digest: ${{ steps.api.outputs.digest }}
-      web-digest: ${{ steps.web.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: api
-        name: Build and publish API
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
-        with:
-          context: apps/backend
-          file: apps/backend/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ghcr.io/parinyadagon/finance-tracker-api:${{ github.sha }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=production-api
-          cache-to: type=gha,mode=max,scope=production-api
-          provenance: mode=max
-          sbom: true
-      - id: web
-        name: Build and publish Web
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
-        with:
-          context: apps/frontend
-          file: apps/frontend/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ghcr.io/parinyadagon/finance-tracker-web:${{ github.sha }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=production-web
-          cache-to: type=gha,mode=max,scope=production-web
-          provenance: mode=max
-          sbom: true
-
-  deploy-production:
-    name: Deploy production over restricted SSH
-    needs: publish-images
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Validate deployment secrets
-        env:
-          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
-          SSH_USER: ${{ secrets.PROD_SSH_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
-        run: |
-          [[ -n "$SSH_HOST" && -n "$SSH_USER" && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
-            printf 'Production deployment secrets are incomplete.\n' >&2
-            exit 1
-          }
-          umask 077
-          mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/finance-tracker-deploy"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          ssh-keygen -y -f "$HOME/.ssh/finance-tracker-deploy" >/dev/null
-      - name: Deploy validated image digests
-        env:
-          API_DIGEST: ${{ needs.publish-images.outputs.api-digest }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ github.sha }}
-          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
-          SSH_USER: ${{ secrets.PROD_SSH_USER }}
-          WEB_DIGEST: ${{ needs.publish-images.outputs.web-digest }}
-        run: |
-          [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || {
-            printf 'Published image digest is invalid.\n' >&2
-            exit 1
-          }
-          printf '%s\n' "$REGISTRY_TOKEN" | ssh \
-            -i "$HOME/.ssh/finance-tracker-deploy" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            -- "$SSH_USER@$SSH_HOST" \
-            "deploy-v1 $RELEASE_SHA ghcr.io/parinyadagon/finance-tracker-api@$API_DIGEST ghcr.io/parinyadagon/finance-tracker-web@$WEB_DIGEST"
-      - name: Remove deployment key
-        if: always()
-        run: rm -f -- "$HOME/.ssh/finance-tracker-deploy" "$HOME/.ssh/known_hosts"

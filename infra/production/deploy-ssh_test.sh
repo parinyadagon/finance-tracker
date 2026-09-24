@@ -27,17 +27,23 @@ api=ghcr.io/parinyadagon/finance-tracker-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaa
 web=ghcr.io/parinyadagon/finance-tracker-web@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 capture="$tmp/capture"
 
-DEPLOY_SSH_CAPTURE="$capture" SSH_ORIGINAL_COMMAND="deploy-v1 $sha $api $web" \
+DEPLOY_SSH_CAPTURE="$capture" SSH_ORIGINAL_COMMAND="deploy-v2 $sha $api $web maintenance" \
     "$tmp/deploy-ssh.sh"
 mapfile -t args < "$capture"
-[[ ${#args[@]} -eq 3 && "${args[0]}" == "$sha" && "${args[1]}" == "$api" && "${args[2]}" == "$web" ]] ||
+[[ ${#args[@]} -eq 4 && "${args[0]}" == "$sha" && "${args[1]}" == "$api" && "${args[2]}" == "$web" && "${args[3]}" == maintenance ]] ||
     fail 'allowed command was not passed to deploy.sh exactly'
 
+DEPLOY_SSH_CAPTURE="$capture" SSH_ORIGINAL_COMMAND="deploy-v2 $sha $api $web live" \
+    "$tmp/deploy-ssh.sh"
+mapfile -t args < "$capture"
+[[ ${#args[@]} -eq 4 && "${args[3]}" == live ]] || fail 'live mode was not passed to deploy.sh'
+
 invalid_commands=(
-    "deploy $sha $api $web"
+    "deploy $sha $api $web maintenance"
+    "deploy-v1 $sha $api $web maintenance"
     "deploy-v2 $sha $api $web"
-    "deploy-v1 $sha $api $web extra"
-    "deploy-v1 $sha $api; id $web"
+    "deploy-v2 $sha $api $web preview"
+    "deploy-v2 $sha $api; id $web live"
     "status"
     ""
 )

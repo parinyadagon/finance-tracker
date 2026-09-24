@@ -21,6 +21,7 @@ services:
     image: ${API_IMAGE:?API_IMAGE must be an immutable digest reference}
     environment:
       APP_ENV: production
+      APP_ACCESS_MODE: ${APP_ACCESS_MODE:-live}
       TRUSTED_ORIGINS: https://finance-tracker.parinx.dev
       AUTH_RATE_LIMIT_HMAC_SECRET: ${AUTH_RATE_LIMIT_HMAC_SECRET:?AUTH_RATE_LIMIT_HMAC_SECRET is required}
       AUTH_SIGNUP_ENABLED: "${AUTH_SIGNUP_ENABLED:-true}"
@@ -52,6 +53,7 @@ services:
     image: ${WEB_IMAGE:?WEB_IMAGE must be an immutable digest reference}
     environment:
       API_INTERNAL_URL: http://finance-tracker-api:8080
+      APP_ACCESS_MODE: ${APP_ACCESS_MODE:-live}
     networks:
       edge:
         aliases: [finance-tracker-web]

@@ -41,7 +41,7 @@ bash infra/app.sh generate-contracts
 
 คำสั่ง `check` generate ซ้ำ ตรวจ drift ของทั้ง Platform/Auth contracts แล้วรัน Frontend test/lint/build
 
-`API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose
+`API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose `APP_ACCESS_MODE=maintenance` ทำให้ document routes ยกเว้น `/system-status` ตอบหน้า Maintenance ภาษาไทยด้วย `503`, `Retry-After` และ `no-store`; ค่าที่ไม่กำหนดใช้ `live` และค่าอื่นถูกปฏิเสธ
 
 ## Theme, shells และ route boundary
 
@@ -55,7 +55,7 @@ Root layout อ่าน cookie `finance_theme` ก่อน render โดยย
 
 ## CSP และ response headers
 
-[proxy.ts](proxy.ts) สร้าง nonce ใหม่ต่อ document request และส่ง Content Security Policy แบบ enforce ให้ Next.js ใส่ nonce กับ framework scripts/styles Proxy นี้ไม่ตรวจ session และไม่เรียก Go API โดย matcher ตัด `/api/*`, static assets, image optimization, favicon และ prefetch ออก
+[proxy.ts](proxy.ts) สร้าง nonce ใหม่ต่อ document/prefetch request และส่ง Content Security Policy แบบ enforce ให้ Next.js ใส่ nonce กับ framework scripts/styles Proxy นี้ไม่ตรวจ session และไม่เรียก Go API โดย matcher ตัด `/api/*`, static assets, image optimization และ favicon ออก พร้อมทำหน้าที่เป็น Web maintenance gate จาก runtime configuration
 
 Next.js เป็นเจ้าของ CSP, `Referrer-Policy` และ `private, no-store` ของ HTML; Caddy เป็นเจ้าของ TLS/HSTS; Go API เป็นเจ้าของ API `no-store`, `nosniff`, JSON content type และ request ID การทดสอบ Preview ตรวจ final response ผ่าน Caddy เพื่อป้องกัน header ซ้ำหรือถูก overwrite
 

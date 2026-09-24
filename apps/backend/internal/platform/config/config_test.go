@@ -190,6 +190,9 @@ func TestLoadSignUpConfiguration(t *testing.T) {
 	if !cfg.SignUpEnabled || cfg.SignUpRateLimitAttempts != 5 || cfg.SignUpRateLimitWindow != time.Hour {
 		t.Fatalf("unexpected Sign Up defaults: %#v", cfg)
 	}
+	if cfg.AccessMode != "live" {
+		t.Fatalf("default access mode = %q; want live", cfg.AccessMode)
+	}
 	if cfg.TrustForwardedClientIP {
 		t.Fatal("development must use RemoteAddr")
 	}
@@ -226,6 +229,37 @@ func TestLoadSignUpConfiguration(t *testing.T) {
 				t.Fatal("invalid Sign Up configuration was accepted")
 			}
 		})
+	}
+}
+
+func TestLoadAccessMode(t *testing.T) {
+	values := map[string]string{
+		"APP_ENV":                     "production",
+		"DATABASE_URL":                "postgres://app:password@localhost:5433/finance?sslmode=disable",
+		"TRUSTED_ORIGINS":             "https://finance-tracker.parinx.dev",
+		"AUTH_RATE_LIMIT_HMAC_SECRET": validAuthRateLimitSecret,
+		"AUTH_SIGNUP_ENABLED":         "true",
+	}
+	load := func() (Config, error) { return Load(func(key string) string { return values[key] }) }
+
+	values["APP_ACCESS_MODE"] = "maintenance"
+	cfg, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AccessMode != "maintenance" || cfg.SignUpEnabled {
+		t.Fatalf("maintenance configuration = %#v", cfg)
+	}
+
+	values["APP_ACCESS_MODE"] = "live"
+	cfg, err = load()
+	if err != nil || cfg.AccessMode != "live" || !cfg.SignUpEnabled {
+		t.Fatalf("live configuration = %#v, %v", cfg, err)
+	}
+
+	values["APP_ACCESS_MODE"] = "preview"
+	if _, err := load(); err == nil {
+		t.Fatal("invalid access mode was accepted")
 	}
 }
 

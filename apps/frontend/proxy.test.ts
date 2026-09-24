@@ -18,7 +18,7 @@ describe("web security proxy", () => {
     vi.unstubAllEnvs();
   });
 
-  it("matches document requests but not API, static assets, or prefetches", () => {
+  it("matches document and prefetch requests but not API or static assets", () => {
     expect(
       unstable_doesMiddlewareMatch({
         config,
@@ -47,7 +47,7 @@ describe("web security proxy", () => {
         url: "/system-status",
         headers: { "next-router-prefetch": "1" },
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("enforces a fresh production nonce without permitting inline scripts", () => {
@@ -105,5 +105,29 @@ describe("web security proxy", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(response.headers.has("Strict-Transport-Security")).toBe(false);
     expect(response.headers.has("X-Content-Type-Options")).toBe(false);
+  });
+
+  it("serves maintenance while preserving the operational status page", () => {
+    vi.stubEnv("APP_ACCESS_MODE", "maintenance");
+
+    const blocked = proxy(
+      new NextRequest("https://finance-tracker.parinx.dev/login"),
+    );
+    expect(blocked.status).toBe(503);
+    expect(blocked.headers.get("Retry-After")).toBe("3600");
+    expect(blocked.headers.get("Cache-Control")).toBe("private, no-store");
+
+    const status = proxy(
+      new NextRequest("https://finance-tracker.parinx.dev/system-status"),
+    );
+    expect(status.status).toBe(200);
+    expect(status.headers.has("Retry-After")).toBe(false);
+  });
+
+  it("rejects an unknown access mode", () => {
+    vi.stubEnv("APP_ACCESS_MODE", "preview");
+    expect(() =>
+      proxy(new NextRequest("https://finance-tracker.parinx.dev/")),
+    ).toThrow("APP_ACCESS_MODE must be maintenance or live");
   });
 });

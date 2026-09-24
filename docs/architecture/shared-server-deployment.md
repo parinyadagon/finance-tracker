@@ -96,13 +96,13 @@ Configuration ของ shared services, workload เดิม และ Finance
 4. รัน versioned migrations แบบควบคุมก่อนเปิด API version ใหม่
 5. เริ่ม Web/API แล้วตรวจ liveness, readiness, HTTPS, same-origin routing และผลต่อ workload เดิม
 
-Implementation อยู่ใน [Production Deployment Foundation](../../infra/production/README.md) Pipeline ข้าม publish/deploy สำหรับ documentation-only changes และส่งเฉพาะ commit SHA กับ immutable digests ผ่าน forced-command SSH ผลของ release จริงยังต้องอ้างอิง workflow run และ operational evidence ไม่อนุมานจาก configuration นี้
+Implementation อยู่ใน [Production Deployment Foundation](../../infra/production/README.md) Branch/PR ใช้ ephemeral Preview CI เป็น staging gate โดยไม่เปลี่ยน production การ Publish stable GitHub Release เป็น Go-live authorization ส่วน manual dispatch เปิดได้เฉพาะ maintenance mode Production workflow ส่ง pinned commit SHA, immutable digests และ access mode ผ่าน forced-command SSH ผลของ release จริงยังต้องอ้างอิง Actions workflow run และ operational evidence ไม่อนุมานจาก GitHub Release เพียงอย่างเดียว
 
 ## Secrets และ access policy
 
 - ใช้ public-key authentication และ credential แยกตามหน้าที่
 - เก็บ connection details และ key material ไว้นอก Git, Linear description, Docker image และ application configuration ที่เผยแพร่
-- เก็บ SSH workflow credentials ใน GitHub Actions repository secrets ตามข้อจำกัดของ private repository ปัจจุบัน; deploy job รันเฉพาะ push ไป `main` หลัง prerequisite jobs และควรย้ายไป protected environment เมื่อ account plan รองรับ
+- เก็บ SSH workflow credentials ใน GitHub Actions repository secrets ตามข้อจำกัดของ private repository ปัจจุบัน; deploy job รันหลัง repository owner Publish stable GitHub Release หรือยืนยัน manual Maintenance และผ่าน Preview CI แล้ว ควรย้ายไป protected environment เมื่อ account plan รองรับ
 - เก็บ database runtime/migrator credentials เฉพาะบน server; workflow ไม่รับหรือส่งค่าชุดนี้
 - เก็บ database, application และ backup secrets ใน runtime secret store ที่จำกัดสิทธิ์
 - แยก backup-writer credential ออกจาก restore-reader credential เมื่อผู้ให้บริการรองรับ
