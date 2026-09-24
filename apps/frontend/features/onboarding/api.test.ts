@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createBrowserTransport } from "@/lib/api/browser";
 import { createServerTransport } from "@/lib/api/server";
@@ -62,5 +62,18 @@ describe("onboarding API", () => {
       { path: "prepare", body: "" },
       { path: "complete", body: JSON.stringify({ name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", trackingStartDate: "2026-09-24" }) },
     ]);
+  });
+
+  it("resets a required session and sends the user to Login on 401", async () => {
+    const replace = vi.fn();
+    server.use(
+      http.get("http://localhost/api/auth/csrf", () => HttpResponse.json({ token: "a".repeat(43) })),
+      http.post("http://localhost/api/onboarding/complete", () => HttpResponse.json({
+        code: "UNAUTHENTICATED", message: "Unauthorized", fieldErrors: {}, requestId: "expired-123",
+      }, { status: 401, headers: { "X-Request-ID": "expired-123" } })),
+    );
+    const transport = createBrowserTransport({ fetch: globalThis.fetch, replace });
+    await expect(completeOnboarding({ name: "เงินสด", type: "cash", openingBalanceMinor: "0", trackingStartDate: "2026-09-24" }, transport)).rejects.toMatchObject({ status: 401 });
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login");
   });
 });

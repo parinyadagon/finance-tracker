@@ -62,6 +62,13 @@ async function logout(page: Page) {
 test.describe("enabled public Sign Up", () => {
   test.skip(signUpMode !== "enabled", "enabled Sign Up scenarios are not selected");
 
+  test("redirects unauthenticated account pages to Login", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/onboarding");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
   test("renders Sign Up at mobile, tablet, and desktop sizes", async ({ page }) => {
     for (const viewport of [
       { width: 390, height: 844 },
@@ -117,7 +124,7 @@ test.describe("enabled public Sign Up", () => {
     context,
     page,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
 
@@ -127,10 +134,58 @@ test.describe("enabled public Sign Up", () => {
     const success = await submit(page, username, email);
     expect(success.status()).toBe(201);
     await expect(page).toHaveURL(/\/onboarding$/);
-    await expect(page.getByText("บัญชีของคุณพร้อมใช้งานแล้ว")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "สร้างบัญชีการเงินแรก" })).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "เมนูหลัก" }),
     ).toHaveCount(0);
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/onboarding$/);
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(page.getByLabel("ชื่อบัญชี")).toBeVisible();
+      await expect(page.getByRole("button", { name: "สร้างบัญชีแรก" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    }
+    await page.getByLabel("ชื่อบัญชี").focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "เงินสด" })).toBeFocused();
+
+    await page.getByLabel("ชื่อบัญชี").fill("บัญชีทดสอบ");
+    await page.getByRole("button", { name: "เงินสด" }).click();
+    await page.getByLabel("ยอดตั้งต้น (บาท)").fill("-1,250.75");
+    const historyLength = await page.evaluate(() => history.length);
+    const onboarding = page.waitForResponse(
+      (candidate) => candidate.url().endsWith("/api/onboarding/complete") && candidate.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "สร้างบัญชีแรก" }).click();
+    expect((await onboarding).status()).toBe(201);
+    await expect(page).toHaveURL(/\/$/);
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    await expect(page.getByRole("heading", { name: /ภาพรวมเดือน/ })).toBeVisible();
+    await expect(page.getByLabel("ยอดเงินรวม −฿1,250.75")).toBeVisible();
+    await expect(page.getByText("มียอดติดลบ")).toBeVisible();
+    await expect(page.getByText("บัญชีทดสอบ")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("บัญชีทดสอบ")).toBeVisible();
+    await expect(page.getByLabel("ยอดเงินรวม −฿1,250.75")).toBeVisible();
+    await page.goto("/onboarding");
+    await expect(page).toHaveURL(/\/$/);
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(page.getByRole("heading", { name: /ภาพรวมเดือน/ })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    }
 
     const session = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
@@ -227,7 +282,7 @@ test.describe("enabled public Sign Up", () => {
 
     const emailLogin = await login(page, email);
     expect(emailLogin.status()).toBe(200);
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/$/);
     const loginSession = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
     );
@@ -244,10 +299,11 @@ test.describe("enabled public Sign Up", () => {
     await expect(page).toHaveURL(/\/login$/);
     const usernameLogin = await login(page, username.toUpperCase());
     expect(usernameLogin.status()).toBe(200);
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/$/);
 
     await page.goto("/sign-up");
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto("about:blank");
     await context.clearCookies();
 
     await page.goto("/sign-up");
@@ -273,6 +329,7 @@ test.describe("enabled public Sign Up", () => {
       );
       expect(allowed.status()).toBe(201);
       await expect(page).toHaveURL(/\/onboarding$/);
+      await page.goto("about:blank");
       await context.clearCookies();
       await page.goto("/sign-up");
     }
@@ -289,7 +346,7 @@ test.describe("enabled public Sign Up", () => {
     await page.goto("/login");
     const firstLogin = await login(page, email);
     expect(firstLogin.status()).toBe(200);
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/$/);
     const firstSession = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
     );
@@ -341,7 +398,7 @@ test.describe("enabled public Sign Up", () => {
 
     const changedPasswordLogin = await login(page, email, changedPassword);
     expect(changedPasswordLogin.status()).toBe(200);
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 

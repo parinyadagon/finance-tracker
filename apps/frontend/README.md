@@ -49,7 +49,7 @@ Root layout อ่าน cookie `finance_theme` ก่อน render โดยย
 
 [AuthShell](components/shells/auth-shell.tsx) และ [AppShell](components/shells/app-shell.tsx) เป็น presentation-only composition ที่รับ feature actions ผ่าน props โดย `/sign-up`, `/login` และ route group ของ `/onboarding` ใช้ AuthShell ส่วน protected business layout เตรียม AppShell ซึ่งใช้ navigation model และ semantic links ชุดเดียว โดย CSS แสดง bottom navigation ต่ำกว่า `768px` และ sidebar ตั้งแต่ `768px` ขึ้นไป
 
-หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง server ก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding`; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace("/onboarding")` หลัง authenticated identity เปลี่ยน Logout action ที่ protected layouts ส่งให้ shell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error
+หน้า `/sign-up` และ `/login` ตรวจ current session ฝั่ง server ก่อน render ผู้มี valid session ถูก redirect ไป `/onboarding` หากยังไม่มีบัญชีการเงิน หรือ `/` หากมีบัญชีแล้ว; Sign Up ยังคงเคารพ availability toggle ส่วน Login แสดง generic credential/rate-limit state เก็บ identifier แต่ล้าง password หลัง failure ทั้งสองฟอร์มใช้ shared browser transport และ `location.replace` ไปตาม account gate หลัง authenticated identity เปลี่ยน Logout action ที่ protected layouts ส่งให้ shell ใช้ shared `204 No Content` transport, ล้าง browser session state และ `location.replace("/login")`; เมื่อ Backend ตอบ `5xx` จะคงหน้าเดิมพร้อม safe retryable error
 
 หน้า `/settings` อยู่ใต้ protected App layout และใช้ identity จาก `GET /api/auth/session` ที่ layout อ่านอยู่แล้วผ่าน authenticated-user context เพื่อแสดง username/email แบบ read-only ฟอร์มเปลี่ยนรหัสผ่านมีเฉพาะรหัสผ่านใหม่ นับ Unicode code points 12–128 โดยไม่ trim ส่งผ่าน required-session transport และหลัง `204` จะล้าง browser session state พร้อม `location.replace("/login")`; network/unknown outcome แสดงข้อความที่ไม่กล่าวอ้างว่า rollback แล้ว
 
@@ -78,7 +78,7 @@ pnpm build
 pnpm exec playwright test --list
 ```
 
-Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` และ MSW โดยทดสอบผ่าน HTTP boundary จริงของ test และไม่ mock transport/production modules ส่วน async Server Components ตรวจด้วย integration/E2E ตามข้อจำกัดของ Vitest กับ Next.js
+Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` และ MSW โดยทดสอบผ่าน HTTP boundary จริงของ test; route layout tests จำลองผลอ่าน session/accounts เพื่อยืนยัน redirect และ safe error state ส่วนการทำงานจริงข้าม Server Components และ Backend ตรวจด้วย E2E
 
 `build` ต้องสร้าง `.next/standalone/server.js` สำหรับ production image ส่วน E2E จริงต้องมี Preview ทำงานและ Chromium ที่ติดตั้งด้วย `pnpm exec playwright install chromium` ก่อน:
 
@@ -86,7 +86,7 @@ Vitest ใช้ jsdom, React Testing Library, `user-event`, `jest-dom` แล�
 pnpm test:e2e
 ```
 
-Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce, final response headers รวมถึง Sign Up → session rotation → Logout → Login ด้วย email/username บน HTTPS Preview Auth scenario เดียวกันสร้างสอง active sessions แล้วทำ Login → Settings → Change Password → บังคับกลับ Login พร้อมยืนยันว่า session เดิมทั้งสองใช้ต่อไม่ได้ รหัสผ่านเดิม Login ไม่ได้ และรหัสผ่านใหม่ Login ได้ ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง Auth E2E ใช้ `SIGNUP_E2E_MODE=enabled|disabled|skip` โดยค่าเริ่มต้นคือ `enabled`; mode `disabled` ต้องเริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false` และ `skip` ใช้กับ fixture ที่ฐานข้อมูลไม่พร้อมหรือรอบ recovery ที่ต้องรักษา rate-limit state เดิม
+Playwright ใช้ browser context ที่ยอมรับ local CA เฉพาะ test นี้และตรวจ System Status, initial theme, CSP nonce, final response headers รวมถึง Sign Up → Onboarding → Dashboard → reload, route guard, keyboard และ viewport ขั้นพื้นฐาน ตลอดจน session rotation → Logout → Login ด้วย email/username บน HTTPS Preview Auth scenario เดียวกันสร้างสอง active sessions แล้วทำ Login → Settings → Change Password → บังคับกลับ Login พร้อมยืนยันว่า session เดิมทั้งสองใช้ต่อไม่ได้ รหัสผ่านเดิม Login ไม่ได้ และรหัสผ่านใหม่ Login ได้ ส่วน Go smoke client ยังคงตรวจ certificate chain และ hostname จริง Auth E2E ใช้ `SIGNUP_E2E_MODE=enabled|disabled|skip` โดยค่าเริ่มต้นคือ `enabled`; mode `disabled` ต้องเริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false` และ `skip` ใช้กับ fixture ที่ฐานข้อมูลไม่พร้อมหรือรอบ recovery ที่ต้องรักษา rate-limit state เดิม
 
 ## shadcn/ui และโครงสร้าง
 
