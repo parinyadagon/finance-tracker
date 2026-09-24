@@ -197,6 +197,7 @@ func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T)
 		{"trailing object", valid + `{}`, "", 400, "BAD_REQUEST"},
 		{"trailing garbage", valid + `?`, "", 400, "BAD_REQUEST"},
 		{"oversized", valid + strings.Repeat(" ", 17<<10), "", 413, "REQUEST_TOO_LARGE"},
+		{"malformed oversized", `?` + strings.Repeat("x", 17<<10), "", 413, "REQUEST_TOO_LARGE"},
 		{"missing opening balance", `{"name":"Cash","type":"cash","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
 		{"fraction", `{"name":"Cash","type":"cash","openingBalanceMinor":"1.5","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
 		{"overflow", `{"name":"Cash","type":"cash","openingBalanceMinor":"9223372036854775808","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
