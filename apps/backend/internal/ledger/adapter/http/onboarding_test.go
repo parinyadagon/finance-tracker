@@ -196,6 +196,7 @@ func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T)
 		{"unknown field", `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22","userId":"other"}`, "", 400, "BAD_REQUEST"},
 		{"trailing object", valid + `{}`, "", 400, "BAD_REQUEST"},
 		{"trailing garbage", valid + `?`, "", 400, "BAD_REQUEST"},
+		{"malformed within limit", `?`, "", 400, "BAD_REQUEST"},
 		{"oversized", valid + strings.Repeat(" ", 17<<10), "", 413, "REQUEST_TOO_LARGE"},
 		{"malformed oversized", `?` + strings.Repeat("x", 17<<10), "", 413, "REQUEST_TOO_LARGE"},
 		{"missing opening balance", `{"name":"Cash","type":"cash","trackingStartDate":"2026-09-22"}`, "openingBalanceMinor", 422, "VALIDATION_ERROR"},
@@ -221,6 +222,20 @@ func TestCompleteRejectsMalformedAndOversizedRequestsBeforeUseCase(t *testing.T)
 				t.Fatalf("missing %s error in %#v", tc.field, payload.FieldErrors)
 			}
 		})
+	}
+}
+
+func TestCompleteAcceptsExactly16KiBRequestBody(t *testing.T) {
+	valid := `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`
+	body := valid + strings.Repeat(" ", 16<<10-len(valid))
+	service := &ledgerStub{}
+	server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
+		return authapplication.CurrentSession{UserID: "owner-1"}, nil
+	}), &bytes.Buffer{})
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, authorizedRequest(http.MethodPost, "/api/onboarding/complete", body))
+	if response.Code != http.StatusCreated || service.createdCalls != 1 {
+		t.Fatalf("exact-limit response = %d %q, create calls = %d", response.Code, response.Body.String(), service.createdCalls)
 	}
 }
 
