@@ -140,7 +140,7 @@ bash infra/app.sh db-start --mode preview
 | Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
 | API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
 | Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Preview HTTPS | ผ่าน 8 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login, session rotation, generic Login failure/rate limit, Logout, email/username Login, Change Password จาก Settings, multi-session invalidation, old/new password Login, secure cookie, CSP nonce และ final response-header ownership |
+| Playwright บน Preview HTTPS | ผ่าน 9 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login/Onboarding/Dashboard, account gate, keyboard, reload, session rotation, generic Login failure/rate limit, Logout, email/username Login, Change Password จาก Settings, multi-session invalidation, old/new password Login, secure cookie, CSP nonce และ final response-header ownership |
 | เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
