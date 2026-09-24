@@ -6,17 +6,25 @@ fail_usage() {
     exit 2
 }
 
-[[ $# -eq 3 ]] || fail_usage 'usage: deploy.sh <commit-sha> <api-image-digest> <web-image-digest>'
+[[ $# -eq 4 ]] || fail_usage 'usage: deploy.sh <commit-sha> <api-image-digest> <web-image-digest> <maintenance|live>'
 
 release_sha=$1
 api_image=$2
 web_image=$3
+access_mode=$4
 
 [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]] || fail_usage 'expected a 40-character lowercase commit SHA'
 [[ "$api_image" =~ ^ghcr\.io/parinyadagon/finance-tracker-api@sha256:[0-9a-f]{64}$ ]] ||
     fail_usage 'expected the Finance Tracker API image pinned by sha256 digest'
 [[ "$web_image" =~ ^ghcr\.io/parinyadagon/finance-tracker-web@sha256:[0-9a-f]{64}$ ]] ||
     fail_usage 'expected the Finance Tracker Web image pinned by sha256 digest'
+[[ "$access_mode" == maintenance || "$access_mode" == live ]] ||
+    fail_usage 'expected access mode maintenance or live'
+if [[ "$access_mode" == live ]]; then
+    signup_enabled=true
+else
+    signup_enabled=false
+fi
 
 deploy_root=${DEPLOY_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}
 compose_file="$deploy_root/compose.yaml"
@@ -46,8 +54,8 @@ cleanup() {
 trap cleanup EXIT
 chmod 700 "$registry_dir"
 chmod 600 "$candidate_env"
-printf 'DEPLOY_SHA=%s\nAPI_IMAGE=%s\nWEB_IMAGE=%s\n' \
-    "$release_sha" "$api_image" "$web_image" > "$candidate_env"
+printf 'DEPLOY_SHA=%s\nAPI_IMAGE=%s\nWEB_IMAGE=%s\nAPP_ACCESS_MODE=%s\nAUTH_SIGNUP_ENABLED=%s\n' \
+    "$release_sha" "$api_image" "$web_image" "$access_mode" "$signup_enabled" > "$candidate_env"
 
 IFS= read -r registry_token
 [[ -n "$registry_token" ]] || fail_usage 'registry token is required on standard input'
@@ -89,7 +97,7 @@ if ! compose "$candidate_env" up -d --no-deps --pull never api web; then
 fi
 
 check_health() {
-    local live ready page
+    local live ready page page_status api_status signup
     live=$(curl --silent --show-error --fail --proto '=https' --tlsv1.2 --max-time 10 \
         https://finance-tracker.parinx.dev/api/health/live) || return 1
     ready=$(curl --silent --show-error --fail --proto '=https' --tlsv1.2 --max-time 10 \
@@ -97,7 +105,21 @@ check_health() {
     page=$(curl --silent --show-error --fail --proto '=https' --tlsv1.2 --max-time 10 \
         https://finance-tracker.parinx.dev/system-status) || return 1
     [[ "$live" == '{"status":"ok"}' && "$ready" == '{"status":"ok"}' &&
-        "$page" == *'data-testid="system-status-page"'* ]]
+        "$page" == *'data-testid="system-status-page"'* ]] || return 1
+    page_status=$(DEPLOY_ACCESS_MODE="$access_mode" curl --silent --show-error --output /dev/null \
+        --write-out '%{http_code}' --proto '=https' --tlsv1.2 --max-time 10 \
+        https://finance-tracker.parinx.dev/) || return 1
+    if [[ "$access_mode" == maintenance ]]; then
+        api_status=$(DEPLOY_ACCESS_MODE="$access_mode" curl --silent --show-error --output /dev/null \
+            --write-out '%{http_code}' --proto '=https' --tlsv1.2 --max-time 10 \
+            https://finance-tracker.parinx.dev/api/auth/sign-up) || return 1
+        [[ "$page_status" == 503 && "$api_status" == 503 ]]
+    else
+        signup=$(DEPLOY_ACCESS_MODE="$access_mode" curl --silent --show-error --fail \
+            --proto '=https' --tlsv1.2 --max-time 10 \
+            https://finance-tracker.parinx.dev/api/auth/sign-up) || return 1
+        [[ "$page_status" == 200 && "$signup" == '{"enabled":true}' ]]
+    fi
 }
 
 health_attempts=${DEPLOY_HEALTH_ATTEMPTS:-30}

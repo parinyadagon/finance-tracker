@@ -13,7 +13,6 @@ case "$(uname -s)" in
         ;;
 esac
 bash "$script_dir/bootstrap_test.sh"
-bash "$script_dir/delivery-changed_test.sh"
 bash "$script_dir/deploy-ssh_test.sh"
 bash "$script_dir/deploy_test.sh"
 
@@ -49,12 +48,16 @@ EOF
 DEPLOY_SHA=1111111111111111111111111111111111111111
 API_IMAGE=ghcr.io/parinyadagon/finance-tracker-api@sha256:${digest}
 WEB_IMAGE=ghcr.io/parinyadagon/finance-tracker-web@sha256:${digest}
+APP_ACCESS_MODE=maintenance
+AUTH_SIGNUP_ENABLED=false
 EOF
     rendered=$(docker compose --project-name finance-tracker-production-check \
         --file "$script_dir/compose.yaml" --env-file "$tmp/runtime.env" \
         --env-file "$tmp/release.env" config)
     grep -Eq 'AUTH_SIGNUP_ENABLED: "?false"?' <<< "$rendered" ||
         { printf 'production_check: Sign Up toggle override was not rendered\n' >&2; exit 1; }
+    grep -Eq 'APP_ACCESS_MODE: "?maintenance"?' <<< "$rendered" ||
+        { printf 'production_check: access mode was not rendered\n' >&2; exit 1; }
     grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS: "?7"?' <<< "$rendered" ||
         { printf 'production_check: Sign Up attempts override was not rendered\n' >&2; exit 1; }
     grep -Eq 'AUTH_SIGNUP_RATE_LIMIT_WINDOW: "?30m"?' <<< "$rendered" ||

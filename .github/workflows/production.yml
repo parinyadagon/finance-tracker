@@ -1,0 +1,218 @@
+name: Production Delivery
+
+run-name: >-
+  ${{ github.event_name == 'release' && format('Go live: {0}', github.event.release.tag_name) || 'Enter maintenance mode' }}
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type MAINTENANCE to deploy main with public access disabled
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finance-tracker-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate production intent
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      access-mode: ${{ steps.intent.outputs.access_mode }}
+      release-sha: ${{ steps.intent.outputs.release_sha }}
+      release-tag: ${{ steps.intent.outputs.release_tag }}
+      tag-object: ${{ steps.intent.outputs.tag_object }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
+      - id: intent
+        name: Pin the authorized commit
+        env:
+          ACTOR: ${{ github.actor }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          [[ "$ACTOR" == "$REPOSITORY_OWNER" ]] || {
+            printf 'Only the repository owner may authorize production delivery.\n' >&2
+            exit 1
+          }
+          git fetch --force --no-tags origin main:refs/remotes/origin/main
+          if [[ "$EVENT_NAME" == release ]]; then
+            git check-ref-format "refs/tags/$RELEASE_TAG" >/dev/null
+            git show-ref --verify --quiet "refs/tags/$RELEASE_TAG" || {
+              printf 'The published release does not reference a local tag.\n' >&2
+              exit 1
+            }
+            release_sha=$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")
+            tag_object=$(git rev-parse "refs/tags/$RELEASE_TAG")
+            access_mode=live
+            release_tag=$RELEASE_TAG
+          else
+            [[ "$GITHUB_REF" == refs/heads/main && "$CONFIRMATION" == MAINTENANCE ]] || {
+              printf 'Maintenance delivery must run from main with confirmation MAINTENANCE.\n' >&2
+              exit 1
+            }
+            release_sha=$(git rev-parse HEAD)
+            tag_object=none
+            access_mode=maintenance
+            release_tag=maintenance
+          fi
+          git merge-base --is-ancestor "$release_sha" refs/remotes/origin/main || {
+            printf 'The selected commit is not part of main.\n' >&2
+            exit 1
+          }
+          contract=$(git show "$release_sha:infra/production/release-contract-version" 2>/dev/null || :)
+          [[ "$contract" == 2 ]] || {
+            printf 'The selected commit predates production release contract v2.\n' >&2
+            exit 1
+          }
+          printf 'access_mode=%s\nrelease_sha=%s\nrelease_tag=%s\ntag_object=%s\n' \
+            "$access_mode" "$release_sha" "$release_tag" "$tag_object" >> "$GITHUB_OUTPUT"
+          printf 'Pinned production intent: mode=%q tag=%q tagObject=%q commit=%q\n' \
+            "$access_mode" "$release_tag" "$tag_object" "$release_sha"
+
+  preview:
+    name: Validate release candidate in Preview CI
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      checkout_ref: ${{ needs.validate.outputs.release-sha }}
+
+  publish-images:
+    name: Publish immutable production images
+    needs: [validate, preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api-digest: ${{ steps.api.outputs.digest }}
+      web-digest: ${{ steps.web.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.validate.outputs.release-sha }}
+      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: api
+        name: Build and publish API
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: apps/backend
+          file: apps/backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/parinyadagon/finance-tracker-api:${{ needs.validate.outputs.release-sha }}
+          labels: org.opencontainers.image.revision=${{ needs.validate.outputs.release-sha }}
+          cache-from: type=gha,scope=production-api
+          cache-to: type=gha,mode=max,scope=production-api
+          provenance: mode=max
+          sbom: true
+      - id: web
+        name: Build and publish Web
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: apps/frontend
+          file: apps/frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/parinyadagon/finance-tracker-web:${{ needs.validate.outputs.release-sha }}
+          labels: org.opencontainers.image.revision=${{ needs.validate.outputs.release-sha }}
+          cache-from: type=gha,scope=production-web
+          cache-to: type=gha,mode=max,scope=production-web
+          provenance: mode=max
+          sbom: true
+
+  deploy-production:
+    name: Deploy production over restricted SSH
+    needs: [validate, publish-images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Re-check the published tag
+        if: github.event_name == 'release'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ needs.validate.outputs.release-tag }}
+      - name: Reject a moved release tag
+        if: github.event_name == 'release'
+        env:
+          RELEASE_SHA: ${{ needs.validate.outputs.release-sha }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release-tag }}
+          TAG_OBJECT: ${{ needs.validate.outputs.tag-object }}
+        run: |
+          [[ "$(git rev-parse "refs/tags/$RELEASE_TAG")" == "$TAG_OBJECT" && \
+             "$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")" == "$RELEASE_SHA" ]] || {
+            printf 'The published release tag moved after validation.\n' >&2
+            exit 1
+          }
+      - name: Validate deployment secrets
+        env:
+          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          [[ -n "$SSH_HOST" && -n "$SSH_USER" && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
+            printf 'Production deployment secrets are incomplete.\n' >&2
+            exit 1
+          }
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/finance-tracker-deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/finance-tracker-deploy" >/dev/null
+      - name: Deploy validated image digests
+        env:
+          ACCESS_MODE: ${{ needs.validate.outputs.access-mode }}
+          API_DIGEST: ${{ needs.publish-images.outputs.api-digest }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ needs.validate.outputs.release-sha }}
+          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          WEB_DIGEST: ${{ needs.publish-images.outputs.web-digest }}
+        run: |
+          [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            printf 'Published image digest is invalid.\n' >&2
+            exit 1
+          }
+          [[ "$ACCESS_MODE" == maintenance || "$ACCESS_MODE" == live ]] || {
+            printf 'Production access mode is invalid.\n' >&2
+            exit 1
+          }
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh \
+            -i "$HOME/.ssh/finance-tracker-deploy" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -- "$SSH_USER@$SSH_HOST" \
+            "deploy-v2 $RELEASE_SHA ghcr.io/parinyadagon/finance-tracker-api@$API_DIGEST ghcr.io/parinyadagon/finance-tracker-web@$WEB_DIGEST $ACCESS_MODE"
+      - name: Remove deployment key
+        if: always()
+        run: rm -f -- "$HOME/.ssh/finance-tracker-deploy" "$HOME/.ssh/known_hosts"

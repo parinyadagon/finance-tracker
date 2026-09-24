@@ -93,6 +93,7 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{
 		Cookies:        cookiePolicy,
 		TrustedOrigins: cfg.TrustedOrigins,
+		Maintenance:    cfg.AccessMode == "maintenance",
 	})
 	sessions := authapplication.NewCurrentSessionService(authpostgres.NewSessionRepository(db))
 	authhttp.RegisterCurrentSession(handler, sessions, cookiePolicy)

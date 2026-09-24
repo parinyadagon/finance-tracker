@@ -57,6 +57,8 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | `POST /api/auth/logout` | ยกเลิก session ปัจจุบันและบันทึก security event แบบ atomic แล้วตอบ `204`; missing/invalid token เป็น idempotent response โดยไม่เปิดเผย token state |
 | `POST /api/auth/change-password` | รับเฉพาะ `password` จาก authenticated session; เปลี่ยน Argon2id hash, ยกเลิกทุก session และบันทึก security event แบบ atomic แล้วตอบ `204` พร้อมล้าง session/CSRF cookies |
 
+เมื่อ `APP_ACCESS_MODE=maintenance` ทุก API route นอกจาก `/api/health/live` และ `/api/health/ready` ตอบ `503 SERVICE_MAINTENANCE` โดยใช้ error envelope เดิม และ Sign Up ถูกบังคับปิดแม้ `AUTH_SIGNUP_ENABLED=true` เพื่อไม่ให้ maintenance mode เปิดรับผู้ใช้โดย configuration ขัดกัน
+
 Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 4 หรือ Auth/Ledger columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
@@ -64,6 +66,7 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | Environment | การใช้งาน |
 |---|---|
 | `APP_ENV` | ต้องเป็น `development`, `preview` หรือ `production`; สองค่าหลังบังคับ secure cookies และ HTTPS trusted origins |
+| `APP_ACCESS_MODE` | `live` หรือ `maintenance`; ค่าเริ่มต้น `live` เพื่อรองรับ Dev/Preview และ production release เดิม ส่วน production delivery ระบุค่าอย่าง explicit |
 | `TRUSTED_ORIGINS` | รายการ HTTP(S) origins คั่นด้วย comma โดยห้ามมี credentials/path/query/fragment; นอก Development ต้องเป็น HTTPS ทั้งหมด |
 | `HTTP_ADDR` | ที่อยู่ HTTP listener; ค่าเริ่มต้น `127.0.0.1:8080` สำหรับ Dev ส่วน Preview กำหนด `0.0.0.0:8080` ภายใน container |
 | `DATABASE_URL` | ต้องเป็น PostgreSQL URL ที่มี host, user และ database; Bash entrypoint/Compose จัดให้ |

@@ -18,6 +18,7 @@ import (
 type SecurityOptions struct {
 	Cookies        webcookie.Policy
 	TrustedOrigins []string
+	Maintenance    bool
 }
 
 type PublicError struct {
@@ -111,6 +112,15 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 	for _, origin := range security.TrustedOrigins {
 		trustedOrigins[origin] = struct{}{}
 	}
+	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			if !security.Maintenance || c.Request().URL.Path == "/api/health/live" ||
+				c.Request().URL.Path == "/api/health/ready" {
+				return next(c)
+			}
+			return NewPublicError(http.StatusServiceUnavailable, "SERVICE_MAINTENANCE", nil)
+		}
+	})
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if !unsafeMethod(c.Request().Method) || c.RouteInfo().Method != c.Request().Method {

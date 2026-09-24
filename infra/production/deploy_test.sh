@@ -23,7 +23,7 @@ chmod 600 "$tmp/root/.runtime.env"
 cp "$script_dir/compose.yaml" "$tmp/root/compose.yaml" 2>/dev/null || :
 
 set +e
-output=$(printf 'token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" invalid ref ref 2>&1)
+output=$(printf 'token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" invalid ref ref invalid 2>&1)
 status=$?
 set -e
 
@@ -52,6 +52,16 @@ set -euo pipefail
 case "${*: -1}" in
     */api/health/live|*/api/health/ready) printf '{"status":"ok"}\n' ;;
     */system-status) printf '<main data-testid="system-status-page"></main>\n' ;;
+    */api/auth/sign-up)
+        if [[ "${DEPLOY_ACCESS_MODE:-live}" == maintenance && "$*" == *'--write-out'* ]]; then
+            printf '503'
+        else
+            printf '{"enabled":true}\n'
+        fi
+        ;;
+    */)
+        if [[ "${DEPLOY_ACCESS_MODE:-live}" == maintenance ]]; then printf '503'; else printf '200'; fi
+        ;;
     *) exit 22 ;;
 esac
 FAKE_CURL
@@ -64,7 +74,7 @@ export FAKE_DOCKER_LOG="$tmp/docker.log"
 
 set +e
 output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" \
-    "$release_sha" "$api_image" "$web_image" 2>&1)
+    "$release_sha" "$api_image" "$web_image" maintenance 2>&1)
 status=$?
 set -e
 
@@ -73,7 +83,15 @@ set -e
 grep -Fxq "DEPLOY_SHA=$release_sha" "$tmp/root/.current.env" || fail 'current release is missing its commit SHA'
 grep -Fxq "API_IMAGE=$api_image" "$tmp/root/.current.env" || fail 'current release is missing its API digest'
 grep -Fxq "WEB_IMAGE=$web_image" "$tmp/root/.current.env" || fail 'current release is missing its Web digest'
+grep -Fxq 'APP_ACCESS_MODE=maintenance' "$tmp/root/.current.env" || fail 'current release is missing its access mode'
+grep -Fxq 'AUTH_SIGNUP_ENABLED=false' "$tmp/root/.current.env" || fail 'maintenance release did not disable Sign Up'
 [[ "$output" != *'workflow-token'* ]] || fail 'workflow token leaked to deployment output'
+
+output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" "$deploy" \
+    "$release_sha" "$api_image" "$web_image" live 2>&1)
+[[ $? -eq 0 ]] || fail "live deployment failed: $output"
+grep -Fxq 'APP_ACCESS_MODE=live' "$tmp/root/.current.env" || fail 'live release is missing its access mode'
+grep -Fxq 'AUTH_SIGNUP_ENABLED=true' "$tmp/root/.current.env" || fail 'live release did not enable Sign Up'
 
 cp "$tmp/root/.current.env" "$tmp/current.before"
 : > "$FAKE_DOCKER_LOG"
@@ -82,7 +100,7 @@ next_web="ghcr.io/parinyadagon/finance-tracker-web@sha256:$(printf 'e%.0s' {1..6
 next_sha=$(printf 'f%.0s' {1..40})
 set +e
 output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" \
-    FAKE_MIGRATION_STATUS=17 "$deploy" "$next_sha" "$next_api" "$next_web" 2>&1)
+    FAKE_MIGRATION_STATUS=17 "$deploy" "$next_sha" "$next_api" "$next_web" live 2>&1)
 status=$?
 set -e
 
@@ -97,7 +115,7 @@ fi
 set +e
 output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" \
     DEPLOY_HEALTH_ATTEMPTS=1 DEPLOY_HEALTH_INTERVAL=0 FAKE_HEALTH_STATUS=22 \
-    "$deploy" "$next_sha" "$next_api" "$next_web" 2>&1)
+    "$deploy" "$next_sha" "$next_api" "$next_web" live 2>&1)
 status=$?
 set -e
 
@@ -113,7 +131,7 @@ exec 8> "$tmp/root/.deploy.lock"
 flock -n 8 || fail 'test could not acquire the deployment lock'
 set +e
 output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/root" \
-    "$deploy" "$next_sha" "$next_api" "$next_web" 2>&1)
+    "$deploy" "$next_sha" "$next_api" "$next_web" live 2>&1)
 status=$?
 set -e
 flock -u 8
@@ -129,7 +147,7 @@ cp "$script_dir/compose.yaml" "$tmp/first/compose.yaml"
 set +e
 output=$(printf 'workflow-token\n' | PATH="$tmp/bin:$PATH" DEPLOY_ROOT="$tmp/first" \
     DEPLOY_HEALTH_ATTEMPTS=1 DEPLOY_HEALTH_INTERVAL=0 FAKE_HEALTH_STATUS=22 \
-    "$deploy" "$next_sha" "$next_api" "$next_web" 2>&1)
+    "$deploy" "$next_sha" "$next_api" "$next_web" live 2>&1)
 status=$?
 set -e
 

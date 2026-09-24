@@ -9,8 +9,9 @@
 | [compose.yaml](compose.yaml) | รัน one-shot migrator, Go API และ Next.js Web จาก immutable GHCR digests โดยไม่ publish service ports |
 | [Caddyfile](Caddyfile) | site block สำหรับ HSTS และ same-origin routing: `/api/*` ไป API และ path อื่นไป Web โดย preserve upstream security/cache headers |
 | [bootstrap.sh](bootstrap.sh) | สร้าง external networks, database/roles, runtime secret file และ restricted deploy key แบบ idempotent |
-| [deploy-ssh.sh](deploy-ssh.sh) | Forced-command allowlist ที่รับเฉพาะ `deploy-v1` พร้อม commit SHA และ image digests ที่รูปแบบถูกต้อง |
-| [deploy.sh](deploy.sh) | Pull images, รัน forward-only migrations, cut over containers, ตรวจ public HTTPS และ rollback application release เมื่อไม่ healthy |
+| [deploy-ssh.sh](deploy-ssh.sh) | Forced-command allowlist ที่รับเฉพาะ `deploy-v2` พร้อม commit SHA, image digests และ `maintenance|live` ที่รูปแบบถูกต้อง |
+| [deploy.sh](deploy.sh) | Pull images, รัน forward-only migrations, cut over containers, ตรวจ public HTTPS/access mode และ rollback application release เมื่อไม่ healthy |
+| [release-contract-version](release-contract-version) | Marker ที่ production workflow ใช้ปฏิเสธ tag ซึ่งเก่ากว่า release contract ปัจจุบัน |
 | [check.sh](check.sh) | รวม Bash syntax, behavior tests และ optional Compose validation |
 
 ไฟล์ `*_test.sh` ใช้ fake boundaries สำหรับ success/failure/concurrency และ isolated PostgreSQL 17 สำหรับตรวจ role privileges จริง Generated runtime files เช่น `.runtime.env`, `.current.env` และ temporary registry configuration ถูก Git ignore
@@ -36,13 +37,22 @@ Rate-limit HMAC secret ใช้ active value เดียว การ rotate �
 
 ## GitHub Actions delivery
 
-[Full-stack CI](../../.github/workflows/ci.yml) publish/deploy เฉพาะ `push` ไป `main` ที่มี source หรือ production delivery change และทำงานหลัง Windows/Linux checks กับ PostgreSQL/Playwright/Docker HTTPS integration ผ่านแล้ว:
+[Full-stack CI](../../.github/workflows/ci.yml) รัน checks และ Preview integration สำหรับ branch/PR โดยไม่ publish image หรือเปลี่ยน production ส่วน [Production Delivery](../../.github/workflows/production.yml) มีสอง authorization paths:
 
-1. Build API/Web สำหรับ `linux/amd64` บน GitHub-hosted runner
-2. Push ไป GHCR ด้วย tag ที่เป็น commit SHA และส่งต่อ immutable manifest digest
-3. ใช้ ephemeral `GITHUB_TOKEN` สำหรับ pull ในแต่ละรอบ โดย deploy script ลบ temporary Docker credential directory ตอนจบ
-4. เรียก restricted `deploy-v1` ผ่าน SSH; server รัน migrations ก่อนเปลี่ยน application containers
-5. ตรวจ `/api/health/live`, `/api/health/ready` และ `/system-status` ผ่าน public HTTPS ก่อนบันทึก release ปัจจุบัน
+- การ Publish stable GitHub Release ใช้ tag ชื่อใดก็ได้เป็น Go-live authorization; draft, prerelease, การ push tag และการ push `main` ไม่ deploy
+- Manual dispatch จาก `main` พร้อมข้อความ `MAINTENANCE` deploy ได้เฉพาะ maintenance mode
+
+ทั้งสอง path จำกัด actor เป็น repository owner ตรวจว่า commit อยู่ในประวัติ `main` และมี release contract version ปัจจุบัน แล้วเรียก reusable Preview CI ก่อนดำเนินการดังนี้:
+
+1. Build API/Web สำหรับ `linux/amd64` จาก pinned commit และ push ไป GHCR ด้วย commit SHA
+2. ส่ง immutable manifest digests กับ `maintenance|live` ผ่าน restricted `deploy-v2` SSH command
+3. รัน migrations แล้ว cut over API/Web โดย candidate release บันทึก access mode และ Sign Up state
+4. ตรวจ health กับ `/system-status`; maintenance ต้องปิดหน้า Web/API เป็น `503` ส่วน live ต้องเปิดหน้า Web และรายงาน Sign Up เป็น enabled
+5. บันทึก `.current.env` เมื่อ healthy; rollback ใช้ image digests, access mode และ Sign Up state ของ release เดิม
+
+### เปลี่ยนจาก deploy-v1 เป็น deploy-v2
+
+การ merge workflow ใหม่นี้เข้า `main` ไม่ deploy production ก่อนใช้ Production Delivery ครั้งแรก operator ต้องสำรอง production bundle เดิม ติดตั้ง `compose.yaml`, `deploy.sh`, `deploy-ssh.sh` และ `release-contract-version` ชุดเดียวกับ `main` ลง deployment directory แล้วรัน validation โดยยังไม่ Publish Release หลัง server contract พร้อมจึงเรียก manual workflow จาก `main` ด้วย `MAINTENANCE` เพื่อวาง application release แรกที่บันทึก access mode ครบ จากนั้น stable GitHub Release ที่ Publish จึงใช้เปิด `live` ได้ ห้าม Publish Release ระหว่างที่ server ยังรับเฉพาะ `deploy-v1`
 
 หาก migration ล้มเหลว active application release จะไม่เปลี่ยน หาก start/health ล้มเหลวจะเริ่ม API/Web จาก `.current.env` เดิมอีกครั้ง หรือหยุด candidate เมื่อยังไม่มี release เดิม Schema migrations เป็น forward-only จึงไม่ rollback schema; application version ก่อนหน้าต้องยังอ่าน schema ที่ migration ใหม่สร้างได้
 
@@ -54,7 +64,7 @@ Workflow อ่าน repository secrets ต่อไปนี้ โดยไ�
 | `PROD_SSH_PRIVATE_KEY` | CI-only private key ที่คู่ public ถูกบังคับ forced command |
 | `PROD_SSH_KNOWN_HOSTS` | Host key ที่ตรวจเทียบกับ trusted server ก่อนบันทึก |
 
-Private repository ปัจจุบันใช้ Actions repository secrets เพราะ account plan ไม่รองรับ required reviewers/protected environment สำหรับ private repository Deployment job จึงจำกัดด้วย event/branch condition, prerequisite jobs, immutable inputs และ forced-command key แทน แต่ไม่มี manual environment approval หรือ branch protection guarantee หาก plan รองรับในอนาคตควรย้าย secrets เข้า protected `production` environment และกำหนด required checks โดยไม่เปลี่ยน server contract
+Private repository ปัจจุบันใช้ Actions repository secrets เพราะ account plan ไม่รองรับ required reviewers/protected environment สำหรับ private repository Deployment job จึงจำกัดด้วย release/manual event, repository-owner check, prerequisite jobs, immutable inputs และ forced-command key แทน แต่ไม่มี manual environment approval หรือ branch protection guarantee หาก plan รองรับในอนาคตควรย้าย secrets เข้า protected `production` environment และกำหนด required checks โดยไม่เปลี่ยน server contract GitHub Release ที่ Publish แล้วจะยังอยู่หาก deploy ล้มเหลว ส่วน Actions run และ `.current.env` เป็นหลักฐานว่า production เปลี่ยนสำเร็จจริงหรือ rollback แล้ว
 
 ## Validation
 

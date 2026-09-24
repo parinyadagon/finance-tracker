@@ -17,6 +17,7 @@ type Config struct {
 	HTTPAddress                   string
 	DatabaseURL                   string
 	Environment                   string
+	AccessMode                    string
 	SecureCookies                 bool
 	TrustForwardedClientIP        bool
 	TrustedOrigins                []string
@@ -60,6 +61,13 @@ func Load(getenv func(string) string) (Config, error) {
 	default:
 		return Config{}, errors.New("APP_ENV must be development, preview or production")
 	}
+	cfg.AccessMode = getenv("APP_ACCESS_MODE")
+	if cfg.AccessMode == "" {
+		cfg.AccessMode = "live"
+	}
+	if cfg.AccessMode != "maintenance" && cfg.AccessMode != "live" {
+		return Config{}, errors.New("APP_ACCESS_MODE must be maintenance or live")
+	}
 	var err error
 	cfg.TrustedOrigins, err = parseTrustedOrigins(getenv("TRUSTED_ORIGINS"), cfg.SecureCookies)
 	if err != nil {
@@ -90,6 +98,9 @@ func Load(getenv func(string) string) (Config, error) {
 	copy(cfg.AuthRateLimitHMACSecret[:], decoded)
 	if cfg.SignUpEnabled, err = parseBoolWithDefault(getenv("AUTH_SIGNUP_ENABLED"), true); err != nil {
 		return Config{}, errors.New("AUTH_SIGNUP_ENABLED must be true or false")
+	}
+	if cfg.AccessMode == "maintenance" {
+		cfg.SignUpEnabled = false
 	}
 	if cfg.SignUpRateLimitAttempts, err = parsePositiveIntWithDefault(
 		getenv("AUTH_SIGNUP_RATE_LIMIT_ATTEMPTS"), 5,

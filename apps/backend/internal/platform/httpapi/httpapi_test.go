@@ -91,6 +91,32 @@ func TestHealthAvailabilityAndRecovery(t *testing.T) {
 	}
 }
 
+func TestMaintenanceAllowsOnlyHealthEndpoints(t *testing.T) {
+	security := developmentSecurity
+	security.Maintenance = true
+	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
+		schemaFunc(func(context.Context) error { return nil }), time.Second),
+		slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), security)
+
+	for _, path := range []string{"/api/health/live", "/api/health/ready"} {
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s status = %d; want 200", path, response.Code)
+		}
+	}
+
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/auth/csrf", nil))
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("maintenance status = %d; want 503", response.Code)
+	}
+	var failure ErrorResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &failure); err != nil || failure.Code != "SERVICE_MAINTENANCE" {
+		t.Fatalf("maintenance response = %#v, %v", failure, err)
+	}
+}
+
 func TestPanicReturnsSanitizedEnvelope(t *testing.T) {
 	var logs bytes.Buffer
 	server := New(health.New(pingFunc(func(context.Context) error { return nil }),
