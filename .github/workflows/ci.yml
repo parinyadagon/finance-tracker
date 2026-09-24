@@ -2,7 +2,7 @@ name: Full-stack CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/**', '.gitattributes']
   pull_request:
     paths: ['apps/backend/**', 'apps/frontend/**', 'infra/**', '.github/workflows/**', '.gitattributes']

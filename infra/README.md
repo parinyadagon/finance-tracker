@@ -145,6 +145,6 @@ bash infra/app.sh db-start --mode preview
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
 | Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
 
-[ci.yml](../.github/workflows/ci.yml) ตรวจ branch push, pull request, manual dispatch และเป็น reusable Preview gate โดยรัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
+[ci.yml](../.github/workflows/ci.yml) ตรวจ push เข้า `main`, pull request, manual dispatch และเป็น reusable Preview gate โดยรัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
