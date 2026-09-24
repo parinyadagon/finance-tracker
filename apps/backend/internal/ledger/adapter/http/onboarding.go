@@ -124,7 +124,11 @@ func publicLedgerError(err error) error {
 
 func decodeCompleteRequest(response http.ResponseWriter, request *http.Request, destination *CompleteOnboardingRequest) error {
 	request.Body = http.MaxBytesReader(response, request.Body, maxOnboardingRequestBytes)
-	decoder := json.NewDecoder(request.Body)
+	body, err := io.ReadAll(request.Body)
+	if err != nil {
+		return err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
 	var payload json.RawMessage
 	if err := decoder.Decode(&payload); err != nil {
 		return err
