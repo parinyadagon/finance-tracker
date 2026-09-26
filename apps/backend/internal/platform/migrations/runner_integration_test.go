@@ -329,8 +329,8 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		{`SELECT has_table_privilege($1, current_schema() || '.security_events', 'UPDATE,DELETE')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'SELECT')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'INSERT,UPDATE,DELETE')`, []any{role}, false},
-		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT')`, []any{role}, true},
-		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT,UPDATE')`, []any{role}, true},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'SELECT,INSERT')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 	}
@@ -358,8 +358,12 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		VALUES ('20000000-0000-0000-0000-000000000001', $1, 'expense', 'Runtime category', 'runtime category', '#737373', 'circle', false)`, userID); err != nil {
 		t.Fatalf("runtime category insert: %v", err)
 	}
-	if _, err := runtime.Exec(`UPDATE accounts SET name = 'forbidden' WHERE user_id = $1`, userID); err == nil {
-		t.Fatal("runtime role unexpectedly updated accounts")
+	if _, err := runtime.Exec(`UPDATE accounts SET name = 'Runtime cash updated', name_normalized = 'runtime cash updated'
+		WHERE user_id = $1`, userID); err != nil {
+		t.Fatalf("runtime role could not update accounts: %v", err)
+	}
+	if _, err := runtime.Exec(`DELETE FROM accounts WHERE user_id = $1`, userID); err == nil {
+		t.Fatal("runtime role unexpectedly deleted accounts")
 	}
 	if _, err := runtime.Exec(`DELETE FROM categories WHERE user_id = $1`, userID); err == nil {
 		t.Fatal("runtime role unexpectedly deleted categories")
