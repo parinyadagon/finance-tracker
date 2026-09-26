@@ -39,6 +39,3 @@ func TestUpdateAccountHTTPUsesAuthenticatedOwnerAndReturnsLatestVersion(t *testi
 		t.Fatalf("updated response = %#v", payload)
 	}
 }
-
-func TestUpdateAccountHTTPReturnsConflictState(t *testing.T)   { t.Skip("next TDG cycle") }
-func TestUpdateAccountHTTPRejectsInvalidRequests(t *testing.T) { t.Skip("next TDG cycle") }

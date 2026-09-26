@@ -211,6 +211,7 @@ type transactionStub struct {
 	exists         bool
 	inserted       AccountResult
 	lockedAccount  domain.FinancialAccount
+	lockAccountErr error
 	updatedAccount domain.FinancialAccount
 }
 
@@ -241,7 +242,7 @@ func (s *transactionStub) InsertAccount(_ context.Context, account AccountDraft)
 
 func (s *transactionStub) LockAccount(_ context.Context, _ domain.UserID, _ domain.AccountID) (domain.FinancialAccount, error) {
 	s.calls = append(s.calls, "lock account")
-	return s.lockedAccount, nil
+	return s.lockedAccount, s.lockAccountErr
 }
 
 func (s *transactionStub) UpdateAccount(_ context.Context, account domain.FinancialAccount) (AccountResult, error) {
