@@ -53,7 +53,7 @@ func (t *ledgerTransaction) LockAccount(
 		firstUsedAt = &row.FirstUsedAt.Time
 	}
 	account, err := domain.ReconstituteFinancialAccount(
-		accountID, ownerID, name, accountType, domain.NewOpeningBalanceMinor(row.OpeningBalanceMinor),
+		domain.AccountID(row.ID), ownerID, name, accountType, domain.NewOpeningBalanceMinor(row.OpeningBalanceMinor),
 		date, firstUsedAt, nil, domain.Version(row.Version),
 	)
 	if err != nil {
