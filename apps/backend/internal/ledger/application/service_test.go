@@ -135,6 +135,26 @@ func TestServiceContract(t *testing.T) {
 	})
 }
 
+func TestCreateAdditionalAccount(t *testing.T) {
+	tx := &transactionStub{exists: true, inserted: AccountResult{
+		ID: "account-2", Name: "Savings", AccountType: "bank",
+		OpeningBalanceMinor: -125075, TrackingStartDate: "2026-09-22", Version: 1,
+	}}
+	service := NewService(&unitOfWorkStub{tx: tx}, nil)
+	result, err := service.CreateAccount(context.Background(), "user-1", CreateAccountInput{
+		Name: " Savings ", AccountType: "bank", OpeningBalanceMinor: -125075,
+		TrackingStartDate: "2026-09-22",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(tx.calls, []string{"lock", "exists", "insert"}) ||
+		tx.account.OwnerID != "user-1" || tx.account.Name.Value() != "Savings" ||
+		result.BalanceMinor != -125075 || result.Version != 1 {
+		t.Fatalf("additional account = %#v, calls = %#v", result, tx.calls)
+	}
+}
+
 func validFirstAccountInput() CreateFirstAccountInput {
 	return CreateFirstAccountInput{
 		Name:                "Cash",
