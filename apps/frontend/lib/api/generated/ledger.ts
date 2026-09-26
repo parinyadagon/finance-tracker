@@ -14,6 +14,15 @@ export interface CompleteOnboardingRequest {
   trackingStartDate: string;
 }
 /**
+ * CreateAccountRequest contains the fields for an additional financial account.
+ */
+export interface CreateAccountRequest {
+  name: string;
+  type: string;
+  openingBalanceMinor: string;
+  trackingStartDate: string;
+}
+/**
  * AccountSummaryResponse is the active account representation shared with the Frontend.
  */
 export interface AccountSummaryResponse {

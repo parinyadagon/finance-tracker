@@ -26,6 +26,7 @@ type CurrentSessionLookup interface {
 type LedgerUseCase interface {
 	PrepareDefaultCategories(context.Context, string) error
 	CreateFirstAccount(context.Context, string, ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error)
+	CreateAccount(context.Context, string, ledgerapplication.CreateAccountInput) (ledgerapplication.AccountResult, error)
 	ListActiveAccounts(context.Context, string) ([]ledgerapplication.AccountResult, error)
 }
 
@@ -58,7 +59,7 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 			return err
 		}
 		var request CompleteOnboardingRequest
-		if err := decodeCompleteRequest(c.Response(), c.Request(), &request); err != nil {
+		if err := decodeAccountRequest(c.Response(), c.Request(), &request); err != nil {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
 				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
@@ -95,6 +96,34 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 		}
 		return c.JSON(http.StatusOK, response)
 	})
+	server.POST("/api/accounts", func(c *echo.Context) error {
+		owner, err := authenticatedOwner(c, sessions, cookies)
+		if err != nil {
+			return err
+		}
+		var request CreateAccountRequest
+		if err := decodeAccountRequest(c.Response(), c.Request(), &request); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
+			}
+			return echo.ErrBadRequest
+		}
+		openingBalance, err := strconv.ParseInt(request.OpeningBalanceMinor, 10, 64)
+		if err != nil {
+			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
+				"openingBalanceMinor": {"invalid"},
+			})
+		}
+		result, err := ledger.CreateAccount(c.Request().Context(), owner, ledgerapplication.CreateAccountInput{
+			Name: request.Name, AccountType: request.Type,
+			OpeningBalanceMinor: openingBalance, TrackingStartDate: request.TrackingStartDate,
+		})
+		if err != nil {
+			return publicLedgerError(err)
+		}
+		return c.JSON(http.StatusCreated, accountSummary(result))
+	})
 }
 
 func publicLedgerError(err error) error {
@@ -114,6 +143,9 @@ func publicLedgerError(err error) error {
 	if errors.Is(err, ledgerapplication.ErrOnboardingAlreadyCompleted) {
 		return httpapi.NewPublicError(http.StatusConflict, "ONBOARDING_ALREADY_COMPLETED", nil)
 	}
+	if errors.Is(err, ledgerapplication.ErrOnboardingRequired) {
+		return httpapi.NewPublicError(http.StatusConflict, "ONBOARDING_REQUIRED", nil)
+	}
 	if errors.Is(err, ledgerapplication.ErrAccountNameConflict) {
 		return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
 			"name": {"duplicate"},
@@ -122,7 +154,7 @@ func publicLedgerError(err error) error {
 	return err
 }
 
-func decodeCompleteRequest(response http.ResponseWriter, request *http.Request, destination *CompleteOnboardingRequest) error {
+func decodeAccountRequest(response http.ResponseWriter, request *http.Request, destination any) error {
 	request.Body = http.MaxBytesReader(response, request.Body, maxOnboardingRequestBytes)
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
