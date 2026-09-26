@@ -204,12 +204,14 @@ func (s *unitOfWorkStub) WithinTransaction(ctx context.Context, operation func(T
 }
 
 type transactionStub struct {
-	calls      []string
-	ownerID    domain.UserID
-	categories []CategorySeed
-	account    AccountDraft
-	exists     bool
-	inserted   AccountResult
+	calls          []string
+	ownerID        domain.UserID
+	categories     []CategorySeed
+	account        AccountDraft
+	exists         bool
+	inserted       AccountResult
+	lockedAccount  domain.FinancialAccount
+	updatedAccount domain.FinancialAccount
 }
 
 func (s *transactionStub) LockOwner(_ context.Context, ownerID domain.UserID) error {
@@ -235,6 +237,19 @@ func (s *transactionStub) InsertAccount(_ context.Context, account AccountDraft)
 	s.calls = append(s.calls, "insert")
 	s.account = account
 	return s.inserted, nil
+}
+
+func (s *transactionStub) LockAccount(_ context.Context, _ domain.UserID, _ domain.AccountID) (domain.FinancialAccount, error) {
+	s.calls = append(s.calls, "lock account")
+	return s.lockedAccount, nil
+}
+
+func (s *transactionStub) UpdateAccount(_ context.Context, account domain.FinancialAccount) (AccountResult, error) {
+	s.calls = append(s.calls, "update account")
+	s.updatedAccount = account
+	return AccountResult{ID: string(account.ID()), Name: account.Name().Value(), AccountType: string(account.Type()),
+		OpeningBalanceMinor: int64(account.OpeningBalanceMinor()), TrackingStartDate: account.TrackingStartDate().String(),
+		Version: int32(account.Version())}, nil
 }
 
 type accountReaderStub struct {
