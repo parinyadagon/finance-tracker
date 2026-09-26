@@ -32,7 +32,7 @@ func (r *Repository) WithinTransaction(
 ) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("onboarding transaction failed")
+		return errors.New("ledger transaction failed")
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -40,7 +40,7 @@ func (r *Repository) WithinTransaction(
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("onboarding commit failed")
+		return errors.New("ledger commit failed")
 	}
 	return nil
 }
@@ -133,7 +133,7 @@ func (t *ledgerTransaction) InsertAccount(
 		if errors.As(err, &pgError) && pgError.ConstraintName == "accounts_active_name_key" {
 			return application.AccountResult{}, application.ErrAccountNameConflict
 		}
-		return application.AccountResult{}, errors.New("first account insert failed")
+		return application.AccountResult{}, errors.New("account insert failed")
 	}
 	return row.result(), nil
 }

@@ -17,7 +17,7 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-const maxOnboardingRequestBytes int64 = 16 << 10
+const maxLedgerRequestBytes int64 = 16 << 10
 
 type CurrentSessionLookup interface {
 	Lookup(context.Context, string) (authapplication.CurrentSession, error)
@@ -36,7 +36,7 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 		if err != nil {
 			return err
 		}
-		c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, maxOnboardingRequestBytes)
+		c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, maxLedgerRequestBytes)
 		body, err := io.ReadAll(c.Request().Body)
 		if err != nil {
 			var tooLarge *http.MaxBytesError
@@ -59,23 +59,14 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 			return err
 		}
 		var request CompleteOnboardingRequest
-		if err := decodeAccountRequest(c.Response(), c.Request(), &request); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
-			}
-			return echo.ErrBadRequest
+		if err := decodeAccountBody(c, &request); err != nil {
+			return err
 		}
-		openingBalance, err := strconv.ParseInt(request.OpeningBalanceMinor, 10, 64)
+		input, err := accountInput(request.Name, request.Type, request.OpeningBalanceMinor, request.TrackingStartDate)
 		if err != nil {
-			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
-				"openingBalanceMinor": {"invalid"},
-			})
+			return err
 		}
-		result, err := ledger.CreateFirstAccount(c.Request().Context(), owner, ledgerapplication.CreateFirstAccountInput{
-			Name: request.Name, AccountType: request.Type,
-			OpeningBalanceMinor: openingBalance, TrackingStartDate: request.TrackingStartDate,
-		})
+		result, err := ledger.CreateFirstAccount(c.Request().Context(), owner, input)
 		if err != nil {
 			return publicLedgerError(err)
 		}
@@ -102,23 +93,14 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 			return err
 		}
 		var request CreateAccountRequest
-		if err := decodeAccountRequest(c.Response(), c.Request(), &request); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
-			}
-			return echo.ErrBadRequest
+		if err := decodeAccountBody(c, &request); err != nil {
+			return err
 		}
-		openingBalance, err := strconv.ParseInt(request.OpeningBalanceMinor, 10, 64)
+		input, err := accountInput(request.Name, request.Type, request.OpeningBalanceMinor, request.TrackingStartDate)
 		if err != nil {
-			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
-				"openingBalanceMinor": {"invalid"},
-			})
+			return err
 		}
-		result, err := ledger.CreateAccount(c.Request().Context(), owner, ledgerapplication.CreateAccountInput{
-			Name: request.Name, AccountType: request.Type,
-			OpeningBalanceMinor: openingBalance, TrackingStartDate: request.TrackingStartDate,
-		})
+		result, err := ledger.CreateAccount(c.Request().Context(), owner, input)
 		if err != nil {
 			return publicLedgerError(err)
 		}
@@ -154,8 +136,32 @@ func publicLedgerError(err error) error {
 	return err
 }
 
+func decodeAccountBody(c *echo.Context, destination any) error {
+	if err := decodeAccountRequest(c.Response(), c.Request(), destination); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
+		}
+		return echo.ErrBadRequest
+	}
+	return nil
+}
+
+func accountInput(name, accountType, openingBalanceMinor, trackingStartDate string) (ledgerapplication.CreateAccountInput, error) {
+	openingBalance, err := strconv.ParseInt(openingBalanceMinor, 10, 64)
+	if err != nil {
+		return ledgerapplication.CreateAccountInput{}, httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
+			"openingBalanceMinor": {"invalid"},
+		})
+	}
+	return ledgerapplication.CreateAccountInput{
+		Name: name, AccountType: accountType,
+		OpeningBalanceMinor: openingBalance, TrackingStartDate: trackingStartDate,
+	}, nil
+}
+
 func decodeAccountRequest(response http.ResponseWriter, request *http.Request, destination any) error {
-	request.Body = http.MaxBytesReader(response, request.Body, maxOnboardingRequestBytes)
+	request.Body = http.MaxBytesReader(response, request.Body, maxLedgerRequestBytes)
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
 		return err
