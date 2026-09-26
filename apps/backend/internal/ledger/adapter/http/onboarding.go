@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	authapplication "finance-tracker/apps/api/internal/auth/application"
@@ -19,6 +20,8 @@ import (
 
 const maxLedgerRequestBytes int64 = 16 << 10
 
+var accountPathID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 type CurrentSessionLookup interface {
 	Lookup(context.Context, string) (authapplication.CurrentSession, error)
 }
@@ -27,6 +30,7 @@ type LedgerUseCase interface {
 	PrepareDefaultCategories(context.Context, string) error
 	CreateFirstAccount(context.Context, string, ledgerapplication.CreateFirstAccountInput) (ledgerapplication.AccountResult, error)
 	CreateAccount(context.Context, string, ledgerapplication.CreateAccountInput) (ledgerapplication.AccountResult, error)
+	UpdateAccount(context.Context, string, string, ledgerapplication.UpdateAccountInput) (ledgerapplication.AccountResult, error)
 	ListActiveAccounts(context.Context, string) ([]ledgerapplication.AccountResult, error)
 }
 
@@ -106,6 +110,38 @@ func Register(server *echo.Echo, ledger LedgerUseCase, sessions CurrentSessionLo
 		}
 		return c.JSON(http.StatusCreated, accountSummary(result))
 	})
+	server.PATCH("/api/accounts/:id", func(c *echo.Context) error {
+		owner, err := authenticatedOwner(c, sessions, cookies)
+		if err != nil {
+			return err
+		}
+		accountID := c.Param("id")
+		if !accountPathID.MatchString(accountID) {
+			return echo.ErrNotFound
+		}
+		var request UpdateAccountRequest
+		if err := decodeAccountBody(c, &request); err != nil {
+			return err
+		}
+		input, err := accountInput(request.Name, request.Type, request.OpeningBalanceMinor, request.TrackingStartDate)
+		if err != nil {
+			return err
+		}
+		result, err := ledger.UpdateAccount(c.Request().Context(), owner, accountID,
+			ledgerapplication.UpdateAccountInput{CreateAccountInput: input, Version: request.Version})
+		if err != nil {
+			var conflict *ledgerapplication.AccountConflictError
+			if errors.As(err, &conflict) {
+				return c.JSON(http.StatusConflict, AccountConflictResponse{
+					Code: "RESOURCE_CONFLICT", Message: http.StatusText(http.StatusConflict),
+					FieldErrors: map[string][]string{}, RequestID: c.Response().Header().Get("X-Request-ID"),
+					CurrentVersion: conflict.Current.Version, CurrentAccount: accountSummary(conflict.Current),
+				})
+			}
+			return publicLedgerError(err)
+		}
+		return c.JSON(http.StatusOK, accountSummary(result))
+	})
 }
 
 func publicLedgerError(err error) error {
@@ -116,7 +152,7 @@ func publicLedgerError(err error) error {
 			switch name {
 			case "accountType":
 				fields["type"] = append([]string(nil), codes...)
-			case "name", "trackingStartDate", "openingBalanceMinor":
+			case "name", "trackingStartDate", "openingBalanceMinor", "version":
 				fields[name] = append([]string(nil), codes...)
 			}
 		}
@@ -132,6 +168,9 @@ func publicLedgerError(err error) error {
 		return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{
 			"name": {"duplicate"},
 		})
+	}
+	if errors.Is(err, ledgerapplication.ErrAccountNotFound) {
+		return echo.ErrNotFound
 	}
 	return err
 }
