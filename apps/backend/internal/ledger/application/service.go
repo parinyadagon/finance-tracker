@@ -86,44 +86,20 @@ func (s *Service) CreateFirstAccount(
 	rawUserID string,
 	input CreateFirstAccountInput,
 ) (AccountResult, error) {
-	ownerID, ownerErr := validatedOwnerID(rawUserID)
-	name, nameErr := domain.NewAccountName(input.Name)
-	accountType, typeErr := domain.ParseAccountType(input.AccountType)
-	trackingStartDate, dateErr := parseLocalDate(input.TrackingStartDate)
-	fieldErrors := make(map[string][]string)
-	if ownerErr != nil {
-		fieldErrors["userId"] = []string{"invalid"}
-	}
-	if nameErr != nil {
-		fieldErrors["name"] = []string{"invalid"}
-	}
-	if typeErr != nil {
-		fieldErrors["accountType"] = []string{"invalid"}
-	}
-	if dateErr != nil {
-		fieldErrors["trackingStartDate"] = []string{"invalid"}
-	}
-	if len(fieldErrors) > 0 {
-		return AccountResult{}, &ValidationError{FieldErrors: fieldErrors}
-	}
-
-	draft := AccountDraft{
-		OwnerID:             ownerID,
-		Name:                name,
-		AccountType:         accountType,
-		OpeningBalanceMinor: domain.NewOpeningBalanceMinor(input.OpeningBalanceMinor),
-		TrackingStartDate:   trackingStartDate,
+	draft, err := newAccountDraft(rawUserID, input)
+	if err != nil {
+		return AccountResult{}, err
 	}
 	var created AccountResult
-	err := s.withLockedOwner(ctx, ownerID, func(tx Transaction) error {
-		exists, err := tx.HasAnyAccount(ctx, ownerID)
+	err = s.withLockedOwner(ctx, draft.OwnerID, func(tx Transaction) error {
+		exists, err := tx.HasAnyAccount(ctx, draft.OwnerID)
 		if err != nil {
 			return err
 		}
 		if exists {
 			return ErrOnboardingAlreadyCompleted
 		}
-		if err := tx.EnsureCategories(ctx, ownerID, DefaultCategoryCatalog()); err != nil {
+		if err := tx.EnsureCategories(ctx, draft.OwnerID, DefaultCategoryCatalog()); err != nil {
 			return err
 		}
 		created, err = tx.InsertAccount(ctx, draft)
@@ -141,6 +117,30 @@ func (s *Service) CreateAccount(
 	rawUserID string,
 	input CreateAccountInput,
 ) (AccountResult, error) {
+	draft, err := newAccountDraft(rawUserID, input)
+	if err != nil {
+		return AccountResult{}, err
+	}
+	var created AccountResult
+	err = s.withLockedOwner(ctx, draft.OwnerID, func(tx Transaction) error {
+		exists, err := tx.HasAnyAccount(ctx, draft.OwnerID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrOnboardingRequired
+		}
+		created, err = tx.InsertAccount(ctx, draft)
+		return err
+	})
+	if err != nil {
+		return AccountResult{}, err
+	}
+	created.BalanceMinor = created.OpeningBalanceMinor
+	return created, nil
+}
+
+func newAccountDraft(rawUserID string, input CreateAccountInput) (AccountDraft, error) {
 	ownerID, ownerErr := validatedOwnerID(rawUserID)
 	name, nameErr := domain.NewAccountName(input.Name)
 	accountType, typeErr := domain.ParseAccountType(input.AccountType)
@@ -159,31 +159,13 @@ func (s *Service) CreateAccount(
 		fieldErrors["trackingStartDate"] = []string{"invalid"}
 	}
 	if len(fieldErrors) > 0 {
-		return AccountResult{}, &ValidationError{FieldErrors: fieldErrors}
+		return AccountDraft{}, &ValidationError{FieldErrors: fieldErrors}
 	}
-
-	draft := AccountDraft{
+	return AccountDraft{
 		OwnerID: ownerID, Name: name, AccountType: accountType,
 		OpeningBalanceMinor: domain.NewOpeningBalanceMinor(input.OpeningBalanceMinor),
 		TrackingStartDate:   trackingStartDate,
-	}
-	var created AccountResult
-	err := s.withLockedOwner(ctx, ownerID, func(tx Transaction) error {
-		exists, err := tx.HasAnyAccount(ctx, ownerID)
-		if err != nil {
-			return err
-		}
-		if !exists {
-			return ErrOnboardingRequired
-		}
-		created, err = tx.InsertAccount(ctx, draft)
-		return err
-	})
-	if err != nil {
-		return AccountResult{}, err
-	}
-	created.BalanceMinor = created.OpeningBalanceMinor
-	return created, nil
+	}, nil
 }
 
 func (s *Service) ListActiveAccounts(ctx context.Context, rawUserID string) ([]AccountResult, error) {
