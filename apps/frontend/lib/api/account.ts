@@ -1,4 +1,4 @@
-import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import type { AccountSummaryResponse } from "./generated/ledger";
 
 export function isAccountSummary(value: unknown): value is AccountSummaryResponse {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;

@@ -24,7 +24,7 @@
 | ส่วน | สถานะปัจจุบัน |
 |---|---|
 | Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout/Change Password, current-session lookup, PostgreSQL rate-limit guard, generated contracts และ Ledger API สำหรับเตรียมหมวด สร้างบัญชีแรก เพิ่ม/แก้บัญชีหลัง Onboarding และอ่าน active accounts; API archive/delete บัญชีหรือ Transaction ยังไม่มีตาม [Backend README](../../apps/backend/README.md) |
-| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout, Settings/Change Password, public/protected route layouts, Onboarding และ Dashboard เริ่มต้น; ยังไม่มีหน้าจัดการหลายบัญชีหรือ business screens สำหรับ Transaction/Budget/Reports ตาม [Frontend README](../../apps/frontend/README.md) |
+| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout, Settings/Change Password, public/protected route layouts, Onboarding, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้ active accounts; ยังไม่มี business screens สำหรับ Transaction/Budget/Reports หรือ account lifecycle ตาม [Frontend README](../../apps/frontend/README.md) |
 | Infrastructure | มี Dev/Preview, local HTTPS และ production deployment foundation; release จริงต้องผ่าน workflow/HTTPS health ส่วน operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
 | CI | มี [workflow](../../.github/workflows/ci.yml) สำหรับ Windows/Linux checks กับ PostgreSQL/HTTPS Preview integration และ [production workflow](../../.github/workflows/production.yml) ที่รับ Go-live จากการ Publish stable GitHub Release; ผลของ release แต่ละรอบต้องยืนยันจาก GitHub Actions จริง |
 

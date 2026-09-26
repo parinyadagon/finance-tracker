@@ -18,6 +18,28 @@ function errorResponse(
 }
 
 describe("readAPIError", () => {
+  it("retains only a validated latest account on a version conflict", async () => {
+    const currentAccount = { id: "account-1", name: "เงินสด", type: "cash", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 2 };
+    const error = await readAPIError(errorResponse({
+      code: "RESOURCE_CONFLICT", message: "raw backend message", fieldErrors: {}, requestId: "request-123",
+      currentVersion: 2, currentAccount: { ...currentAccount, secret: "must not retain" },
+    }, 409));
+
+    expect(error).toMatchObject({ kind: "http", currentAccount });
+    expect(JSON.stringify(error)).not.toContain("secret");
+    expect(JSON.stringify(error)).not.toContain("raw backend message");
+  });
+
+  it("ignores malformed conflict details", async () => {
+    const error = await readAPIError(errorResponse({
+      code: "RESOURCE_CONFLICT", message: "raw backend message", fieldErrors: {}, requestId: "request-123",
+      currentVersion: 2, currentAccount: { id: "account-1", version: 2, name: "sensitive" },
+    }, 409));
+    expect(error).toMatchObject({ kind: "http", status: 409 });
+    expect(error).not.toHaveProperty("currentAccount", expect.anything());
+    expect(JSON.stringify(error)).not.toContain("sensitive");
+  });
+
   it("returns a safe typed HTTP error for a valid envelope", async () => {
     const error = await readAPIError(
       errorResponse({

@@ -1,4 +1,6 @@
 import type { ErrorResponse } from "@/lib/api/generated/platform";
+import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import { isAccountSummary } from "./account";
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -14,8 +16,9 @@ export class APIError extends Error {
     code: string,
     fieldErrors: FieldErrors = {},
     requestId?: string,
+    currentAccount?: AccountSummaryResponse,
   ) {
-    return new HTTPAPIError(status, code, fieldErrors, requestId);
+    return new HTTPAPIError(status, code, fieldErrors, requestId, currentAccount);
   }
 
   static network() {
@@ -35,6 +38,7 @@ export class HTTPAPIError extends APIError {
     readonly code: string,
     readonly fieldErrors: FieldErrors = {},
     readonly requestId?: string,
+    readonly currentAccount?: AccountSummaryResponse,
   ) {
     super("http");
   }
@@ -119,5 +123,18 @@ export async function readAPIError(
     payload.code,
     payload.fieldErrors,
     payload.requestId,
+    response.status === 409 && payload.code === "RESOURCE_CONFLICT" &&
+      "currentVersion" in payload && "currentAccount" in payload &&
+      isAccountSummary(payload.currentAccount) && payload.currentVersion === payload.currentAccount.version
+      ? {
+        id: payload.currentAccount.id,
+        name: payload.currentAccount.name,
+        type: payload.currentAccount.type,
+        openingBalanceMinor: payload.currentAccount.openingBalanceMinor,
+        balanceMinor: payload.currentAccount.balanceMinor,
+        trackingStartDate: payload.currentAccount.trackingStartDate,
+        version: payload.currentAccount.version,
+      }
+      : undefined,
   );
 }

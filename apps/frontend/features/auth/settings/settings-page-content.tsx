@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   Card,
   CardContent,
@@ -9,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useAuthenticatedUser } from "@/providers/authenticated-user-provider";
 
 import { ChangePasswordForm } from "./change-password-form";
@@ -25,11 +28,20 @@ export function SettingsPageContent({
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">การตั้งค่า</h1>
         <p className="text-sm text-muted-foreground">
-          ตรวจสอบข้อมูลบัญชีและจัดการรหัสผ่านของคุณ
+          ตรวจสอบข้อมูลผู้ใช้ จัดการบัญชีการเงิน และเปลี่ยนรหัสผ่าน
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>บัญชีการเงิน</CardTitle>
+            <CardDescription>ดู เพิ่ม และแก้บัญชีที่ใช้งาน</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button render={<Link href="/settings/accounts" />} variant="outline">จัดการบัญชีการเงิน</Button>
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle>ข้อมูลบัญชี</CardTitle>
