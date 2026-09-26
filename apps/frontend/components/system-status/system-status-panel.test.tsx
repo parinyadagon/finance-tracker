@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { server } from "@/test/mocks/server";
@@ -9,9 +9,11 @@ import { SystemStatusPanel } from "./system-status-panel";
 
 describe("SystemStatusPanel", () => {
   it("refreshes through the HTTP boundary and renders only safe failure details", async () => {
+    let releaseLiveness!: () => void;
+    const livenessGate = new Promise<void>((resolve) => { releaseLiveness = resolve; });
     server.use(
       http.get("http://localhost/api/health/live", async () => {
-        await delay(30);
+        await livenessGate;
         return HttpResponse.json({ status: "ok" });
       }),
       http.get("http://localhost/api/health/ready", () =>
@@ -45,6 +47,7 @@ describe("SystemStatusPanel", () => {
     expect(
       screen.getByRole("button", { name: /กำลังตรวจสถานะ/ }),
     ).toBeDisabled();
+    releaseLiveness();
 
     expect(await screen.findByTestId("api-status")).toHaveTextContent(
       "พร้อมใช้งาน",
