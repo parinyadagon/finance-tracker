@@ -131,13 +131,43 @@ test.describe("enabled public Sign Up", () => {
     await page.goto("/sign-up");
     const targetOrigin = new URL(page.url()).origin;
     const requestTarget = resolveAPIRequestTarget(targetOrigin);
+    const initialPreparation = page.waitForResponse(
+      (candidate) => candidate.url().endsWith("/api/onboarding/prepare") && candidate.request().method() === "POST",
+    );
     const success = await submit(page, username, email);
     expect(success.status()).toBe(201);
+    expect((await initialPreparation).status()).toBe(204);
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByRole("heading", { name: "สร้างบัญชีการเงินแรก" })).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "เมนูหลัก" }),
     ).toHaveCount(0);
+
+    const preparationAndInvalidAccount = await page.evaluate(async () => {
+      const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
+      const csrf = (await csrfResponse.json()) as { token: string };
+      const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf.token };
+      const [first, second] = await Promise.all([
+        fetch("/api/onboarding/prepare", { method: "POST", headers }),
+        fetch("/api/onboarding/prepare", { method: "POST", headers }),
+      ]);
+      const invalid = await fetch("/api/onboarding/complete", {
+        method: "POST", headers,
+        body: JSON.stringify({ name: " ", type: "cash", openingBalanceMinor: "100", trackingStartDate: "2026-09-26" }),
+      });
+      const accounts = await fetch("/api/accounts", { cache: "no-store" });
+      return {
+        preparations: [first.status, second.status], invalid: invalid.status,
+        invalidPayload: await invalid.json(), accounts: await accounts.json(),
+      };
+    });
+    expect(preparationAndInvalidAccount.preparations).toEqual([204, 204]);
+    expect(preparationAndInvalidAccount.invalid).toBe(422);
+    expect(preparationAndInvalidAccount.invalidPayload).toMatchObject({
+      code: "VALIDATION_ERROR", fieldErrors: { name: ["invalid"] },
+    });
+    expect(preparationAndInvalidAccount.accounts).toEqual([]);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     await page.goto("/");
     await expect(page).toHaveURL(/\/onboarding$/);
@@ -232,6 +262,22 @@ test.describe("enabled public Sign Up", () => {
     });
     expect((await staleSessionContext.get("/api/auth/session")).status()).toBe(401);
     await staleSessionContext.dispose();
+    const invalidSessionContext = await browser.newContext({
+      baseURL: targetOrigin,
+      ignoreHTTPSErrors: true,
+    });
+    await invalidSessionContext.addCookies([{
+      name: session!.name,
+      value: session!.value,
+      url: targetOrigin,
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+    }]);
+    const invalidSessionPage = await invalidSessionContext.newPage();
+    await invalidSessionPage.goto("/");
+    await expect(invalidSessionPage).toHaveURL(/\/login$/);
+    await invalidSessionContext.close();
 
     const firstLogout = await logout(page);
     expect(firstLogout.status()).toBe(204);
@@ -329,6 +375,12 @@ test.describe("enabled public Sign Up", () => {
       );
       expect(allowed.status()).toBe(201);
       await expect(page).toHaveURL(/\/onboarding$/);
+      if (index === 4) {
+        expect((await logout(page)).status()).toBe(204);
+        const accountlessLogin = await login(page, `user${index}-${suffix}@example.com`);
+        expect(accountlessLogin.status()).toBe(200);
+        await expect(page).toHaveURL(/\/onboarding$/);
+      }
       await page.goto("about:blank");
       await context.clearCookies();
       await page.goto("/sign-up");

@@ -23,13 +23,8 @@ flowchart TD
     Validate -- ไม่ผ่าน --> FieldErrors[แสดง fieldErrors และคงค่าฟอร์ม]
     FieldErrors --> EnterData
     Validate -- ผ่าน --> CreateAccount[สร้าง active account]
-    CreateAccount --> OptionalChoice{ต้องการตั้งค่าเพิ่มเติมหรือไม่}
-    OptionalChoice -- แก้หมวด --> CategorySetup[ปรับชื่อ สี หรือ icon ของหมวด]
-    OptionalChoice -- ตั้งงบ --> BudgetSetup[ตั้งงบเดือนปัจจุบัน]
-    OptionalChoice -- ข้าม --> Complete
-    CategorySetup --> OptionalChoice
-    BudgetSetup --> Complete[จบ Onboarding]
-    Complete --> Dashboard[เปิด Dashboard เดือนปัจจุบัน]
+    CreateAccount --> SkipOptional[ข้าม Budget และ Category customization ใน FT-08]
+    SkipOptional --> Dashboard[เปิด Dashboard เดือนปัจจุบัน]
 ```
 
 ## กฎและ Error Paths
@@ -39,7 +34,7 @@ flowchart TD
 - Opening balance ใช้คำนวณ balance แต่ไม่นับเป็น income
 - Default categories ต้องมีหมวด `อื่น ๆ` สำหรับ income และ expense
 - หากสร้างบัญชีล้มเหลว ต้องยังอยู่ Onboarding และไม่มี account บางส่วน
-- Budget และ category customization เป็น optional และย้อนกลับมาทำภายหลังใน Settings ได้
+- FT-08 ข้าม Budget และ Category customization โดยตรง; UI สำหรับตั้งค่าทั้งสองส่วนยังไม่มี implementation และเป็นงานถัดไปตาม PRD
 
 ## Postconditions และผลกระทบข้อมูล
 
@@ -49,7 +44,7 @@ flowchart TD
 
 ## Acceptance Checklist
 
-- [ ] User ที่ไม่มีบัญชีเข้า Dashboard ปกติไม่ได้
-- [ ] Default categories ถูกเตรียมแบบไม่สร้างซ้ำ
-- [ ] Account validation failure ไม่สร้างข้อมูลบางส่วน
-- [ ] ข้าม Budget/Category setup แล้วจบ Onboarding ได้
+- [x] User ที่ไม่มีบัญชีเข้า Dashboard ปกติไม่ได้
+- [x] Default categories ถูกเตรียมแบบไม่สร้างซ้ำ
+- [x] Account validation failure ไม่สร้างข้อมูลบางส่วน
+- [x] ข้าม Budget/Category setup แล้วจบ Onboarding ได้

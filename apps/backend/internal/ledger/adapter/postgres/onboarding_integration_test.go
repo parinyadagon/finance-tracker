@@ -250,6 +250,60 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 	})
 }
 
+func TestOnboardingKeepsAccountsAndCategoriesWithinOwner(t *testing.T) {
+	migrator, runtime := isolatedLedgerDatabase(t)
+	ownerA := insertLedgerUser(t, migrator, "owner_a")
+	ownerB := insertLedgerUser(t, migrator, "owner_b")
+	repository := ledgerpostgres.NewRepository(runtime)
+	service := application.NewService(repository, repository)
+
+	if err := service.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
+		t.Fatal(err)
+	}
+	var aCategories, bCategories int
+	if err := migrator.Get(&aCategories, `SELECT count(*) FROM categories WHERE user_id = $1`, ownerA); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrator.Get(&bCategories, `SELECT count(*) FROM categories WHERE user_id = $1`, ownerB); err != nil {
+		t.Fatal(err)
+	}
+	if aCategories != 18 || bCategories != 0 {
+		t.Fatalf("categories before B preparation: A=%d B=%d; want 18/0", aCategories, bCategories)
+	}
+	if err := service.PrepareDefaultCategories(context.Background(), ownerB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateFirstAccount(context.Background(), ownerA, application.CreateFirstAccountInput{
+		Name: "A cash", AccountType: "cash", OpeningBalanceMinor: -125075,
+		TrackingStartDate: "2026-09-26",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{ownerA, ownerB} {
+		var categories int
+		if err := migrator.Get(&categories, `SELECT count(*) FROM categories WHERE user_id = $1`, owner); err != nil {
+			t.Fatal(err)
+		}
+		if categories != 18 {
+			t.Fatalf("owner %s has %d categories; want 18", owner, categories)
+		}
+	}
+	accountsA, err := service.ListActiveAccounts(context.Background(), ownerA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountsB, err := service.ListActiveAccounts(context.Background(), ownerB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accountsA) != 1 || accountsA[0].Name != "A cash" || accountsA[0].BalanceMinor != -125075 || len(accountsB) != 0 {
+		t.Fatalf("owner account isolation failed: A=%#v B=%#v", accountsA, accountsB)
+	}
+}
+
 func isolatedLedgerDatabase(t *testing.T) (*sqlx.DB, *sqlx.DB) {
 	t.Helper()
 	baseMigration := os.Getenv("TEST_MIGRATION_DATABASE_URL")
