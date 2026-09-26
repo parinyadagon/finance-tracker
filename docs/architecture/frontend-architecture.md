@@ -216,10 +216,10 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
-| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | PRD กำหนด semantics แต่ยังไม่มี DTO |
+| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO แล้ว; consumer และ resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
-| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; optional business conflict fields ยังไม่มี |
+| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; Account edit ส่ง conflict fields เพิ่ม แต่ Frontend ยังไม่มี consumer ที่อ่านข้อมูลนั้น |
 
 สถานะ Backend อ้างอิงจาก [Backend README](../../apps/backend/README.md) เมื่อ contract ใดถูก implement ต้องอัปเดตตารางนี้, generated output, API tests และ Frontend consumer ให้สอดคล้องกัน โดยยังไม่เปลี่ยน PRD เป็น source of truth
 

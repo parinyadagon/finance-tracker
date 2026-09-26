@@ -46,6 +46,12 @@ type ledgerStub struct {
 	additionalErr    error
 	listedOwner      string
 	listedResults    []ledgerapplication.AccountResult
+	updatedOwner     string
+	updatedID        string
+	updatedInput     ledgerapplication.UpdateAccountInput
+	updatedResult    ledgerapplication.AccountResult
+	updatedErr       error
+	updatedCalls     int
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -68,6 +74,12 @@ func (s *ledgerStub) CreateAccount(_ context.Context, owner string, input ledger
 func (s *ledgerStub) ListActiveAccounts(_ context.Context, owner string) ([]ledgerapplication.AccountResult, error) {
 	s.listedOwner = owner
 	return s.listedResults, nil
+}
+
+func (s *ledgerStub) UpdateAccount(_ context.Context, owner, accountID string, input ledgerapplication.UpdateAccountInput) (ledgerapplication.AccountResult, error) {
+	s.updatedOwner, s.updatedID, s.updatedInput = owner, accountID, input
+	s.updatedCalls++
+	return s.updatedResult, s.updatedErr
 }
 
 func newLedgerServer(service *ledgerStub, lookup sessionLookup, logs *bytes.Buffer) http.Handler {

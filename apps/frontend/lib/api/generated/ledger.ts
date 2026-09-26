@@ -23,6 +23,27 @@ export interface CreateAccountRequest {
   trackingStartDate: string;
 }
 /**
+ * UpdateAccountRequest replaces editable fields using the last observed version.
+ */
+export interface UpdateAccountRequest {
+  name: string;
+  type: string;
+  openingBalanceMinor: string;
+  trackingStartDate: string;
+  version: number /* int32 */;
+}
+/**
+ * AccountConflictResponse includes the latest owner-readable account on a stale edit.
+ */
+export interface AccountConflictResponse {
+  code: string;
+  message: string;
+  fieldErrors: { [key: string]: string[]};
+  requestId: string;
+  currentVersion: number /* int32 */;
+  currentAccount: AccountSummaryResponse;
+}
+/**
  * AccountSummaryResponse is the active account representation shared with the Frontend.
  */
 export interface AccountSummaryResponse {

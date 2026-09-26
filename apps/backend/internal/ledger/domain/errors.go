@@ -13,5 +13,7 @@ var (
 	ErrInvalidCategoryIcon      = errors.New("invalid category icon")
 	ErrInvalidTrackingStartDate = errors.New("invalid tracking start date")
 	ErrInvalidFinancialAccount  = errors.New("invalid financial account")
+	ErrAccountVersionConflict   = errors.New("account version conflict")
+	ErrOpeningBalanceLocked     = errors.New("opening balance and tracking date are locked")
 	ErrInvalidCategory          = errors.New("invalid category")
 )

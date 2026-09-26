@@ -12,7 +12,14 @@ var (
 	ErrOnboardingAlreadyCompleted = errors.New("onboarding already completed")
 	ErrOnboardingRequired         = errors.New("onboarding required")
 	ErrAccountNameConflict        = errors.New("account name conflict")
+	ErrAccountNotFound            = errors.New("account not found")
 )
+
+type AccountConflictError struct {
+	Current AccountResult
+}
+
+func (e *AccountConflictError) Error() string { return "account version conflict" }
 
 type ValidationError struct {
 	FieldErrors map[string][]string
@@ -28,6 +35,11 @@ type CreateFirstAccountInput struct {
 }
 
 type CreateAccountInput = CreateFirstAccountInput
+
+type UpdateAccountInput struct {
+	CreateAccountInput
+	Version int32
+}
 
 type AccountDraft struct {
 	OwnerID             domain.UserID
@@ -52,6 +64,8 @@ type Transaction interface {
 	HasAnyAccount(context.Context, domain.UserID) (bool, error)
 	EnsureCategories(context.Context, domain.UserID, []CategorySeed) error
 	InsertAccount(context.Context, AccountDraft) (AccountResult, error)
+	LockAccount(context.Context, domain.UserID, domain.AccountID) (domain.FinancialAccount, error)
+	UpdateAccount(context.Context, domain.FinancialAccount) (AccountResult, error)
 }
 
 type UnitOfWork interface {
@@ -138,6 +152,67 @@ func (s *Service) CreateAccount(
 	}
 	created.BalanceMinor = created.OpeningBalanceMinor
 	return created, nil
+}
+
+func (s *Service) UpdateAccount(
+	ctx context.Context,
+	rawUserID string,
+	rawAccountID string,
+	input UpdateAccountInput,
+) (AccountResult, error) {
+	draft, err := newAccountDraft(rawUserID, input.CreateAccountInput)
+	if err != nil {
+		return AccountResult{}, err
+	}
+	accountID, err := domain.NewAccountID(rawAccountID)
+	if err != nil {
+		return AccountResult{}, ErrAccountNotFound
+	}
+	expected, err := domain.NewVersion(input.Version)
+	if err != nil {
+		return AccountResult{}, &ValidationError{FieldErrors: map[string][]string{"version": {"invalid"}}}
+	}
+	var result AccountResult
+	err = s.unitOfWork.WithinTransaction(ctx, func(tx Transaction) error {
+		current, err := tx.LockAccount(ctx, draft.OwnerID, accountID)
+		if err != nil {
+			return err
+		}
+		updated, err := current.Edit(expected, draft.Name, draft.AccountType,
+			draft.OpeningBalanceMinor, draft.TrackingStartDate)
+		if errors.Is(err, domain.ErrAccountVersionConflict) {
+			return &AccountConflictError{Current: accountResultFromDomain(current)}
+		}
+		if errors.Is(err, domain.ErrOpeningBalanceLocked) {
+			fields := make(map[string][]string)
+			if current.OpeningBalanceMinor() != draft.OpeningBalanceMinor {
+				fields["openingBalanceMinor"] = []string{"locked"}
+			}
+			if current.TrackingStartDate() != draft.TrackingStartDate {
+				fields["trackingStartDate"] = []string{"locked"}
+			}
+			return &ValidationError{FieldErrors: fields}
+		}
+		if err != nil {
+			return err
+		}
+		result, err = tx.UpdateAccount(ctx, updated)
+		return err
+	})
+	if err != nil {
+		return AccountResult{}, err
+	}
+	result.BalanceMinor = result.OpeningBalanceMinor
+	return result, nil
+}
+
+func accountResultFromDomain(account domain.FinancialAccount) AccountResult {
+	return AccountResult{
+		ID: string(account.ID()), Name: account.Name().Value(), AccountType: string(account.Type()),
+		OpeningBalanceMinor: int64(account.OpeningBalanceMinor()),
+		BalanceMinor:        int64(account.OpeningBalanceMinor()),
+		TrackingStartDate:   account.TrackingStartDate().String(), Version: int32(account.Version()),
+	}
 }
 
 func newAccountDraft(rawUserID string, input CreateAccountInput) (AccountDraft, error) {

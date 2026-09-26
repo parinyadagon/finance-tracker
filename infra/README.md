@@ -156,3 +156,9 @@ bash infra/app.sh db-start --mode preview
 - หลังเพิ่ม tests ใน PR #14 จาก checkout หลัก: `go test -count=1 -run '^TestAdditionalAccount' -v ./internal/ledger/adapter/postgres` และ `go test -count=1 ./...` ผ่านเมื่อใช้ Dev PostgreSQL กับ isolated schemas; กรณีใหม่ตรวจชื่อซ้ำต่างตัวพิมพ์/Unicode และตรวจจำนวนบัญชีกับหมวดหลัง validation หรือ account insert ล้มเหลว ส่วน `bash infra/app.sh check` ผ่านรวม generated contract drift, Vitest 158/158, lint และ build
 - รอบก่อน `bash infra/app.sh check --database` ใน worktree ของ FT-09A หยุดก่อนรัน tests เพราะ Compose project เป็นของ checkout หลักที่เปิดอยู่; ไม่หยุด checkout นั้น ผล database tests จึงอ้างคำสั่ง Go ด้านบน ไม่อ้างว่า `check --database` ผ่าน
 - HTTPS Preview E2E ของ flow จัดการหลายบัญชียังไม่ได้รันใน FT-09A เพราะ UI อยู่ใน FT-09C และการตรวจ flow รวมอยู่ใน FT-09D
+
+### ผลตรวจ FT-09B — 26 กันยายน 2026
+
+- `go test -count=1 ./...` ผ่านเมื่อกำหนด `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` และ `TEST_DATABASE_RUNTIME_ROLE` ให้ Dev PostgreSQL ที่รันอยู่; tests ใช้ isolated schemas ครอบคลุม account update, stale version, owner isolation, `first_used_at`, ชื่อซ้ำ, concurrent updates และ runtime grants
+- `bash infra/app.sh check` ผ่านเมื่อเรียกด้วย Git Bash: contract drift, Go formatting/vet/unit/build, Frontend Vitest 158/158, ESLint และ Next.js production build; คำสั่งนี้ไม่ได้รัน PostgreSQL integration ซ้ำ
+- ยังไม่ได้รัน HTTPS Preview E2E ของหน้าแก้บัญชี เพราะ UI อยู่ใน FT-09C และการตรวจ flow รวมอยู่ใน FT-09D
