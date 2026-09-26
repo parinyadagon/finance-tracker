@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change และ Onboarding; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, account gate, `/settings`, `/onboarding` และ Dashboard เริ่มต้นมี implementation แล้ว ส่วน business flows หลังสร้างบัญชีแรกยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, account gate, `/settings`, `/settings/accounts`, `/onboarding` และ Dashboard เริ่มต้นมี implementation แล้ว ส่วน Transaction/Budget/Reports ยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -216,10 +216,10 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
-| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO แล้ว; consumer และ resource อื่นยังไม่มี |
+| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO และ Frontend consumer ที่เก็บ draft เมื่อเกิด `409`; resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
-| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; Account edit ส่ง conflict fields เพิ่ม แต่ Frontend ยังไม่มี consumer ที่อ่านข้อมูลนั้น |
+| Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; Account edit ส่ง conflict fields ที่ Frontend ตรวจรูปทรงและอ่าน `currentAccount` แล้ว |
 
 สถานะ Backend อ้างอิงจาก [Backend README](../../apps/backend/README.md) เมื่อ contract ใดถูก implement ต้องอัปเดตตารางนี้, generated output, API tests และ Frontend consumer ให้สอดคล้องกัน โดยยังไม่เปลี่ยน PRD เป็น source of truth
 

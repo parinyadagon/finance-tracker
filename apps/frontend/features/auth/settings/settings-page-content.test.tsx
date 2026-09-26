@@ -36,6 +36,7 @@ describe("SettingsPageContent", () => {
     );
 
     expect(screen.getByRole("heading", { name: "การตั้งค่า" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "จัดการบัญชีการเงิน" })).toHaveAttribute("href", "/settings/accounts");
     expect(screen.getByLabelText("ชื่อผู้ใช้")).toHaveValue("alice");
     expect(screen.getByLabelText("ชื่อผู้ใช้")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("อีเมล")).toHaveValue("alice@example.com");

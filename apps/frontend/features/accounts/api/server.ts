@@ -1,8 +1,7 @@
 import "server-only";
 
+import { isAccountList } from "@/lib/api/account";
 import { requestServerJSON, type ServerTransport } from "@/lib/api/server";
-
-import { isAccountList } from "./account";
 
 export function readAccounts(transport: Pick<ServerTransport, "requestJSON"> = { requestJSON: requestServerJSON }) {
   return transport.requestJSON("/api/accounts", { validate: isAccountList });
