@@ -129,21 +129,21 @@ bash infra/app.sh db-start --mode preview
 
 ## ผลตรวจและ GitHub Actions
 
-ผล local ล่าสุดตรวจด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop: Backend/Frontend/contract ตรวจซ้ำวันที่ 23 กันยายน 2026 ส่วน infrastructure checks อื่นในตารางเป็นผลวันที่ 21 กันยายน 2026
+ผล local สำหรับ FT-08E ตรวจวันที่ 26 กันยายน 2026 ด้วย Git Bash/PowerShell, Go project toolchain, Node.js, pnpm 10.30.3 และ Docker Desktop โดยใช้ `bash infra/app.sh check --database`, `bash infra/app.sh preview`, `bash infra/app.sh smoke --mode preview` และ Playwright สองรอบตาม Sign Up mode รายการที่ไม่ได้รันซ้ำระบุแยกในตาราง
 
 | การตรวจ | ผล |
 |---|---|
-| Frontend Vitest 117 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่าน |
-| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่าน; integration ครอบคลุม migrations 1–4 บน fresh schema, legacy version-2 constraint upgrade, concurrent/repeated migration, Auth/Ledger constraints, ownership/name isolation, least-privilege grants, schema readiness, Login/Logout/Change Password transactions และ Onboarding HTTP กับ PostgreSQL |
-| Tygo generation และ generated contract drift | ผ่านสำหรับ Platform/Auth/Ledger DTOs; Frontend compile โดย import generated health/error/Auth DTOs ส่วน Ledger DTOs ยังรอ UI consumer |
-| Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | ผ่าน |
-| Production deploy behavior และ isolated PostgreSQL bootstrap | ผ่าน local Linux tests: validation, idempotency, least privilege, migration gate, rollback และ concurrent lock |
-| API/Web multi-stage Docker builds, non-root และ read-only filesystems | ผ่าน |
-| Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | ผ่านทั้ง Dev/Preview |
-| Playwright บน Preview HTTPS | ผ่าน 9 scenarios และข้าม disabled-Sign Up fixture ตาม mode; ครอบคลุม System Status, safe failure, responsive Sign Up/Login/Onboarding/Dashboard, account gate, keyboard, reload, session rotation, generic Login failure/rate limit, Logout, email/username Login, Change Password จาก Settings, multi-session invalidation, old/new password Login, secure cookie, CSP nonce และ final response-header ownership |
-| เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | ผ่าน; อีกโหมดยังตอบและ process ที่เป็นเจ้าของถูกปิด |
-| Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน Go Linux container |
-| Full CI fixture บน GitHub Actions | ยังไม่รันในงาน local นี้เพราะยังไม่ push |
+| Frontend Vitest 158 tests, ESLint, TypeScript/Next.js build และ standalone output | ผ่านวันที่ 26 กันยายน 2026 |
+| Go formatting, vet, unit/PostgreSQL integration tests, API/migrator builds | ผ่านวันที่ 26 กันยายน 2026; integration ครอบคลุม migrations 1–4, concurrent preparation/completion, rollback, owner isolation ของ accounts/categories, grants และ Auth lifecycle |
+| Tygo generation และ generated contract drift | ผ่านวันที่ 26 กันยายน 2026 สำหรับ Platform/Auth/Ledger DTOs; Frontend ใช้ generated Ledger DTOs ใน Onboarding และ Dashboard แล้ว |
+| Compose configuration, Bash syntax, ShellCheck และ workflow actionlint | Production Bash syntax ผ่านใน `check --database`; Compose/ShellCheck/actionlint เคยผ่านวันที่ 21 กันยายน 2026 แต่ไม่ได้รันซ้ำในรอบนี้ |
+| Production deploy behavior และ isolated PostgreSQL bootstrap | เคยผ่าน local Linux tests วันที่ 21 กันยายน 2026; ไม่ได้รันซ้ำในรอบนี้ |
+| API/Web multi-stage Docker builds, non-root และ read-only filesystems | Preview images build และ start ผ่านวันที่ 26 กันยายน 2026; runtime security properties เคยผ่านก่อนหน้า ไม่ได้ตรวจซ้ำในรอบนี้ |
+| Certificate chain/hostname, Web, Next.js asset และ API envelope ผ่าน Caddy | Preview smoke ผ่านวันที่ 26 กันยายน 2026; Dev smoke ไม่ได้รันซ้ำ |
+| Playwright บน Preview HTTPS | ผ่าน 9 enabled scenarios วันที่ 26 กันยายน 2026 แยกเป็น Sign Up mode 4 scenarios และ `SIGNUP_E2E_MODE=skip` อีก 5 scenarios; disabled-Sign Up fixture ข้ามตาม mode ครอบคลุม category preparation, concurrent retry, invalid account, account gate, Dashboard, reload, Auth lifecycle, System Status, CSP และ response headers |
+| เปิดสองโหมดพร้อมกันและหยุดแยกโหมด | เคยผ่านก่อนหน้า; ไม่ได้รันซ้ำในรอบนี้ |
+| Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน CI ของ PR #12 วันที่ 26 กันยายน 2026; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
+| Full CI fixture บน GitHub Actions | PR #12 ผ่านทั้ง Windows, Ubuntu และ PostgreSQL/Playwright/Docker; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
 
 [ci.yml](../.github/workflows/ci.yml) ตรวจ push เข้า `main`, pull request, manual dispatch และเป็น reusable Preview gate โดยรัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 

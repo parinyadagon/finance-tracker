@@ -109,7 +109,7 @@
     <div class="diagram-wrap">
       <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="onboarding-flow-title onboarding-flow-desc">
         <title id="onboarding-flow-title">First Account Onboarding Flow</title>
-        <desc id="onboarding-flow-desc">Flowchart showing entry after Sign Up or Login without a financial account, per-user idempotent default-category preparation, first-account validation with a retry loop, atomic account creation, optional setup, and navigation to the current-month Dashboard.</desc>
+        <desc id="onboarding-flow-desc">Flowchart showing entry after Sign Up or Login without a financial account, per-user idempotent default-category preparation, first-account validation with a retry loop, atomic account creation, skipping Budget and Category customization in FT-08, and navigation to the current-month Dashboard.</desc>
         <defs>
           <marker id="onboarding-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
             <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
@@ -131,8 +131,8 @@
         <line data-transition="validation-errors" x1="640" y1="316" x2="480" y2="316" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
         <path data-transition="errors-account" d="M 300 284 V 224 Q 300 216 308 216 H 560" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
         <line data-transition="validation-create" x1="760" y1="360" x2="760" y2="384" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#onboarding-arrow-accent)"/>
-        <line data-transition="create-options" x1="760" y1="440" x2="760" y2="464" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
-        <line data-transition="options-dashboard" x1="760" y1="552" x2="760" y2="576" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="create-skip" x1="760" y1="440" x2="760" y2="464" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
+        <line data-transition="skip-dashboard" x1="760" y1="552" x2="760" y2="576" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#onboarding-arrow)"/>
 
         <!-- Branch labels keep an 8px visible gap from their connectors. -->
         <rect x="516" y="292" width="88" height="16" rx="4" fill="#f5f5f5"/>
@@ -183,14 +183,14 @@
         <text x="760" y="416" class="node-name">สร้าง active account แบบ atomic</text>
         <text x="760" y="432" class="node-sub">opening balance คิดใน balance · ไม่ใช่ income transaction</text>
 
-        <!-- Optional setup choices are one compact subprocess. -->
+        <!-- FT-08 skips optional Budget and Category customization. -->
         <rect x="560" y="464" width="400" height="88" rx="6" fill="#f5f5f5"/>
-        <rect data-node="optional-setup" x="560" y="464" width="400" height="88" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.24)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect data-node="skip-optional" x="560" y="464" width="400" height="88" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.24)" stroke-width="1" stroke-dasharray="4,4"/>
         <rect x="572" y="472" width="64" height="16" rx="4" fill="#f5f5f5" stroke="rgba(45,49,66,0.24)" stroke-width="0.8"/>
-        <text x="604" y="484" class="node-tech">OPTIONAL</text>
-        <text x="760" y="500" class="node-name">ตั้งค่าเพิ่มเติม หรือข้าม</text>
-        <text x="760" y="520" class="node-sub">หมวด: ปรับชื่อ สี icon แล้วเลือกต่อ · งบ: ตั้งเดือนปัจจุบัน</text>
-        <text x="760" y="536" class="node-sub">ข้ามได้ และย้อนกลับมาทำภายหลังใน Settings</text>
+        <text x="604" y="484" class="node-tech">SKIPPED</text>
+        <text x="760" y="500" class="node-name">ข้าม Budget และ Category customization</text>
+        <text x="760" y="520" class="node-sub">FT-08 ไป Dashboard หลังสร้างบัญชีแรก</text>
+        <text x="760" y="536" class="node-sub">UI ตั้งค่าสองส่วนนี้ยังเป็นงานถัดไป</text>
 
         <!-- End -->
         <rect data-node="dashboard" x="600" y="576" width="320" height="48" rx="24" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
@@ -211,14 +211,14 @@
         <text x="584" y="692" class="legend-label">จุดตัดสินใจ</text>
 
         <rect x="800" y="680" width="48" height="16" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.24)" stroke-width="1" stroke-dasharray="4,4"/>
-        <text x="864" y="692" class="legend-label">ขั้นตอน optional</text>
+        <text x="864" y="692" class="legend-label">ขั้นตอนที่ข้ามใน FT-08</text>
       </svg>
     </div>
 
     <footer>
       <span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span>
-      <span>SOURCE 12 nodes / 14 edges → DRAWN 8 nodes / 8 edges</span>
-      <span>FIDELITY · MERGED account form + data entry · COLLAPSED optional choice + category/budget loops + completion</span>
+      <span>SOURCE 9 nodes / 9 edges → DRAWN 8 nodes / 8 edges</span>
+      <span>FIDELITY · MERGED account form + data entry · FT-08 SKIPS Budget/Category customization</span>
       <span>README SCOPE · ONB-01–05 · ACC-01–05 · CAT-01 · CAT-07 · VAL-01–03 · VAL-10–11</span>
     </footer>
   </main>

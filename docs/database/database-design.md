@@ -12,7 +12,7 @@
 - เก็บเฉพาะ source-of-truth state โดยไม่เก็บ mutable balance หรือ Actual Budget Usage ซ้ำ
 - รองรับ optimistic concurrency, idempotency และ deterministic account locking ตาม PRD
 
-ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Auth adapters ที่ใช้ `READ COMMITTED`: Sign Up commit User/Session/event/outcome, Login rotate Session พร้อม event/outcomes, Logout ลบ Session พร้อม event และ Change Password อัปเดต hash พร้อมยกเลิกทุก Session แบบ atomic โดยใช้ schema versions 1–3 Version 4 เพิ่ม Ledger schema/domain foundation และมี Ledger application/PostgreSQL repository สำหรับ default categories, บัญชีแรก และ active-account query แล้ว โดยยังไม่มี Finance API ส่วน Login กำหนดค่าเริ่มต้น 20 ครั้งต่อ IP และ 5 ครั้งต่อบัญชีภายใน 15 นาที ส่วน hosting provider และ logging backend ยังไม่ได้กำหนด
+ส่วนที่ implement เลือก Goose สำหรับ forward-only embedded migrations พร้อม PostgreSQL sliding-window enforcement, HMAC secret validation สำหรับ rate-limit attempts และ Auth adapters ที่ใช้ `READ COMMITTED`: Sign Up commit User/Session/event/outcome, Login rotate Session พร้อม event/outcomes, Logout ลบ Session พร้อม event และ Change Password อัปเดต hash พร้อมยกเลิกทุก Session แบบ atomic โดยใช้ schema versions 1–3 Version 4 เพิ่ม Ledger schema/domain foundation และมี Onboarding HTTP API, Ledger application/PostgreSQL repository สำหรับ default categories, บัญชีแรก และ active-account query แล้ว โดยยังไม่มี general account lifecycle API ส่วน Login กำหนดค่าเริ่มต้น 20 ครั้งต่อ IP และ 5 ครั้งต่อบัญชีภายใน 15 นาที ส่วน hosting provider และ logging backend ยังไม่ได้กำหนด
 
 ## Aggregate กับ Persistence Model
 
