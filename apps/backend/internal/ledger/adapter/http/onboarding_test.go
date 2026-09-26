@@ -329,8 +329,9 @@ func TestLedgerRoutesEnforceSessionAndSafeRequestBoundary(t *testing.T) {
 		{http.MethodPost, "/api/onboarding/prepare", ""},
 		{http.MethodPost, "/api/onboarding/complete", `{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`},
 		{http.MethodGet, "/api/accounts", ""},
+		{http.MethodPost, "/api/accounts", `{"name":"Savings","type":"bank","openingBalanceMinor":"-125075","trackingStartDate":"2026-09-22"}`},
 	} {
-		t.Run(route.path, func(t *testing.T) {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
 			service := &ledgerStub{}
 			lookupCalls := 0
 			lookupError := error(nil)
@@ -389,9 +390,13 @@ func TestLedgerRoutesEnforceSessionAndSafeRequestBoundary(t *testing.T) {
 					}
 				}
 			}
-			call(authorizedRequest(route.method, route.path, route.body), map[string]int{
+			wantSuccess := map[string]int{
 				"/api/onboarding/prepare": 204, "/api/onboarding/complete": 201, "/api/accounts": 200,
-			}[route.path])
+			}[route.path]
+			if route.method == http.MethodPost && route.path == "/api/accounts" {
+				wantSuccess = http.StatusCreated
+			}
+			call(authorizedRequest(route.method, route.path, route.body), wantSuccess)
 			if !strings.Contains(logs.String(), `"route":"`+route.path+`"`) ||
 				strings.Contains(logs.String(), "SECRET_SESSION") || strings.Contains(logs.String(), "VERY_SECRET") ||
 				strings.Contains(logs.String(), "openingBalanceMinor") {

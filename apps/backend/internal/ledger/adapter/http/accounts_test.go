@@ -67,32 +67,6 @@ func TestCreateAdditionalAccountHTTPRejectsInvalidBodies(t *testing.T) {
 	}
 }
 
-func TestCreateAdditionalAccountHTTPRequiresSessionAndCSRF(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		mutate func(*http.Request)
-	}{
-		{"missing session", func(request *http.Request) { request.Header.Del("Cookie") }},
-		{"missing csrf", func(request *http.Request) { request.Header.Del("X-CSRF-Token") }},
-		{"cross origin", func(request *http.Request) { request.Header.Set("Origin", "https://other.example") }},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			service := &ledgerStub{}
-			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
-				return authapplication.CurrentSession{UserID: "owner-1"}, nil
-			}), &bytes.Buffer{})
-			request := authorizedRequest(http.MethodPost, "/api/accounts",
-				`{"name":"Cash","type":"cash","openingBalanceMinor":"0","trackingStartDate":"2026-09-22"}`)
-			tc.mutate(request)
-			response := httptest.NewRecorder()
-			server.ServeHTTP(response, request)
-			if response.Code < 400 || service.additionalCalls != 0 {
-				t.Fatalf("response = %d %q, calls = %d", response.Code, response.Body.String(), service.additionalCalls)
-			}
-		})
-	}
-}
-
 func TestCreateAdditionalAccountHTTPMapsBusinessErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
