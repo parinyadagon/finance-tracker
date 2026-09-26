@@ -33,14 +33,19 @@ func (f sessionLookup) Lookup(ctx context.Context, token string) (authapplicatio
 }
 
 type ledgerStub struct {
-	prepareOwners []string
-	createdOwner  string
-	createdInput  ledgerapplication.CreateFirstAccountInput
-	createdResult ledgerapplication.AccountResult
-	createdCalls  int
-	createErr     error
-	listedOwner   string
-	listedResults []ledgerapplication.AccountResult
+	prepareOwners    []string
+	createdOwner     string
+	createdInput     ledgerapplication.CreateFirstAccountInput
+	createdResult    ledgerapplication.AccountResult
+	createdCalls     int
+	createErr        error
+	additionalOwner  string
+	additionalInput  ledgerapplication.CreateAccountInput
+	additionalResult ledgerapplication.AccountResult
+	additionalCalls  int
+	additionalErr    error
+	listedOwner      string
+	listedResults    []ledgerapplication.AccountResult
 }
 
 func (s *ledgerStub) PrepareDefaultCategories(_ context.Context, owner string) error {
@@ -52,6 +57,12 @@ func (s *ledgerStub) CreateFirstAccount(_ context.Context, owner string, input l
 	s.createdOwner, s.createdInput = owner, input
 	s.createdCalls++
 	return s.createdResult, s.createErr
+}
+
+func (s *ledgerStub) CreateAccount(_ context.Context, owner string, input ledgerapplication.CreateAccountInput) (ledgerapplication.AccountResult, error) {
+	s.additionalOwner, s.additionalInput = owner, input
+	s.additionalCalls++
+	return s.additionalResult, s.additionalErr
 }
 
 func (s *ledgerStub) ListActiveAccounts(_ context.Context, owner string) ([]ledgerapplication.AccountResult, error) {
