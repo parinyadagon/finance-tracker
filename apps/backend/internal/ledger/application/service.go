@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrOnboardingAlreadyCompleted = errors.New("onboarding already completed")
+	ErrOnboardingRequired         = errors.New("onboarding required")
 	ErrAccountNameConflict        = errors.New("account name conflict")
 )
 
@@ -25,6 +26,8 @@ type CreateFirstAccountInput struct {
 	OpeningBalanceMinor int64
 	TrackingStartDate   string
 }
+
+type CreateAccountInput = CreateFirstAccountInput
 
 type AccountDraft struct {
 	OwnerID             domain.UserID
@@ -122,6 +125,56 @@ func (s *Service) CreateFirstAccount(
 		}
 		if err := tx.EnsureCategories(ctx, ownerID, DefaultCategoryCatalog()); err != nil {
 			return err
+		}
+		created, err = tx.InsertAccount(ctx, draft)
+		return err
+	})
+	if err != nil {
+		return AccountResult{}, err
+	}
+	created.BalanceMinor = created.OpeningBalanceMinor
+	return created, nil
+}
+
+func (s *Service) CreateAccount(
+	ctx context.Context,
+	rawUserID string,
+	input CreateAccountInput,
+) (AccountResult, error) {
+	ownerID, ownerErr := validatedOwnerID(rawUserID)
+	name, nameErr := domain.NewAccountName(input.Name)
+	accountType, typeErr := domain.ParseAccountType(input.AccountType)
+	trackingStartDate, dateErr := parseLocalDate(input.TrackingStartDate)
+	fieldErrors := make(map[string][]string)
+	if ownerErr != nil {
+		fieldErrors["userId"] = []string{"invalid"}
+	}
+	if nameErr != nil {
+		fieldErrors["name"] = []string{"invalid"}
+	}
+	if typeErr != nil {
+		fieldErrors["accountType"] = []string{"invalid"}
+	}
+	if dateErr != nil {
+		fieldErrors["trackingStartDate"] = []string{"invalid"}
+	}
+	if len(fieldErrors) > 0 {
+		return AccountResult{}, &ValidationError{FieldErrors: fieldErrors}
+	}
+
+	draft := AccountDraft{
+		OwnerID: ownerID, Name: name, AccountType: accountType,
+		OpeningBalanceMinor: domain.NewOpeningBalanceMinor(input.OpeningBalanceMinor),
+		TrackingStartDate:   trackingStartDate,
+	}
+	var created AccountResult
+	err := s.withLockedOwner(ctx, ownerID, func(tx Transaction) error {
+		exists, err := tx.HasAnyAccount(ctx, ownerID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrOnboardingRequired
 		}
 		created, err = tx.InsertAccount(ctx, draft)
 		return err
