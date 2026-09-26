@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 type FinancialAccount struct {
 	id                  AccountID
@@ -65,6 +68,33 @@ func (a FinancialAccount) TrackingStartDate() LocalDate             { return a.t
 func (a FinancialAccount) Version() Version                         { return a.version }
 func (a FinancialAccount) IsActive() bool                           { return a.archivedAt == nil }
 func (a FinancialAccount) HasBeenUsed() bool                        { return a.firstUsedAt != nil }
+
+func (a FinancialAccount) Edit(
+	expected Version,
+	name AccountName,
+	accountType AccountType,
+	openingBalanceMinor OpeningBalanceMinor,
+	trackingStartDate LocalDate,
+) (FinancialAccount, error) {
+	if !a.IsActive() || !name.Valid() || !accountType.Valid() || !trackingStartDate.Valid() {
+		return FinancialAccount{}, ErrInvalidFinancialAccount
+	}
+	if !expected.Valid() || a.version != expected {
+		return FinancialAccount{}, ErrAccountVersionConflict
+	}
+	if a.HasBeenUsed() && (a.openingBalanceMinor != openingBalanceMinor || a.trackingStartDate != trackingStartDate) {
+		return FinancialAccount{}, ErrOpeningBalanceLocked
+	}
+	if a.version == math.MaxInt32 {
+		return FinancialAccount{}, ErrInvalidVersion
+	}
+	a.name = name
+	a.accountType = accountType
+	a.openingBalanceMinor = openingBalanceMinor
+	a.trackingStartDate = trackingStartDate
+	a.version++
+	return a, nil
+}
 
 func cloneTime(value *time.Time) *time.Time {
 	if value == nil {
