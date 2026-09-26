@@ -148,3 +148,10 @@ bash infra/app.sh db-start --mode preview
 [ci.yml](../.github/workflows/ci.yml) ตรวจ push เข้า `main`, pull request, manual dispatch และเป็น reusable Preview gate โดยรัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
+
+### ผลตรวจ FT-09A — 26 กันยายน 2026
+
+- `bash infra/app.sh check` ผ่านใน worktree ของ FT-09A: Go formatting/vet/unit, API/migrator builds, generated contract drift, Frontend Vitest 158/158, ESLint และ Next.js production/standalone build
+- `go test -count=1 ./...` ผ่านเมื่อกำหนด `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` และ `TEST_DATABASE_RUNTIME_ROLE` ให้ฐาน Dev ที่รันอยู่; PostgreSQL integration tests ใช้ schema แยกซึ่งลบหลังจบ รวมกรณีเพิ่มหลายบัญชี, ชื่อซ้ำพร้อมกัน และแยกข้อมูลสองผู้ใช้
+- `bash infra/app.sh check --database` ใน worktree นี้หยุดก่อนรัน tests เพราะ Compose project เป็นของ checkout หลักที่เปิดอยู่; ไม่หยุด checkout นั้น ผล database tests จึงอ้างคำสั่ง Go ด้านบน ไม่อ้างว่า `check --database` ผ่าน
+- HTTPS Preview E2E ของ flow จัดการหลายบัญชียังไม่ได้รันใน FT-09A เพราะ UI อยู่ใน FT-09C และการตรวจ flow รวมอยู่ใน FT-09D
