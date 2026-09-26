@@ -155,6 +155,33 @@ func TestCreateAdditionalAccount(t *testing.T) {
 	}
 }
 
+func TestCreateAdditionalAccountRequiresOnboarding(t *testing.T) {
+	tx := &transactionStub{}
+	service := NewService(&unitOfWorkStub{tx: tx}, nil)
+	_, err := service.CreateAccount(context.Background(), "user-1", validFirstAccountInput())
+	if !errors.Is(err, ErrOnboardingRequired) || !reflect.DeepEqual(tx.calls, []string{"lock", "exists"}) {
+		t.Fatalf("pre-onboarding create = %v, calls = %#v", err, tx.calls)
+	}
+}
+
+func TestCreateAdditionalAccountValidatesBeforeWriting(t *testing.T) {
+	tx := &transactionStub{exists: true}
+	service := NewService(&unitOfWorkStub{tx: tx}, nil)
+	_, err := service.CreateAccount(context.Background(), "user-1", CreateAccountInput{
+		Name: " ", AccountType: "card", TrackingStartDate: "2026-02-30",
+	})
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("validation error = %v", err)
+	}
+	want := map[string][]string{
+		"name": {"invalid"}, "accountType": {"invalid"}, "trackingStartDate": {"invalid"},
+	}
+	if !reflect.DeepEqual(validation.FieldErrors, want) || len(tx.calls) != 0 {
+		t.Fatalf("validation fields/calls = %#v/%#v", validation.FieldErrors, tx.calls)
+	}
+}
+
 func validFirstAccountInput() CreateFirstAccountInput {
 	return CreateFirstAccountInput{
 		Name:                "Cash",
