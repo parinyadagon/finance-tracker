@@ -68,11 +68,6 @@ export function AccountsPageContent({
     useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today) });
   const selectionLocked = isSubmitting || refreshing;
 
-  function focusField(field: keyof AccountFormInput) {
-    if (field === "type") document.getElementById("accounts-type-cash")?.focus();
-    else setFocus(field);
-  }
-
   function selectAccount(account?: AccountSummaryResponse) {
     if (selectionLocked) return;
     if (account && conflict?.id === account.id) {
@@ -83,7 +78,7 @@ export function AccountsPageContent({
     setFailure(undefined);
     setNotice(undefined);
     reset(account ? accountValues(account) : blankValues(today));
-    document.getElementById("accounts-name")?.focus();
+    setFocus("name");
   }
 
   async function refreshAccounts() {
@@ -134,7 +129,7 @@ export function AccountsPageContent({
           setError(formField, { type: "server", message: fieldMessages[serverField]?.[code] ?? "ข้อมูลไม่ถูกต้อง" });
         }
         if (firstInvalid) {
-          focusField(firstInvalid);
+          setFocus(firstInvalid);
           return;
         }
       }
@@ -150,7 +145,7 @@ export function AccountsPageContent({
 
   const submitHandler = handleSubmit(onSubmit, (invalid) => {
     for (const field of ["name", "type", "openingBalance", "trackingStartDate"] as const) {
-      if (invalid[field]) { focusField(field); return; }
+      if (invalid[field]) { setFocus(field); return; }
     }
   });
 
@@ -206,7 +201,7 @@ export function AccountsPageContent({
                 <Field data-invalid={Boolean(errors.type)}>
                   <FieldTitle id="accounts-type-label">ประเภทบัญชี</FieldTitle>
                   <ToggleGroup aria-labelledby="accounts-type-label" aria-describedby={errors.type ? "accounts-type-error" : undefined} aria-invalid={Boolean(errors.type)} value={field.value ? [field.value] : []} onValueChange={(values) => field.onChange(values[0] ?? "")} variant="outline" className="flex-wrap">
-                    <ToggleGroupItem id="accounts-type-cash" value="cash">เงินสด</ToggleGroupItem>
+                    <ToggleGroupItem ref={field.ref} value="cash">เงินสด</ToggleGroupItem>
                     <ToggleGroupItem value="bank">ธนาคาร</ToggleGroupItem>
                     <ToggleGroupItem value="e_wallet">กระเป๋าเงิน</ToggleGroupItem>
                   </ToggleGroup>
