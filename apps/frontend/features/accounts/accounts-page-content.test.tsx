@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -44,6 +44,52 @@ describe("AccountsPageContent", () => {
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
     await user.click(screen.getByRole("button", { name: "โหลดข้อมูลล่าสุด" }));
     expect(name).toHaveValue("เงินสดใหม่");
+  });
+
+  it("keeps the active draft while a save is pending and then conflicts", async () => {
+    const latest = { ...first, name: "เงินสดใหม่", version: 2 };
+    let rejectSave!: (error: unknown) => void;
+    const update = vi.fn(() => new Promise<typeof first>((_resolve, reject) => { rejectSave = reject; }));
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first, second]} today="2026-09-26" update={update} />);
+
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    const name = screen.getByLabelText("ชื่อบัญชี");
+    await user.clear(name);
+    await user.type(name, "ชื่อที่ฉันแก้");
+    await user.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+
+    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeDisabled();
+    expect(name).toHaveValue("ชื่อที่ฉันแก้");
+
+    await act(async () => rejectSave(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest)));
+    expect(await screen.findByText(/ข้อมูลถูกแก้จากอุปกรณ์อื่น/)).toBeVisible();
+    expect(name).toHaveValue("ชื่อที่ฉันแก้");
+    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeEnabled();
+  });
+
+  it("keeps account selection locked while refreshing", async () => {
+    let resolveRead!: (accounts: typeof first[]) => void;
+    const read = vi.fn(() => new Promise<typeof first[]>((resolve) => { resolveRead = resolve; }));
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first, second]} today="2026-09-26" read={read} />);
+
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    const name = screen.getByLabelText("ชื่อบัญชี");
+    await user.clear(name);
+    await user.type(name, "ชื่อที่ฉันแก้");
+    await user.click(screen.getByRole("button", { name: "ตรวจรายการล่าสุด" }));
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+
+    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeDisabled();
+    expect(name).toHaveValue("ชื่อที่ฉันแก้");
+
+    await act(async () => resolveRead([first, second]));
+    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeEnabled();
+    expect(name).toHaveValue("ชื่อที่ฉันแก้");
   });
 
   it("updates an account using its observed version and displays the saved result", async () => {
