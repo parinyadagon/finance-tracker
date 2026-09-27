@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -66,6 +66,8 @@ export function AccountsPageContent({
   const [refreshing, setRefreshing] = useState(false);
   const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting } } =
     useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today) });
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const nameRegistration = register("name");
   const selectionLocked = isSubmitting || refreshing;
 
   function selectAccount(account?: AccountSummaryResponse) {
@@ -78,7 +80,7 @@ export function AccountsPageContent({
     setFailure(undefined);
     setNotice(undefined);
     reset(account ? accountValues(account) : blankValues(today));
-    setFocus("name");
+    nameInputRef.current?.focus();
   }
 
   async function refreshAccounts() {
@@ -194,7 +196,7 @@ export function AccountsPageContent({
             <FieldGroup>
               <Field data-invalid={Boolean(errors.name)}>
                 <FieldLabel htmlFor="accounts-name">ชื่อบัญชี</FieldLabel>
-                <Input id="accounts-name" autoComplete="off" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "accounts-name-error" : undefined} {...register("name")} />
+                <Input id="accounts-name" autoComplete="off" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "accounts-name-error" : undefined} {...nameRegistration} ref={(element) => { nameRegistration.ref(element); nameInputRef.current = element; }} />
                 <FieldError id="accounts-name-error" errors={[errors.name]} />
               </Field>
               <Controller name="type" control={control} render={({ field }) => (

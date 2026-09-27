@@ -36,6 +36,17 @@ describe("AccountsPageContent", () => {
     expect(screen.getByRole("button", { name: "เงินสด" })).toHaveFocus();
   });
 
+  it("focuses the name input after resetting an account draft", async () => {
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" />);
+
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
+
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("");
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveFocus();
+  });
+
   it("keeps draft and shows the latest account after a version conflict", async () => {
     const latest = { ...first, name: "เงินสดใหม่", version: 2 };
     const update = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest));
