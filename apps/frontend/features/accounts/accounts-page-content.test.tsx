@@ -26,6 +26,16 @@ describe("AccountsPageContent", () => {
     expect(screen.getByText("ธนาคาร", { selector: "h3" })).toBeVisible();
   });
 
+  it("focuses the first type option when type validation fails", async () => {
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" />);
+
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสด");
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
+
+    expect(screen.getByRole("button", { name: "เงินสด" })).toHaveFocus();
+  });
+
   it("keeps draft and shows the latest account after a version conflict", async () => {
     const latest = { ...first, name: "เงินสดใหม่", version: 2 };
     const update = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest));
