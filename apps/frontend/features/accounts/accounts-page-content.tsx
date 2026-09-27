@@ -66,6 +66,7 @@ export function AccountsPageContent({
   const [refreshing, setRefreshing] = useState(false);
   const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting } } =
     useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today) });
+  const selectionLocked = isSubmitting || refreshing;
 
   function focusField(field: keyof AccountFormInput) {
     if (field === "type") document.getElementById("accounts-type-cash")?.focus();
@@ -73,6 +74,7 @@ export function AccountsPageContent({
   }
 
   function selectAccount(account?: AccountSummaryResponse) {
+    if (selectionLocked) return;
     if (account && conflict?.id === account.id) {
       setAccounts((current) => current.map((item) => item.id === account.id ? account : item));
     }
@@ -162,7 +164,7 @@ export function AccountsPageContent({
         <Button type="button" variant="outline" disabled={refreshing || isSubmitting} onClick={() => void refreshAccounts()}>
           {refreshing ? "กำลังโหลด" : "ตรวจรายการล่าสุด"}
         </Button>
-        <Button type="button" variant="outline" onClick={() => selectAccount()}>เพิ่มบัญชีใหม่</Button>
+        <Button type="button" variant="outline" disabled={selectionLocked} onClick={() => selectAccount()}>เพิ่มบัญชีใหม่</Button>
       </div>
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {accounts.length === 0 ? <p>ยังไม่มีบัญชีการเงินที่ใช้งาน</p> : (
@@ -180,7 +182,7 @@ export function AccountsPageContent({
                   <p>ยอดตั้งต้น: <span className="tabular-nums">{formatMinorBaht(account.openingBalanceMinor)}</span></p>
                   <p>วันที่เริ่มติดตาม: {formatLocalDate(account.trackingStartDate)}</p>
                   {BigInt(account.balanceMinor) < BigInt(0) && <p>ยอดติดลบ</p>}
-                  <Button type="button" variant="outline" className="mt-2" onClick={() => selectAccount(account)}>แก้ไข {account.name}</Button>
+                  <Button type="button" variant="outline" className="mt-2" disabled={selectionLocked} onClick={() => selectAccount(account)}>แก้ไข {account.name}</Button>
                 </CardContent>
               </Card>
             ))}
@@ -237,7 +239,7 @@ export function AccountsPageContent({
                   <AlertTitle>ข้อมูลบัญชีล่าสุด</AlertTitle>
                   <AlertDescription>
                     <p>{conflict.name} · {typeNames[conflict.type]} · {formatMinorBaht(conflict.openingBalanceMinor)} · {formatLocalDate(conflict.trackingStartDate)}</p>
-                    <Button type="button" variant="outline" className="mt-3" onClick={() => selectAccount(conflict)}>โหลดข้อมูลล่าสุด</Button>
+                    <Button type="button" variant="outline" className="mt-3" disabled={selectionLocked} onClick={() => selectAccount(conflict)}>โหลดข้อมูลล่าสุด</Button>
                   </AlertDescription>
                 </Alert>
               )}
