@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -22,7 +22,7 @@ export default function NotFound() {
           </CardDescription>
         </CardHeader>
         <CardFooter>
-          <Button render={<Link href="/" />}>กลับหน้าแรก</Button>
+          <Link href="/" className={buttonVariants()}>กลับหน้าแรก</Link>
         </CardFooter>
       </Card>
     </main>

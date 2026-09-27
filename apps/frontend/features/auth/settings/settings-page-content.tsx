@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { useAuthenticatedUser } from "@/providers/authenticated-user-provider";
 
 import { ChangePasswordForm } from "./change-password-form";
@@ -39,7 +39,7 @@ export function SettingsPageContent({
             <CardDescription>ดู เพิ่ม และแก้บัญชีที่ใช้งาน</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button render={<Link href="/settings/accounts" />} variant="outline">จัดการบัญชีการเงิน</Button>
+            <Link href="/settings/accounts" className={buttonVariants({ variant: "outline" })}>จัดการบัญชีการเงิน</Link>
           </CardContent>
         </Card>
         <Card>
