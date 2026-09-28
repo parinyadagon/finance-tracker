@@ -10,6 +10,58 @@ const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงิน�
 const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1 };
 
 describe("AccountsPageContent", () => {
+  it.each(["create", "update"] as const)("locks every field during %s and restores the blank form after success", async (operation) => {
+    const saved = { ...second, id: operation === "update" ? first.id : second.id, name: "ธนาคารใหม่", openingBalanceMinor: "125075", balanceMinor: "125075", trackingStartDate: "2026-09-26", version: operation === "update" ? 2 : 1 };
+    let resolveSave!: (account: typeof second) => void;
+    const save = vi.fn(() => new Promise<typeof second>((resolve) => { resolveSave = resolve; }));
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={save} update={save} />);
+    if (operation === "update") await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+
+    const name = screen.getByLabelText("ชื่อบัญชี");
+    const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
+    const date = screen.getByLabelText("วันที่เริ่มติดตาม");
+    const bank = screen.getByRole("button", { name: "ธนาคาร" });
+    const cash = screen.getByRole("button", { name: "เงินสด" });
+    const wallet = screen.getByRole("button", { name: "กระเป๋าเงิน" });
+    const submit = screen.getByRole("button", { name: operation === "update" ? "บันทึกการแก้ไข" : "เพิ่มบัญชี" });
+    await user.clear(name);
+    await user.type(name, "ธนาคารใหม่");
+    await user.click(bank);
+    await user.clear(balance);
+    await user.type(balance, "1,250.75");
+    await user.clear(date);
+    await user.type(date, "2026-09-26");
+    await user.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+
+    for (const control of [name, balance, date, bank, cash, wallet, submit]) expect(control).toBeDisabled();
+    await user.type(name, "ชื่อระหว่างรอ");
+    await user.type(balance, "9");
+    await user.type(date, "2026-09-27");
+    await user.click(wallet);
+    await user.click(submit);
+    expect(name).toHaveValue("ธนาคารใหม่");
+    expect(balance).toHaveValue("1,250.75");
+    expect(date).toHaveValue("2026-09-26");
+    expect(bank).toHaveAttribute("aria-pressed", "true");
+    const values = {
+      name: "ธนาคารใหม่", type: "bank", openingBalanceMinor: "125075", trackingStartDate: "2026-09-26",
+    };
+    expect(save).toHaveBeenCalledExactlyOnceWith(...(operation === "update" ? [first.id, { ...values, version: 1 }] : [values]));
+
+    await act(async () => resolveSave(saved));
+    expect(await screen.findByRole("heading", { name: "ธนาคารใหม่" })).toBeVisible();
+    expect(screen.getAllByText("฿1,250.75")).toHaveLength(2);
+    await waitFor(() => {
+      for (const control of [name, balance, date, bank, cash, wallet, submit]) expect(control).toBeEnabled();
+    });
+    expect(name).toHaveValue("");
+    expect(balance).toHaveValue("0.00");
+    expect(date).toHaveValue("2026-09-26");
+    expect(bank).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("shows accounts and creates an additional account with exact minor units", async () => {
     const create = vi.fn().mockResolvedValue(second);
     const user = userEvent.setup();
@@ -24,6 +76,41 @@ describe("AccountsPageContent", () => {
     expect(create).toHaveBeenCalledWith({ name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", trackingStartDate: "2026-09-26" });
     expect(screen.getByText("บัญชีเพิ่มแล้ว")).toBeVisible();
     expect(screen.getByText("ธนาคาร", { selector: "h3" })).toBeVisible();
+  });
+
+  it.each(["name", "type", "openingBalance", "trackingStartDate"] as const)("unlocks and focuses repeated client validation errors for %s", async (field) => {
+    const create = vi.fn();
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" create={create} />);
+
+    const name = screen.getByLabelText("ชื่อบัญชี");
+    const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
+    const date = screen.getByLabelText("วันที่เริ่มติดตาม");
+    const cash = screen.getByRole("button", { name: "เงินสด" });
+    const bank = screen.getByRole("button", { name: "ธนาคาร" });
+    await user.type(name, "ธนาคาร");
+    await user.click(bank);
+    if (field === "name") await user.clear(name);
+    if (field === "type") await user.click(bank);
+    if (field === "openingBalance") {
+      await user.clear(balance);
+      await user.type(balance, "invalid");
+    }
+    if (field === "trackingStartDate") await user.clear(date);
+    const target = { name, type: cash, openingBalance: balance, trackingStartDate: date }[field];
+    const disabledWhenFocused: boolean[] = [];
+    target.addEventListener("focus", () => disabledWhenFocused.push(target.matches(":disabled")));
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
+      await waitFor(() => expect(target).toHaveFocus());
+      for (const control of [name, balance, date, cash, bank]) expect(control).toBeEnabled();
+    }
+    expect(disabledWhenFocused).toEqual([false, false]);
+    expect(create).not.toHaveBeenCalled();
+    expect(name).toHaveValue(field === "name" ? "" : "ธนาคาร");
+    expect(balance).toHaveValue(field === "openingBalance" ? "invalid" : "0.00");
+    expect(date).toHaveValue(field === "trackingStartDate" ? "" : "2026-09-26");
   });
 
   it("focuses the first type option when type validation fails", async () => {
@@ -84,11 +171,15 @@ describe("AccountsPageContent", () => {
     expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeDisabled();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
+    const controls = [name, screen.getByLabelText("ยอดตั้งต้น (บาท)"), screen.getByLabelText("วันที่เริ่มติดตาม"), screen.getByRole("button", { name: "เงินสด" })];
+    for (const control of controls) expect(control).toBeDisabled();
 
     await act(async () => rejectSave(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest)));
     expect(await screen.findByText(/ข้อมูลถูกแก้จากอุปกรณ์อื่น/)).toBeVisible();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
     expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeEnabled();
+    for (const control of controls) expect(control).toBeEnabled();
+    expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
   });
 
   it("keeps account selection locked while refreshing", async () => {
@@ -133,6 +224,45 @@ describe("AccountsPageContent", () => {
     expect(screen.getByRole("heading", { name: "บัญชีใหม่" })).toBeVisible();
   });
 
+  it("unlocks the draft before focusing a delayed server validation error and allows retry", async () => {
+    let rejectSave!: (error: unknown) => void;
+    const create = vi.fn(() => new Promise<typeof second>((_resolve, reject) => { rejectSave = reject; }));
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} />);
+
+    const name = screen.getByLabelText("ชื่อบัญชี");
+    const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
+    const date = screen.getByLabelText("วันที่เริ่มติดตาม");
+    const bank = screen.getByRole("button", { name: "ธนาคาร" });
+    const submit = screen.getByRole("button", { name: "เพิ่มบัญชี" });
+    await user.type(name, "ธนาคาร");
+    await user.click(bank);
+    await user.click(submit);
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    expect(name).toBeDisabled();
+
+    await act(async () => rejectSave(APIError.http(422, "VALIDATION_ERROR", { name: ["duplicate"] })));
+    expect(await screen.findByText("ชื่อบัญชีนี้ถูกใช้แล้ว")).toBeVisible();
+    await waitFor(() => {
+      for (const control of [name, balance, date, bank, submit]) expect(control).toBeEnabled();
+      expect(name).toHaveFocus();
+    });
+    expect(name).toHaveValue("ธนาคาร");
+    expect(balance).toHaveValue("0.00");
+    expect(date).toHaveValue("2026-09-26");
+    expect(bank).toHaveAttribute("aria-pressed", "true");
+
+    create.mockResolvedValueOnce({ ...second, name: "ธนาคารใหม่", trackingStartDate: "2026-09-26" });
+    await user.clear(name);
+    await user.type(name, "ธนาคารใหม่");
+    await user.click(submit);
+    expect(await screen.findByRole("heading", { name: "ธนาคารใหม่" })).toBeVisible();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenLastCalledWith({
+      name: "ธนาคารใหม่", type: "bank", openingBalanceMinor: "0", trackingStartDate: "2026-09-26",
+    });
+  });
+
   it("keeps the draft and focuses a server validation error", async () => {
     const create = vi.fn().mockRejectedValue(APIError.http(422, "VALIDATION_ERROR", { name: ["duplicate"] }));
     const user = userEvent.setup();
@@ -148,7 +278,8 @@ describe("AccountsPageContent", () => {
   });
 
   it("requires a status check after an unknown network outcome", async () => {
-    const create = vi.fn().mockRejectedValue(APIError.network());
+    let rejectSave!: (error: unknown) => void;
+    const create = vi.fn(() => new Promise<typeof second>((_resolve, reject) => { rejectSave = reject; }));
     const read = vi.fn().mockResolvedValue([first, second]);
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} read={read} />);
@@ -156,8 +287,13 @@ describe("AccountsPageContent", () => {
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "ธนาคาร");
     await user.click(screen.getByRole("button", { name: "ธนาคาร" }));
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    const controls = [screen.getByLabelText("ชื่อบัญชี"), screen.getByLabelText("ยอดตั้งต้น (บาท)"), screen.getByLabelText("วันที่เริ่มติดตาม"), screen.getByRole("button", { name: "ธนาคาร" })];
+    for (const control of controls) expect(control).toBeDisabled();
+    await act(async () => rejectSave(APIError.network()));
 
     expect(await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
+    for (const control of controls) expect(control).toBeEnabled();
     expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("ธนาคาร");
     expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "ตรวจสถานะบัญชี" }));

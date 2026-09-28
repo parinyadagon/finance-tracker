@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -64,11 +64,16 @@ export function AccountsPageContent({
   const [failure, setFailure] = useState<Failure>();
   const [notice, setNotice] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<{ field: keyof AccountFormInput }>();
   const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting } } =
-    useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today) });
+    useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today), shouldFocusError: false });
   const nameInputRef = useRef<HTMLInputElement>(null);
   const nameRegistration = register("name");
   const selectionLocked = isSubmitting || refreshing;
+
+  useEffect(() => {
+    if (!isSubmitting && focusTarget) setFocus(focusTarget.field);
+  }, [isSubmitting, focusTarget, setFocus]);
 
   function selectAccount(account?: AccountSummaryResponse) {
     if (selectionLocked) return;
@@ -79,6 +84,7 @@ export function AccountsPageContent({
     setConflict(undefined);
     setFailure(undefined);
     setNotice(undefined);
+    setFocusTarget(undefined);
     reset(account ? accountValues(account) : blankValues(today));
     nameInputRef.current?.focus();
   }
@@ -103,6 +109,7 @@ export function AccountsPageContent({
   }
 
   async function onSubmit(values: AccountFormValues) {
+    setFocusTarget(undefined);
     setFailure(undefined);
     setConflict(undefined);
     setNotice(undefined);
@@ -131,7 +138,7 @@ export function AccountsPageContent({
           setError(formField, { type: "server", message: fieldMessages[serverField]?.[code] ?? "ข้อมูลไม่ถูกต้อง" });
         }
         if (firstInvalid) {
-          setFocus(firstInvalid);
+          setFocusTarget({ field: firstInvalid });
           return;
         }
       }
@@ -147,7 +154,7 @@ export function AccountsPageContent({
 
   const submitHandler = handleSubmit(onSubmit, (invalid) => {
     for (const field of ["name", "type", "openingBalance", "trackingStartDate"] as const) {
-      if (invalid[field]) { setFocus(field); return; }
+      if (invalid[field]) { setFocusTarget({ field }); return; }
     }
   });
 
@@ -194,15 +201,15 @@ export function AccountsPageContent({
         <CardContent>
           <form onSubmit={submitHandler} noValidate>
             <FieldGroup>
-              <Field data-invalid={Boolean(errors.name)}>
+              <Field data-invalid={Boolean(errors.name)} data-disabled={isSubmitting}>
                 <FieldLabel htmlFor="accounts-name">ชื่อบัญชี</FieldLabel>
-                <Input id="accounts-name" autoComplete="off" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "accounts-name-error" : undefined} {...nameRegistration} ref={(element) => { nameRegistration.ref(element); nameInputRef.current = element; }} />
+                <Input id="accounts-name" autoComplete="off" disabled={isSubmitting} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "accounts-name-error" : undefined} {...nameRegistration} ref={(element) => { nameRegistration.ref(element); nameInputRef.current = element; }} />
                 <FieldError id="accounts-name-error" errors={[errors.name]} />
               </Field>
               <Controller name="type" control={control} render={({ field }) => (
-                <Field data-invalid={Boolean(errors.type)}>
+                <Field data-invalid={Boolean(errors.type)} data-disabled={isSubmitting}>
                   <FieldTitle id="accounts-type-label">ประเภทบัญชี</FieldTitle>
-                  <ToggleGroup aria-labelledby="accounts-type-label" aria-describedby={errors.type ? "accounts-type-error" : undefined} aria-invalid={Boolean(errors.type)} value={field.value ? [field.value] : []} onValueChange={(values) => field.onChange(values[0] ?? "")} variant="outline" className="flex-wrap">
+                  <ToggleGroup disabled={isSubmitting} aria-labelledby="accounts-type-label" aria-describedby={errors.type ? "accounts-type-error" : undefined} aria-invalid={Boolean(errors.type)} value={field.value ? [field.value] : []} onValueChange={(values) => field.onChange(values[0] ?? "")} variant="outline" className="flex-wrap">
                     <ToggleGroupItem ref={field.ref} value="cash">เงินสด</ToggleGroupItem>
                     <ToggleGroupItem value="bank">ธนาคาร</ToggleGroupItem>
                     <ToggleGroupItem value="e_wallet">กระเป๋าเงิน</ToggleGroupItem>
@@ -210,15 +217,15 @@ export function AccountsPageContent({
                   <FieldError id="accounts-type-error" errors={[errors.type]} />
                 </Field>
               )} />
-              <Field data-invalid={Boolean(errors.openingBalance)}>
+              <Field data-invalid={Boolean(errors.openingBalance)} data-disabled={isSubmitting}>
                 <FieldLabel htmlFor="accounts-balance">ยอดตั้งต้น (บาท)</FieldLabel>
-                <Input id="accounts-balance" type="text" inputMode="decimal" aria-invalid={Boolean(errors.openingBalance)} aria-describedby="accounts-balance-help accounts-balance-error" {...register("openingBalance")} />
+                <Input id="accounts-balance" type="text" inputMode="decimal" disabled={isSubmitting} aria-invalid={Boolean(errors.openingBalance)} aria-describedby="accounts-balance-help accounts-balance-error" {...register("openingBalance")} />
                 <FieldDescription id="accounts-balance-help">กรอกยอดบวก ศูนย์ หรือยอดติดลบได้; หลังมีธุรกรรมแล้วจะแก้ยอดตั้งต้นไม่ได้</FieldDescription>
                 <FieldError id="accounts-balance-error" errors={[errors.openingBalance]} />
               </Field>
-              <Field data-invalid={Boolean(errors.trackingStartDate)}>
+              <Field data-invalid={Boolean(errors.trackingStartDate)} data-disabled={isSubmitting}>
                 <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
-                <Input id="accounts-date" type="date" aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby={errors.trackingStartDate ? "accounts-date-error" : undefined} {...register("trackingStartDate")} />
+                <Input id="accounts-date" type="date" disabled={isSubmitting} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby={errors.trackingStartDate ? "accounts-date-error" : undefined} {...register("trackingStartDate")} />
                 <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
               </Field>
               {failure && (
