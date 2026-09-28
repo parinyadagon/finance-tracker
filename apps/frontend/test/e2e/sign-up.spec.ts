@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { verifyAccountManagement } from "./account-management-fixture";
+import { readAccounts, verifyAccountEdits, verifyAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 
@@ -125,7 +126,7 @@ test.describe("enabled public Sign Up", () => {
     context,
     page,
   }, testInfo) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
 
@@ -219,6 +220,7 @@ test.describe("enabled public Sign Up", () => {
     }
 
     await verifyAccountManagement(page, testInfo);
+    const ownerAccounts = await verifyAccountEdits(page, context);
 
     const session = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
@@ -383,6 +385,7 @@ test.describe("enabled public Sign Up", () => {
         const accountlessLogin = await login(page, `user${index}-${suffix}@example.com`);
         expect(accountlessLogin.status()).toBe(200);
         await expect(page).toHaveURL(/\/onboarding$/);
+        await verifyAccountOwnership(page, ownerAccounts);
       }
       await page.goto("about:blank");
       await context.clearCookies();
@@ -402,6 +405,7 @@ test.describe("enabled public Sign Up", () => {
     const firstLogin = await login(page, email);
     expect(firstLogin.status()).toBe(200);
     await expect(page).toHaveURL(/\/$/);
+    expect(await readAccounts(page)).toEqual(ownerAccounts);
     const firstSession = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),
     );

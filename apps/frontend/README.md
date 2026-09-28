@@ -92,6 +92,8 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 
 การตรวจหน้าจัดการบัญชีอยู่ใน [account-management-fixture.ts](test/e2e/account-management-fixture.ts) ซึ่งใช้ session จาก Auth scenario เดิมเพื่อคงจำนวน Sign Up สำหรับ rate-limit tests ตรวจ Settings → เพิ่มบัญชีธนาคาร/กระเป๋าเงินผ่าน API จริง → reload พร้อม fields ทั้งหมด รวม keyboard activation, labels และ validation/reset focus ตรวจ viewport `390×844`, `768×1024`, `1024×768`, `1440×900` และ horizontal overflow โดยเก็บ screenshots ใน `test-results/` สำหรับดู layout; iPad ในชุดนี้หมายถึง viewport Chromium ทั้งแนวตั้งและแนวนอน ผลรันแต่ละรอบอยู่ใน [Local Development](../../infra/README.md)
 
+[account-validation-fixture.ts](test/e2e/account-validation-fixture.ts) เพิ่มการตรวจ FT-09D ต่อจาก fixture เดิม: แก้ชื่อ/ประเภท/ยอดตั้งต้น/วันที่ผ่าน API จริง, version และ reload, Dashboard balance, สอง browser contexts ที่ถือ version เดียวกันและได้ `409 RESOURCE_CONFLICT`, โหลดข้อมูลล่าสุดก่อนบันทึกใหม่, duplicate/invalid mutations ที่ไม่เปลี่ยน stored state และ ownership ระหว่างผู้ใช้สองคนโดยใช้ผู้ใช้จาก Auth rate-limit fixture เดิม กรณี response สูญหายส่ง request ไป API ให้ commit จริงแล้วตัดเฉพาะ response; กรณี request ยังไม่ถึง API และ status check ล้มเหลวจำลองเฉพาะ network boundary ก่อนตรวจ read/retry กับ API จริง ไม่มีการเพิ่มจำนวน Sign Up หลักฐานและ manual acceptance ที่ยังรออยู่ใน [FT-09 validation](../../docs/product/ft-09-validation.md)
+
 ## shadcn/ui และโครงสร้าง
 
 โปรเจกต์ใช้ preset `base-nova`, Base UI, Neutral theme และ Lucide icons ไม่ต้องรัน `init` ซ้ำเมื่อ checkout
