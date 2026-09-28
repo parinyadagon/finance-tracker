@@ -107,17 +107,20 @@ func (r *Runner) applyRuntimeGrants(ctx context.Context) error {
 	_, err = r.db.ExecContext(ctx, fmt.Sprintf(
 		`REVOKE ALL PRIVILEGES ON TABLE %s.users, %s.sessions, %s.security_events,
 		     %s.auth_rate_limit_attempts, %s.accounts, %s.categories,
-		     %s.goose_db_version FROM %s;
+		     %s.transactions, %s.idempotency_records, %s.goose_db_version FROM %s;
 		 GRANT SELECT, INSERT, UPDATE ON TABLE %s.users TO %s;
 		 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s.sessions TO %s;
 		 GRANT SELECT, INSERT ON TABLE %s.security_events TO %s;
 		 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s.auth_rate_limit_attempts TO %s;
 		 GRANT SELECT, INSERT, UPDATE ON TABLE %s.accounts TO %s;
 		 GRANT SELECT, INSERT ON TABLE %s.categories TO %s;
+		 GRANT UPDATE (first_used_at) ON TABLE %s.categories TO %s;
+		 GRANT SELECT, INSERT ON TABLE %s.transactions TO %s;
+		 GRANT SELECT, INSERT, UPDATE ON TABLE %s.idempotency_records TO %s;
 		 GRANT SELECT ON TABLE %s.goose_db_version TO %s`,
-		schema, schema, schema, schema, schema, schema, schema, role,
+		schema, schema, schema, schema, schema, schema, schema, schema, schema, role,
 		schema, role, schema, role, schema, role, schema, role,
-		schema, role, schema, role, schema, role))
+		schema, role, schema, role, schema, role, schema, role, schema, role, schema, role))
 	return err
 }
 

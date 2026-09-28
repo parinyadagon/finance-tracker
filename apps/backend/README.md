@@ -2,7 +2,7 @@
 
 Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence/HTTP สำหรับ Onboarding, การสร้างบัญชีการเงินหลายบัญชี และการแก้บัญชีพร้อม version conflict: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว แต่ยังไม่มี `budgets`, `transactions`, mutable `current_balance` หรือ API สำหรับ archive/unarchive/delete บัญชี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว มี FT-10A migrations ของ `transactions`/`idempotency_records` และ Income Domain foundation แล้ว แต่ยังไม่มี use case, PostgreSQL repository, HTTP API หรือ UI สำหรับสร้าง Transaction, `budgets`, mutable `current_balance` หรือ API สำหรับ archive/unarchive/delete บัญชี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -11,17 +11,18 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [cmd/api](cmd/api/main.go) | Composition root: อ่าน configuration, ประกอบ dependencies และจัดการ HTTP server กับการปิด process |
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
-| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence และ version 4 เพิ่ม Ledger foundation `accounts`/`categories` |
+| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions` และ version 6 เพิ่ม `idempotency_records` |
 | [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
-| [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names และ date-only value object |
+| [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names, date-only value object และ Income Transaction/AmountMinor/TransactionNote ที่ตรวจ ownership, active references และเวลา Asia/Bangkok โดยรับ server clock จาก caller |
 | [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding/เพิ่ม/แก้บัญชี use cases, transaction ports และ active-account result ที่ derive balance จาก Opening Balance |
 | [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account routes, strict JSON decoding, public DTOs และ error mapping รวม conflict response |
 | [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness และ PostgreSQL repository สำหรับ default categories, การสร้างบัญชี, การล็อก/แก้บัญชีใน transaction และ active-account query |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
-| [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger schema checks ภายใน timeout เดียว |
+| [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger/Platform idempotency schema checks ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
+| [internal/platform/idempotency](internal/platform/idempotency/schema.go) | ตรวจ required columns ของ Platform idempotency schema สำหรับ readiness; claim/replay adapter จะเพิ่มใน FT-10B |
 | [internal/platform/migrations](internal/platform/migrations/runner.go) | ประกอบ Goose provider, advisory session lock และ least-privilege runtime grants |
 | [internal/platform/postgres](internal/platform/postgres/postgres.go) | สร้าง SQLx connection pool ผ่าน pgx stdlib โดยไม่บังคับต่อฐานข้อมูลตอน startup |
 | [tools](tools/go.mod) | Go module แยกสำหรับเครื่องมือพัฒนา: Air และ tygo |
@@ -49,7 +50,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | Endpoint | พฤติกรรม |
 |---|---|
 | `GET /api/health/live` | ตอบ `200 {"status":"ok"}` โดยไม่เรียกฐานข้อมูล |
-| `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ migration version 4 กับ required columns ของ Auth/Ledger ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
+| `GET /api/health/ready` | Ping PostgreSQL แล้วตรวจ migration version 6 กับ required columns ของ Auth/Ledger/Platform idempotency ภายใน timeout 1 วินาที; ตอบ `200 {"status":"ok"}` หรือ `503 SERVICE_NOT_READY` |
 | `GET /api/auth/csrf` | คืน random token 32 bytes ใน JSON และ CSRF cookie ที่ JavaScript อ่านได้; ใช้ cookie เดิมเมื่อ token ยังมีรูปแบบถูกต้องและไม่เรียกฐานข้อมูล |
 | `GET /api/auth/session` | Hash session cookie ด้วย SHA-256 แล้วตรวจ PostgreSQL ทุกครั้ง; session ที่ valid ตอบเฉพาะ `username`/`email`, ส่วน missing/invalid/expired/revoked ตอบ `401 UNAUTHENTICATED` |
 | `GET /api/auth/sign-up` | ตอบสถานะเปิดรับสมัครเป็น `{"enabled": boolean}` โดยไม่จอง rate limit |
@@ -69,7 +70,7 @@ Ledger routes ใช้ session ที่ตรวจ PostgreSQL ทุกคร
 
 Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
-Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 4 หรือ Auth/Ledger columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
+Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 6 หรือ Auth/Ledger/Platform idempotency columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
 | Environment | การใช้งาน |
 |---|---|
@@ -99,7 +100,7 @@ migrate up
 migrate status
 ```
 
-ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE` สำหรับ FT-09B ส่วน `categories` ยังได้เฉพาะ `SELECT, INSERT`; ทั้งคู่ไม่มี `DELETE` หรือ DDL Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
+ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE`; `categories` ได้ `SELECT, INSERT` และ `UPDATE (first_used_at)` เพื่อเตรียมล็อก/ตั้ง usage marker ใน FT-10B; `transactions` ได้ `SELECT, INSERT`; `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata ทุกตารางข้างต้นไม่มี `DELETE` หรือ DDL ในขั้นนี้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 

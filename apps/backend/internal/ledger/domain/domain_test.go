@@ -10,9 +10,10 @@ import (
 
 func TestIdentifiersAndVersion(t *testing.T) {
 	for name, create := range map[string]func(string) error{
-		"user":     func(raw string) error { _, err := NewUserID(raw); return err },
-		"account":  func(raw string) error { _, err := NewAccountID(raw); return err },
-		"category": func(raw string) error { _, err := NewCategoryID(raw); return err },
+		"user":        func(raw string) error { _, err := NewUserID(raw); return err },
+		"account":     func(raw string) error { _, err := NewAccountID(raw); return err },
+		"category":    func(raw string) error { _, err := NewCategoryID(raw); return err },
+		"transaction": func(raw string) error { _, err := NewTransactionID(raw); return err },
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := create("identifier"); err != nil {
