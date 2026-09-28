@@ -2,7 +2,7 @@
 
 เอกสารนี้ออกแบบ logical และ physical data model เป้าหมายของ Finance Tracker จาก Aggregate และ business rules ที่ยืนยันแล้ว โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของพฤติกรรมผลิตภัณฑ์ และ [Backend Architecture](../architecture/backend-architecture.md) เป็น source ของ Bounded Context, Aggregate และ transaction boundaries
 
-ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema และ version 4 เป็น source of truth ของ `accounts`/`categories` ที่ implement แล้ว ตาราง Finance อื่นในเอกสารนี้ยังเป็น design baseline และยังไม่มี migrations
+ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema, version 4 ของ `accounts`/`categories`, version 5 ของ `transactions` และ version 6 ของ `idempotency_records` ที่ implement แล้ว Budget tables ยังเป็น design baseline ส่วนการมี Transaction schema/Income Domain foundation ใน FT-10A ไม่ได้หมายความว่ามี create use case/API/UI หรือ atomic idempotency/account-lock protocol แล้ว
 
 ## เป้าหมายและขอบเขต
 
@@ -431,7 +431,7 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 - `security_events` เก็บเหตุการณ์ authentication ที่ workflows ต้อง commit ร่วมกับ mutation ส่วน application/HTTP operational logs ยังส่งไป structured logging storage ของ deployment และไม่คัดลอก finance payload ลงตารางนี้
 - Reporting summary tables, cache และ materialized views ยังไม่อยู่ใน MVP
 
-ตาราง `sessions` มี application/PostgreSQL consumers สำหรับ current-session lookup, Login session rotation, Logout และ Change Password revocation แล้ว `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome Sign Up/Login/Logout/Change Password adapters เขียน session, `security_events` และ rate-limit outcomes ตาม transaction boundary ของ workflow โดยไม่ส่ง raw password, identifier, IP หรือ token เข้า persistence metadata Auth ทั้งสี่ flow มี HTTP/UI consumers แล้ว และ Settings แสดง profile แบบ read-only `accounts`/`categories` มี migration, domain foundation, readiness checker, Onboarding application service และ PostgreSQL repository สำหรับ default categories/บัญชีแรก/บัญชีเพิ่ม/แก้บัญชีและ active-account query แล้ว แต่ Transaction, Budget และ account archive/unarchive/delete APIs ยังไม่ implement
+ตาราง `sessions` มี application/PostgreSQL consumers สำหรับ current-session lookup, Login session rotation, Logout และ Change Password revocation แล้ว `auth_rate_limit_attempts` มี guard/repository สำหรับจอง window กับ finalize outcome Sign Up/Login/Logout/Change Password adapters เขียน session, `security_events` และ rate-limit outcomes ตาม transaction boundary ของ workflow โดยไม่ส่ง raw password, identifier, IP หรือ token เข้า persistence metadata Auth ทั้งสี่ flow มี HTTP/UI consumers แล้ว และ Settings แสดง profile แบบ read-only `accounts`/`categories` มี migration, domain foundation, readiness checker, Onboarding application service และ PostgreSQL repository สำหรับ default categories/บัญชีแรก/บัญชีเพิ่ม/แก้บัญชีและ active-account query แล้ว FT-10A เพิ่ม migrations ของ `transactions`/`idempotency_records`, Income Domain foundation และ schema readiness แล้ว แต่ Transaction create use case/repository/API/UI, Budget และ account archive/unarchive/delete APIs ยังไม่ implement
 
 ## Migration Order และสถานะ
 
@@ -439,15 +439,15 @@ Note search เริ่มด้วย scoped `ILIKE` query และ paginatio
 2. `00002_create_auth_support.sql` สร้าง `sessions`, `security_events` และ `auth_rate_limit_attempts` แล้ว
 3. `00003_update_security_event_types.sql` ซ่อม `security_events_type_check` ของฐาน version 2 ให้รองรับ `password_change` แล้ว
 4. `00004_create_ledger_foundation.sql` สร้าง `accounts`, `categories`, composite ownership keys และ partial unique indexes แล้ว
-5. สร้าง `budgets`
-6. สร้าง `transactions` และ composite ownership foreign keys ที่อ้าง Account/Category
-7. สร้าง `budget_items`
-8. สร้าง `idempotency_records`
-9. เพิ่ม indexes, constraint names และ PostgreSQL integration tests พร้อม migration ที่เป็นเจ้าของ schema นั้น
+5. `00005_create_transactions.sql` สร้าง `transactions`, composite ownership foreign keys ที่อ้าง Account/Category, shape/amount/version/note/Undo constraints และ partial indexes แล้ว
+6. `00006_create_idempotency_records.sql` สร้าง scoped key, request hash, replay metadata และ retention อย่างน้อย 24 ชั่วโมง พร้อม expiry index แล้ว
+7. `budgets`/`budget_items` ยังเป็น target design; จะเพิ่มเมื่อ use case ใน FT-21 ต้องใช้จริง
 
-Goose runner เปิดเฉพาะ `up` และ `status`, ใช้ advisory session lock และไม่มี destructive `down` การแก้ schema ที่เผยแพร่แล้วใช้ migration version ใหม่ หลัง `up` migrator revoke สิทธิ์เดิมแล้ว grant runtime role เท่าที่แต่ละตารางต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE` สำหรับแก้บัญชี ส่วน `categories` ยังได้เฉพาะ `SELECT, INSERT`; ไม่มี `DELETE` หรือ DDL Preview ใช้ one-shot migration gate ก่อน API ส่วน shared deployment ยังไม่อยู่ในขอบเขตนี้
+`transactions` ไม่มี dependency ต่อ Budget จึงเพิ่มใน FT-10A ก่อน Budget โดยยังไม่เปิด Expense/Transfer/Adjustment API; shape constraints ของทั้งสี่ประเภทคงตาม PRD เพื่อใช้ table เดียวกันในงานถัดไป
 
-Validation ของ version 4 ตรวจบน isolated fresh schemas แล้วทั้ง concurrent/repeated migration, columns/constraints/indexes, สิ่งที่ต้องไม่มี, user foreign keys, active-name uniqueness ต่อ owner/type, archived-name reuse, runtime `SELECT`/`INSERT`/`UPDATE` ของ accounts โดยปฏิเสธ `DELETE`/DDL และ readiness เมื่อ version หรือ required column หาย Domain/Application tests ครอบคลุม enum, IDs, version, Unicode NFC/case-fold, ขอบเขตชื่อ, signed Opening Balance, calendar date และ canonical category catalog ส่วน PostgreSQL integration tests ครอบคลุม concurrent/repeated category preparation, concurrent first-account completion, rollback, user isolation, active filtering, deterministic ordering, derived Opening Balance, account edit/version conflict และ `first_used_at` guard ส่วน cross-aggregate ownership foreign keys จะตรวจเพิ่มเมื่อ migration `transactions` ถูกสร้าง
+Goose runner เปิดเฉพาะ `up` และ `status`, ใช้ advisory session lock และไม่มี destructive `down` การแก้ schema ที่เผยแพร่แล้วใช้ migration version ใหม่ หลัง `up` migrator revoke สิทธิ์เดิมแล้ว grant runtime role เท่าที่แต่ละตารางต้องใช้ โดย grants ปัจจุบันของ Account/Category/Transaction/Idempotency ระบุใน [Backend README](../../apps/backend/README.md); Category ให้ `UPDATE` เฉพาะ `first_used_at` สำหรับ FT-10B และยังไม่เปิด category lifecycle API ไม่มี `DELETE` หรือ DDL สำหรับตารางเหล่านี้ Preview ใช้ one-shot migration gate ก่อน API ส่วน shared deployment ยังไม่อยู่ในขอบเขตนี้
+
+Validation ของ version 4 ตรวจบน isolated fresh schemas แล้วทั้ง concurrent/repeated migration, columns/constraints/indexes, สิ่งที่ต้องไม่มี, user foreign keys, active-name uniqueness ต่อ owner/type, archived-name reuse, runtime `SELECT`/`INSERT`/`UPDATE` ของ accounts โดยปฏิเสธ `DELETE`/DDL และ readiness เมื่อ version หรือ required column หาย Domain/Application tests ครอบคลุม enum, IDs, version, Unicode NFC/case-fold, ขอบเขตชื่อ, signed Opening Balance, calendar date และ canonical category catalog ส่วน PostgreSQL integration tests ครอบคลุม concurrent/repeated category preparation, concurrent first-account completion, rollback, user isolation, active filtering, deterministic ordering, derived Opening Balance, account edit/version conflict และ `first_used_at` guard FT-10A เพิ่มการตรวจ cross-aggregate ownership foreign keys ของ Transactions, shape constraints ของทั้งสี่ประเภท, Undo metadata, scoped idempotency key/hash/retention, version 4 → 6 upgrade, concurrent/repeated migrations, least-privilege grants และ readiness ของ Transactions/Platform idempotency แล้ว ส่วน atomic claim/replay/rollback และ account-lock orchestration จะ implement และตรวจใน FT-10B
 
 ## Validation Checklist ก่อนสร้าง Migration
 

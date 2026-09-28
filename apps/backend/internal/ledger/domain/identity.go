@@ -5,6 +5,14 @@ import "strings"
 type UserID string
 type AccountID string
 type CategoryID string
+type TransactionID string
+
+func NewTransactionID(raw string) (TransactionID, error) {
+	if !validID(raw) {
+		return "", ErrInvalidID
+	}
+	return TransactionID(raw), nil
+}
 
 func NewUserID(raw string) (UserID, error) {
 	if !validID(raw) {

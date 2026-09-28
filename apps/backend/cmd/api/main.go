@@ -19,6 +19,7 @@ import (
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
+	"finance-tracker/apps/api/internal/platform/idempotency"
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	"finance-tracker/apps/api/internal/platform/postgres"
 	"finance-tracker/apps/api/internal/platform/webcookie"
@@ -90,6 +91,7 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		platformmigrations.NewSchemaChecker(db),
 		authpostgres.NewSchemaChecker(db),
 		ledgerpostgres.NewSchemaChecker(db),
+		idempotency.NewSchemaChecker(db),
 	)
 	cookiePolicy := webcookie.NewPolicy(cfg.SecureCookies)
 	handler := httpapi.New(health.New(db, schema, cfg.ReadinessTimeout), logger, httpapi.SecurityOptions{

@@ -17,6 +17,7 @@ import (
 	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
+	"finance-tracker/apps/api/internal/platform/idempotency"
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	platformpostgres "finance-tracker/apps/api/internal/platform/postgres"
 	"finance-tracker/apps/api/internal/platform/webcookie"
@@ -60,15 +61,15 @@ func TestMigrationsAndRuntimePrivileges(t *testing.T) {
 	for count := range counts {
 		total += count
 	}
-	if total != 4 {
-		t.Fatalf("concurrent runners applied %d migrations; want 4 in total", total)
+	if total != int(embedded.LatestVersion) {
+		t.Fatalf("concurrent runners applied %d migrations; want %d in total", total, embedded.LatestVersion)
 	}
 	if count, err := runner.Up(context.Background()); err != nil || count != 0 {
 		t.Fatalf("repeated up = %d, %v; want no-op", count, err)
 	}
 
 	statuses, err := runner.Status(context.Background())
-	if err != nil || len(statuses) != 4 {
+	if err != nil || len(statuses) != int(embedded.LatestVersion) {
 		t.Fatalf("unexpected migration status: %#v, %v", statuses, err)
 	}
 	for index, status := range statuses {
@@ -104,8 +105,8 @@ func TestAuthMigrationUpgradesLegacySecurityEventConstraint(t *testing.T) {
 		(event_type, outcome, request_id) VALUES ('login', 'success', 'legacy-login')`); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := runner.Up(context.Background()); err != nil || count != 2 {
-		t.Fatalf("upgrade migration count = %d, %v; want 2", count, err)
+	if count, err := runner.Up(context.Background()); err != nil || count != int(embedded.LatestVersion)-2 {
+		t.Fatalf("upgrade migration count = %d, %v; want %d", count, err, embedded.LatestVersion-2)
 	}
 	if _, err := migrator.Exec(`INSERT INTO security_events
 		(event_type, outcome, request_id) VALUES ('password_change', 'success', 'password-change')`); err != nil {
@@ -123,9 +124,11 @@ func TestReadinessRequiresCurrentApplicationSchema(t *testing.T) {
 		name   string
 		breaks string
 	}{
-		{name: "latest migration", breaks: `DELETE FROM goose_db_version WHERE version_id = 4`},
+		{name: "latest migration", breaks: fmt.Sprintf(`DELETE FROM goose_db_version WHERE version_id = %d`, embedded.LatestVersion)},
 		{name: "auth column", breaks: `ALTER TABLE sessions DROP COLUMN last_seen_at`},
 		{name: "ledger column", breaks: `ALTER TABLE accounts DROP COLUMN opening_balance_minor`},
+		{name: "transaction column", breaks: `ALTER TABLE transactions DROP COLUMN occurred_at CASCADE`},
+		{name: "idempotency column", breaks: `ALTER TABLE idempotency_records DROP COLUMN request_hash CASCADE`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -135,6 +138,7 @@ func TestReadinessRequiresCurrentApplicationSchema(t *testing.T) {
 				platformmigrations.NewSchemaChecker(runtime),
 				authpostgres.NewSchemaChecker(runtime),
 				ledgerpostgres.NewSchemaChecker(runtime),
+				idempotency.NewSchemaChecker(runtime),
 			)
 			checker := health.New(runtime, schema, time.Second)
 			server := httpapi.New(checker, slog.New(slog.NewJSONHandler(io.Discard, nil)),
@@ -228,6 +232,8 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 		"auth_rate_limit_attempts": {"id", "scope", "key_hash", "outcome", "request_id", "attempted_at", "expires_at"},
 		"accounts":                 {"id", "user_id", "name", "name_normalized", "type", "opening_balance_minor", "tracking_start_date", "first_used_at", "archived_at", "version", "created_at", "updated_at"},
 		"categories":               {"id", "user_id", "type", "name", "name_normalized", "color", "icon", "is_system_default", "first_used_at", "archived_at", "version", "created_at", "updated_at"},
+		"transactions":             {"id", "user_id", "type", "amount_minor", "source_account_id", "destination_account_id", "category_id", "note", "occurred_at", "deleted_at", "undo_expires_at", "undo_token_hash", "version", "created_at", "updated_at"},
+		"idempotency_records":      {"user_id", "operation", "idempotency_key", "request_hash", "resource_id", "response_metadata", "created_at", "expires_at"},
 	} {
 		for _, column := range columns {
 			var exists bool
@@ -258,6 +264,24 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 		{"categories", "version", "integer", "NO"},
 		{"categories", "created_at", "timestamp with time zone", "NO"},
 		{"categories", "updated_at", "timestamp with time zone", "NO"},
+		{"transactions", "id", "uuid", "NO"},
+		{"transactions", "amount_minor", "bigint", "NO"},
+		{"transactions", "source_account_id", "uuid", "YES"},
+		{"transactions", "destination_account_id", "uuid", "YES"},
+		{"transactions", "category_id", "uuid", "YES"},
+		{"transactions", "note", "text", "YES"},
+		{"transactions", "occurred_at", "timestamp with time zone", "NO"},
+		{"transactions", "deleted_at", "timestamp with time zone", "YES"},
+		{"transactions", "undo_expires_at", "timestamp with time zone", "YES"},
+		{"transactions", "undo_token_hash", "bytea", "YES"},
+		{"transactions", "version", "integer", "NO"},
+		{"idempotency_records", "user_id", "uuid", "NO"},
+		{"idempotency_records", "idempotency_key", "character varying", "NO"},
+		{"idempotency_records", "request_hash", "bytea", "NO"},
+		{"idempotency_records", "resource_id", "uuid", "YES"},
+		{"idempotency_records", "response_metadata", "jsonb", "NO"},
+		{"idempotency_records", "created_at", "timestamp with time zone", "NO"},
+		{"idempotency_records", "expires_at", "timestamp with time zone", "NO"},
 	}
 	for _, definition := range definitions {
 		var got struct {
@@ -280,6 +304,11 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 		"categories_user_id_fkey", "categories_user_id_id_key", "categories_user_id_id_type_key",
 		"categories_type_check", "categories_name_check", "categories_name_normalized_check",
 		"categories_color_check", "categories_icon_check", "categories_version_check",
+		"transactions_user_id_fkey", "transactions_source_account_fkey", "transactions_destination_account_fkey",
+		"transactions_category_type_fkey", "transactions_type_check", "transactions_amount_check",
+		"transactions_version_check", "transactions_note_check", "transactions_shape_check", "transactions_undo_state_check",
+		"idempotency_records_user_id_fkey", "idempotency_records_key_check", "idempotency_records_request_hash_check",
+		"idempotency_records_metadata_object_check", "idempotency_records_retention_check",
 	} {
 		var exists bool
 		if err := db.Get(&exists, `SELECT EXISTS (
@@ -292,6 +321,8 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 		"sessions_user_id_idx", "sessions_expires_at_idx", "security_events_user_id_occurred_at_idx",
 		"security_events_occurred_at_idx", "auth_rate_limit_attempts_lookup_idx", "auth_rate_limit_attempts_expires_at_idx",
 		"accounts_active_name_key", "categories_active_type_name_key",
+		"transactions_user_occurred_at_idx", "transactions_source_balance_idx", "transactions_destination_balance_idx",
+		"transactions_category_occurred_at_idx", "transactions_undo_expires_at_idx", "idempotency_records_expires_at_idx",
 	} {
 		var exists bool
 		if err := db.Get(&exists, `SELECT EXISTS (
@@ -299,7 +330,7 @@ func assertSchemaObjects(t *testing.T, db *sqlx.DB) {
 			t.Fatalf("missing index %s: %v", name, err)
 		}
 	}
-	for _, table := range []string{"budgets", "transactions"} {
+	for _, table := range []string{"budgets", "budget_items"} {
 		var exists bool
 		if err := db.Get(&exists, `SELECT to_regclass(current_schema() || '.' || $1) IS NOT NULL`, table); err != nil || exists {
 			t.Fatalf("unexpected table %s: exists=%v, err=%v", table, exists, err)

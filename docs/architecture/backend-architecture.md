@@ -149,7 +149,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 
 ## Target Directory Blueprint
 
-โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations/lifecycle และ Ledger domain/application กับ PostgreSQL/HTTP adapters สำหรับ schema readiness, default categories, การสร้างบัญชีแรกและบัญชีเพิ่ม, การแก้บัญชีพร้อม version conflict และ active-account query แล้วตาม [README ของ Backend](../../apps/backend/README.md) ส่วน Budgeting, Reporting และ capability การเงินอื่นยังเป็น design baseline:
+โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations/lifecycle และ Ledger domain/application กับ PostgreSQL/HTTP adapters สำหรับ schema readiness, default categories, การสร้างบัญชีแรกและบัญชีเพิ่ม, การแก้บัญชีพร้อม version conflict และ active-account query แล้วตาม [README ของ Backend](../../apps/backend/README.md) FT-10A เพิ่ม Income Domain foundation, Transaction/Idempotency migrations และ Platform idempotency schema readiness แล้ว แต่ยังไม่มี Transaction create use case/repository/API/UI ส่วน Budgeting, Reporting และ capability การเงินอื่นยังเป็น design baseline:
 
 ~~~text
 apps/backend/
