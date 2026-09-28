@@ -172,3 +172,11 @@ bash infra/app.sh db-start --mode preview
 - Viewport `390×844`, `768×1024`, `1024×768`, `1440×900` ผ่าน visibility/bounds/horizontal-overflow checks และตรวจ screenshots แบบเต็มหน้ากับ viewport จริงทั้งสี่ขนาดแล้ว ฟอร์ม ข้อความ validation และปุ่มใช้งานได้; artifacts อยู่ใน `apps/frontend/test-results/` ซึ่ง Git ignore
 - `corepack pnpm test` ผ่าน Vitest 174/174, `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน; generated contract drift ผ่านจาก `bash infra/app.sh check` ในรอบก่อนเพิ่ม E2E ของวันเดียวกัน
 - iPad ในรอบนี้เป็น viewport Chromium ทั้งแนวตั้งและแนวนอน ยังไม่ได้ตรวจ Safari/อุปกรณ์จริง, `check --database`, Linux full CI/race หรือ full-stack update/409; พฤติกรรม validation/network/409 ยืนยันจาก component/API transport tests ของ FT-09C
+
+### ผลตรวจแก้การกรอกข้อมูลระหว่างบันทึก FT-09C — 28 กันยายน 2026
+
+- TDG Red: regression test ของการเพิ่มบัญชีล้มเหลวที่ `toBeDisabled()` ของช่องชื่อขณะคำขอยังไม่ตอบกลับ ก่อนเพิ่มการล็อกฟอร์ม
+- จาก `apps/frontend` รัน `corepack pnpm exec vitest run features/accounts/accounts-page-content.test.tsx` ผ่าน 16/16; ตรวจการล็อกทั้งสี่ช่องระหว่าง create/update, request เพียงครั้งเดียวและ payload เดิม, การเปิดฟอร์ม/ล้างค่าหลังสำเร็จ, validation focus ทั้งสี่ช่องและการส่งข้อมูลผิดซ้ำ รวม server validation พร้อม retry, `409` และ network outcome ที่ไม่แน่ชัด
+- `corepack pnpm exec tsc --noEmit` ผ่าน; `bash infra/app.sh check` ผ่านเมื่อเรียกด้วย Git Bash รวม production Bash syntax, Go formatting/vet/unit/build, generated contract drift, Frontend Vitest 181/181, ESLint และ Next.js production/standalone build
+- ไม่ได้รัน HTTPS Preview E2E, `check --database`, Linux full CI/race หรือ Safari/อุปกรณ์จริงซ้ำในรอบแก้นี้ ผล E2E ในหัวข้อก่อนหน้าเป็นผลของรอบก่อนแก้การล็อกฟอร์ม
+- ไม่ได้รัน Frontend coverage เพราะยังไม่ได้ configure coverage provider; ข้าม TDG phase helper เพราะ SHA-256 ไม่ตรงค่าที่ skill กำหนด โดยตรวจ Red/Green จากผล tests จริง
