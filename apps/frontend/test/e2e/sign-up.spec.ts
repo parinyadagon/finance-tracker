@@ -5,6 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { verifyAccountManagement } from "./account-management-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 
@@ -123,7 +124,7 @@ test.describe("enabled public Sign Up", () => {
     browser,
     context,
     page,
-  }) => {
+  }, testInfo) => {
     test.setTimeout(120_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
@@ -216,6 +217,8 @@ test.describe("enabled public Sign Up", () => {
       await expect(page.getByRole("heading", { name: /ภาพรวมเดือน/ })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     }
+
+    await verifyAccountManagement(page, testInfo);
 
     const session = (await context.cookies()).find((cookie) =>
       cookie.name.endsWith("finance_session"),

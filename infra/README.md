@@ -162,3 +162,13 @@ bash infra/app.sh db-start --mode preview
 - `go test -count=1 ./...` ผ่านเมื่อกำหนด `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` และ `TEST_DATABASE_RUNTIME_ROLE` ให้ Dev PostgreSQL ที่รันอยู่; tests ใช้ isolated schemas ครอบคลุม account update, stale version, owner isolation, `first_used_at`, ชื่อซ้ำ, concurrent updates และ runtime grants
 - `bash infra/app.sh check` ผ่านเมื่อเรียกด้วย Git Bash: contract drift, Go formatting/vet/unit/build, Frontend Vitest 158/158, ESLint และ Next.js production build; คำสั่งนี้ไม่ได้รัน PostgreSQL integration ซ้ำ
 - ยังไม่ได้รัน HTTPS Preview E2E ของหน้าแก้บัญชี เพราะ UI อยู่ใน FT-09C และการตรวจ flow รวมอยู่ใน FT-09D
+
+### ผลตรวจ FT-09C — 28 กันยายน 2026
+
+- `bash infra/app.sh preview` build/start HTTPS Preview ผ่านโดยใช้ API และ PostgreSQL จริง
+- จาก `apps/frontend` รัน `SIGNUP_E2E_MODE=enabled corepack pnpm test:e2e --workers=1` ผ่าน 9 scenarios; ข้าม disabled-Sign Up scenario 1 รายการตาม mode ชุดบัญชีใช้ session จาก Sign Up/Onboarding เดิมโดยไม่เพิ่มจำนวนการสมัครสำหรับ rate-limit tests
+- ตรวจ Settings → เพิ่มบัญชีธนาคารยอด `1,250.75` และกระเป๋าเงินยอด `0.00` วันที่ `2026-09-24`: POST ตอบ `201`, request/response มี fields และ minor units ถูกต้อง; reload แล้วยังเห็นชื่อ ประเภท ยอดตั้งต้น balance และวันที่ครบ
+- Keyboard tests ผ่าน Tab/Shift+Tab, ArrowRight, Space และ Enter รวม labels, validation focus สำหรับชื่อ/ประเภท/ยอดตั้งต้น และโฟกัสช่องชื่อหลังเลือกแก้บัญชีหรือเพิ่มบัญชีใหม่
+- Viewport `390×844`, `768×1024`, `1024×768`, `1440×900` ผ่าน visibility/bounds/horizontal-overflow checks และตรวจ screenshots แบบเต็มหน้ากับ viewport จริงทั้งสี่ขนาดแล้ว ฟอร์ม ข้อความ validation และปุ่มใช้งานได้; artifacts อยู่ใน `apps/frontend/test-results/` ซึ่ง Git ignore
+- `corepack pnpm test` ผ่าน Vitest 174/174, `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน; generated contract drift ผ่านจาก `bash infra/app.sh check` ในรอบก่อนเพิ่ม E2E ของวันเดียวกัน
+- iPad ในรอบนี้เป็น viewport Chromium ทั้งแนวตั้งและแนวนอน ยังไม่ได้ตรวจ Safari/อุปกรณ์จริง, `check --database`, Linux full CI/race หรือ full-stack update/409; พฤติกรรม validation/network/409 ยืนยันจาก component/API transport tests ของ FT-09C
