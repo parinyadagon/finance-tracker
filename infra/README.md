@@ -180,3 +180,23 @@ bash infra/app.sh db-start --mode preview
 - `corepack pnpm exec tsc --noEmit` ผ่าน; `bash infra/app.sh check` ผ่านเมื่อเรียกด้วย Git Bash รวม production Bash syntax, Go formatting/vet/unit/build, generated contract drift, Frontend Vitest 181/181, ESLint และ Next.js production/standalone build
 - ไม่ได้รัน HTTPS Preview E2E, `check --database`, Linux full CI/race หรือ Safari/อุปกรณ์จริงซ้ำในรอบแก้นี้ ผล E2E ในหัวข้อก่อนหน้าเป็นผลของรอบก่อนแก้การล็อกฟอร์ม
 - ไม่ได้รัน Frontend coverage เพราะยังไม่ได้ configure coverage provider; ข้าม TDG phase helper เพราะ SHA-256 ไม่ตรงค่าที่ skill กำหนด โดยตรวจ Red/Green จากผล tests จริง
+
+### ผลตรวจ FT-09D — 28 กันยายน 2026
+
+ตรวจบน Windows ด้วย Git Bash/PowerShell, project Go toolchain, pnpm 10.30.3, Docker Desktop และ Playwright Chromium หลักฐานระดับ requirement กับ checklist ที่ยังรอเจ้าของอยู่ใน [FT-09 validation](../docs/product/ft-09-validation.md)
+
+| คำสั่ง/การตรวจ | ผลจริง |
+|---|---|
+| `go test -count=1 -coverprofile=coverage.out ./...` และ `go tool cover -func=coverage.out` จาก `apps/backend` | Unit baseline ผ่าน, statement coverage รวม 61.3%; รอบ baseline ไม่ตั้ง PostgreSQL fixture จึงข้าม database integration ไม่อ้างว่า Frontend มี coverage provider |
+| `bash infra/app.sh check --database` จาก root | ผ่าน production Bash syntax, generated contract drift, Go formatting/vet/tests/build รวม Dev PostgreSQL integration บน isolated schemas, Vitest 181/181, ESLint และ Next.js production/standalone build |
+| `corepack pnpm exec tsc --noEmit` และ `corepack pnpm exec eslint test/e2e/account-validation-fixture.ts test/e2e/sign-up.spec.ts` จาก `apps/frontend` | ผ่านหลังเพิ่ม FT-09D fixture ครบ |
+| `bash infra/app.sh preview` จาก root | Build/start HTTPS Preview ผ่าน; ไม่มีการลบ volume หรือข้อมูลเดิม |
+| `bash infra/app.sh smoke --mode preview` จาก root | ผ่าน verified certificate chain/hostname, Web/assets, liveness, readiness 200, routing และ error envelope |
+| `SIGNUP_E2E_MODE=enabled corepack pnpm test:e2e --workers=1` จาก `apps/frontend` | ผ่าน 9 scenarios ใน 48.9 วินาที ข้าม disabled-Sign Up scenario 1 รายการตาม mode; Auth scenario รวม FT-09D steps ใช้เวลา 40.3 วินาที |
+| อ่านเอกสารและตรวจ relative links/diff | ตรวจ PRD, Account Lifecycle workflow, Database Design/ERD และ implementation READMEs; แก้ข้อความว่า UI หลายบัญชียังไม่มีและ runtime grants ที่ล้าสมัย โดยไม่เปลี่ยน business rules/diagrams |
+
+FT-09D เพิ่ม assertions ของ update/version/reload, Dashboard balance, สอง browser contexts ถือ version เดียวกัน, conflict/draft/load-latest/retry, duplicate/invalid payload ที่ไม่เขียน DB, ownership/account gate และ network outcome ใช้ API/PostgreSQL จริง ส่วน network fault injection ตัด response หลัง commit, abort request ก่อนส่ง และจำลอง status-read 503 ที่ browser boundary โดยไม่ปิดฐานข้อมูล
+
+รอบแรกที่รันเฉพาะ Auth scenario ผ่าน flow แก้บัญชีแล้ว แต่ timeout หลัง `check --database` recreate Caddy ระหว่าง E2E ทำให้ Sign Up fixture ติดต่อไม่ได้ รอบผ่านจึงรัน lifecycle ให้เสร็จก่อนเริ่ม E2E และใช้ temporary random `PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ผ่าน environment ของคำสั่ง Preview เพื่อแยก rate-limit keys ของการทดสอบ โดยรักษา counters/ข้อมูลเดิมและไม่แก้ `infra/.env.local` หลังจบรอบคืน API configuration จากไฟล์เดิมด้วย `docker compose --project-name finance-tracker-backend --file infra/compose.yaml --env-file infra/.env.local --profile preview up -d --no-deps --wait api-preview`; health ผ่าน
+
+ยังไม่ได้รัน Linux full CI/race, disabled-Sign Up mode, Safari/อุปกรณ์จริง หรือเจ้าของตรวจรับในรอบ FT-09D นี้ การตรวจ viewport/keyboard เป็น automated Chromium results และยังไม่มี PR review ของ FT-09D จึงยังไม่ปิด parent FT-09 ส่วน archive/unarchive/delete, Transaction, Budget, Reports และ Dashboard เต็มอยู่นอก implementation ที่ตรวจในรอบนี้
