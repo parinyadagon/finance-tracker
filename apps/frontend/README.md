@@ -11,12 +11,12 @@ FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts
 [หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income-page-content.tsx) ฟอร์มใช้ React Hook Form/Zod, จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server
 
 - Browser mutation ใช้ transport เดิม พร้อม CSRF/session และ `Idempotency-Key` ที่สร้างด้วย `crypto.randomUUID()` ต่อ intent ไม่มี automatic mutation retry
-- ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/ตัวเลือกเดิมใน memory ของฟอร์ม ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
+- ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/raw draft/ตัวเลือกเดิมใน [IncomeIntentProvider](features/transactions/income-intent-provider.tsx) ใต้ authenticated layout ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
 - “ตรวจรายการล่าสุด” อ่านข้อมูลเพื่อประกอบการตรวจเท่านั้น ไม่ใช้การจับคู่รายการเพื่อสรุปว่า intent สำเร็จ และไม่ปลดล็อก intent ที่ยังไม่ยืนยัน `409 IDEMPOTENCY_CONFLICT` คง key/draft และแสดง safe request ID; `422` map fieldErrors/focus และเปิดให้แก้ข้อมูลเป็น intent ใหม่
 - Success/replay ล้างฟอร์ม โหลดบัญชี/รายการ/ตัวเลือกจาก API และเรียก `router.refresh()`; ไม่บวก balance ฝั่ง client ยอดติดลบแสดงคำเตือน หากโหลด views ล้มเหลวหลังยืนยัน success แสดงสถานะแยกและปุ่ม retry เฉพาะ reads
 - [หน้ารายการ](app/(app)/transactions/page.tsx) แสดงล่าสุดไม่เกิน 20 รายการด้วย labels จาก API รวม archived references ไม่มี search/filter/sort/pagination ของ FT-12 ส่วนการจำบัญชีล่าสุดและเรียงหมวดที่ใช้บ่อยอยู่ FT-11
 
-Intent อยู่เฉพาะ memory ของฟอร์มจน navigation/reload/ปิดหน้า ไม่มี browser storage หรือ offline queue ผู้ใช้ที่ผลยังไม่แน่ชัดควรอยู่หน้าเดิมเพื่อยืนยันผ่าน replay ก่อนเริ่มรายการใหม่ ผลตรวจจริงและข้อจำกัดของ FT-10D อยู่ใน [Local Development](../../infra/README.md#ผลตรวจ-ft-10d--29-กันยายน-2026); Preview/full-stack acceptance และการตรวจรับ parent FT-10 อยู่ FT-10E
+Intent อยู่เฉพาะ memory ของ authenticated layout จึงอยู่ต่อเมื่อเปลี่ยนหน้าภายในแอปและกลับมา ฟอร์มคืน raw draft เดิม และ request ที่จบขณะอยู่หน้าอื่นยังส่งผลกลับมาแสดงได้ครั้งเดียว การ reload/ปิดหน้า/เปลี่ยน session ทิ้ง memory ไม่มี browser storage หรือ offline queue ผลตรวจจริงและข้อจำกัดของ FT-10D อยู่ใน [Local Development](../../infra/README.md#ผลตรวจ-ft-10d--29-กันยายน-2026); Preview/full-stack acceptance และการตรวจรับ parent FT-10 อยู่ FT-10E
 
 ## เริ่ม Full Stack
 

@@ -6,6 +6,7 @@ import { createBrowserTransport } from "@/lib/api/browser";
 import { server } from "@/test/mocks/server";
 import { createIncome, readIncomeAccounts, readIncomeCategories, readRecentTransactions } from "./api";
 import { IncomePageContent } from "./income-page-content";
+import { IncomeIntentProvider } from "./income-intent-provider";
 import { account, category, now, payload, transaction } from "./fixtures.test-support";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -35,7 +36,7 @@ it("recovers a lost committed response through the real transport with the same 
   };
   const user = userEvent.setup();
   render(<IncomePageContent initialViews={{ accounts: [account], categories: [category], recent: [] }} initialNow={now} clock={() => new Date(now)}
-    create={(values, key) => createIncome(values, key, transport)} read={read} />);
+    create={(values, key) => createIncome(values, key, transport)} read={read} />, { wrapper: IncomeIntentProvider });
   await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
   await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");

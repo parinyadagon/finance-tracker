@@ -1,8 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render as renderBase, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import { IncomePageContent } from "./income-page-content";
+import { IncomeIntentProvider } from "./income-intent-provider";
 import { account, category, now, payload, transaction } from "./fixtures.test-support";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -11,6 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const initialViews = { accounts: [account], categories: [category], recent: [] };
 const updatedViews = { ...initialViews, accounts: [{ ...account, balanceMinor: "115075", hasBeenUsed: true }], recent: [transaction] };
 const clock = () => new Date(now);
+const render = (view: ReactNode) => renderBase(view, { wrapper: IncomeIntentProvider });
 
 async function fillIncome(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);

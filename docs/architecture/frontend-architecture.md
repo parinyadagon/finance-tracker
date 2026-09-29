@@ -256,6 +256,7 @@ State แต่ละชนิดมีเจ้าของเดียว:
 | Dialog, menu และ pending interaction | Local React state | จน component unmount |
 | Theme `light`/`dark`/`system` | Browser cookie | ข้าม session บน browser นั้น |
 | Pending Undo capability | Provider ใน authenticated app shell | จนสำเร็จ, หมดอายุ, refresh หรือปิด tab |
+| Submitted Income intent และ raw draft | IncomeIntentProvider ใน authenticated App layout | อยู่ข้าม client navigation จนยืนยันผล, เปลี่ยน session, refresh หรือปิด tab |
 | Authenticated session | Go API + secure HttpOnly cookie | ตาม session lifetime ใน PRD |
 
 ห้าม persist finance response, form draft หรือ Undo token ใน `localStorage`, `sessionStorage`, IndexedDB หรือ service worker โดย Theme cookie เป็นข้อยกเว้นเพราะไม่มีข้อมูลการเงินและช่วยให้ server render theme ที่ถูกต้องก่อนแสดงหน้า
@@ -276,7 +277,7 @@ Client form
 ~~~
 
 - ปิด submit ซ้ำระหว่าง request เดียวกัน แต่ไม่ถือ disabled button เป็น idempotency control
-- สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent และเก็บใน memory ของ form
+- สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent สำหรับ Income เก็บ payload/key/raw draft ใน Provider ใต้ authenticated App layout เพื่อรักษาคำขอข้าม client navigation ส่วน draft ที่ยังไม่ submit อยู่ใน form ตามเดิม
 - Network error อาจเกิดหลัง commit จึงแสดงสถานะ “ยังยืนยันผลไม่ได้” ไม่แสดงว่า mutation ล้มเหลวแน่นอน
 - Retry mutation ทำเมื่อผู้ใช้สั่งและต้องใช้ payload กับ idempotency key เดิม
 - หากผู้ใช้เปลี่ยน payload ให้ถือเป็น intent ใหม่และห้าม reuse key เดิม
