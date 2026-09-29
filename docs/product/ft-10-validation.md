@@ -10,6 +10,8 @@
 
 E2E ใช้ HTTPS Preview, Chromium, Next.js, Go API และ PostgreSQL จริงผ่าน [Auth scenario](../../apps/frontend/test/e2e/sign-up.spec.ts) และ [Income fixture](../../apps/frontend/test/e2e/income-fixture.ts) เดิม ไม่เพิ่ม Sign Up attempts Auth helper เคลียร์ฟอร์มแล้วรอ client validation ของฟอร์มว่างจน `aria-invalid=true` ก่อนกรอก credentials พร้อม assertion ว่าช่วงนั้นไม่มี Sign Up/Login POST จึงไม่ใช้ fixed delay หรือกิน rate-limit attempt
 
+ก่อนส่ง PR เพิ่มตัวอย่าง UI ตาม checklist ของ PAR-168 โดยใช้ session เดิม: Opening Balance 1,000 บาท → Income 500 บาท → balance 1,500 บาท → ส่ง key/body เดิมอีกครั้ง → Transaction ID เดิม รายการเดียวและยอด 1,500 บาทหลัง reload ผลตรวจเพิ่มเติมนี้จะบันทึกใน Linear จาก CI ของ PR โดยแยกจากผล local รอบก่อนด้านล่าง
+
 | พฤติกรรม / Requirement | หลักฐาน | ผลและขอบเขต |
 |---|---|---|
 | เงินบวก, destination account และ income category — TXN-01–02, VAL-01–02 | [Domain tests](../../apps/backend/internal/ledger/domain/transaction_test.go), [HTTP tests](../../apps/backend/internal/ledger/adapter/http/income_test.go), [Frontend schema tests](../../apps/frontend/features/transactions/schema.test.ts) | ผ่านใน `check --database`; API ตรวจ decimal-string minor units และ Frontend แปลงเงินโดยไม่ใช้ floating point |
