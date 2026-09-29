@@ -37,6 +37,17 @@ function transport() {
 }
 
 describe("browser transport", () => {
+  it("keeps user-scoped state on CSRF_INVALID and notifies only a session reset", async () => {
+    const onSessionReset = vi.fn();
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () => HttpResponse.json({ token: csrfToken })),
+      http.post(`${origin}/api/example`, () => backendError(403, "CSRF_INVALID")),
+    );
+    const api = createBrowserTransport({ fetch: globalThis.fetch, replace: vi.fn(), onSessionReset });
+    await expect(api.requestJSON("/api/example", { method: "POST", session: "required", body: {}, validate: rejectPayload })).rejects.toMatchObject({ code: "CSRF_INVALID" });
+    expect(onSessionReset).not.toHaveBeenCalled();
+    api.clearSessionState(); expect(onSessionReset).toHaveBeenCalledOnce();
+  });
   it("notifies user-state reset before redirecting a required-session 401", async () => {
     const events: string[] = [];
     server.use(http.get(`${origin}/api/example`, () => backendError(401, "UNAUTHENTICATED")));
