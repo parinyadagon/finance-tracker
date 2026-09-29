@@ -4,6 +4,8 @@
 
 ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema, version 4 ของ `accounts`/`categories`, version 5 ของ `transactions` และ version 6 ของ `idempotency_records` ที่ implement แล้ว Budget tables ยังเป็น design baseline ส่วนการมี Transaction schema/Income Domain foundation ใน FT-10A ไม่ได้หมายความว่ามี create use case/API/UI หรือ atomic idempotency/account-lock protocol แล้ว
 
+FT-10B–C เพิ่ม create Income use case/atomic idempotency/account locks, HTTP API และ read views ที่ใช้ schema เดิมแล้ว; ขอบเขต implementation ปัจจุบันอยู่ใน [Backend README](../../apps/backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c) ส่วน Income UI อยู่ FT-10D
+
 ## เป้าหมายและขอบเขต
 
 - รองรับ Public Sign Up และ session และข้อมูล Finance Tracking ที่แยกต่อ `user_id`

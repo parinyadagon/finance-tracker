@@ -50,6 +50,7 @@ type AccountDraft struct {
 }
 
 type AccountResult struct {
+	HasBeenUsed         bool
 	ID                  string
 	Name                string
 	AccountType         string
@@ -65,7 +66,8 @@ type Transaction interface {
 	EnsureCategories(context.Context, domain.UserID, []CategorySeed) error
 	InsertAccount(context.Context, AccountDraft) (AccountResult, error)
 	LockAccount(context.Context, domain.UserID, domain.AccountID) (domain.FinancialAccount, error)
-	UpdateAccount(context.Context, domain.FinancialAccount) (AccountResult, error)
+	UpdateAccount(context.Context, domain.FinancialAccount) error
+	ReadAccount(context.Context, domain.UserID, domain.AccountID) (AccountResult, error)
 }
 
 type UnitOfWork interface {
@@ -181,7 +183,11 @@ func (s *Service) UpdateAccount(
 		updated, err := current.Edit(expected, draft.Name, draft.AccountType,
 			draft.OpeningBalanceMinor, draft.TrackingStartDate)
 		if errors.Is(err, domain.ErrAccountVersionConflict) {
-			return &AccountConflictError{Current: accountResultFromDomain(current)}
+			snapshot, readErr := tx.ReadAccount(ctx, draft.OwnerID, accountID)
+			if readErr != nil {
+				return readErr
+			}
+			return &AccountConflictError{Current: snapshot}
 		}
 		if errors.Is(err, domain.ErrOpeningBalanceLocked) {
 			fields := make(map[string][]string)
@@ -196,23 +202,16 @@ func (s *Service) UpdateAccount(
 		if err != nil {
 			return err
 		}
-		result, err = tx.UpdateAccount(ctx, updated)
+		if err = tx.UpdateAccount(ctx, updated); err != nil {
+			return err
+		}
+		result, err = tx.ReadAccount(ctx, draft.OwnerID, accountID)
 		return err
 	})
 	if err != nil {
 		return AccountResult{}, err
 	}
-	result.BalanceMinor = result.OpeningBalanceMinor
 	return result, nil
-}
-
-func accountResultFromDomain(account domain.FinancialAccount) AccountResult {
-	return AccountResult{
-		ID: string(account.ID()), Name: account.Name().Value(), AccountType: string(account.Type()),
-		OpeningBalanceMinor: int64(account.OpeningBalanceMinor()),
-		BalanceMinor:        int64(account.OpeningBalanceMinor()),
-		TrackingStartDate:   account.TrackingStartDate().String(), Version: int32(account.Version()),
-	}
 }
 
 func newAccountDraft(rawUserID string, input CreateAccountInput) (AccountDraft, error) {
@@ -251,9 +250,6 @@ func (s *Service) ListActiveAccounts(ctx context.Context, rawUserID string) ([]A
 	accounts, err := s.accounts.ListActiveAccounts(ctx, ownerID)
 	if err != nil {
 		return nil, err
-	}
-	for index := range accounts {
-		accounts[index].BalanceMinor = accounts[index].OpeningBalanceMinor
 	}
 	return accounts, nil
 }

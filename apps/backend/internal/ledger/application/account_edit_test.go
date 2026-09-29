@@ -24,7 +24,7 @@ func TestUpdateAccountUsesLockedStateAndIncrementsVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(tx.calls, []string{"lock account", "update account"}) ||
+	if !reflect.DeepEqual(tx.calls, []string{"lock account", "update account", "read account"}) ||
 		tx.updatedAccount.OwnerID() != "owner-1" || tx.updatedAccount.Name().Value() != "Savings" ||
 		updated.Version != 2 || updated.OpeningBalanceMinor != -125075 || updated.BalanceMinor != -125075 {
 		t.Fatalf("updated = %#v, calls = %#v, saved = %#v", updated, tx.calls, tx.updatedAccount)
@@ -43,7 +43,7 @@ func TestUpdateAccountRejectsStaleVersion(t *testing.T) {
 	var conflict *AccountConflictError
 	if !errors.As(err, &conflict) || conflict.Current.ID != "account-1" ||
 		conflict.Current.Version != 2 || conflict.Current.BalanceMinor != 100 ||
-		!reflect.DeepEqual(tx.calls, []string{"lock account"}) {
+		!reflect.DeepEqual(tx.calls, []string{"lock account", "read account"}) {
 		t.Fatalf("stale edit = %v, calls = %#v", err, tx.calls)
 	}
 }

@@ -158,6 +158,9 @@ func TestAPIHandlerRegistersOnboardingAndAccountRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{
+		"POST /api/transactions/income": false,
+		"GET /api/categories/income":    false,
+		"GET /api/transactions/recent":  false,
 		"POST /api/onboarding/prepare":  false,
 		"POST /api/onboarding/complete": false,
 		"GET /api/accounts":             false,

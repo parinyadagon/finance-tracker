@@ -166,6 +166,9 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 	ledgerRepository := ledgerpostgres.NewRepository(db)
 	ledger := ledgerapplication.NewService(ledgerRepository, ledgerRepository)
 	ledgerhttp.Register(handler, ledger, sessions, cookiePolicy)
+	income := ledgerapplication.NewIncomeService(ledgerRepository, time.Now)
+	ledgerhttp.RegisterIncome(handler, income, sessions, cookiePolicy)
+	ledgerhttp.RegisterReadViews(handler, ledgerapplication.NewReadService(ledgerRepository), sessions, cookiePolicy)
 	return handler, nil
 }
 

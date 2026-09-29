@@ -150,7 +150,7 @@ func TestCompleteCreatesFirstAccountWithStringMoney(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload) != 7 || payload["id"] != "account-1" || payload["name"] != "เงินสด" ||
+	if len(payload) != 8 || payload["hasBeenUsed"] != false || payload["id"] != "account-1" || payload["name"] != "เงินสด" ||
 		payload["type"] != "cash" || payload["openingBalanceMinor"] != "-125075" ||
 		payload["balanceMinor"] != "-125075" || payload["trackingStartDate"] != "2026-09-22" ||
 		payload["version"] != float64(1) {
@@ -328,7 +328,7 @@ func TestAccountsListsOnlyCurrentOwnerWithArrayResponse(t *testing.T) {
 			if response.Code != http.StatusOK || payload == nil || len(payload) != tc.want || service.listedOwner != "owner-1" {
 				t.Fatalf("list response = %d %#v, owner = %q", response.Code, payload, service.listedOwner)
 			}
-			if tc.want == 1 && (len(payload[0]) != 7 || payload[0]["openingBalanceMinor"] != "5000" ||
+			if tc.want == 1 && (len(payload[0]) != 8 || payload[0]["hasBeenUsed"] != false || payload[0]["openingBalanceMinor"] != "5000" ||
 				payload[0]["balanceMinor"] != "5000") {
 				t.Fatalf("account representation = %#v", payload[0])
 			}

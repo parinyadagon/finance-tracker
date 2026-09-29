@@ -227,7 +227,8 @@ func decodeAccountRequest(response http.ResponseWriter, request *http.Request, d
 
 func accountSummary(result ledgerapplication.AccountResult) AccountSummaryResponse {
 	return AccountSummaryResponse{
-		ID: result.ID, Name: result.Name, Type: result.AccountType,
+		HasBeenUsed: result.HasBeenUsed,
+		ID:          result.ID, Name: result.Name, Type: result.AccountType,
 		OpeningBalanceMinor: strconv.FormatInt(result.OpeningBalanceMinor, 10),
 		BalanceMinor:        strconv.FormatInt(result.BalanceMinor, 10),
 		TrackingStartDate:   result.TrackingStartDate, Version: result.Version,

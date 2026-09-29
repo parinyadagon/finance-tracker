@@ -122,7 +122,7 @@ func TestServiceContract(t *testing.T) {
 	t.Run("list active accounts with derived balance", func(t *testing.T) {
 		reader := &accountReaderStub{accounts: []AccountResult{
 			{ID: "account-1", Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0, TrackingStartDate: "2026-09-01", Version: 1},
-			{ID: "account-2", Name: "Debt", AccountType: "bank", OpeningBalanceMinor: -5000, TrackingStartDate: "2026-09-02", Version: 1},
+			{ID: "account-2", Name: "Debt", AccountType: "bank", OpeningBalanceMinor: -5000, BalanceMinor: -5000, TrackingStartDate: "2026-09-02", Version: 1},
 		}}
 		service := NewService(nil, reader)
 		accounts, err := service.ListActiveAccounts(context.Background(), "user-1")
@@ -204,6 +204,7 @@ func (s *unitOfWorkStub) WithinTransaction(ctx context.Context, operation func(T
 }
 
 type transactionStub struct {
+	readResult     AccountResult
 	calls          []string
 	ownerID        domain.UserID
 	categories     []CategorySeed
@@ -213,6 +214,22 @@ type transactionStub struct {
 	lockedAccount  domain.FinancialAccount
 	lockAccountErr error
 	updatedAccount domain.FinancialAccount
+}
+
+func (s *transactionStub) ReadAccount(_ context.Context, _ domain.UserID, _ domain.AccountID) (AccountResult, error) {
+	s.calls = append(s.calls, "read account")
+	if s.readResult.ID != "" {
+		return s.readResult, nil
+	}
+	account := s.lockedAccount
+	if s.updatedAccount.ID() != "" {
+		account = s.updatedAccount
+	}
+	return AccountResult{
+		ID: string(account.ID()), Name: account.Name().Value(), AccountType: string(account.Type()),
+		OpeningBalanceMinor: int64(account.OpeningBalanceMinor()), BalanceMinor: int64(account.OpeningBalanceMinor()),
+		TrackingStartDate: account.TrackingStartDate().String(), Version: int32(account.Version()), HasBeenUsed: account.HasBeenUsed(),
+	}, nil
 }
 
 func (s *transactionStub) LockOwner(_ context.Context, ownerID domain.UserID) error {
@@ -245,12 +262,10 @@ func (s *transactionStub) LockAccount(_ context.Context, _ domain.UserID, _ doma
 	return s.lockedAccount, s.lockAccountErr
 }
 
-func (s *transactionStub) UpdateAccount(_ context.Context, account domain.FinancialAccount) (AccountResult, error) {
+func (s *transactionStub) UpdateAccount(_ context.Context, account domain.FinancialAccount) error {
 	s.calls = append(s.calls, "update account")
 	s.updatedAccount = account
-	return AccountResult{ID: string(account.ID()), Name: account.Name().Value(), AccountType: string(account.Type()),
-		OpeningBalanceMinor: int64(account.OpeningBalanceMinor()), TrackingStartDate: account.TrackingStartDate().String(),
-		Version: int32(account.Version())}, nil
+	return nil
 }
 
 type accountReaderStub struct {

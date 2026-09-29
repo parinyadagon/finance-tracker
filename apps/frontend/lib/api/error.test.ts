@@ -19,7 +19,7 @@ function errorResponse(
 
 describe("readAPIError", () => {
   it("retains only a validated latest account on a version conflict", async () => {
-    const currentAccount = { id: "account-1", name: "เงินสด", type: "cash", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 2 };
+    const currentAccount = { id: "account-1", name: "เงินสด", type: "cash", openingBalanceMinor: "0", balanceMinor: "50000", trackingStartDate: "2026-09-24", version: 2, hasBeenUsed: true };
     const error = await readAPIError(errorResponse({
       code: "RESOURCE_CONFLICT", message: "raw backend message", fieldErrors: {}, requestId: "request-123",
       currentVersion: 2, currentAccount: { ...currentAccount, secret: "must not retain" },

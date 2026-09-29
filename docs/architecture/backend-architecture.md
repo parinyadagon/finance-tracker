@@ -1,6 +1,6 @@
 # Backend Architecture
 
-เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบันมี composition root, Platform foundation, Authentication lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger domain/schema/application/persistence/HTTP สำหรับ default categories, บัญชีแรก, การเพิ่ม/แก้บัญชีหลัง Onboarding และ active-account query ตาม [README ของ Backend](../../apps/backend/README.md) ส่วน capability การเงินอื่นที่ยังไม่มี implementation เป็น design baseline
+เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบันมี composition root, Platform foundation, Authentication lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger domain/schema/application/persistence/HTTP สำหรับ default categories, บัญชีแรก, การเพิ่ม/แก้บัญชีหลัง Onboarding, create Income พร้อม idempotency และ read views ขั้นต่ำสำหรับหมวด/รายการล่าสุด/derived account balance ตาม [README ของ Backend](../../apps/backend/README.md) ส่วน capability การเงินอื่นที่ยังไม่มี implementation เป็น design baseline
 
 [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements และ business rules ส่วน [คำศัพท์กลางของโดเมน](../product/domain-glossary.md) เป็นแหล่งอ้างอิงชื่อและความหมายที่ใช้ใน architecture และ source code
 
@@ -149,7 +149,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 
 ## Target Directory Blueprint
 
-โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations/lifecycle และ Ledger domain/application กับ PostgreSQL/HTTP adapters สำหรับ schema readiness, default categories, การสร้างบัญชีแรกและบัญชีเพิ่ม, การแก้บัญชีพร้อม version conflict และ active-account query แล้วตาม [README ของ Backend](../../apps/backend/README.md) FT-10A เพิ่ม Income Domain foundation, Transaction/Idempotency migrations และ Platform idempotency schema readiness แล้ว FT-10B เพิ่ม Income application orchestration และ Ledger/Platform PostgreSQL adapters ที่แชร์ transaction เดียวกันผ่าน technical Store port แล้ว แต่ยังไม่มี Transaction API/UI ส่วน Budgeting, Reporting และ capability การเงินอื่นยังเป็น design baseline:
+โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations/lifecycle และ Ledger domain/application กับ PostgreSQL/HTTP adapters สำหรับ schema readiness, default categories, การสร้างบัญชีแรกและบัญชีเพิ่ม, การแก้บัญชีพร้อม version conflict และ active-account query แล้วตาม [README ของ Backend](../../apps/backend/README.md) FT-10A เพิ่ม Income Domain foundation, Transaction/Idempotency migrations และ Platform idempotency schema readiness แล้ว FT-10B เพิ่ม Income application orchestration และ Ledger/Platform PostgreSQL adapters ที่แชร์ transaction เดียวกันผ่าน technical Store port แล้ว FT-10C เพิ่ม Income HTTP adapter/composition/generated DTOs กับ application read-view ports และ PostgreSQL queries สำหรับ active income categories, bounded recent Transactions และ derived account snapshots หลัง lock แล้ว แต่ยังไม่มี Income UI ส่วน Budgeting, Reporting และ capability การเงินอื่นยังเป็น design baseline:
 
 ~~~text
 apps/backend/
