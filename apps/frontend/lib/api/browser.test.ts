@@ -37,6 +37,13 @@ function transport() {
 }
 
 describe("browser transport", () => {
+  it("notifies user-state reset before redirecting a required-session 401", async () => {
+    const events: string[] = [];
+    server.use(http.get(`${origin}/api/example`, () => backendError(401, "UNAUTHENTICATED")));
+    const api = createBrowserTransport({ fetch: globalThis.fetch, replace: () => events.push("navigate"), onSessionReset: () => events.push("reset") });
+    await expect(api.requestJSON("/api/example", { method: "GET", session: "required", validate: rejectPayload })).rejects.toMatchObject({ status: 401 });
+    expect(events).toEqual(["reset", "navigate"]);
+  });
   it("sends the explicit idempotency key with CSRF and leaves retry to the caller", async () => {
     let requests = 0;
     server.use(
