@@ -37,6 +37,7 @@ func TestIncomeHTTPMapsErrorsWithoutLeakingInternalFields(t *testing.T) {
 		{"conflict", application.ErrIdempotencyConflict, 409, "IDEMPOTENCY_CONFLICT", ""},
 		{"missing account", application.ErrAccountNotFound, 422, "VALIDATION_ERROR", "destinationAccountId"},
 		{"missing category", application.ErrCategoryNotFound, 422, "VALIDATION_ERROR", "categoryId"},
+		{"balance overflow", &application.ValidationError{FieldErrors: map[string][]string{"amountMinor": {"invalid"}}}, 422, "VALIDATION_ERROR", "amountMinor"},
 		{"invalid", &application.ValidationError{FieldErrors: map[string][]string{"note": {"invalid"}, "occurredAt": {"invalid"}, "userId": {"SECRET_OWNER"}}}, 422, "VALIDATION_ERROR", "note"},
 		{"driver", errors.New("SECRET_DRIVER"), 500, "INTERNAL_ERROR", ""},
 	} {

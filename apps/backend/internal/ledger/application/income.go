@@ -35,6 +35,8 @@ type IncomeTransaction interface {
 	LockIncomeCategory(context.Context, domain.UserID, domain.CategoryID) (domain.Category, error)
 	NextTransactionID(context.Context) (domain.TransactionID, error)
 	InsertIncome(context.Context, domain.Transaction) error
+	// The caller holds the account lock; check every balance instant, including future entries.
+	AccountBalancesWithinRange(context.Context, domain.UserID, domain.AccountID) (bool, error)
 	MarkIncomeReferencesUsed(context.Context, domain.Transaction) error
 }
 
@@ -111,6 +113,13 @@ func (s *IncomeService) CreateIncome(ctx context.Context, rawUserID, key string,
 		}
 		if err := tx.InsertIncome(ctx, income); err != nil {
 			return false, err
+		}
+		withinRange, err := tx.AccountBalancesWithinRange(ctx, income.OwnerID(), income.DestinationAccountID())
+		if err != nil {
+			return false, err
+		}
+		if !withinRange {
+			return false, &ValidationError{FieldErrors: map[string][]string{"amountMinor": {"invalid"}}}
 		}
 		if err := tx.MarkIncomeReferencesUsed(ctx, income); err != nil {
 			return false, err

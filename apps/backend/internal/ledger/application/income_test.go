@@ -26,7 +26,7 @@ func TestCreateIncomeCommitsClaimMutationMarkersAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	if result != (IncomeResult{ID: incomeID, Version: 1}) || !uow.committed ||
-		!reflect.DeepEqual(tx.calls, []string{"claim", "account", "category", "id", "insert", "markers", "complete"}) {
+		!reflect.DeepEqual(tx.calls, []string{"claim", "account", "category", "id", "insert", "balance", "markers", "complete"}) {
 		t.Fatalf("result=%#v committed=%v calls=%v", result, uow.committed, tx.calls)
 	}
 	if tx.saved.OwnerID() != incomeOwner || tx.saved.Note().Value() != "Café" || tx.saved.AmountMinor() != 100 ||
@@ -147,7 +147,7 @@ func TestCreateIncomeConflictAndReplayFailuresDoNotMutate(t *testing.T) {
 }
 
 func TestCreateIncomeReturnsNoSuccessWhenAnyStageOrCommitFails(t *testing.T) {
-	for _, stage := range []string{"claim", "account", "category", "id", "insert", "markers", "complete", "commit"} {
+	for _, stage := range []string{"claim", "account", "category", "id", "insert", "balance", "markers", "complete", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			tx, now := newIncomeStub(t)
 			uow := &incomeUOWStub{tx: tx}
@@ -166,6 +166,20 @@ func TestCreateIncomeReturnsNoSuccessWhenAnyStageOrCommitFails(t *testing.T) {
 				t.Fatalf("continued past failure: %v", tx.calls)
 			}
 		})
+	}
+}
+
+func TestCreateIncomeRejectsOutOfRangeBalanceBeforeMarkersAndCompletion(t *testing.T) {
+	tx, now := newIncomeStub(t)
+	tx.outOfRange = true
+	uow := &incomeUOWStub{tx: tx}
+	result, err := NewIncomeService(uow, func() time.Time { return now }).CreateIncome(context.Background(), incomeOwner, "intent-0123456789", validIncomeInput(now))
+	var validation *ValidationError
+	if !errors.As(err, &validation) || !reflect.DeepEqual(validation.FieldErrors, map[string][]string{"amountMinor": {"invalid"}}) || result != (IncomeResult{}) || uow.committed {
+		t.Fatalf("result=%#v error=%v committed=%v", result, err, uow.committed)
+	}
+	if !reflect.DeepEqual(tx.calls, []string{"claim", "account", "category", "id", "insert", "balance"}) {
+		t.Fatalf("calls=%v", tx.calls)
 	}
 }
 
@@ -265,15 +279,16 @@ func (u *incomeUOWStub) WithinIncomeTransaction(ctx context.Context, fn func(Inc
 }
 
 type incomeTxStub struct {
-	calls    []string
-	account  domain.FinancialAccount
-	category domain.Category
-	saved    domain.Transaction
-	claimed  bool
-	request  idempotency.Request
-	replay   idempotency.Record
-	failAt   string
-	failErr  error
+	calls      []string
+	account    domain.FinancialAccount
+	category   domain.Category
+	saved      domain.Transaction
+	claimed    bool
+	request    idempotency.Request
+	replay     idempotency.Record
+	failAt     string
+	failErr    error
+	outOfRange bool
 }
 
 func (t *incomeTxStub) call(name string) error {
@@ -310,4 +325,11 @@ func (t *incomeTxStub) InsertIncome(_ context.Context, v domain.Transaction) err
 }
 func (t *incomeTxStub) MarkIncomeReferencesUsed(_ context.Context, _ domain.Transaction) error {
 	return t.call("markers")
+}
+
+func (t *incomeTxStub) AccountBalancesWithinRange(_ context.Context, owner domain.UserID, account domain.AccountID) (bool, error) {
+	if owner != t.saved.OwnerID() || account != t.saved.DestinationAccountID() {
+		return false, errors.New("balance checked outside saved income scope")
+	}
+	return !t.outOfRange, t.call("balance")
 }
