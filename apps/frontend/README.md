@@ -18,6 +18,8 @@ FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts
 
 Intent อยู่เฉพาะ memory ของ authenticated layout จึงอยู่ต่อเมื่อเปลี่ยนหน้าภายในแอปและกลับมา ฟอร์มคืน raw draft เดิม และ request ที่จบขณะอยู่หน้าอื่นยังส่งผลกลับมาแสดงได้ครั้งเดียว การ reload/ปิดหน้า/เปลี่ยน session ทิ้ง memory ไม่มี browser storage หรือ offline queue ผลตรวจจริงและข้อจำกัดของ FT-10D อยู่ใน [Local Development](../../infra/README.md#ผลตรวจ-ft-10d--29-กันยายน-2026); Preview/full-stack acceptance และการตรวจรับ parent FT-10 อยู่ FT-10E
 
+เมื่อมี submitted intent ที่ยังไม่ยืนยันผล ติด `beforeunload` เพื่อให้ Browser เตือนก่อน refresh/ปิดแท็บ รวมถึงเมื่ออยู่หน้าอื่นในแอป ยกเลิกการออกแล้ว retry ต่อได้ ส่วนยืนยันการออกจะทิ้ง memory คำเตือนใช้ข้อความมาตรฐานของ Browser และอาจไม่แสดงในบางสถานการณ์บนมือถือ ดูข้อจำกัดใน [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event)
+
 ## เริ่ม Full Stack
 
 เปิด Git Bash ที่ repository root แล้วใช้ entrypoint กลาง:

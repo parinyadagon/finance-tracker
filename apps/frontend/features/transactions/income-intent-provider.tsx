@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { createIncome, IncomeViews } from "./api";
 import { classifyIncomeFailure } from "./income-failure";
 import type { IncomeFormInput, IncomeFormValues } from "./schema";
@@ -22,6 +22,17 @@ export function IncomeIntentProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ pending: false });
   const current = useRef(state);
   const update = useCallback((next: State) => { current.current = next; setState(next); }, []);
+  const unresolved = Boolean(state.intent);
+  useEffect(() => {
+    if (!unresolved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!current.current.intent) return;
+      event.preventDefault();
+      event.returnValue = " ";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unresolved]);
 
   const attempt = useCallback(async (intent: Intent, create: typeof createIncome, resolving: boolean) => {
     update({ pending: true, intent });
