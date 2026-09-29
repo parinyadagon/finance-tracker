@@ -1,0 +1,97 @@
+import { expect, type Page, type TestInfo } from "@playwright/test";
+import type { AccountSummaryResponse, IncomeResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
+import { resolveAPIRequestTarget } from "./request-target";
+
+export async function verifyIncome(page: Page, testInfo: TestInfo) {
+  const suffix = Date.now().toString(36);
+  const accountName = `บัญชีรายรับ ${suffix}`;
+  const note = `รายรับ response สูญหาย ${suffix}`;
+  const beforeAccounts = await page.evaluate(async () => await (await fetch("/api/accounts", { cache: "no-store" })).json() as AccountSummaryResponse[]);
+  await page.goto("/settings/accounts");
+  await page.getByLabel("ชื่อบัญชี").fill(accountName);
+  await page.getByRole("button", { name: "เงินสด", exact: true }).click();
+  await page.getByLabel("ยอดตั้งต้น (บาท)").fill("-100.00");
+  const createdResponse = page.waitForResponse((response) => response.url().endsWith("/api/accounts") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "เพิ่มบัญชี", exact: true }).click();
+  const response = await createdResponse;
+  expect(response.status()).toBe(201);
+  const created: AccountSummaryResponse = await response.json();
+  await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
+
+  const account = page.getByLabel("บัญชีปลายทาง");
+  const category = page.getByLabel("หมวดรายรับ");
+  const amount = page.getByLabel("จำนวนเงิน (บาท)");
+  const submit = page.getByRole("button", { name: "บันทึกรายรับ", exact: true });
+  await submit.click(); await expect(account).toBeFocused();
+  await account.selectOption(created.id);
+  await account.focus(); await page.keyboard.press("Tab"); await expect(category).toBeFocused();
+  await category.selectOption({ index: 1 });
+  await page.keyboard.press("Tab"); await expect(amount).toBeFocused();
+  await amount.fill("0"); await submit.focus(); await page.keyboard.press("Enter");
+  await expect(amount).toBeFocused(); await expect(amount).toHaveAttribute("aria-invalid", "true");
+  const expectedInput = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  expect(await page.getByLabel("วันและเวลา (Asia/Bangkok)").inputValue()).toContain(expectedInput);
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
+      const control = page.getByLabel(label);
+      await expect(control).toBeVisible();
+      const bounds = await control.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0); expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath(`income-${viewport.width}x${viewport.height}.png`), fullPage: true });
+  }
+
+  await amount.fill("1,250.75");
+  await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(note);
+  const target = resolveAPIRequestTarget(new URL(page.url()).origin);
+  const attempts: { key: string | undefined; body: string | null }[] = [];
+  const results: IncomeResponse[] = [];
+  await page.route("**/api/transactions/income", async (route) => {
+    const headers = await route.request().allHeaders();
+    attempts.push({ key: headers["idempotency-key"], body: route.request().postData() });
+    const response = await route.fetch({ url: `${target.baseURL}/api/transactions/income`, headers: { ...headers, Host: target.host } });
+    expect(response.status()).toBe(201);
+    results.push(await response.json());
+    if (attempts.length === 1) await route.abort("failed");
+    else await route.fulfill({ response });
+  });
+  try {
+    await submit.click();
+    await expect(page.getByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
+    await expect(amount).toBeDisabled(); await expect(amount).toHaveValue("1,250.75");
+    expect(attempts).toHaveLength(1);
+    await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง", exact: true }).click();
+    await expect(page.getByText("บันทึกรายรับแล้ว", { exact: true })).toBeVisible();
+    await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
+    await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) }).getByText("฿1,150.75", { exact: true })).toBeVisible();
+    expect(attempts).toHaveLength(2); expect(attempts[1]).toEqual(attempts[0]); expect(results[1]).toEqual(results[0]);
+    expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~:-]{16,128}$/);
+  } finally { await page.unroute("**/api/transactions/income"); }
+
+  await page.reload();
+  await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
+  const saved = await page.evaluate(async () => ({
+    accounts: await (await fetch("/api/accounts", { cache: "no-store" })).json() as AccountSummaryResponse[],
+    recent: await (await fetch("/api/transactions/recent", { cache: "no-store" })).json() as TransactionSummaryResponse[],
+  }));
+  const incomeRows = saved.recent.filter((transaction) => transaction.destinationAccountId === created.id);
+  expect(incomeRows).toHaveLength(1); expect(incomeRows[0].id).toBe(results[0].id);
+  expect(saved.accounts.find((account) => account.id === created.id)).toMatchObject({ balanceMinor: "115075", hasBeenUsed: true });
+  expect(saved.accounts.filter((account) => account.id !== created.id)).toEqual(beforeAccounts);
+  const total = beforeAccounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0)) + BigInt(115075);
+  const magnitude = total < BigInt(0) ? -total : total;
+  const formatted = `${total < BigInt(0) ? "−" : ""}฿${new Intl.NumberFormat("th-TH", { numberingSystem: "latn" }).format(magnitude / BigInt(100))}.${(magnitude % BigInt(100)).toString().padStart(2, "0")}`;
+  await page.getByRole("link", { name: "หน้าแรก", exact: true }).click();
+  await expect(page.getByLabel(`ยอดเงินรวม ${formatted}`)).toBeVisible();
+  await page.goto("/settings/accounts");
+  await page.getByRole("button", { name: `แก้ไข ${accountName}`, exact: true }).click();
+  await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
+  await expect(page.getByLabel("วันที่เริ่มติดตาม")).toBeDisabled();
+  await page.goto("/transactions");
+  await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
+}

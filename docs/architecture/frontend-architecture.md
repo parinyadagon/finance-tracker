@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, account gate, `/settings`, `/settings/accounts`, `/onboarding` และ Dashboard เริ่มต้นมี implementation แล้ว ส่วน Transaction/Budget/Reports ยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; FT-10D เพิ่ม `/transactions/new` สำหรับ Income และ `/transactions` สำหรับรายการล่าสุดขั้นต่ำภายใต้ protected App layout ส่วน Budget/Reports และ Transaction list เต็มยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -199,7 +199,7 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
-Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน business consumers ยังไม่มี
+Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ฝั่ง Ledger มี Onboarding/บัญชี และ FT-10D เพิ่ม Income form/network retry กับรายการล่าสุดขั้นต่ำแล้ว ขอบเขตปัจจุบันอยู่ใน [Frontend README](../../apps/frontend/README.md)
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
@@ -214,8 +214,8 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ account gate ผ่าน `GET /api/accounts` ใน protected layouts มีแล้ว |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
-| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
-| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
+| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | มี recent-view ขั้นต่ำไม่เกิน 20 รายการใน FT-10C และ consumer FT-10D; filter/sort/pagination เต็มของ FT-12 และ Report drill-down ยังไม่มี |
+| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income API/Go DTOs/generated contract มีแล้วใน FT-10C และมี consumer ฟอร์ม/retry ใน FT-10D; mutation ประเภทอื่นยังไม่มี |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO และ Frontend consumer ที่เก็บ draft เมื่อเกิด `409`; resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |

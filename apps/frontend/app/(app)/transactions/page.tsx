@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { RouteUnavailable } from "@/components/errors/route-unavailable";
+import { classifyProtectedSessionFailure } from "@/features/auth/server";
+import { RecentTransactions, readRecentTransactions } from "@/features/transactions/server";
+
+export default async function TransactionsPage() {
+  let transactions;
+  try { transactions = await readRecentTransactions(); }
+  catch (error) {
+    const failure = classifyProtectedSessionFailure(error);
+    if (failure.kind === "redirect-login") redirect("/login");
+    if (failure.kind === "unavailable") return <RouteUnavailable requestId={failure.requestId} />;
+    throw error;
+  }
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold">รายการธุรกรรม</h1>
+      <Link href="/transactions/new" className="text-primary underline underline-offset-4">เพิ่มรายรับ</Link>
+    </header>
+    <RecentTransactions transactions={transactions} />
+  </div>;
+}

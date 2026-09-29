@@ -24,6 +24,7 @@ export type BrowserJSONRequest<T> = {
   session: SessionMode;
   body?: unknown;
   signal?: AbortSignal;
+  idempotencyKey?: string;
   validate: (value: unknown) => value is T;
 };
 
@@ -34,7 +35,7 @@ export type BrowserVoidRequest = {
   signal?: AbortSignal;
 };
 
-type BrowserRequest = BrowserVoidRequest & { body?: unknown };
+type BrowserRequest = BrowserVoidRequest & { idempotencyKey?: string };
 
 const unsafeMethods = new Set<Method>(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -100,6 +101,9 @@ export function createBrowserTransport({
     }
     if (token) {
       headers["X-CSRF-Token"] = token;
+    }
+    if (request.idempotencyKey !== undefined) {
+      headers["Idempotency-Key"] = request.idempotencyKey;
     }
 
     let response: Response;

@@ -60,6 +60,7 @@ export function AccountsPageContent({
 }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [editing, setEditing] = useState<AccountSummaryResponse>();
+  const usedAccount = Boolean(editing?.hasBeenUsed);
   const [conflict, setConflict] = useState<AccountSummaryResponse>();
   const [failure, setFailure] = useState<Failure>();
   const [notice, setNotice] = useState<string>();
@@ -217,15 +218,16 @@ export function AccountsPageContent({
                   <FieldError id="accounts-type-error" errors={[errors.type]} />
                 </Field>
               )} />
-              <Field data-invalid={Boolean(errors.openingBalance)} data-disabled={isSubmitting}>
+              <Field data-invalid={Boolean(errors.openingBalance)} data-disabled={isSubmitting || usedAccount}>
                 <FieldLabel htmlFor="accounts-balance">ยอดตั้งต้น (บาท)</FieldLabel>
-                <Input id="accounts-balance" type="text" inputMode="decimal" disabled={isSubmitting} aria-invalid={Boolean(errors.openingBalance)} aria-describedby="accounts-balance-help accounts-balance-error" {...register("openingBalance")} />
+                <Input id="accounts-balance" type="text" inputMode="decimal" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.openingBalance)} aria-describedby="accounts-balance-help accounts-balance-error" {...register("openingBalance")} />
                 <FieldDescription id="accounts-balance-help">กรอกยอดบวก ศูนย์ หรือยอดติดลบได้; หลังมีธุรกรรมแล้วจะแก้ยอดตั้งต้นไม่ได้</FieldDescription>
                 <FieldError id="accounts-balance-error" errors={[errors.openingBalance]} />
               </Field>
-              <Field data-invalid={Boolean(errors.trackingStartDate)} data-disabled={isSubmitting}>
+              <Field data-invalid={Boolean(errors.trackingStartDate)} data-disabled={isSubmitting || usedAccount}>
                 <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
-                <Input id="accounts-date" type="date" disabled={isSubmitting} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby={errors.trackingStartDate ? "accounts-date-error" : undefined} {...register("trackingStartDate")} />
+                <Input id="accounts-date" type="date" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error" {...register("trackingStartDate")} />
+                <FieldDescription id="accounts-date-help">{usedAccount ? "บัญชีนี้เคยมีธุรกรรมแล้ว จึงแก้ยอดตั้งต้นและวันที่เริ่มติดตามไม่ได้" : "หลังมีธุรกรรมแล้วจะแก้วันที่เริ่มติดตามไม่ได้"}</FieldDescription>
                 <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
               </Field>
               {failure && (

@@ -37,6 +37,23 @@ function transport() {
 }
 
 describe("browser transport", () => {
+  it("sends the explicit idempotency key with CSRF and leaves retry to the caller", async () => {
+    let requests = 0;
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () => HttpResponse.json({ token: csrfToken })),
+      http.post(`${origin}/api/transactions/income`, ({ request }) => {
+        requests++;
+        expect(request.headers.get("Idempotency-Key")).toBe("income-intent-123456");
+        expect(request.headers.get("X-CSRF-Token")).toBe(csrfToken);
+        return HttpResponse.error();
+      }),
+    );
+    const { api } = transport();
+    await expect(api.requestJSON("/api/transactions/income", {
+      method: "POST", session: "required", body: {}, idempotencyKey: "income-intent-123456", validate: rejectPayload,
+    })).rejects.toMatchObject({ kind: "network" });
+    expect(requests).toBe(1);
+  });
   it("does not bootstrap CSRF for a safe request", async () => {
     let bootstrapCount = 0;
     server.use(

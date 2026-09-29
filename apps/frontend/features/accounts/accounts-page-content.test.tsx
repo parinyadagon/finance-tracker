@@ -10,6 +10,25 @@ const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงิน�
 const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
 
 describe("AccountsPageContent", () => {
+  it("locks original balance and tracking date for a used account while allowing name and type edits", async () => {
+    const used = { ...first, hasBeenUsed: true, balanceMinor: "1000" };
+    const update = vi.fn().mockResolvedValue({ ...used, name: "เงินสดใหม่", version: 2 });
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[used]} today="2026-09-29" update={update} />);
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    expect(screen.getByLabelText("ยอดตั้งต้น (บาท)")).toBeDisabled();
+    expect(screen.getByLabelText("วันที่เริ่มติดตาม")).toBeDisabled();
+    expect(screen.getByLabelText("ชื่อบัญชี")).toBeEnabled();
+    await user.clear(screen.getByLabelText("ชื่อบัญชี"));
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสดใหม่");
+    await user.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(first.id, {
+      name: "เงินสดใหม่", type: first.type, openingBalanceMinor: first.openingBalanceMinor,
+      trackingStartDate: first.trackingStartDate, version: first.version,
+    }));
+    expect(screen.getByLabelText("ยอดตั้งต้น (บาท)")).toBeEnabled();
+    expect(screen.getByLabelText("วันที่เริ่มติดตาม")).toBeEnabled();
+  });
   it.each(["create", "update"] as const)("locks every field during %s and restores the blank form after success", async (operation) => {
     const saved = { ...second, id: operation === "update" ? first.id : second.id, name: "ธนาคารใหม่", openingBalanceMinor: "125075", balanceMinor: "125075", trackingStartDate: "2026-09-26", version: operation === "update" ? 2 : 1 };
     let resolveSave!: (account: typeof second) => void;
