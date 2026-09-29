@@ -3,6 +3,7 @@ import {
   request as requestFactory,
   test,
   type Page,
+  type Request,
 } from "@playwright/test";
 
 import { verifyAccountManagement } from "./account-management-fixture";
@@ -22,7 +23,30 @@ const suffix = Date.now().toString(36);
 const password = "password1234";
 const changedPassword = "changed-password-1234";
 
+async function waitForAuthForm(page: Page, labels: string[], buttonName: string) {
+  const authRequests: Request[] = [];
+  const recordRequest = (request: Request) => {
+    if (request.method() === "POST" && /\/api\/auth\/(sign-up|login)$/.test(request.url())) {
+      authRequests.push(request);
+    }
+  };
+  page.on("request", recordRequest);
+  try {
+    // Empty-form validation proves the React handler is attached without
+    // consuming an Auth rate-limit attempt or relying on a fixed delay.
+    for (const label of labels) await page.getByLabel(label, { exact: true }).fill("");
+    await expect.poll(async () => {
+      await page.getByRole("button", { name: buttonName, exact: true }).click();
+      return page.getByLabel(labels[0], { exact: true }).getAttribute("aria-invalid");
+    }).toBe("true");
+    expect(authRequests).toHaveLength(0);
+  } finally {
+    page.off("request", recordRequest);
+  }
+}
+
 async function submit(page: Page, username: string, email: string) {
+  await waitForAuthForm(page, ["ชื่อผู้ใช้", "อีเมล", "รหัสผ่าน", "ยืนยันรหัสผ่าน"], "สร้างบัญชี");
   await page.getByLabel("ชื่อผู้ใช้").fill(username);
   await page.getByLabel("อีเมล").fill(email);
   await page.getByLabel("รหัสผ่าน", { exact: true }).fill(password);
@@ -41,6 +65,7 @@ async function login(
   identifier: string,
   submittedPassword = password,
 ) {
+  await waitForAuthForm(page, ["อีเมลหรือชื่อผู้ใช้", "รหัสผ่าน"], "เข้าสู่ระบบ");
   await page.getByLabel("อีเมลหรือชื่อผู้ใช้").fill(identifier);
   await page.getByLabel("รหัสผ่าน").fill(submittedPassword);
   const response = page.waitForResponse(

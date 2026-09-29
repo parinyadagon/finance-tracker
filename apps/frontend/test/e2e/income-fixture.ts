@@ -16,8 +16,12 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const response = await createdResponse;
   expect(response.status()).toBe(201);
   const created: AccountSummaryResponse = await response.json();
+  expect(created).toMatchObject({ openingBalanceMinor: "-10000", balanceMinor: "-10000", hasBeenUsed: false });
+  const openingRows = await page.evaluate(async () => await (await fetch("/api/transactions/recent", { cache: "no-store" })).json() as TransactionSummaryResponse[]);
+  expect(openingRows.filter((transaction) => transaction.destinationAccountId === created.id)).toEqual([]);
   await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) }).getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายรับได้", { exact: true })).toBeVisible();
 
   const account = page.getByLabel("บัญชีปลายทาง");
   const category = page.getByLabel("หมวดรายรับ");
@@ -63,6 +67,9 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   try {
     await submit.click();
     await expect(page.getByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
+    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
+      await expect(page.getByLabel(label)).toBeDisabled();
+    }
     await expect(amount).toBeDisabled(); await expect(amount).toHaveValue("1,250.75");
     expect(attempts).toHaveLength(1);
     await page.getByRole("link", { name: "รายการ", exact: true }).click();
@@ -88,6 +95,17 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~:-]{16,128}$/);
   } finally { await page.unroute("**/api/transactions/income"); }
 
+  const conflict = await page.evaluate(async ({ key, body }) => {
+    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const response = await fetch("/api/transactions/income", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, "Idempotency-Key": key },
+      body: JSON.stringify({ ...JSON.parse(body), amountMinor: "1" }),
+    });
+    return { status: response.status, payload: await response.json() };
+  }, { key: attempts[0].key!, body: attempts[0].body! });
+  expect(conflict).toMatchObject({ status: 409, payload: { code: "IDEMPOTENCY_CONFLICT" } });
+
   await page.reload();
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
   const saved = await page.evaluate(async () => ({
@@ -107,6 +125,19 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await page.getByRole("button", { name: `แก้ไข ${accountName}`, exact: true }).click();
   await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
   await expect(page.getByLabel("วันที่เริ่มติดตาม")).toBeDisabled();
+  const editedName = `${accountName} แก้ไขแล้ว`;
+  await page.getByLabel("ชื่อบัญชี").fill(editedName);
+  await page.getByRole("button", { name: "ธนาคาร", exact: true }).click();
+  const editResponse = page.waitForResponse((response) => response.url().endsWith(`/api/accounts/${created.id}`) && response.request().method() === "PATCH");
+  await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
+  const edit = await editResponse;
+  expect(edit.status()).toBe(200);
+  expect(await edit.json()).toMatchObject({ id: created.id, name: editedName, type: "bank", balanceMinor: "115075", hasBeenUsed: true, version: created.version + 1 });
+  await page.reload();
+  await page.getByRole("button", { name: `แก้ไข ${editedName}`, exact: true }).click();
+  await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
+  await expect(page.getByLabel("วันที่เริ่มติดตาม")).toBeDisabled();
   await page.goto("/transactions");
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText(editedName, { exact: true })).toBeVisible();
 }
