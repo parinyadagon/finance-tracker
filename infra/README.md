@@ -276,3 +276,22 @@ FT-10D มี Income UI/network retry และ recent list ขั้นต่�
 - Harness ถูกนำออกหลังตรวจ Playwright discovery ยังคง **10 tests ใน 2 files** ไม่เพิ่ม Sign Up attempts ไม่ reset configuration/counters หรือหยุด Dev เดิม ตรวจ screenshots ทั้งสี่ viewport และเก็บ artifacts ใน `apps/frontend/test-results/` ซึ่ง Git ignore พร้อมตรวจ relative links และ diff ก่อน commit
 
 ยังไม่ได้รัน Preview rebuild/smoke/full E2E, Safari/อุปกรณ์จริง, database integration, Linux CI/race หรือเจ้าของตรวจรับในรอบแก้ไขนี้ ข้อจำกัดของ Browser warning โดยเฉพาะบนมือถืออยู่ใน [Frontend README](../apps/frontend/README.md#income-form-และ-network-retry-ft-10d); acceptance ของ parent FT-10 ยังอยู่ FT-10E
+
+### ผลตรวจ FT-10E — 29 กันยายน 2026
+
+ตรวจบน branch `codex/ft-10e-income-validation` ต่อจาก `main` ที่ `2bbd6ab` โดยรักษา `TDG.md` ของผู้ใช้ไว้ ไม่มี production code, dependency, API, migration หรือ generated contract change ตาราง requirement/หลักฐานและ manual acceptance อยู่ใน [FT-10 validation](../docs/product/ft-10-validation.md)
+
+| การตรวจ | ผลจริง |
+|---|---|
+| Focused Income tests, TypeScript และ Playwright discovery | Vitest 16/16 ผ่าน; `corepack pnpm exec tsc --noEmit` ผ่าน; discovery มี 10 tests ใน 2 files |
+| `bash infra/app.sh check --database` | ผ่าน Go formatting/vet/unit/PostgreSQL integration/API+migrator builds, contract drift, Vitest 213/213 ใน 43 files, ESLint และ Next.js production/standalone build |
+| `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` | Build/start และ verified certificate chain/hostname, Web/assets, API readiness/routing ผ่าน |
+| Enabled Sign Up full E2E บน HTTPS Preview | `SIGNUP_E2E_MODE=enabled corepack pnpm test:e2e --workers=1` ผ่าน 9 scenarios ใน 1.2 นาที; ข้าม disabled scenario 1 รายการตาม mode |
+| Disabled Sign Up full E2E บน HTTPS Preview | เริ่ม Preview ด้วย `AUTH_SIGNUP_ENABLED=false`; `SIGNUP_E2E_MODE=disabled corepack pnpm test:e2e --workers=1 --output=test-results/ft-10e-disabled` ผ่าน 6 scenarios ข้าม enabled 4 รายการตาม mode; คืน toggle เป็น true หลังตรวจ ไม่ลบ volumes หรือ reset counters |
+| Income scenario ผ่านชุดหลัก | Real commit/lost response → navigation → dismiss refresh → replay key/body/ID เดิม; payload ต่าง 409; มีรายการเดียว; −100.00 + 1,250.75 = 1,150.75 บาท; Dashboard/บัญชีอื่นถูกต้อง; usage guards และแก้ชื่อ/ประเภท/version/reload ผ่าน |
+| Responsive/keyboard/screenshots | ตรวจ labels/focus/field bounds และ horizontal overflow พร้อมดู screenshots จริงทั้ง 390×844, 768×1024, 1024×768, 1440×900; หลักฐานอยู่ใน `apps/frontend/test-results/` |
+| CI ของ test revision ใหม่ | [Full-stack CI ของ d890b11](https://github.com/parinyadagon/finance-tracker/actions/runs/36588296276) ผ่าน Windows/Linux checks และ PostgreSQL/Playwright/Docker HTTPS integration รวม `go test -race`; commit บันทึกผลถัดไปเป็นเอกสารเท่านั้น ไม่เปลี่ยน source/tests ที่ตรวจ |
+
+Auth helper ใช้ empty-form client validation เป็น readiness signal และยืนยันว่าไม่มี Auth POST ระหว่างรอ ไม่เพิ่ม Sign Up/Login attempts ไม่มี temporary harness และไม่ใช้ `SIGNUP_E2E_MODE=skip` ในรอบ enabled acceptance Lifecycle/database checks จบก่อนรัน browser tests และไม่เปลี่ยน services ระหว่าง E2E
+
+FT-10E พร้อมให้เจ้าของตรวจรับ ยังไม่ได้ตรวจ Safari/อุปกรณ์จริงหรือเจ้าของตรวจรับ จึงยังไม่ปิด parent FT-10 ไม่มีการ deploy production หรือ merge PR ในงานนี้
