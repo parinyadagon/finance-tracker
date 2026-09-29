@@ -1,0 +1,39 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { APIError } from "@/lib/api/error";
+import { IncomePageContent } from "./income-page-content";
+import { IncomeIntentProvider } from "./income-intent-provider";
+import { account, category, now, transaction } from "./fixtures.test-support";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+it("restores a lost-response intent after page navigation and replays one mutation", async () => {
+  const attempts: { key: string; payload: unknown }[] = [];
+  const records = new Set<string>();
+  const create = vi.fn(async (payload, key: string) => {
+    attempts.push({ key, payload }); records.add(key);
+    if (attempts.length === 1) throw APIError.network();
+    return { id: transaction.id, version: 1 };
+  });
+  const user = userEvent.setup();
+  const initialViews = { accounts: [account], categories: [category], recent: [] };
+  const read = vi.fn().mockResolvedValue(initialViews);
+  const page = <IncomePageContent initialViews={initialViews} initialNow={now} clock={() => new Date(now)} create={create} read={read} />;
+  const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
+  await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "  เงินเดือน  ");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+  await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
+  layout.rerender(<IncomeIntentProvider><p>รายการ</p></IncomeIntentProvider>);
+  layout.rerender(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("  เงินเดือน  ");
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
+  await screen.findByText("บันทึกรายรับแล้ว");
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  expect(attempts[1]).toEqual(attempts[0]); expect(records.size).toBe(1);
+});
