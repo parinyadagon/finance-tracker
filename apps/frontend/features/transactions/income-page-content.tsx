@@ -77,26 +77,26 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
   useEffect(() => {
     let mounted = true;
     void Promise.resolve().then(() => {
-    if (!mounted) return;
-    const outcome = takeOutcome();
-    if (!outcome) return;
-    if (outcome.kind === "success") {
-      reset(blankValues(clock())); setRejection(undefined); setNotice("บันทึกรายรับแล้ว"); router.refresh();
-      void reloadViews();
-    } else {
-      reset(outcome.draft);
-      const { failure } = outcome;
-      setRejection(failure);
-      if (failure.kind === "validation") {
-        let first: keyof IncomeFormInput | undefined;
-        for (const [serverField, formField] of serverFields) {
-          if (!failure.fieldErrors[serverField]?.length) continue;
-          first ??= formField;
-          setError(formField, { type: "server", message: fieldMessages[formField] });
+      if (!mounted) return;
+      const outcome = takeOutcome();
+      if (!outcome) return;
+      if (outcome.kind === "success") {
+        reset(blankValues(clock())); setRejection(undefined); setNotice("บันทึกรายรับแล้ว"); router.refresh();
+        void reloadViews();
+      } else {
+        reset(outcome.draft);
+        const { failure } = outcome;
+        setRejection(failure);
+        if (failure.kind === "validation") {
+          let first: keyof IncomeFormInput | undefined;
+          for (const [serverField, formField] of serverFields) {
+            if (!failure.fieldErrors[serverField]?.length) continue;
+            first ??= formField;
+            setError(formField, { type: "server", message: fieldMessages[formField] });
+          }
+          if (first) setFocusTarget({ field: first });
         }
-        if (first) setFocusTarget({ field: first });
       }
-    }
     });
     return () => { mounted = false; };
   }, [state.outcome, takeOutcome, clock, reset, setError, router, reloadViews]);

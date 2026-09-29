@@ -23,14 +23,15 @@ export function IncomeIntentProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ pending: false });
   const current = useRef(state);
   const generation = useRef(0);
+  const invalidate = useCallback(() => { generation.current++; }, []);
   const update = useCallback((next: State) => { current.current = next; setState(next); }, []);
   useEffect(() => {
     const unsubscribe = subscribeBrowserSessionReset(() => {
-      generation.current++;
+      invalidate();
       update({ pending: false });
     });
-    return () => { unsubscribe(); generation.current++; };
-  }, [update]);
+    return () => { unsubscribe(); invalidate(); };
+  }, [update, invalidate]);
   const unresolved = Boolean(state.intent);
   useEffect(() => {
     if (!unresolved) return;
