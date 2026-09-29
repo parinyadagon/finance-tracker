@@ -3,10 +3,22 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { APIError } from "@/lib/api/error";
+import { subscribeBrowserSessionReset } from "@/lib/api/browser";
 
 import { ChangePasswordForm } from "./change-password-form";
 
 describe("ChangePasswordForm", () => {
+  it("resets user-scoped state before navigating after password change", async () => {
+    const events: string[] = [];
+    const unsubscribe = subscribeBrowserSessionReset(() => events.push("reset"));
+    try {
+      const user = userEvent.setup();
+      render(<ChangePasswordForm submit={vi.fn().mockResolvedValue(undefined)} navigate={() => events.push("navigate")} />);
+      await user.type(screen.getByLabelText("รหัสผ่านใหม่"), "password1234");
+      await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
+      expect(events).toEqual(["reset", "navigate"]);
+    } finally { unsubscribe(); }
+  });
   it("maps a Backend password validation error to the password field", async () => {
     const navigate = vi.fn();
     const user = userEvent.setup();

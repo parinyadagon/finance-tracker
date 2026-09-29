@@ -65,6 +65,16 @@
 - อ่าน [README ของ Frontend](apps/frontend/README.md) และเอกสารที่เกี่ยวข้องใน `apps/frontend/node_modules/next/dist/docs/` ก่อนแก้โค้ด Next.js เพื่อใช้ API และ conventions ที่ตรงกับเวอร์ชันที่ติดตั้ง หากยังไม่มี dependencies ให้ติดตั้งตาม README ก่อน
 - ใช้กติกา agent ที่ root แห่งนี้ และรักษาการปิด auto-generation ใน [next.config.ts](apps/frontend/next.config.ts) เพื่อไม่ให้เกิดไฟล์คำแนะนำอีกชุดใน Frontend
 
+### Container/Presentational Pattern
+
+- ใช้ Container/Presentational Pattern สำหรับ Frontend ที่เพิ่มใหม่หรือ refactor โดยแยกการจัดการข้อมูลและ orchestration ออกจากส่วนแสดงผล ตาม boundaries ใน [Frontend Architecture](docs/architecture/frontend-architecture.md)
+- Container รับผิดชอบการโหลดข้อมูลผ่าน feature API, state ของ feature, submit, error handling, retry และ conflict แล้วส่งข้อมูล สถานะ และ callbacks ให้ Presentational Component ผ่าน props สามารถแยก logic ฝั่ง client เป็น custom hook ที่ Container เรียกใช้ได้
+- Presentational Component รับผิดชอบ layout, fields, labels และการแสดง loading/error/success จาก props ห้ามเรียก feature API หรือ transport โดยตรง และห้ามเป็นเจ้าของ mutation, retry intent หรือ version conflict อนุญาต local UI state ที่ใช้เพื่อการแสดงผล เช่น การเปิด/ปิด panel
+- ฟอร์มแยก logic ของ React Hook Form, การเชื่อม validation schema และการ map API errors ไว้ใน Container หรือ custom hook แล้วส่ง field bindings, errors และ event handlers ให้ส่วนแสดงผล โดย schema และ API adapters ยังคงอยู่ใน feature ที่เป็นเจ้าของ
+- Server Page ทำ initial reads, redirect และ route composition ส่วน Client Container จัดการ browser interaction การแยก Server/Client Components เป็น runtime boundary และไม่แทนการแยก Container/Presentational
+- รักษา state owner และ lifetime เดิมเมื่อ refactor เช่น Income intent/retry ยังคงอยู่ใน `IncomeIntentProvider` ใต้ authenticated layout ห้ามย้ายเข้า local form state จนเสียพฤติกรรมเมื่อเปลี่ยนหน้า
+- Component ที่แสดงผลจาก props อยู่แล้วไม่ต้องเพิ่ม Container ที่ส่ง props ต่อเพียงอย่างเดียว สำหรับโค้ดเดิมให้ปรับเฉพาะส่วนที่อยู่ในขอบเขตงาน ไม่ refactor ทั้ง Frontend โดยไม่จำเป็น และตรวจ tests ที่ครอบคลุมพฤติกรรมที่ได้รับผลกระทบ
+
 ## การแก้ Workflow และ Diagram
 
 เมื่อเปลี่ยนพฤติกรรมของ workflow ให้ตรวจและปรับสิ่งต่อไปนี้พร้อมกันตามความเกี่ยวข้อง:

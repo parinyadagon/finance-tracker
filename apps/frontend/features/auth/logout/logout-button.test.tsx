@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { clearBrowserSessionState } from "@/lib/api/browser";
+import { clearBrowserSessionState, subscribeBrowserSessionReset } from "@/lib/api/browser";
 import { APIError } from "@/lib/api/error";
 import { server } from "@/test/mocks/server";
 
@@ -13,6 +13,16 @@ const origin = "http://localhost";
 const csrfToken = "a".repeat(43);
 
 describe("LogoutButton", () => {
+  it("notifies user-state reset before navigating after Logout", async () => {
+    const events: string[] = [];
+    const unsubscribe = subscribeBrowserSessionReset(() => events.push("reset"));
+    try {
+      const user = userEvent.setup();
+      render(<LogoutButton submit={vi.fn().mockResolvedValue(undefined)} navigate={() => events.push("navigate")} />);
+      await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
+      expect(events).toEqual(["reset", "navigate"]);
+    } finally { unsubscribe(); }
+  });
   it("is accessible, resets browser state, and performs full-document navigation", async () => {
     clearBrowserSessionState();
     let bootstrapCount = 0;

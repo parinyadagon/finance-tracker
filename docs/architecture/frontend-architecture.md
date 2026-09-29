@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; session transport, Auth server/client entrypoints, protected App/Onboarding layouts, account gate, `/settings`, `/settings/accounts`, `/onboarding` และ Dashboard เริ่มต้นมี implementation แล้ว ส่วน Transaction/Budget/Reports ยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; FT-10D เพิ่ม `/transactions/new` สำหรับ Income และ `/transactions` สำหรับรายการล่าสุดขั้นต่ำภายใต้ protected App layout ส่วน Budget/Reports และ Transaction list เต็มยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -70,6 +70,7 @@ Next.js Server Component
 - Logout หรือ Password Change สำเร็จให้ล้าง pending Undo/form state แล้วใช้ `location.replace("/login")` หลัง Go API ยกเลิก session และล้าง cookie
 - `401` จาก request ที่ระบุว่า session required ใช้เส้นทางเดียวกับ session expiry: ล้าง user-scoped memory และ replace ไป Login ส่วน public Auth request คืน typed error ให้หน้า Login/Sign Up แสดงผลโดยไม่ navigate
 - หลังเริ่ม session ใหม่ Browser transport ต้อง bootstrap CSRF state ใหม่ก่อน unsafe request แรก
+- Browser transport แจ้ง `subscribeBrowserSessionReset` ก่อน full-document navigation ให้ IncomeIntentProvider ล้าง intent/outcome และยกเลิก unload warning แบบ synchronous พร้อม ignore late response ของ generation เดิม การล้าง CSRF cache จาก `CSRF_INVALID` ไม่ใช่ session reset
 - `router.push()`, `router.replace()` และ `router.refresh()` ใช้ได้กับ navigation ภายใน authenticated identity เดียวกัน
 
 Full-document reset เป็น privacy boundary ของ UI ไม่ใช่ authorization control แม้ UI มี stale state อยู่ Go API ต้องยังปฏิเสธ request ที่ไม่มี valid session เสมอ
@@ -199,7 +200,7 @@ Go DTOs เป็น wire-contract source ตาม DEC-0005 Frontend ไม่�
 - normalize error envelope แบบเดียวกับ server transport
 - ไม่ retry unsafe request อัตโนมัติ
 
-Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ส่วน business consumers ยังไม่มี
+Shared server/browser transports, typed errors, Thai presenter, CSRF bootstrap, Auth server/client entrypoints, current-session reader และ consumers ของ Sign Up, Login, Logout กับ Password Change มี implementation แล้ว โดย health transport ยังคงใช้ timeout 2 วินาทีและ response DTO ของ Platform แยกจาก shared request transport ฝั่ง Ledger มี Onboarding/บัญชี และ FT-10D เพิ่ม Income form/network retry กับรายการล่าสุดขั้นต่ำแล้ว ขอบเขตปัจจุบันอยู่ใน [Frontend README](../../apps/frontend/README.md)
 
 Endpoint functions อยู่ใกล้ capability ที่เป็นเจ้าของ เช่น transaction commands อยู่ใต้ Ledger/Transactions ส่วน transport กลางรู้เฉพาะ HTTP, security headers และ error envelope Components ห้ามเรียก raw `fetch`
 
@@ -214,8 +215,8 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ account gate ผ่าน `GET /api/accounts` ใน protected layouts มีแล้ว |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
-| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | ยังไม่มี business endpoint |
-| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | ยังไม่มี business endpoint |
+| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | มี recent-view ขั้นต่ำไม่เกิน 20 รายการใน FT-10C และ consumer FT-10D; filter/sort/pagination เต็มของ FT-12 และ Report drill-down ยังไม่มี |
+| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income API/Go DTOs/generated contract มีแล้วใน FT-10C และมี consumer ฟอร์ม/retry ใน FT-10D; mutation ประเภทอื่นยังไม่มี |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO และ Frontend consumer ที่เก็บ draft เมื่อเกิด `409`; resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
@@ -256,6 +257,7 @@ State แต่ละชนิดมีเจ้าของเดียว:
 | Dialog, menu และ pending interaction | Local React state | จน component unmount |
 | Theme `light`/`dark`/`system` | Browser cookie | ข้าม session บน browser นั้น |
 | Pending Undo capability | Provider ใน authenticated app shell | จนสำเร็จ, หมดอายุ, refresh หรือปิด tab |
+| Submitted Income intent และ raw draft | IncomeIntentProvider ใน authenticated App layout | อยู่ข้าม client navigation จนยืนยันผล, เปลี่ยน session, refresh หรือปิด tab |
 | Authenticated session | Go API + secure HttpOnly cookie | ตาม session lifetime ใน PRD |
 
 ห้าม persist finance response, form draft หรือ Undo token ใน `localStorage`, `sessionStorage`, IndexedDB หรือ service worker โดย Theme cookie เป็นข้อยกเว้นเพราะไม่มีข้อมูลการเงินและช่วยให้ server render theme ที่ถูกต้องก่อนแสดงหน้า
@@ -276,9 +278,11 @@ Client form
 ~~~
 
 - ปิด submit ซ้ำระหว่าง request เดียวกัน แต่ไม่ถือ disabled button เป็น idempotency control
-- สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent และเก็บใน memory ของ form
+- สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent สำหรับ Income เก็บ payload/key/raw draft ใน Provider ใต้ authenticated App layout เพื่อรักษาคำขอข้าม client navigation ส่วน draft ที่ยังไม่ submit อยู่ใน form ตามเดิม
 - Network error อาจเกิดหลัง commit จึงแสดงสถานะ “ยังยืนยันผลไม่ได้” ไม่แสดงว่า mutation ล้มเหลวแน่นอน
 - Retry mutation ทำเมื่อผู้ใช้สั่งและต้องใช้ payload กับ idempotency key เดิม
+- IncomePageContent เป็น Client Container ของ React Hook Form, validation/error mapping และ derived reads; IncomeFormView รับ field bindings, สถานะและ callbacks ผ่าน props โดยไม่เรียก API หรือเป็นเจ้าของ retry state ซึ่งยังอยู่ใน Provider ใต้ layout
+- IncomeIntentProvider อยู่ต่อเมื่อเปลี่ยนหน้าภายใน App routes และเป็นเจ้าของ pending request ขณะ form unmount ผล success/rejection ที่จบขณะอยู่หน้าอื่นส่งกลับให้ form แสดงครั้งเดียว เมื่อมี unresolved intent ใช้ `beforeunload` เตือนก่อนทิ้ง document; ไม่ persist ข้อมูลเพื่อกู้คืนหลัง refresh และคำเตือนขึ้นกับ Browser support
 - หากผู้ใช้เปลี่ยน payload ให้ถือเป็น intent ใหม่และห้าม reuse key เดิม
 - ไม่อัปเดต Transaction, Balance, Budget หรือ Account/Category lifecycle แบบ optimistic รอ success หลัง commit ก่อน
 - หลัง success สามารถปรับ visual state ชั่วคราวได้ แต่ค่าทางการเงินต้องมาจาก server refresh

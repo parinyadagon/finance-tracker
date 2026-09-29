@@ -2,9 +2,25 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` เป็น Dashboard เริ่มต้นที่แสดงยอดคงเหลือของ active accounts
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; หน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; FT-10D เพิ่มฟอร์ม Income ที่ `/transactions/new` และรายการล่าสุดขั้นต่ำที่ `/transactions` ส่วน Expense, Transfer, Transaction list เต็ม, Budget และ Reports ยังไม่มี UI API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
-FT-10C เพิ่ม [generated Income/read-view contracts](lib/api/generated/ledger.ts) และ `hasBeenUsed` ใน account summary แล้ว Account transport ตรวจชนิด boolean ของ flag นี้และรักษาค่าใน safe conflict snapshot; Backend คำนวณ `balanceMinor` จาก ledger แล้ว จึงแสดงยอด Income ผ่าน Dashboard/หน้าบัญชีเดิมได้เมื่อ refresh แต่ยังไม่มีฟอร์ม Income หรือการล็อก input จาก usage flag ใน UI ซึ่งอยู่ FT-10D รายการล่าสุดขั้นพื้นฐานและขอบเขต API อยู่ใน [Backend README](../backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c)
+FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts) และ `hasBeenUsed` ใน account summary แล้ว FT-10D ใช้ flag นี้ล็อกยอดตั้งต้น/วันที่เริ่มติดตามเมื่อแก้บัญชีที่เคยมีธุรกรรม โดยยังแก้ชื่อและประเภทได้ Account transport รักษา flag ใน safe conflict snapshot ด้วย รายการล่าสุดขั้นพื้นฐานและขอบเขต API อยู่ใน [Backend README](../backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c)
+
+## Income form และ network retry (FT-10D)
+
+[หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server
+
+- Browser mutation ใช้ transport เดิม พร้อม CSRF/session และ `Idempotency-Key` ที่สร้างด้วย `crypto.randomUUID()` ต่อ intent ไม่มี automatic mutation retry
+- ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/raw draft/ตัวเลือกเดิมใน [IncomeIntentProvider](features/transactions/income-intent-provider.tsx) ใต้ authenticated layout ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
+- “ตรวจรายการล่าสุด” อ่านข้อมูลเพื่อประกอบการตรวจเท่านั้น ไม่ใช้การจับคู่รายการเพื่อสรุปว่า intent สำเร็จ และไม่ปลดล็อก intent ที่ยังไม่ยืนยัน `409 IDEMPOTENCY_CONFLICT` คง key/draft และแสดง safe request ID; `422` map fieldErrors/focus และเปิดให้แก้ข้อมูลเป็น intent ใหม่
+- Success/replay ล้างฟอร์ม โหลดบัญชี/รายการ/ตัวเลือกจาก API และเรียก `router.refresh()`; ไม่บวก balance ฝั่ง client ยอดติดลบแสดงคำเตือน หากโหลด views ล้มเหลวหลังยืนยัน success แสดงสถานะแยกและปุ่ม retry เฉพาะ reads
+- [หน้ารายการ](app/(app)/transactions/page.tsx) แสดงล่าสุดไม่เกิน 20 รายการด้วย labels จาก API รวม archived references ไม่มี search/filter/sort/pagination ของ FT-12 ส่วนการจำบัญชีล่าสุดและเรียงหมวดที่ใช้บ่อยอยู่ FT-11
+
+Intent อยู่เฉพาะ memory ของ authenticated layout จึงอยู่ต่อเมื่อเปลี่ยนหน้าภายในแอปและกลับมา ฟอร์มคืน raw draft เดิม และ request ที่จบขณะอยู่หน้าอื่นยังส่งผลกลับมาแสดงได้ครั้งเดียว การ reload/ปิดหน้า/เปลี่ยน session ทิ้ง memory ไม่มี browser storage หรือ offline queue ผลตรวจจริงและข้อจำกัดของ FT-10D อยู่ใน [Local Development](../../infra/README.md#ผลตรวจ-ft-10d--29-กันยายน-2026); Preview/full-stack acceptance และการตรวจรับ parent FT-10 อยู่ FT-10E
+
+เมื่อมี submitted intent ที่ยังไม่ยืนยันผล ติด `beforeunload` เพื่อให้ Browser เตือนก่อน refresh/ปิดแท็บ รวมถึงเมื่ออยู่หน้าอื่นในแอป ยกเลิกการออกแล้ว retry ต่อได้ ส่วนยืนยันการออกจะทิ้ง memory คำเตือนใช้ข้อความมาตรฐานของ Browser และอาจไม่แสดงในบางสถานการณ์บนมือถือ ดูข้อจำกัดใน [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event)
+
+Logout/Password Change สำเร็จและ required-session `401` แจ้ง reset ผ่าน browser transport ก่อนเปลี่ยน document Provider ล้าง intent/outcome และยกเลิกคำเตือนทันที พร้อมไม่รับ late response ของ generation เดิม `CSRF_INVALID` ล้างเฉพาะ CSRF cache จึงยัง retry intent เดิมได้
 
 ## เริ่ม Full Stack
 
@@ -96,6 +112,8 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 
 [account-validation-fixture.ts](test/e2e/account-validation-fixture.ts) เพิ่มการตรวจ FT-09D ต่อจาก fixture เดิม: แก้ชื่อ/ประเภท/ยอดตั้งต้น/วันที่ผ่าน API จริง, version และ reload, Dashboard balance, สอง browser contexts ที่ถือ version เดียวกันและได้ `409 RESOURCE_CONFLICT`, โหลดข้อมูลล่าสุดก่อนบันทึกใหม่, duplicate/invalid mutations ที่ไม่เปลี่ยน stored state และ ownership ระหว่างผู้ใช้สองคนโดยใช้ผู้ใช้จาก Auth rate-limit fixture เดิม กรณี response สูญหายส่ง request ไป API ให้ commit จริงแล้วตัดเฉพาะ response; กรณี request ยังไม่ถึง API และ status check ล้มเหลวจำลองเฉพาะ network boundary ก่อนตรวจ read/retry กับ API จริง ไม่มีการเพิ่มจำนวน Sign Up หลักฐานและ manual acceptance ที่ยังรออยู่ใน [FT-09 validation](../../docs/product/ft-09-validation.md)
 
+[income-fixture.ts](test/e2e/income-fixture.ts) ใช้ session เดิมท้าย Auth scenario ตรวจ lost response หลัง real commit → client-side navigation ไปหน้ารายการ → กลับมาได้ draft/key เดิม → dismiss คำเตือน refresh → replay transaction ID เดิมโดยมี mutation เดียว พร้อม balance/usage flag/reload ดูผลรันจริงและข้อจำกัดใน [Local Development](../../infra/README.md#ผลตรวจการแก้-income-navigation-retry--29-กันยายน-2026)
+
 ## shadcn/ui และโครงสร้าง
 
 โปรเจกต์ใช้ preset `base-nova`, Base UI, Neutral theme และ Lucide icons ไม่ต้องรัน `init` ซ้ำเมื่อ checkout
@@ -111,6 +129,7 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 | [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/form, Logout action และ route-state classification |
 | [features/onboarding/](features/onboarding/) | Account gate, Ledger API adapters, ฟอร์ม Onboarding, money/date validation และ Dashboard เริ่มต้น |
 | [features/accounts/](features/accounts/) | หน้าดู/เพิ่ม/แก้บัญชีการเงิน, browser API, money/Local Date/Instant adapters และการจัดการ version conflict |
+| [features/transactions/](features/transactions/) | Income form, schema/API adapters, intent/retry state, ยอดบัญชีและรายการล่าสุดขั้นต่ำ |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |

@@ -37,6 +37,41 @@ function transport() {
 }
 
 describe("browser transport", () => {
+  it("keeps user-scoped state on CSRF_INVALID and notifies only a session reset", async () => {
+    const onSessionReset = vi.fn();
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () => HttpResponse.json({ token: csrfToken })),
+      http.post(`${origin}/api/example`, () => backendError(403, "CSRF_INVALID")),
+    );
+    const api = createBrowserTransport({ fetch: globalThis.fetch, replace: vi.fn(), onSessionReset });
+    await expect(api.requestJSON("/api/example", { method: "POST", session: "required", body: {}, validate: rejectPayload })).rejects.toMatchObject({ code: "CSRF_INVALID" });
+    expect(onSessionReset).not.toHaveBeenCalled();
+    api.clearSessionState(); expect(onSessionReset).toHaveBeenCalledOnce();
+  });
+  it("notifies user-state reset before redirecting a required-session 401", async () => {
+    const events: string[] = [];
+    server.use(http.get(`${origin}/api/example`, () => backendError(401, "UNAUTHENTICATED")));
+    const api = createBrowserTransport({ fetch: globalThis.fetch, replace: () => events.push("navigate"), onSessionReset: () => events.push("reset") });
+    await expect(api.requestJSON("/api/example", { method: "GET", session: "required", validate: rejectPayload })).rejects.toMatchObject({ status: 401 });
+    expect(events).toEqual(["reset", "navigate"]);
+  });
+  it("sends the explicit idempotency key with CSRF and leaves retry to the caller", async () => {
+    let requests = 0;
+    server.use(
+      http.get(`${origin}/api/auth/csrf`, () => HttpResponse.json({ token: csrfToken })),
+      http.post(`${origin}/api/transactions/income`, ({ request }) => {
+        requests++;
+        expect(request.headers.get("Idempotency-Key")).toBe("income-intent-123456");
+        expect(request.headers.get("X-CSRF-Token")).toBe(csrfToken);
+        return HttpResponse.error();
+      }),
+    );
+    const { api } = transport();
+    await expect(api.requestJSON("/api/transactions/income", {
+      method: "POST", session: "required", body: {}, idempotencyKey: "income-intent-123456", validate: rejectPayload,
+    })).rejects.toMatchObject({ kind: "network" });
+    expect(requests).toBe(1);
+  });
   it("does not bootstrap CSRF for a safe request", async () => {
     let bootstrapCount = 0;
     server.use(

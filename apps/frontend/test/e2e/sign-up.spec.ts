@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { verifyAccountManagement } from "./account-management-fixture";
+import { verifyIncome } from "./income-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
@@ -458,6 +459,9 @@ test.describe("enabled public Sign Up", () => {
     const changedPasswordLogin = await login(page, email, changedPassword);
     expect(changedPasswordLogin.status()).toBe(200);
     await expect(page).toHaveURL(/\/$/);
+    await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
+      await verifyIncome(page, testInfo);
+    });
   });
 });
 

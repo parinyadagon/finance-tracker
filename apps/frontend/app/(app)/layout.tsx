@@ -9,6 +9,7 @@ import {
   readCurrentSession,
 } from "@/features/auth/server";
 import { accountGateDestination, readAccounts } from "@/features/onboarding/server";
+import { IncomeIntentProvider } from "@/features/transactions/server";
 
 export default async function ProtectedLayout({
   children,
@@ -38,7 +39,7 @@ export default async function ProtectedLayout({
       username={session.username}
       email={session.email}
     >
-      {children}
+      <IncomeIntentProvider>{children}</IncomeIntentProvider>
     </AppShell>
   );
 }
