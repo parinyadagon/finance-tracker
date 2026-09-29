@@ -14,6 +14,7 @@ type Fetch = (
 type BrowserTransportDependencies = {
   fetch: Fetch;
   replace: (path: string) => void;
+  onSessionReset?: () => void;
 };
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -66,15 +67,20 @@ function isCSRFResponse(value: unknown): value is CSRFResponse {
 export function createBrowserTransport({
   fetch: fetchBoundary,
   replace,
+  onSessionReset,
 }: BrowserTransportDependencies) {
   let csrfToken: string | undefined;
   let pendingCSRF: Promise<string> | undefined;
   let csrfGeneration = 0;
 
-  function clearSessionState() {
+  function clearCSRFState() {
     csrfGeneration += 1;
     csrfToken = undefined;
     pendingCSRF = undefined;
+  }
+  function clearSessionState() {
+    clearCSRFState();
+    onSessionReset?.();
   }
 
   async function perform(
@@ -126,7 +132,7 @@ export function createBrowserTransport({
     if (!response.ok) {
       const error = await readAPIError(response);
       if (error.kind === "http" && error.code === "CSRF_INVALID") {
-        clearSessionState();
+        clearCSRFState();
       }
       if (
         response.status === 401 &&
@@ -207,11 +213,25 @@ export function createBrowserTransport({
 }
 
 let defaultTransport: ReturnType<typeof createBrowserTransport> | undefined;
+const sessionResetListeners = new Set<() => void>();
+
+export function subscribeBrowserSessionReset(listener: () => void) {
+  sessionResetListeners.add(listener);
+  return () => { sessionResetListeners.delete(listener); };
+}
+
+function notifySessionReset() {
+  for (const listener of sessionResetListeners) {
+    try { listener(); }
+    catch { /* User-state observers must not prevent the authentication redirect. */ }
+  }
+}
 
 function browserTransport() {
   defaultTransport ??= createBrowserTransport({
     fetch: globalThis.fetch.bind(globalThis),
     replace: (path) => window.location.replace(path),
+    onSessionReset: notifySessionReset,
   });
   return defaultTransport;
 }
