@@ -29,14 +29,45 @@ it("restores a lost-response intent after page navigation and replays one mutati
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
   await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
   layout.rerender(<IncomeIntentProvider><p>รายการ</p></IncomeIntentProvider>);
-  layout.rerender(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  layout.rerender(<IncomeIntentProvider><IncomePageContent initialViews={{ accounts: [], categories: [], recent: [transaction] }}
+    initialNow={now} clock={() => new Date(now)} create={create} read={read} /></IncomeIntentProvider>);
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
   expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("  เงินเดือน  ");
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
+  expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveDisplayValue(account.name);
+  expect(screen.getByLabelText("หมวดรายรับ")).toHaveDisplayValue(category.name);
   await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
   await screen.findByText("บันทึกรายรับแล้ว");
   await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
   expect(attempts[1]).toEqual(attempts[0]); expect(records.size).toBe(1);
+});
+
+it("restores off-page server validation without warning and starts a corrected intent with a new key", async () => {
+  let reject!: (error: unknown) => void;
+  const create = vi.fn().mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }))
+    .mockResolvedValue({ id: transaction.id, version: 1 });
+  const views = { accounts: [account], categories: [category], recent: [] };
+  const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
+  const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
+  await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "  เงินเดือน  ");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+  layout.rerender(<IncomeIntentProvider><p>รายการ</p></IncomeIntentProvider>);
+  await act(async () => reject(APIError.http(422, "VALIDATION_ERROR", { amountMinor: ["invalid"] })));
+  const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  layout.rerender(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  const amount = screen.getByLabelText("จำนวนเงิน (บาท)");
+  await waitFor(() => expect(amount).toHaveFocus());
+  expect(amount).toBeEnabled(); expect(amount).toHaveValue("1,250.75");
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("  เงินเดือน  ");
+  await user.clear(amount); await user.type(amount, "10");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+  await screen.findByText("บันทึกรายรับแล้ว");
+  expect(create.mock.calls[1][1]).not.toBe(create.mock.calls[0][1]);
 });
 
 it("keeps a pending request alive off-page and consumes its success only once", async () => {
