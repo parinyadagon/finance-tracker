@@ -70,6 +70,7 @@ Next.js Server Component
 - Logout หรือ Password Change สำเร็จให้ล้าง pending Undo/form state แล้วใช้ `location.replace("/login")` หลัง Go API ยกเลิก session และล้าง cookie
 - `401` จาก request ที่ระบุว่า session required ใช้เส้นทางเดียวกับ session expiry: ล้าง user-scoped memory และ replace ไป Login ส่วน public Auth request คืน typed error ให้หน้า Login/Sign Up แสดงผลโดยไม่ navigate
 - หลังเริ่ม session ใหม่ Browser transport ต้อง bootstrap CSRF state ใหม่ก่อน unsafe request แรก
+- Browser transport แจ้ง `subscribeBrowserSessionReset` ก่อน full-document navigation ให้ IncomeIntentProvider ล้าง intent/outcome และยกเลิก unload warning แบบ synchronous พร้อม ignore late response ของ generation เดิม การล้าง CSRF cache จาก `CSRF_INVALID` ไม่ใช่ session reset
 - `router.push()`, `router.replace()` และ `router.refresh()` ใช้ได้กับ navigation ภายใน authenticated identity เดียวกัน
 
 Full-document reset เป็น privacy boundary ของ UI ไม่ใช่ authorization control แม้ UI มี stale state อยู่ Go API ต้องยังปฏิเสธ request ที่ไม่มี valid session เสมอ
@@ -280,6 +281,8 @@ Client form
 - สร้าง idempotency key ด้วย browser cryptographic API ต่อ request intent สำหรับ Income เก็บ payload/key/raw draft ใน Provider ใต้ authenticated App layout เพื่อรักษาคำขอข้าม client navigation ส่วน draft ที่ยังไม่ submit อยู่ใน form ตามเดิม
 - Network error อาจเกิดหลัง commit จึงแสดงสถานะ “ยังยืนยันผลไม่ได้” ไม่แสดงว่า mutation ล้มเหลวแน่นอน
 - Retry mutation ทำเมื่อผู้ใช้สั่งและต้องใช้ payload กับ idempotency key เดิม
+- IncomePageContent เป็น Client Container ของ React Hook Form, validation/error mapping และ derived reads; IncomeFormView รับ field bindings, สถานะและ callbacks ผ่าน props โดยไม่เรียก API หรือเป็นเจ้าของ retry state ซึ่งยังอยู่ใน Provider ใต้ layout
+- IncomeIntentProvider อยู่ต่อเมื่อเปลี่ยนหน้าภายใน App routes และเป็นเจ้าของ pending request ขณะ form unmount ผล success/rejection ที่จบขณะอยู่หน้าอื่นส่งกลับให้ form แสดงครั้งเดียว เมื่อมี unresolved intent ใช้ `beforeunload` เตือนก่อนทิ้ง document; ไม่ persist ข้อมูลเพื่อกู้คืนหลัง refresh และคำเตือนขึ้นกับ Browser support
 - หากผู้ใช้เปลี่ยน payload ให้ถือเป็น intent ใหม่และห้าม reuse key เดิม
 - ไม่อัปเดต Transaction, Balance, Budget หรือ Account/Category lifecycle แบบ optimistic รอ success หลัง commit ก่อน
 - หลัง success สามารถปรับ visual state ชั่วคราวได้ แต่ค่าทางการเงินต้องมาจาก server refresh
