@@ -1,0 +1,61 @@
+package idempotency
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+type DBTX interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+type PostgresStore struct{ tx DBTX }
+
+func NewPostgresStore(tx DBTX) *PostgresStore { return &PostgresStore{tx: tx} }
+
+// Claim waits for an uncommitted conflicting scope. No pre-read can safely claim it.
+func (s *PostgresStore) Claim(ctx context.Context, r Request) (bool, error) {
+	var claimed bool
+	err := s.tx.QueryRowContext(ctx, `INSERT INTO idempotency_records
+  (user_id,operation,idempotency_key,request_hash,expires_at)
+  VALUES ($1,$2,$3,$4,now()+interval '24 hours')
+  ON CONFLICT (user_id,operation,idempotency_key) DO NOTHING RETURNING true`, r.UserID, r.Operation, r.Key, r.Hash[:]).Scan(&claimed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, errors.New("idempotency claim failed")
+	}
+	return claimed, nil
+}
+
+// Read must be a fresh statement after Claim, so READ COMMITTED sees the winner.
+func (s *PostgresStore) Read(ctx context.Context, r Request) (Record, error) {
+	var hash, metadata []byte
+	var resource sql.NullString
+	err := s.tx.QueryRowContext(ctx, `SELECT request_hash,resource_id::text,response_metadata FROM idempotency_records
+  WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3`, r.UserID, r.Operation, r.Key).Scan(&hash, &resource, &metadata)
+	if err != nil || len(hash) != 32 {
+		return Record{}, errors.New("idempotency replay unavailable")
+	}
+	record := Record{ResourceID: resource.String, Metadata: metadata}
+	copy(record.Hash[:], hash)
+	return record, nil
+}
+
+func (s *PostgresStore) Complete(ctx context.Context, r Request, record Record) error {
+	result, err := s.tx.ExecContext(ctx, `UPDATE idempotency_records SET resource_id=$5,response_metadata=$6::jsonb,
+  expires_at=GREATEST(expires_at,clock_timestamp()+interval '24 hours')
+  WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$4 AND resource_id IS NULL`,
+		r.UserID, r.Operation, r.Key, r.Hash[:], record.ResourceID, string(record.Metadata))
+	if err != nil {
+		return errors.New("idempotency completion failed")
+	}
+	count, err := result.RowsAffected()
+	if err != nil || count != 1 {
+		return errors.New("idempotency completion failed")
+	}
+	return nil
+}

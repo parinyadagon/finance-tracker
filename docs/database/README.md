@@ -2,7 +2,7 @@
 
 หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations versions 1–3 สำหรับ Auth persistence, version 4 สำหรับ `accounts`/`categories`, version 5 สำหรับ `transactions` และ version 6 สำหรับ `idempotency_records` พร้อม migration/Auth/Ledger/Platform idempotency schema readiness
 
-FT-10A เพิ่ม Income Domain foundation และบังคับ Transaction ownership/shape/amount/version/note/Undo metadata กับ scoped idempotency key/hash/replay metadata/retention แล้ว แต่ยังไม่มี Transaction create use case/repository/API/UI หรือ `budgets`/`budget_items` ส่วน Onboarding และเพิ่ม/แก้บัญชีมี API/UI แล้ว; archive/unarchive/delete บัญชียังไม่ implement รายละเอียด runtime grants อยู่ใน [Backend README](../../apps/backend/README.md) และผล validation ของแต่ละรอบอยู่ใน [Local Development](../../infra/README.md) ส่วนหลักฐาน full-stack ของบัญชีอยู่ใน [FT-09 validation](../product/ft-09-validation.md)
+FT-10A เพิ่ม Income Domain foundation และบังคับ Transaction ownership/shape/amount/version/note/Undo metadata กับ scoped idempotency key/hash/replay metadata/retention แล้ว FT-10B เพิ่ม create Income use case/PostgreSQL adapters พร้อม atomic claim/replay/account-category locking/rollback และ one-time usage markers แล้ว แต่ยังไม่มี Transaction API/UI หรือ `budgets`/`budget_items` ส่วน Onboarding และเพิ่ม/แก้บัญชีมี API/UI แล้ว; archive/unarchive/delete บัญชียังไม่ implement รายละเอียด runtime grants อยู่ใน [Backend README](../../apps/backend/README.md) และผล validation ของแต่ละรอบอยู่ใน [Local Development](../../infra/README.md) ส่วนหลักฐาน full-stack ของบัญชีอยู่ใน [FT-09 validation](../product/ft-09-validation.md)
 
 ## เอกสารหลัก
 

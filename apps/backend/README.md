@@ -2,7 +2,7 @@
 
 Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence/HTTP สำหรับ Onboarding, การสร้างบัญชีการเงินหลายบัญชี และการแก้บัญชีพร้อม version conflict: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว มี FT-10A migrations ของ `transactions`/`idempotency_records` และ Income Domain foundation แล้ว แต่ยังไม่มี use case, PostgreSQL repository, HTTP API หรือ UI สำหรับสร้าง Transaction, `budgets`, mutable `current_balance` หรือ API สำหรับ archive/unarchive/delete บัญชี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว มี FT-10A migrations ของ `transactions`/`idempotency_records` และ Income Domain foundation กับ FT-10B create Income application use case/PostgreSQL adapters แล้ว แต่ยังไม่มี HTTP API หรือ UI สำหรับสร้าง Transaction, `budgets`, mutable `current_balance` หรือ API สำหรับ archive/unarchive/delete บัญชี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -16,13 +16,13 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
 | [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names, date-only value object และ Income Transaction/AmountMinor/TransactionNote ที่ตรวจ ownership, active references และเวลา Asia/Bangkok โดยรับ server clock จาก caller |
-| [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding/เพิ่ม/แก้บัญชี use cases, transaction ports และ active-account result ที่ derive balance จาก Opening Balance |
+| [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding/เพิ่ม/แก้บัญชี use cases, transaction ports, Income use case ที่ประสาน atomic claim/locking/replay/rollback และ active-account result ที่ยัง derive balance จาก Opening Balance |
 | [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account routes, strict JSON decoding, public DTOs และ error mapping รวม conflict response |
-| [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness และ PostgreSQL repository สำหรับ default categories, การสร้างบัญชี, การล็อก/แก้บัญชีใน transaction และ active-account query |
+| [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness และ PostgreSQL repository สำหรับ default categories, การสร้างบัญชี, การล็อก/แก้บัญชีใน transaction, create Income/usage markers และ active-account query |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger/Platform idempotency schema checks ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
-| [internal/platform/idempotency](internal/platform/idempotency/schema.go) | ตรวจ required columns ของ Platform idempotency schema สำหรับ readiness; claim/replay adapter จะเพิ่มใน FT-10B |
+| [internal/platform/idempotency](internal/platform/idempotency/schema.go) | Schema readiness, transaction-bound Store port และ PostgreSQL adapter สำหรับ atomic claim/fresh replay read/finalize metadata |
 | [internal/platform/migrations](internal/platform/migrations/runner.go) | ประกอบ Goose provider, advisory session lock และ least-privilege runtime grants |
 | [internal/platform/postgres](internal/platform/postgres/postgres.go) | สร้าง SQLx connection pool ผ่าน pgx stdlib โดยไม่บังคับต่อฐานข้อมูลตอน startup |
 | [tools](tools/go.mod) | Go module แยกสำหรับเครื่องมือพัฒนา: Air และ tygo |
@@ -30,6 +30,18 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 | [Dockerfile](Dockerfile) | Build Go binary และสร้าง runtime image ที่ใช้ผู้ใช้ non-root |
 
 ชื่อโฟลเดอร์คือ `apps/backend` แต่ Go module ยังคงเป็น `finance-tracker/apps/api` ตาม [go.mod](go.mod) ส่วน entrypoint คือ `cmd/api`, binary คือ `api` (`api.exe` บน Windows) และ URL ใช้ `/api/*` การเปลี่ยนชื่อโฟลเดอร์ไม่ได้เปลี่ยนชื่อเหล่านี้
+
+## Income application capability
+
+[IncomeService](internal/ledger/application/income.go) รับ authenticated User ID, idempotency key และ command ที่มี destination account/category IDs, `AmountMinor` แบบ `int64`, optional note และ `OccurredAt` แบบ `time.Time` โดย future HTTP adapter ต้องแปลง `amountMinor` decimal string ตาม PRD ก่อนส่ง command; ยังไม่มี route หรือ generated Income DTO ในขั้น FT-10B
+
+- Validate/normalize UUIDs, Unicode NFC note และ UTC instant แล้ว hash canonical payload ก่อนเปิด transaction
+- [Ledger adapter](internal/ledger/adapter/postgres/income.go) เปิด `READ COMMITTED` อย่าง explicit; application จอง key ผ่าน [Platform adapter](internal/platform/idempotency/postgres.go) ก่อนล็อก Account ด้วย protocol เดียวกับ account edit และล็อก income Category
+- ตรวจ Domain กับ state ล่าสุดหลังได้ locks และอ่าน server clock จาก injected function หลัง lock; insert Income, ตั้ง `first_used_at` เฉพาะครั้งแรก และ finalize replay metadata ใน transaction เดียว
+- Replay ใช้ hash และ metadata ที่ commit แล้วด้วย SELECT statement ใหม่ โดยไม่อ่าน/ล็อก business references; hash ต่างคืน `ErrIdempotencyConflict` และปิด read-only transaction ด้วย rollback
+- Result ประกอบด้วย Transaction ID/version และคืน success หลัง commit เท่านั้น; failure รวม commit failure คืน result ว่างและ rollback claim/Transaction/markers พร้อมกัน SQL errors ไม่เปิดเผย driver details และไม่มีการ log key/token
+
+Account list/update results ที่มี HTTP consumer ยังอ่าน balance จาก Opening Balance; derived transaction balances และ Income HTTP composition จะเพิ่มใน FT-10C ตามขอบเขต Linear
 
 ## เริ่มใช้งานและตรวจโค้ด
 
@@ -100,7 +112,7 @@ migrate up
 migrate status
 ```
 
-ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE`; `categories` ได้ `SELECT, INSERT` และ `UPDATE (first_used_at)` เพื่อเตรียมล็อก/ตั้ง usage marker ใน FT-10B; `transactions` ได้ `SELECT, INSERT`; `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata ทุกตารางข้างต้นไม่มี `DELETE` หรือ DDL ในขั้นนี้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
+ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE`; `categories` ได้ `SELECT, INSERT` และ `UPDATE (first_used_at)` สำหรับล็อก/ตั้ง usage marker ใน FT-10B; `transactions` ได้ `SELECT, INSERT`; `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata ทุกตารางข้างต้นไม่มี `DELETE` หรือ DDL ในขั้นนี้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 
