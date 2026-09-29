@@ -6,8 +6,8 @@ import { APIError } from "@/lib/api/error";
 
 import { AccountsPageContent } from "./accounts-page-content";
 
-const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1 };
-const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1 };
+const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
+const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
 
 describe("AccountsPageContent", () => {
   it.each(["create", "update"] as const)("locks every field during %s and restores the blank form after success", async (operation) => {

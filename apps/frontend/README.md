@@ -4,6 +4,8 @@ Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ sha
 
 Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; หน้า business อื่นยังไม่ได้ implement API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
+FT-10C เพิ่ม [generated Income/read-view contracts](lib/api/generated/ledger.ts) และ `hasBeenUsed` ใน account summary แล้ว Account transport ตรวจชนิด boolean ของ flag นี้และรักษาค่าใน safe conflict snapshot; Backend คำนวณ `balanceMinor` จาก ledger แล้ว จึงแสดงยอด Income ผ่าน Dashboard/หน้าบัญชีเดิมได้เมื่อ refresh แต่ยังไม่มีฟอร์ม Income หรือการล็อก input จาก usage flag ใน UI ซึ่งอยู่ FT-10D รายการล่าสุดขั้นพื้นฐานและขอบเขต API อยู่ใน [Backend README](../backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c)
+
 ## เริ่ม Full Stack
 
 เปิด Git Bash ที่ repository root แล้วใช้ entrypoint กลาง:

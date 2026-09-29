@@ -4,6 +4,7 @@ export function isAccountSummary(value: unknown): value is AccountSummaryRespons
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const account = value as Record<string, unknown>;
   return typeof account.id === "string" && account.id.length > 0 &&
+    typeof account.hasBeenUsed === "boolean" &&
     typeof account.name === "string" && account.name.length > 0 &&
     ["cash", "bank", "e_wallet"].includes(String(account.type)) &&
     typeof account.openingBalanceMinor === "string" && /^-?\d+$/.test(account.openingBalanceMinor) &&

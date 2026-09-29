@@ -101,7 +101,7 @@ func TestOnboardingHTTPUsesSessionOwnerAndAtomicLedgerPersistence(t *testing.T) 
 		t.Fatal(err)
 	}
 	if account["openingBalanceMinor"] != "-125075" || account["balanceMinor"] != "-125075" ||
-		account["trackingStartDate"] != "2026-09-22" || len(account) != 7 {
+		account["trackingStartDate"] != "2026-09-22" || account["hasBeenUsed"] != false || len(account) != 8 {
 		t.Fatalf("created account = %#v", account)
 	}
 	conflict := call(http.MethodPost, "/api/onboarding/complete", "session-a",

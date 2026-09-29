@@ -134,6 +134,7 @@ export async function readAPIError(
         balanceMinor: payload.currentAccount.balanceMinor,
         trackingStartDate: payload.currentAccount.trackingStartDate,
         version: payload.currentAccount.version,
+        hasBeenUsed: payload.currentAccount.hasBeenUsed,
       }
       : undefined,
   );

@@ -47,11 +47,57 @@ export interface AccountConflictResponse {
  * AccountSummaryResponse is the active account representation shared with the Frontend.
  */
 export interface AccountSummaryResponse {
+  hasBeenUsed: boolean;
   id: string;
   name: string;
   type: string;
   openingBalanceMinor: string;
   balanceMinor: string;
   trackingStartDate: string;
+  version: number /* int32 */;
+}
+/**
+ * CreateIncomeRequest uses decimal-string money and an RFC3339 instant.
+ */
+export interface CreateIncomeRequest {
+  destinationAccountId: string;
+  categoryId: string;
+  amountMinor: string;
+  note?: string;
+  occurredAt: string;
+}
+/**
+ * IncomeResponse is stable across retries of the same intent.
+ */
+export interface IncomeResponse {
+  id: string;
+  version: number /* int32 */;
+}
+/**
+ * IncomeCategoryResponse contains active selectable income category labels.
+ */
+export interface IncomeCategoryResponse {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  version: number /* int32 */;
+}
+/**
+ * TransactionSummaryResponse is the minimal recent-history view, including
+ * archived reference labels and nullable fields for the transaction shape.
+ */
+export interface TransactionSummaryResponse {
+  id: string;
+  type: string;
+  amountMinor: string;
+  sourceAccountId: string | null;
+  sourceAccountName: string | null;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  note: string | null;
+  occurredAt: string;
   version: number /* int32 */;
 }

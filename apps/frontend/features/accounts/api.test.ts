@@ -6,7 +6,7 @@ import { server } from "@/test/mocks/server";
 
 import { createAccount, updateAccount } from "./api";
 
-const account = { id: "11111111-1111-4111-8111-111111111111", name: "ธนาคาร", type: "bank", openingBalanceMinor: "125075", balanceMinor: "125075", trackingStartDate: "2026-09-24", version: 1 };
+const account = { id: "11111111-1111-4111-8111-111111111111", name: "ธนาคาร", type: "bank", openingBalanceMinor: "125075", balanceMinor: "125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
 
 describe("account browser API", () => {
   it("creates and updates through required-session transport with only allowed fields", async () => {

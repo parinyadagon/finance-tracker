@@ -65,23 +65,24 @@ func (t *ledgerTransaction) LockAccount(
 func (t *ledgerTransaction) UpdateAccount(
 	ctx context.Context,
 	account domain.FinancialAccount,
-) (application.AccountResult, error) {
-	var row accountRow
-	err := t.tx.GetContext(ctx, &row, `UPDATE accounts SET
+) error {
+	result, err := t.tx.ExecContext(ctx, `UPDATE accounts SET
 		name = $3, name_normalized = $4, type = $5, opening_balance_minor = $6,
 		tracking_start_date = $7, version = version + 1, updated_at = clock_timestamp()
-		WHERE user_id = $1 AND id = $2 AND version = $8 AND archived_at IS NULL
-		RETURNING id::text, name, type, opening_balance_minor,
-			to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version`,
+		WHERE user_id = $1 AND id = $2 AND version = $8 AND archived_at IS NULL`,
 		account.OwnerID(), account.ID(), account.Name().Value(), account.Name().ComparisonKey(),
 		account.Type(), int64(account.OpeningBalanceMinor()), account.TrackingStartDate().String(),
 		int32(account.Version())-1)
 	if err != nil {
 		var pgError *pgconn.PgError
 		if errors.As(err, &pgError) && pgError.ConstraintName == "accounts_active_name_key" {
-			return application.AccountResult{}, application.ErrAccountNameConflict
+			return application.ErrAccountNameConflict
 		}
-		return application.AccountResult{}, errors.New("account update failed")
+		return errors.New("account update failed")
 	}
-	return row.result(), nil
+	changed, err := result.RowsAffected()
+	if err != nil || changed != 1 {
+		return errors.New("account update failed")
+	}
+	return nil
 }

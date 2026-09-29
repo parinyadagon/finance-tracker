@@ -50,11 +50,7 @@ func (r *Repository) ListActiveAccounts(
 	ownerID domain.UserID,
 ) ([]application.AccountResult, error) {
 	rows := make([]accountRow, 0)
-	if err := r.db.SelectContext(ctx, &rows, `SELECT id::text, name, type,
-		opening_balance_minor, to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version
-		FROM accounts
-		WHERE user_id = $1 AND archived_at IS NULL
-		ORDER BY created_at, id`, ownerID); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, accountSnapshotQuery+` ORDER BY a.created_at, a.id`, ownerID); err != nil {
 		return nil, errors.New("active account query failed")
 	}
 	results := make([]application.AccountResult, len(rows))
@@ -119,7 +115,7 @@ func (t *ledgerTransaction) InsertAccount(
 	err := t.tx.GetContext(ctx, &row, `INSERT INTO accounts
 		(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date)
 		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
-		RETURNING id::text, name, type, opening_balance_minor,
+		RETURNING id::text, name, type, opening_balance_minor, opening_balance_minor AS balance_minor,
 			to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version`,
 		account.OwnerID,
 		account.Name.Value(),
@@ -139,6 +135,8 @@ func (t *ledgerTransaction) InsertAccount(
 }
 
 type accountRow struct {
+	BalanceMinor        int64  `db:"balance_minor"`
+	HasBeenUsed         bool   `db:"has_been_used"`
 	ID                  string `db:"id"`
 	Name                string `db:"name"`
 	AccountType         string `db:"type"`
@@ -153,7 +151,8 @@ func (r accountRow) result() application.AccountResult {
 		Name:                r.Name,
 		AccountType:         r.AccountType,
 		OpeningBalanceMinor: r.OpeningBalanceMinor,
-		BalanceMinor:        r.OpeningBalanceMinor,
+		BalanceMinor:        r.BalanceMinor,
+		HasBeenUsed:         r.HasBeenUsed,
 		TrackingStartDate:   r.TrackingStartDate,
 		Version:             r.Version,
 	}

@@ -37,6 +37,7 @@ type AccountConflictResponse struct {
 
 // AccountSummaryResponse is the active account representation shared with the Frontend.
 type AccountSummaryResponse struct {
+	HasBeenUsed         bool   `json:"hasBeenUsed"`
 	ID                  string `json:"id"`
 	Name                string `json:"name"`
 	Type                string `json:"type"`
@@ -44,4 +45,45 @@ type AccountSummaryResponse struct {
 	BalanceMinor        string `json:"balanceMinor"`
 	TrackingStartDate   string `json:"trackingStartDate"`
 	Version             int32  `json:"version"`
+}
+
+// CreateIncomeRequest uses decimal-string money and an RFC3339 instant.
+type CreateIncomeRequest struct {
+	DestinationAccountID string `json:"destinationAccountId"`
+	CategoryID           string `json:"categoryId"`
+	AmountMinor          string `json:"amountMinor"`
+	Note                 string `json:"note,omitempty"`
+	OccurredAt           string `json:"occurredAt"`
+}
+
+// IncomeResponse is stable across retries of the same intent.
+type IncomeResponse struct {
+	ID      string `json:"id"`
+	Version int32  `json:"version"`
+}
+
+// IncomeCategoryResponse contains active selectable income category labels.
+type IncomeCategoryResponse struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Color   string `json:"color"`
+	Icon    string `json:"icon"`
+	Version int32  `json:"version"`
+}
+
+// TransactionSummaryResponse is the minimal recent-history view, including
+// archived reference labels and nullable fields for the transaction shape.
+type TransactionSummaryResponse struct {
+	ID                     string  `json:"id"`
+	Type                   string  `json:"type"`
+	AmountMinor            string  `json:"amountMinor"`
+	SourceAccountID        *string `json:"sourceAccountId" tstype:"string | null,required"`
+	SourceAccountName      *string `json:"sourceAccountName" tstype:"string | null,required"`
+	DestinationAccountID   *string `json:"destinationAccountId" tstype:"string | null,required"`
+	DestinationAccountName *string `json:"destinationAccountName" tstype:"string | null,required"`
+	CategoryID             *string `json:"categoryId" tstype:"string | null,required"`
+	CategoryName           *string `json:"categoryName" tstype:"string | null,required"`
+	Note                   *string `json:"note" tstype:"string | null,required"`
+	OccurredAt             string  `json:"occurredAt"`
+	Version                int32   `json:"version"`
 }

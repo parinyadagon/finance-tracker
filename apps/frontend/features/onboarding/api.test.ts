@@ -10,6 +10,7 @@ import { readAccounts } from "@/features/accounts/api/server";
 
 const origin = "http://backend.internal";
 const account = {
+  hasBeenUsed: false,
   id: "account-1",
   name: "เงินสด",
   type: "cash",

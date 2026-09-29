@@ -28,3 +28,6 @@ packages:
     exclude_files:
       - "onboarding.go"
       - "onboarding_test.go"
+      - "income.go"
+      - "income_test.go"
+      - "read_views.go"

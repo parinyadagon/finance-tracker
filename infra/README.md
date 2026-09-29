@@ -228,3 +228,19 @@ FT-10A มี schema และ Income Domain foundation เท่านั้น
 - อ่าน PRD/workflow/architecture/database baseline, ตรวจ staged diff และ relative file targets 77 รายการว่ามีอยู่จริง ไม่เปลี่ยน business requirements, workflow diagrams หรือ runtime grants
 
 FT-10B มี create Income application/PostgreSQL capability แล้ว ส่วน HTTP route/composition, generated Income contract และ derived read views อยู่ FT-10C; UI อยู่ FT-10D ไม่ได้รัน local Preview rebuild/smoke/E2E หรือ Linux race และยังรอ GitHub Actions/PR review/เจ้าของตรวจรับก่อน Done
+
+### ผลตรวจ FT-10C — 29 กันยายน 2026
+
+ตรวจบน branch `codex/par-166-ft-10c-income-api` สำหรับ [PAR-166](https://linear.app/parinyadagon/issue/PAR-166) โดยใช้ TDG กับ Go `testing`, Vitest และ PostgreSQL isolated schemas/runtime grants จริง:
+
+- Go coverage baseline ก่อนแก้คือ **61.6%** จาก `go test -count=1 -coverprofile=coverage.out ./...` และ `go tool cover -func=coverage.out`; รอบ baseline ไม่กำหนด database environment จึงข้าม PostgreSQL integration tests ไม่มี Frontend coverage provider จึงไม่รายงาน coverage ฝั่งนั้น
+- ยืนยัน Red จริงก่อน implementation: Income HTTP registration ยังไม่มี, amount แบบ `+1` ถูกยอมรับผิด, account list แทน derived balance ด้วย Opening Balance, account snapshot ยังไม่มี usage flag และ application/query/HTTP read-view ports ยังไม่มี จากนั้นเพิ่ม implementation จน focused tests ผ่านทีละส่วน; Frontend conflict snapshot มี Red ว่าตัด `hasBeenUsed` ทิ้งก่อนแก้ให้รักษาค่านี้
+- TDG helper SHA-256 ไม่ตรง digest ที่ skill กำหนด จึงไม่ execute helper ใช้ Red–Green–Refactor จาก test results และใช้ atomic Conventional Commit ตาม AGENTS.md แทนการ commit failing tests แยกไว้
+- `bash infra/app.sh check --database` ผ่านโดยเรียก Git Bash บน Windows: production Bash syntax, Go formatting/vet/unit+PostgreSQL integration/API+migrator builds, generated contract drift, Vitest **181/181**, ESLint และ Next.js production/standalone build Dev migrations เป็น no-op ที่ version 6 ไม่เพิ่ม schema/runtime grants ในงานนี้
+- เพิ่ม focused composition integration ต่อจากรอบ check แล้วผ่าน: ใช้ `newAPIHandler` กับ session repository/PostgreSQL จริง ตรวจ create/replay, derived balance/usage flag และ revoked session ที่ใช้ทั้ง mutation/replay/read routes ต่อไม่ได้
+- หลัง refactor แยก account write port จาก snapshot query รัน `go vet ./...`, `go test -count=1 ./internal/ledger/... ./cmd/api` พร้อม test database environment และ `go build ./cmd/api ./cmd/migrate` ผ่าน
+- HTTP/PostgreSQL tests ตรวจ strict JSON/16 KiB, key/money/instant validation, safe public field errors/logging, ownership, replay/conflict ที่มีรายการเดียว, query scope, archived labels, soft-deleted exclusion, recent limit/order, snapshot สำหรับ update/409, usage guards และ rollback account update เมื่ออ่าน snapshot ล้มเหลว
+- Balance query tests ตรวจ Income/Expense/Transfer/Adjustment signs, tracking boundary ณ เที่ยงคืน Asia/Bangkok และตัด future occurrence ออกจาก current balance; ไม่สร้าง mutation APIs ของประเภทอื่นจาก SQL fixtures เหล่านี้
+- อ่านเอกสารที่แก้เทียบ PRD/workflow baseline, ตรวจ relative file targets 115 รายการว่ามีอยู่จริง และตรวจ diff โดยรักษา `TDG.md` เดิมของผู้ใช้ไว้นอก commit
+
+FT-10C มี API/read views/generated contracts แล้ว; Income form และการใช้ usage flag ล็อก input ใน UI อยู่ FT-10D, full-stack acceptance ของ FT-10 อยู่ FT-10E รอบนี้ยังไม่ได้รัน Preview rebuild/smoke/Playwright E2E, Linux race, GitHub Actions หรือ PR review และไม่ได้ปิด parent FT-10 จากผล local checks

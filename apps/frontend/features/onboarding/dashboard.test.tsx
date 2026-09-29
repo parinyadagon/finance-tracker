@@ -10,8 +10,8 @@ describe("Dashboard", () => {
 
   it("shows current month, total balance and active accounts without treating opening balance as income", () => {
     render(<Dashboard month="2026-09" accounts={[
-      { id: "a", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1 },
-      { id: "b", name: "ธนาคาร", type: "bank", openingBalanceMinor: "200000", balanceMinor: "200000", trackingStartDate: "2026-09-24", version: 1 },
+      { id: "a", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
+      { id: "b", name: "ธนาคาร", type: "bank", openingBalanceMinor: "200000", balanceMinor: "200000", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
     ]} />);
     expect(screen.getByRole("heading", { name: "ภาพรวมเดือนกันยายน 2569" })).toBeVisible();
     expect(screen.getByText("ยอดเงินรวม")).toBeVisible();
