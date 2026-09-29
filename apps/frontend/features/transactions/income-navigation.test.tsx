@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
+import { clearBrowserSessionState } from "@/lib/api/browser";
 import { IncomePageContent } from "./income-page-content";
 import { IncomeIntentProvider } from "./income-intent-provider";
 import { account, category, now, transaction } from "./fixtures.test-support";
@@ -90,4 +91,26 @@ it("warns before unloading an unresolved intent on any app page and stops after 
   await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
   await screen.findByText("บันทึกรายรับแล้ว");
   expect(unload()).toBe(false);
+});
+
+it("clears the unload guard synchronously on session reset and ignores a late response", async () => {
+  let complete!: (result: { id: string; version: number }) => void;
+  const create = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  const views = { accounts: [account], categories: [category], recent: [] };
+  const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
+  const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+  const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+  expect(unload()).toBe(true);
+  act(() => { clearBrowserSessionState(); expect(unload()).toBe(false); });
+  layout.rerender(<IncomeIntentProvider><p>Login</p></IncomeIntentProvider>);
+  await act(async () => complete({ id: transaction.id, version: 1 }));
+  layout.rerender(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("");
+  expect(screen.queryByText("บันทึกรายรับแล้ว")).not.toBeInTheDocument();
+  expect(unload()).toBe(false); expect(create).toHaveBeenCalledOnce();
 });
