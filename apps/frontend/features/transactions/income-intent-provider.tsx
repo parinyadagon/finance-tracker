@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { subscribeBrowserSessionReset } from "@/lib/api/browser";
 import type { createIncome, IncomeViews } from "./api";
 import { classifyIncomeFailure } from "./income-failure";
 import type { IncomeFormInput, IncomeFormValues } from "./schema";
@@ -21,7 +22,15 @@ const IncomeIntentContext = createContext<Controller | undefined>(undefined);
 export function IncomeIntentProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ pending: false });
   const current = useRef(state);
+  const generation = useRef(0);
   const update = useCallback((next: State) => { current.current = next; setState(next); }, []);
+  useEffect(() => {
+    const unsubscribe = subscribeBrowserSessionReset(() => {
+      generation.current++;
+      update({ pending: false });
+    });
+    return () => { unsubscribe(); generation.current++; };
+  }, [update]);
   const unresolved = Boolean(state.intent);
   useEffect(() => {
     if (!unresolved) return;
@@ -35,11 +44,14 @@ export function IncomeIntentProvider({ children }: { children: ReactNode }) {
   }, [unresolved]);
 
   const attempt = useCallback(async (intent: Intent, create: typeof createIncome, resolving: boolean) => {
+    const startedGeneration = generation.current;
     update({ pending: true, intent });
     try {
       await create(intent.payload, intent.key);
+      if (generation.current !== startedGeneration) return;
       update({ pending: false, outcome: { kind: "success" } });
     } catch (error) {
+      if (generation.current !== startedGeneration) return;
       const failure = classifyIncomeFailure(error, resolving);
       if (failure.kind === "validation" || failure.kind === "rejected") {
         update({ pending: false, outcome: { kind: "rejected", draft: intent.draft, failure } });

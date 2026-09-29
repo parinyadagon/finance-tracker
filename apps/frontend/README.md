@@ -20,6 +20,8 @@ Intent อยู่เฉพาะ memory ของ authenticated layout จึ�
 
 เมื่อมี submitted intent ที่ยังไม่ยืนยันผล ติด `beforeunload` เพื่อให้ Browser เตือนก่อน refresh/ปิดแท็บ รวมถึงเมื่ออยู่หน้าอื่นในแอป ยกเลิกการออกแล้ว retry ต่อได้ ส่วนยืนยันการออกจะทิ้ง memory คำเตือนใช้ข้อความมาตรฐานของ Browser และอาจไม่แสดงในบางสถานการณ์บนมือถือ ดูข้อจำกัดใน [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event)
 
+Logout/Password Change สำเร็จและ required-session `401` แจ้ง reset ผ่าน browser transport ก่อนเปลี่ยน document Provider ล้าง intent/outcome และยกเลิกคำเตือนทันที พร้อมไม่รับ late response ของ generation เดิม `CSRF_INVALID` ล้างเฉพาะ CSRF cache จึงยัง retry intent เดิมได้
+
 ## เริ่ม Full Stack
 
 เปิด Git Bash ที่ repository root แล้วใช้ entrypoint กลาง:
