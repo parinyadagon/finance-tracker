@@ -214,3 +214,17 @@ FT-09D เพิ่ม assertions ของ update/version/reload, Dashboard bal
 - อ่าน PRD/workflow/architecture/database docs และตรวจ relative file targets ของเอกสารที่แก้ พร้อม `git diff --check`; ไม่แก้ requirement หรือ workflow behavior
 
 FT-10A มี schema และ Income Domain foundation เท่านั้น; create use case, atomic claim/replay/account-lock orchestration และการตั้ง usage markers ตอน commit อยู่ FT-10B, API/read views อยู่ FT-10C และ UI อยู่ FT-10D ไม่ได้รัน Preview rebuild/smoke/E2E, Linux CI/race หรือเจ้าของตรวจรับในรอบ local นี้ และยังไม่ปิด FT-10A/parent จากผล checks เพียงอย่างเดียว
+
+### ผลตรวจ FT-10B — 29 กันยายน 2026
+
+ตรวจใน managed worktree `ft-10b-income` บน Windows โดยรักษางาน design และ `TDG.md` เดิมใน checkout หลักไว้ Backend tests ใช้ PostgreSQL Dev ที่เปิดอยู่กับ isolated schemas ของ test fixtures และ cleanup เฉพาะ schemas ของ tests
+
+- TDG unit baseline: `go test -count=1 -coverprofile=coverage.out ./...` และ `go tool cover -func=coverage.out` ผ่าน รวม 62.6% statements; รอบ baseline ไม่ตั้ง database environment จึงข้าม PostgreSQL integration
+- Red → Green จาก tests จริง: Income orchestration เริ่มจาก missing service/ports; replay เริ่มจากยังล็อกและเขียนซ้ำ; invalid input เริ่มจากเปิด transaction ก่อนตรวจ; post-lock reference/time errors เริ่มจากยังไม่คืน field validation; UUID ที่มี separator เกินเริ่มจากถูกยอมรับ แล้วเพิ่ม guards จนผ่าน Refactor แยก Platform Store/adapter และใช้ Account lock implementation เดียวกับ account edit Helper checksum ยังไม่ตรง TDG skill จึงไม่ execute helper; commit ใช้ atomic Conventional Commit ตาม AGENTS.md
+- [Application tests](../apps/backend/internal/ledger/application/income_test.go) ตรวจ claim-before-lock order, canonical payload/replay, key/input validation, reference/time invariants หลัง lock, clock sampling หลัง locks และไม่คืน success เมื่อ stage/commit ล้มเหลว
+- [PostgreSQL tests](../apps/backend/internal/ledger/adapter/postgres/income_integration_test.go) ผ่านบน runtime grants จริง: success/metadata/retention, same-key waiter replay/conflict, owner-rollback takeover, concurrent different keys, blank note เป็น NULL, one-time markers, foreign/wrong-type references และ state ที่ commit ระหว่างรอ Account/Category locks Tests สังเกต lock wait จาก `pg_locks` และตรวจ explicit READ COMMITTED แม้ session default เป็น repeatable read
+- Failure tests ตรวจ rollback หลัง insert/markers/finalize และตอน commit โดย deferred trigger เป็น fixture เฉพาะ isolated test schema ไม่มี production trigger หรือ migration ใหม่
+- `bash infra/app.sh check --database` ถูก lifecycle guard ปฏิเสธเพราะ Compose project เป็นของ checkout หลัก จึงไม่ได้หยุดหรือย้าย infrastructure จากนั้นรัน `bash infra/app.sh check` พร้อม `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL`, `TEST_DATABASE_RUNTIME_ROLE` ที่ชี้ไป Dev เดิม ผ่านครบทั้ง production Bash syntax, Go formatting/vet/unit+PostgreSQL integration/API+migrator builds, generated contract drift, Vitest 181/181, ESLint และ Next.js production/standalone build
+- อ่าน PRD/workflow/architecture/database baseline, ตรวจ staged diff และ relative file targets 77 รายการว่ามีอยู่จริง ไม่เปลี่ยน business requirements, workflow diagrams หรือ runtime grants
+
+FT-10B มี create Income application/PostgreSQL capability แล้ว ส่วน HTTP route/composition, generated Income contract และ derived read views อยู่ FT-10C; UI อยู่ FT-10D ไม่ได้รัน local Preview rebuild/smoke/E2E หรือ Linux race และยังรอ GitHub Actions/PR review/เจ้าของตรวจรับก่อน Done
