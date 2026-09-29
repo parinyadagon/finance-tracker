@@ -140,4 +140,46 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await page.goto("/transactions");
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText(editedName, { exact: true })).toBeVisible();
+
+  const acceptanceAccountName = `บัญชีตรวจรับ ${suffix}`;
+  const acceptanceNote = `ตัวอย่างตรวจรับ ${suffix}`;
+  await page.goto("/settings/accounts");
+  await page.getByLabel("ชื่อบัญชี").fill(acceptanceAccountName);
+  await page.getByRole("button", { name: "เงินสด", exact: true }).click();
+  await page.getByLabel("ยอดตั้งต้น (บาท)").fill("1,000.00");
+  const acceptanceAccountResponse = page.waitForResponse((response) => response.url().endsWith("/api/accounts") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "เพิ่มบัญชี", exact: true }).click();
+  const acceptanceAccount = await acceptanceAccountResponse;
+  expect(acceptanceAccount.status()).toBe(201);
+  const acceptanceCreated: AccountSummaryResponse = await acceptanceAccount.json();
+  expect(acceptanceCreated).toMatchObject({ openingBalanceMinor: "100000", balanceMinor: "100000", hasBeenUsed: false });
+  await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+  await account.selectOption(acceptanceCreated.id);
+  await category.selectOption({ index: 1 });
+  await amount.fill("500.00");
+  await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(acceptanceNote);
+  const acceptanceIncomeResponse = page.waitForResponse((response) => response.url().endsWith("/api/transactions/income") && response.request().method() === "POST");
+  await submit.click();
+  const acceptanceIncome = await acceptanceIncomeResponse;
+  expect(acceptanceIncome.status()).toBe(201);
+  const acceptanceResult: IncomeResponse = await acceptanceIncome.json();
+  await expect(page.getByText("บันทึกรายรับแล้ว", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: acceptanceAccountName, exact: true }) }).getByText("฿1,500.00", { exact: true })).toBeVisible();
+  const acceptanceHeaders = await acceptanceIncome.request().allHeaders();
+  const acceptanceReplay = await page.evaluate(async ({ key, body }) => {
+    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const response = await fetch("/api/transactions/income", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, "Idempotency-Key": key },
+      body,
+    });
+    return { status: response.status, payload: await response.json() };
+  }, { key: acceptanceHeaders["idempotency-key"], body: acceptanceIncome.request().postData()! });
+  expect(acceptanceReplay).toEqual({ status: 201, payload: acceptanceResult });
+  await page.reload();
+  await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: acceptanceAccountName, exact: true }) }).getByText("฿1,500.00", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').filter({ hasText: acceptanceNote })).toHaveCount(1);
+  await expect(page.locator('[data-slot="card"]').filter({ hasText: acceptanceNote }).getByText("+฿500.00", { exact: true })).toBeVisible();
+  const acceptanceRows = await page.evaluate(async () => await (await fetch("/api/transactions/recent", { cache: "no-store" })).json() as TransactionSummaryResponse[]);
+  expect(acceptanceRows.filter((transaction) => transaction.destinationAccountId === acceptanceCreated.id).map((transaction) => transaction.id)).toEqual([acceptanceResult.id]);
 }
