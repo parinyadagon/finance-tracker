@@ -68,3 +68,26 @@ it("keeps a pending request alive off-page and consumes its success only once", 
   expect(screen.queryByText("บันทึกรายรับแล้ว")).not.toBeInTheDocument();
   expect(read).toHaveBeenCalledOnce(); expect(create).toHaveBeenCalledOnce();
 });
+
+it("warns before unloading an unresolved intent on any app page and stops after replay", async () => {
+  const create = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue({ id: transaction.id, version: 1 });
+  const views = { accounts: [account], categories: [category], recent: [] };
+  const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
+  const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+  expect(unload()).toBe(false);
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+  await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
+  expect(unload()).toBe(true);
+  layout.rerender(<IncomeIntentProvider><p>รายการ</p></IncomeIntentProvider>);
+  expect(unload()).toBe(true);
+  layout.rerender(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("10");
+  await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
+  await screen.findByText("บันทึกรายรับแล้ว");
+  expect(unload()).toBe(false);
+});
