@@ -8,6 +8,7 @@ import {
 
 import { verifyAccountManagement } from "./account-management-fixture";
 import { verifyIncome } from "./income-fixture";
+import { verifyExpense } from "./expense-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
@@ -486,6 +487,9 @@ test.describe("enabled public Sign Up", () => {
     await expect(page).toHaveURL(/\/$/);
     await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
       await verifyIncome(page, testInfo);
+    });
+    await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
+      await verifyExpense(page, testInfo);
     });
   });
 });
