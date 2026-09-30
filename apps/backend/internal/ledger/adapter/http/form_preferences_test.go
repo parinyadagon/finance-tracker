@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,16 @@ import (
 type formPreferenceUseCase struct {
 	owner, kind string
 	err         error
+}
+
+func TestFormPreferencesHTTPLogsOnlyTheMatchedRoute(t *testing.T) {
+	u := &formPreferenceUseCase{}
+	var logs bytes.Buffer
+	response := httptest.NewRecorder()
+	formPreferencesServer(u, &logs).ServeHTTP(response, authorizedRequest(http.MethodGet, "/api/transactions/form-preferences?type=expense&userId=SECRET_OWNER", ""))
+	if !strings.Contains(logs.String(), `"route":"/api/transactions/form-preferences"`) || strings.Contains(logs.String(), "SECRET_OWNER") || u.owner != "owner-from-session" {
+		t.Fatalf("logs=%s owner=%s", logs.String(), u.owner)
+	}
 }
 
 func (u *formPreferenceUseCase) ReadFormPreferences(_ context.Context, owner, kind string) (application.FormPreferencesResult, error) {
