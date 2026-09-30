@@ -74,3 +74,21 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     expect(save).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps the same intent after protocol, service and CSRF failures while resolving", async () => {
+    const save = vi.fn().mockRejectedValueOnce(APIError.protocol(201))
+      .mockRejectedValueOnce(APIError.http(503, "INTERNAL_ERROR", {}, "safe-503"))
+      .mockRejectedValueOnce(APIError.http(403, "CSRF_INVALID", {}, "safe-csrf"))
+      .mockResolvedValue({ id: transaction.id, version: 1 });
+    const user = userEvent.setup();
+    render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={vi.fn().mockResolvedValue(updatedViews)} />);
+    await fillExpense(user); await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const retry = await screen.findByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" });
+      await waitFor(() => expect(retry).toBeEnabled());
+      expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
+      await user.click(retry);
+    }
+    await screen.findByText("บันทึกรายจ่ายแล้ว");
+    for (const call of save.mock.calls) expect(call).toEqual(save.mock.calls[0]);
+  });
