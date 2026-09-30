@@ -34,6 +34,18 @@ func TestFormPreferencesHTTPLogsOnlyTheMatchedRoute(t *testing.T) {
 	}
 }
 
+func TestFormPreferencesHTTPRejectsUnsupportedOrRepeatedTypeWithoutReading(t *testing.T) {
+	for _, query := range []string{"", "?type=transfer", "?type=expense&type=income"} {
+		u := &formPreferenceUseCase{}
+		var logs bytes.Buffer
+		response := httptest.NewRecorder()
+		formPreferencesServer(u, &logs).ServeHTTP(response, authorizedRequest(http.MethodGet, "/api/transactions/form-preferences"+query, ""))
+		if response.Code != 422 || u.owner != "" || !strings.Contains(response.Body.String(), `"type":["invalid"]`) {
+			t.Fatalf("response=%d %s owner=%s", response.Code, response.Body.String(), u.owner)
+		}
+	}
+}
+
 func (u *formPreferenceUseCase) ReadFormPreferences(_ context.Context, owner, kind string) (application.FormPreferencesResult, error) {
 	u.owner, u.kind = owner, kind
 	return application.FormPreferencesResult{CategoryIDs: []string{}}, u.err
