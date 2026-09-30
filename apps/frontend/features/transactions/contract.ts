@@ -1,4 +1,4 @@
-import type { IncomeResponse, IncomeCategoryResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
+import type { IncomeResponse, IncomeCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse } from "@/lib/api/generated/ledger";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,4 +20,9 @@ export function isRecentTransactionList(value: unknown): value is TransactionSum
     typeof item.amountMinor === "string" && /^-?\d+$/.test(item.amountMinor) &&
     typeof item.occurredAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(item.occurredAt) && Number.isFinite(Date.parse(item.occurredAt)) &&
     ["sourceAccountId", "sourceAccountName", "destinationAccountId", "destinationAccountName", "categoryId", "categoryName", "note"].every((key) => item[key] === null || typeof item[key] === "string"));
+}
+
+export function isFormPreferences(value: unknown): value is TransactionFormPreferencesResponse {
+  return record(value) && (value.lastAccountId === null || text(value.lastAccountId)) &&
+    Array.isArray(value.categoryIds) && value.categoryIds.every(text) && new Set(value.categoryIds).size === value.categoryIds.length;
 }

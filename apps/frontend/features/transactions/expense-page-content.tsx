@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { prepareFormOptions } from "./form-preferences";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,8 +13,8 @@ import { toBangkokInput } from "./schema";
 import { ExpenseFormView } from "./expense-form-view";
 
 const currentTime = () => new Date();
-function blankValues(date: Date): ExpenseFormInput {
-  return { sourceAccountId: "", categoryId: "", amount: "", occurredAt: toBangkokInput(date), note: "" };
+function blankValues(date: Date, accountId = ""): ExpenseFormInput {
+  return { sourceAccountId: accountId, categoryId: "", amount: "", occurredAt: toBangkokInput(date), note: "" };
 }
 const serverFields = [["sourceAccountId", "sourceAccountId"], ["categoryId", "categoryId"], ["amountMinor", "amount"], ["occurredAt", "occurredAt"], ["note", "note"]] as const;
 const fieldMessages: Record<keyof ExpenseFormInput, string> = {
@@ -39,12 +40,19 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
   const [readFailure, setReadFailure] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ field: keyof ExpenseFormInput }>();
   const [notice, setNotice] = useState<string>();
+  const prepared = prepareFormOptions(views);
   const { register, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema(views.accounts, views.categories, clock)),
-    defaultValues: intent?.draft ?? (state.outcome?.kind === "rejected" ? state.outcome.draft : blankValues(new Date(initialNow))),
+    defaultValues: intent?.draft ?? (state.outcome?.kind === "rejected" ? state.outcome.draft : blankValues(new Date(initialNow), prepared.lastAccountId)),
   });
   const locked = busy || state.pending || Boolean(intent);
-  const options = intent?.options ?? views;
+  const options = intent?.options ?? prepared;
+  const entered = useRef(false);
+  useEffect(() => {
+    if (entered.current) return;
+    entered.current = true;
+    if (!locked && !state.outcome) setFocus("amount");
+  }, [locked, state.outcome, setFocus]);
   useEffect(() => {
     if (!locked && focusTarget) setFocus(focusTarget.field);
   }, [locked, focusTarget, setFocus]);
@@ -64,7 +72,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
   async function submit(values: ExpenseFormValues) {
     if (busyRef.current || intent) return;
     setRejection(undefined); setNotice(undefined); setFocusTarget(undefined);
-    await start({ payload: values, draft: getValues(), options: { accounts: views.accounts, categories: views.categories } }, create);
+    await start({ payload: values, draft: getValues(), options: { accounts: options.accounts, categories: options.categories } }, create);
   }
 
   useEffect(() => {
@@ -74,7 +82,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
       const outcome = takeOutcome();
       if (!outcome) return;
       if (outcome.kind === "success") {
-        reset(blankValues(clock())); setRejection(undefined); setNotice("บันทึกรายจ่ายแล้ว"); router.refresh();
+        reset(blankValues(clock(), views.accounts.some((account) => account.id === outcome.payload.sourceAccountId) ? outcome.payload.sourceAccountId : "")); setRejection(undefined); setNotice("บันทึกรายจ่ายแล้ว"); router.refresh();
         void reloadViews();
       } else {
         reset(outcome.draft);
@@ -92,7 +100,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
       }
     });
     return () => { mounted = false; };
-  }, [state.outcome, takeOutcome, clock, reset, setError, router, reloadViews]);
+  }, [state.outcome, takeOutcome, clock, reset, setError, router, reloadViews, views.accounts]);
 
   return <ExpenseFormView
     fields={{
