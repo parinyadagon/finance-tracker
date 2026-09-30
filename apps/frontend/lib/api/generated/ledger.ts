@@ -135,8 +135,3 @@ export interface TransactionSummaryResponse {
   occurredAt: string;
   version: number /* int32 */;
 }
-
-//////////
-// source: form_preferences.go
-
-export type FormPreferencesUseCase = any;
