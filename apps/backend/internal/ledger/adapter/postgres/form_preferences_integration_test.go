@@ -42,3 +42,49 @@ func TestFormPreferencesUseFullCommittedHistoryAndLatestCreatedAccount(t *testin
 		t.Fatalf("result=%#v err=%v", result, err)
 	}
 }
+
+func TestFormPreferencesExcludeOtherOwnersArchivedAndDeletedReferences(t *testing.T) {
+	f := newExpenseFixture(t)
+	repo := ledgerpostgres.NewRepository(f.runtime)
+	service := application.NewFormPreferencesService(repo)
+	ctx := context.Background()
+	fresh, err := service.ReadFormPreferences(ctx, f.owner, "expense")
+	if err != nil || fresh.LastAccountID != nil || len(fresh.CategoryIDs) == 0 {
+		t.Fatalf("fresh=%#v err=%v", fresh, err)
+	}
+	result, err := f.service.CreateExpense(ctx, f.owner, "preference-isolation-123", f.input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherOwner := insertLedgerUser(t, f.migrator, "preference_other")
+	other, err := service.ReadFormPreferences(ctx, otherOwner, "expense")
+	if err != nil || other.LastAccountID != nil || len(other.CategoryIDs) != 0 {
+		t.Fatalf("other=%#v err=%v", other, err)
+	}
+	income, err := service.ReadFormPreferences(ctx, f.owner, "income")
+	if err != nil || income.LastAccountID != nil {
+		t.Fatalf("income=%#v err=%v", income, err)
+	}
+	if _, err := f.migrator.Exec(`UPDATE transactions SET deleted_at=now(),undo_expires_at=now()+interval '10 seconds',undo_token_hash=decode(repeat('01',32),'hex') WHERE id=$1`, result.ID); err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := service.ReadFormPreferences(ctx, f.owner, "expense")
+	if err != nil || deleted.LastAccountID != nil {
+		t.Fatalf("deleted=%#v err=%v", deleted, err)
+	}
+	if _, err := f.migrator.Exec(`UPDATE accounts SET archived_at=now() WHERE id=$1`, f.input.SourceAccountID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.migrator.Exec(`UPDATE categories SET archived_at=now() WHERE id=$1`, f.input.CategoryID); err != nil {
+		t.Fatal(err)
+	}
+	archived, err := service.ReadFormPreferences(ctx, f.owner, "expense")
+	if err != nil || archived.LastAccountID != nil {
+		t.Fatalf("archived=%#v err=%v", archived, err)
+	}
+	for _, id := range archived.CategoryIDs {
+		if id == f.input.CategoryID {
+			t.Fatal("archived category leaked")
+		}
+	}
+}
