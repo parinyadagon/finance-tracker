@@ -25,6 +25,19 @@ it("creates Expense and refreshes the server balance without changing Income fie
   expect(screen.queryByLabelText("บัญชีปลายทาง")).not.toBeInTheDocument();
 });
 
+it("shows the remembered account, frequent categories and money keyboard focus on entry", async () => {
+  const frequent = { ...expenseCategory, id: "frequent", name: "เดินทาง" };
+  const other = { ...account, id: "other", name: "ธนาคาร" };
+  const views = { ...initialViews, accounts: [account, other], categories: [expenseCategory, frequent], preferences: { lastAccountId: other.id, categoryIds: [frequent.id, category.id] } };
+  render(<ExpenseIntentProvider><ExpensePageContent initialViews={views} initialNow={now} /></ExpenseIntentProvider>);
+  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveDisplayValue("ธนาคาร");
+  expect(screen.getAllByRole("option").filter((option) => ["อาหาร", "เดินทาง"].includes(option.textContent!)).map((option) => option.textContent)).toEqual(["เดินทาง", "อาหาร"]);
+  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveValue("");
+  const amount = screen.getByLabelText("จำนวนเงิน (บาท)");
+  expect(amount).toHaveAttribute("inputmode", "decimal");
+  await waitFor(() => expect(amount).toHaveFocus());
+});
+
 it("warns about a negative balance without blocking Expense submission", async () => {
   const create = vi.fn().mockResolvedValue({ id: transaction.id, version: 1 });
   const views = { ...initialViews, accounts: [account] };
