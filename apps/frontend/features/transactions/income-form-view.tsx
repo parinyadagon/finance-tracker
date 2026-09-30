@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { FormEventHandler } from "react";
+import type { SubmitEventHandler } from "react";
 import type { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ type IncomeFormViewProps = {
   failure?: ReturnType<typeof classifyIncomeFailure>;
   readFailure: boolean;
   notice?: string;
-  onSubmit: FormEventHandler<HTMLFormElement>;
+  onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetry: () => void;
   onReload: () => void;
 };
