@@ -1,5 +1,11 @@
 package ledgerhttp
 
+// TransactionFormPreferencesResponse contains active, owner-scoped selection hints.
+type TransactionFormPreferencesResponse struct {
+	LastAccountID *string  `json:"lastAccountId" tstype:"string | null,required"`
+	CategoryIDs   []string `json:"categoryIds"`
+}
+
 // CompleteOnboardingRequest contains the first financial account fields.
 type CompleteOnboardingRequest struct {
 	Name                string `json:"name"`

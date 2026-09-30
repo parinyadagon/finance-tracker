@@ -312,3 +312,16 @@ FT-10E พร้อมให้เจ้าของตรวจรับ ยั
 - ตรวจเอกสาร, relative links และ diff แบบ manual; ไม่รวม `AGENTS.md`/`TDG.md` ที่ผู้ใช้แก้ไว้ก่อนเริ่มงานใน commit ของ FT-11A
 
 ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E, Safari/อุปกรณ์จริง หรือ production deployment ในรอบนี้ ผลนี้ยืนยัน Expense Backend/API และ generated contracts; UI/Mobile และการตรวจรับรวมอยู่ FT-11B/FT-11C ไม่ปิด parent FT-11 จาก checks รอบนี้
+
+### FT-11B Expense UI/Mobile — 30 กันยายน 2026
+
+ตรวจใน branch `codex/par-170-ft-11b-expense-ui` สำหรับ [PAR-170](https://linear.app/parinyadagon/issue/PAR-170) รายละเอียด implementation, TDG และหลักฐานรายพฤติกรรมอยู่ใน [FT-11B validation](../docs/product/ft-11b-validation.md)
+
+- `bash infra/app.sh check --database` ผ่านจาก Git Bash บน Windows: Go formatting/vet/unit/PostgreSQL integration/API+migrator builds, generated contract drift, Vitest **230/230 ใน 50 files**, ESLint และ Next.js production TypeScript/standalone build
+- `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` ผ่าน ตรวจ HTTPS/TLS, Web assets, health/readiness และ routing โดยไม่เพิ่ม migrations
+- Enabled browser suite ยังไม่ผ่านครบ: 8 ผ่าน, 1 ไม่ผ่าน, 1 ข้ามตาม mode รอบแรกพบ Income warning assertion เดิมและแก้แล้ว; รอบซ้ำ Sign Up ตอบ HTTP 429 จาก rate-limit bucket เดิม ไม่ reset counters หรือแก้ Auth policy เพื่อให้ผ่าน
+- Focused Chromium scenario ผ่าน **1/1** โดย login บัญชี fixture ที่สร้างก่อนหน้า แล้วเรียก Income/Expense fixtures กับ Preview API/PostgreSQL จริงผ่าน temporary harness ซึ่งลบหลังตรวจ รวม response-loss retry/navigation/replay รายการเดียว, 900.50 บาท, −99.50 บาทพร้อม Warning และ preferences หลัง reload
+- ตรวจ screenshots แบบ manual ที่ 390×844, 768×1024, 1024×768 และ 1440×900 controls ไม่ล้นความกว้างหน้าจอ; artifacts อยู่ใน Frontend `test-results/ft-11b-focused/` ซึ่งเป็น local ignored output
+- TypeScript browser fixtures และ Vitest **230/230**/lint หลัง refactor ผ่าน ตรวจ Markdown/relative links/diff แบบ manual และรักษา `TDG.md` เดิมของผู้ใช้ไว้นอก commits
+
+ยังต้องรัน enabled suite อีกครั้งหลัง rate-limit window ผ่าน Linux/race/GitHub Actions, Safari/อุปกรณ์จริงและการตรวจรับของเจ้าของยังไม่ได้ทำ ไม่ปิด FT-11/FT-11C หรือ deploy production จากผลรอบนี้

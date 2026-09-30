@@ -2,11 +2,11 @@
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` เป็น Dashboard เริ่มต้นที่แสดงยอดคงเหลือของ active accounts
 
-Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; FT-10D เพิ่มฟอร์ม Income ที่ `/transactions/new` และรายการล่าสุดขั้นต่ำที่ `/transactions` ส่วน Expense, Transfer, Transaction list เต็ม, Budget และ Reports ยังไม่มี UI API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
+Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; FT-10D เพิ่มฟอร์ม Income ที่ `/transactions/new` และรายการล่าสุดขั้นต่ำที่ `/transactions` FT-11B เพิ่ม Expense form ที่ `/transactions/new?type=expense` พร้อมบัญชีล่าสุด/หมวดใช้บ่อย ส่วน Transfer, Transaction list เต็ม, Budget และ Reports ยังไม่มี UI API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
 
 FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts) และ `hasBeenUsed` ใน account summary แล้ว FT-10D ใช้ flag นี้ล็อกยอดตั้งต้น/วันที่เริ่มติดตามเมื่อแก้บัญชีที่เคยมีธุรกรรม โดยยังแก้ชื่อและประเภทได้ Account transport รักษา flag ใน safe conflict snapshot ด้วย รายการล่าสุดขั้นพื้นฐานและขอบเขต API อยู่ใน [Backend README](../backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c)
 
-FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว ฟอร์ม Expense และพฤติกรรม Mobile ของ FT-11B ยังไม่มี implementation
+FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว FT-11B เชื่อมฟอร์ม Expense และพฤติกรรม Mobile แล้ว รายละเอียดและสถานะการตรวจอยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md)
 
 ## Income form และ network retry (FT-10D)
 
@@ -16,7 +16,7 @@ FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` แ�
 - ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/raw draft/ตัวเลือกเดิมใน [IncomeIntentProvider](features/transactions/income-intent-provider.tsx) ใต้ authenticated layout ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
 - “ตรวจรายการล่าสุด” อ่านข้อมูลเพื่อประกอบการตรวจเท่านั้น ไม่ใช้การจับคู่รายการเพื่อสรุปว่า intent สำเร็จ และไม่ปลดล็อก intent ที่ยังไม่ยืนยัน `409 IDEMPOTENCY_CONFLICT` คง key/draft และแสดง safe request ID; `422` map fieldErrors/focus และเปิดให้แก้ข้อมูลเป็น intent ใหม่
 - Success/replay ล้างฟอร์ม โหลดบัญชี/รายการ/ตัวเลือกจาก API และเรียก `router.refresh()`; ไม่บวก balance ฝั่ง client ยอดติดลบแสดงคำเตือน หากโหลด views ล้มเหลวหลังยืนยัน success แสดงสถานะแยกและปุ่ม retry เฉพาะ reads
-- [หน้ารายการ](app/(app)/transactions/page.tsx) แสดงล่าสุดไม่เกิน 20 รายการด้วย labels จาก API รวม archived references ไม่มี search/filter/sort/pagination ของ FT-12 ส่วนการจำบัญชีล่าสุดและเรียงหมวดที่ใช้บ่อยอยู่ FT-11
+- [หน้ารายการ](app/(app)/transactions/page.tsx) แสดงล่าสุดไม่เกิน 20 รายการด้วย labels จาก API รวม archived references ไม่มี search/filter/sort/pagination ของ FT-12 FT-11B เชื่อม selection hints สำหรับบัญชีล่าสุดและหมวดใช้บ่อยแล้ว
 
 Intent อยู่เฉพาะ memory ของ authenticated layout จึงอยู่ต่อเมื่อเปลี่ยนหน้าภายในแอปและกลับมา ฟอร์มคืน raw draft เดิม และ request ที่จบขณะอยู่หน้าอื่นยังส่งผลกลับมาแสดงได้ครั้งเดียว การ reload/ปิดหน้า/เปลี่ยน session ทิ้ง memory ไม่มี browser storage หรือ offline queue ผลตรวจจริงและข้อจำกัดของ FT-10D อยู่ใน [Local Development](../../infra/README.md#ผลตรวจ-ft-10d--29-กันยายน-2026); หลักฐาน HTTPS Preview/full-stack และ checklist สำหรับเจ้าของตรวจรับ parent FT-10 อยู่ใน [FT-10E validation](../../docs/product/ft-10-validation.md)
 
@@ -146,3 +146,14 @@ pnpm dlx shadcn@latest add @shadcn/card
 ```
 
 ใช้ [AGENTS.md ที่ root](../../AGENTS.md) กับทั้ง repository และรักษา `agentRules: false` ใน [next.config.ts](next.config.ts) เพื่อไม่ให้ Next.js สร้างไฟล์คำแนะนำซ้ำในโฟลเดอร์นี้
+
+## Expense form และ selection hints (FT-11B)
+
+[หน้าเพิ่มรายการ](app/(app)/transactions/new/page.tsx) อ่าน `type=expense` จาก asynchronous searchParams แล้วเลือก [ExpensePageContent](features/transactions/expense-page-content.tsx) Container หรือ Income เดิม; [ExpenseFormView](features/transactions/expense-form-view.tsx) รับ field bindings/errors/status/callbacks ผ่าน props และไม่เรียก API มี links สลับประเภทบน dedicated route, โฟกัสจำนวนเงินเมื่อเข้า form, แป้น decimal และข้อความภาษาไทย
+
+- Expense ใช้บัญชีต้นทางกับหมวดรายจ่าย; exact-money, Bangkok time และ note validation ใช้ adapters เดิม ผลสำเร็จอ่าน balance จาก server และ Warning ไม่บล็อกยอดติดลบ
+- [ExpenseIntentProvider](features/transactions/expense-intent-provider.tsx) อยู่คู่กับ IncomeIntentProvider ใต้ authenticated layout แต่แยก contexts; [shared protocol](features/transactions/transaction-intent.tsx) เก็บ key/payload/raw draft/reference labels สำหรับ pending/unknown outcome และ replay ชุดเดิมข้าม navigation ทั้งสองเคารพ session reset และ beforeunload policy เดิม ไม่มี automatic mutation retry
+- ทั้งสองประเภทอ่าน [form preferences API](../backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) พร้อม views แล้ว [prepareFormOptions](features/transactions/form-preferences.ts) ตรวจว่าบัญชีที่จำไว้ยัง active และเรียงเฉพาะหมวดใน active options ไม่เลือกหมวดให้เอง ไม่มีประวัติที่ใช้ได้แสดง placeholder การอ่าน preferences ไม่เขียน browser storage
+- หลัง success reset fields โดยคงบัญชีที่เพิ่งใช้แล้วโหลด options ใหม่ การ reload อ่าน hints จากประวัติในฐานข้อมูลอีกครั้ง; intent ที่ยังไม่ยืนยันใช้ frozen references/draft และไม่ถูก defaults ใหม่เขียนทับ
+
+[Expense browser fixture](test/e2e/expense-fixture.ts) เรียกท้าย Auth/Income scenario ด้วย session เดิม เพื่อรักษา rate-limit test attempts ผลจริงและสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md); การตรวจรับ parent อยู่ FT-11C

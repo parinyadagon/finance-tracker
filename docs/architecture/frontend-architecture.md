@@ -507,3 +507,7 @@ Full Stack Foundation ทำ same-origin routing, server/browser health transpor
 - [ ] Charts มี text/table alternative และ interaction ที่ไม่พึ่งสีหรือ hover
 - [ ] Browser ได้ security headers จาก owner เดียวตาม response type โดยไม่มีค่าซ้ำหรือขัดกัน
 - [ ] Tests ที่รายงานว่าผ่านแยกจาก tests ที่ยังไม่ติดตั้งหรือยังไม่ได้รันอย่างชัดเจน
+
+## Implementation เพิ่มเติมของ FT-11B
+
+IncomeIntentProvider และ ExpenseIntentProvider อยู่ใต้ authenticated App layout โดยใช้ [transaction intent protocol](../../apps/frontend/features/transactions/transaction-intent.tsx) ร่วมกัน แต่แยก contexts ตาม operation ไม่ย้าย state เข้า local form และไม่ขยาย lifetime เกิน session/document policy เดิม Server Page อ่าน `searchParams.type` เพื่อ compose Income หรือ Expense Container/View แล้ว initial reads โหลด owner-scoped form preferences จาก Go API; บัญชีล่าสุด/หมวดใช้บ่อย derive จาก committed history จึงไม่เพิ่ม persisted client cache รายละเอียด read policy อยู่ใน [Backend README](../../apps/backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) และผลตรวจใน [FT-11B validation](../product/ft-11b-validation.md)

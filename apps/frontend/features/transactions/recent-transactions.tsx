@@ -12,7 +12,7 @@ export function AccountBalances({ accounts }: { accounts: AccountSummaryResponse
       {accounts.map((account) => <Card key={account.id}>
         <CardHeader><CardTitle className="break-words"><h3>{account.name}</h3></CardTitle><CardDescription>บัญชีที่ใช้งาน</CardDescription></CardHeader>
         <CardContent><p className="tabular-nums">{formatTransactionMoney(account.balanceMinor)}</p>
-          {BigInt(account.balanceMinor) < BigInt(0) && <p className="text-sm text-muted-foreground">คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายรับได้</p>}
+          {BigInt(account.balanceMinor) < BigInt(0) && <p className="text-sm text-muted-foreground">คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้</p>}
         </CardContent>
       </Card>)}
     </div>
@@ -23,7 +23,7 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
   return <section aria-labelledby="recent-transactions-title" className="flex flex-col gap-3">
     <h2 id="recent-transactions-title" className="text-lg font-semibold">รายการล่าสุด</h2>
     <p className="text-sm text-muted-foreground">แสดงรายการล่าสุดไม่เกิน 20 รายการ</p>
-    {transactions.length === 0 ? <Empty><EmptyHeader><EmptyTitle>ยังไม่มีรายการ</EmptyTitle><EmptyDescription>บันทึกรายรับแรกเพื่อเริ่มติดตามธุรกรรม</EmptyDescription></EmptyHeader></Empty> :
+    {transactions.length === 0 ? <Empty><EmptyHeader><EmptyTitle>ยังไม่มีรายการ</EmptyTitle><EmptyDescription>บันทึกรายการแรกเพื่อเริ่มติดตามธุรกรรม</EmptyDescription></EmptyHeader></Empty> :
       <ul className="flex flex-col gap-3">
         {transactions.map((transaction) => <li key={transaction.id}>
           <Card>
