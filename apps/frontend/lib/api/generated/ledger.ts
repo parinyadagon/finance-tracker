@@ -5,6 +5,13 @@
 // source: contract.go
 
 /**
+ * TransactionFormPreferencesResponse contains active, owner-scoped selection hints.
+ */
+export interface TransactionFormPreferencesResponse {
+  lastAccountId: string | null;
+  categoryIds: string[];
+}
+/**
  * CompleteOnboardingRequest contains the first financial account fields.
  */
 export interface CompleteOnboardingRequest {
@@ -128,3 +135,8 @@ export interface TransactionSummaryResponse {
   occurredAt: string;
   version: number /* int32 */;
 }
+
+//////////
+// source: form_preferences.go
+
+export type FormPreferencesUseCase = any;

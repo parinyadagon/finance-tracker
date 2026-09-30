@@ -171,3 +171,13 @@ JSON logs บันทึก request ID, route ที่รู้จัก, HTTP
 - [Backend Architecture](../../docs/architecture/backend-architecture.md): แนวทางสถาปัตยกรรมและขอบเขต modules สำหรับการพัฒนาต่อ
 - [PRD](../../docs/product/prd-thai.md) และ [Domain Glossary](../../docs/product/domain-glossary.md): requirements, business rules และคำศัพท์กลาง
 - [Documentation Index](../../docs/README.md): สารบัญเอกสารของโครงการ
+
+## Form preferences สำหรับ Income/Expense (FT-11B)
+
+`GET /api/transactions/form-preferences?type=income|expense` ใช้ session owner และคืน `lastAccountId` แบบ nullable กับ `categoryIds` ที่เรียงแล้วจาก generated contract ไม่มี preference mutation หรือ browser storage:
+
+- บัญชีล่าสุดแยกตามประเภท อ่านจากรายการที่บันทึกล่าสุด (`created_at DESC, id DESC`) โดยเลือกเฉพาะบัญชี active และรายการ non-deleted; backdated occurrence ไม่เปลี่ยนความหมายของลำดับการบันทึก หากไม่มีประวัติที่ใช้ได้คืน null
+- หมวด active เรียงตามจำนวนรายการ non-deleted ของประเภทนั้นจากประวัติทั้งหมด (ไม่จำกัด recent 20) มากไปน้อย; จำนวนเท่ากันใช้ `name_normalized, id` ไม่มี time window หรือคะแนนเพิ่มเติม
+- PostgreSQL อ่านบัญชีและลำดับหมวดใน statement snapshot เดียว ทุก query แยก owner; failure คืน safe server error และ type อื่นถูกปฏิเสธ ไม่มี migration หรือ mutable balance เพิ่ม
+
+นี่เป็น selection hints สำหรับ TXN-15–16; API สร้างรายการยังตรวจ references/ownership ใหม่ตามเดิม การตรวจรับ UI และระบบรวมบันทึกแยกจาก backend read tests
