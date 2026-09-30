@@ -110,6 +110,13 @@ func (s *readViewsStub) ListActiveIncomeCategories(_ context.Context, owner stri
 	}
 	return []application.CategoryResult{{ID: "category-1", Name: "เงินเดือน", Color: "#123456", Icon: "wallet", Version: 1}}, s.err
 }
+func (s *readViewsStub) ListActiveExpenseCategories(_ context.Context, owner string) ([]application.CategoryResult, error) {
+	s.owner = owner
+	if s.empty {
+		return nil, s.err
+	}
+	return []application.CategoryResult{{ID: "category-1", Name: "อาหาร", Color: "#123456", Icon: "wallet", Version: 1}}, s.err
+}
 func (s *readViewsStub) ListRecentTransactions(_ context.Context, owner string) ([]application.TransactionResult, error) {
 	s.owner = owner
 	if s.empty {
@@ -127,7 +134,7 @@ func TestReadViewsHTTPReturnsOwnerScopedContracts(t *testing.T) {
 		return authapplication.CurrentSession{UserID: "owner-from-session"}, nil
 	})
 	ledgerhttp.RegisterReadViews(server, s, lookup, webcookie.NewPolicy(false))
-	for _, path := range []string{"/api/categories/income", "/api/transactions/recent"} {
+	for _, path := range []string{"/api/categories/income", "/api/categories/expense", "/api/transactions/recent"} {
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, authorizedRequest(http.MethodGet, path, ""))
 		if response.Code != 200 || s.owner != "owner-from-session" {
@@ -147,7 +154,7 @@ func TestReadViewsHTTPReturnsOwnerScopedContracts(t *testing.T) {
 		}
 	}
 	s.empty = true
-	for _, path := range []string{"/api/categories/income", "/api/transactions/recent"} {
+	for _, path := range []string{"/api/categories/income", "/api/categories/expense", "/api/transactions/recent"} {
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, authorizedRequest(http.MethodGet, path, ""))
 		if response.Code != 200 || strings.TrimSpace(response.Body.String()) != "[]" {

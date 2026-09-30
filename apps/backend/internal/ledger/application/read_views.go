@@ -27,6 +27,7 @@ type TransactionResult struct {
 
 type TransactionReader interface {
 	ListActiveIncomeCategories(context.Context, domain.UserID) ([]CategoryResult, error)
+	ListActiveExpenseCategories(context.Context, domain.UserID) ([]CategoryResult, error)
 	ListRecentTransactions(context.Context, domain.UserID, int) ([]TransactionResult, error)
 }
 
@@ -40,6 +41,14 @@ func (s *ReadService) ListActiveIncomeCategories(ctx context.Context, rawOwner s
 		return nil, err
 	}
 	return s.reader.ListActiveIncomeCategories(ctx, owner)
+}
+
+func (s *ReadService) ListActiveExpenseCategories(ctx context.Context, rawOwner string) ([]CategoryResult, error) {
+	owner, err := validatedOwnerID(rawOwner)
+	if err != nil {
+		return nil, err
+	}
+	return s.reader.ListActiveExpenseCategories(ctx, owner)
 }
 
 func (s *ReadService) ListRecentTransactions(ctx context.Context, rawOwner string) ([]TransactionResult, error) {

@@ -84,6 +84,33 @@ export interface IncomeCategoryResponse {
   version: number /* int32 */;
 }
 /**
+ * CreateExpenseRequest uses decimal-string money and an RFC3339 instant.
+ */
+export interface CreateExpenseRequest {
+  sourceAccountId: string;
+  categoryId: string;
+  amountMinor: string;
+  note?: string;
+  occurredAt: string;
+}
+/**
+ * ExpenseResponse is stable across retries of the same intent.
+ */
+export interface ExpenseResponse {
+  id: string;
+  version: number /* int32 */;
+}
+/**
+ * ExpenseCategoryResponse contains active selectable expense category labels.
+ */
+export interface ExpenseCategoryResponse {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  version: number /* int32 */;
+}
+/**
  * TransactionSummaryResponse is the minimal recent-history view, including
  * archived reference labels and nullable fields for the transaction shape.
  */

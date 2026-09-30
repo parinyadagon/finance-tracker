@@ -27,6 +27,10 @@ func (s *transactionReaderStub) ListActiveIncomeCategories(_ context.Context, ow
 	s.owner = owner
 	return []CategoryResult{{ID: "category-1", Name: "เงินเดือน"}}, s.err
 }
+func (s *transactionReaderStub) ListActiveExpenseCategories(_ context.Context, owner domain.UserID) ([]CategoryResult, error) {
+	s.owner = owner
+	return []CategoryResult{{ID: "category-1", Name: "อาหาร"}}, s.err
+}
 func (s *transactionReaderStub) ListRecentTransactions(_ context.Context, owner domain.UserID, limit int) ([]TransactionResult, error) {
 	s.owner = owner
 	s.limit = limit

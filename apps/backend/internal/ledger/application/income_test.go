@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"reflect"
 	"strings"
@@ -16,6 +17,19 @@ const incomeOwner = "00000000-0000-0000-0000-000000000001"
 const incomeAccount = "10000000-0000-0000-0000-000000000001"
 const incomeCategory = "20000000-0000-0000-0000-000000000001"
 const incomeID = "30000000-0000-0000-0000-000000000001"
+
+func TestIncomeCanonicalPayloadHashRemainsStable(t *testing.T) {
+	tx, now := newIncomeStub(t)
+	_, err := NewIncomeService(&incomeUOWStub{tx: tx}, func() time.Time { return now }).CreateIncome(context.Background(), incomeOwner, "intent-0123456789", validIncomeInput(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Existing committed Income records must replay after sharing creation logic.
+	payload := []byte(`{"destinationAccountId":"10000000-0000-0000-0000-000000000001","categoryId":"20000000-0000-0000-0000-000000000001","amountMinor":100,"note":"Café","occurredAt":"2026-09-28T12:00:00Z"}`)
+	if tx.request.Hash != sha256.Sum256(payload) {
+		t.Fatalf("Income canonical hash changed: %x", tx.request.Hash)
+	}
+}
 
 func TestCreateIncomeCommitsClaimMutationMarkersAndReplay(t *testing.T) {
 	tx, now := newIncomeStub(t)

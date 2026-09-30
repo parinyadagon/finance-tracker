@@ -71,6 +71,30 @@ type IncomeCategoryResponse struct {
 	Version int32  `json:"version"`
 }
 
+// CreateExpenseRequest uses decimal-string money and an RFC3339 instant.
+type CreateExpenseRequest struct {
+	SourceAccountID string `json:"sourceAccountId"`
+	CategoryID      string `json:"categoryId"`
+	AmountMinor     string `json:"amountMinor"`
+	Note            string `json:"note,omitempty"`
+	OccurredAt      string `json:"occurredAt"`
+}
+
+// ExpenseResponse is stable across retries of the same intent.
+type ExpenseResponse struct {
+	ID      string `json:"id"`
+	Version int32  `json:"version"`
+}
+
+// ExpenseCategoryResponse contains active selectable expense category labels.
+type ExpenseCategoryResponse struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Color   string `json:"color"`
+	Icon    string `json:"icon"`
+	Version int32  `json:"version"`
+}
+
 // TransactionSummaryResponse is the minimal recent-history view, including
 // archived reference labels and nullable fields for the transaction shape.
 type TransactionSummaryResponse struct {
