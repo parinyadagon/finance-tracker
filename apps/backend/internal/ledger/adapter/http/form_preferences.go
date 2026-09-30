@@ -3,6 +3,7 @@ package ledgerhttp
 import (
 	"context"
 	"finance-tracker/apps/api/internal/ledger/application"
+	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/webcookie"
 	"github.com/labstack/echo/v5"
 	"net/http"
@@ -18,7 +19,11 @@ func RegisterFormPreferences(server *echo.Echo, views FormPreferencesUseCase, se
 		if err != nil {
 			return err
 		}
-		result, err := views.ReadFormPreferences(c.Request().Context(), owner, c.QueryParam("type"))
+		types := c.QueryParams()["type"]
+		if len(types) != 1 || (types[0] != "income" && types[0] != "expense") {
+			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{"type": {"invalid"}})
+		}
+		result, err := views.ReadFormPreferences(c.Request().Context(), owner, types[0])
 		if err != nil {
 			return publicLedgerError(err)
 		}
