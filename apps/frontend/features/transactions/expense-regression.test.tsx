@@ -1,4 +1,4 @@
-import { render as renderBase, screen, waitFor } from "@testing-library/react";
+import { act, render as renderBase, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -40,4 +40,23 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(save.mock.calls[1][0].amountMinor).toBe("1000");
     expect(save.mock.calls[1][1]).not.toBe(save.mock.calls[0][1]);
+  });
+
+  it("locks all fields during a pending request and prevents repeated submission", async () => {
+    let complete!: (result: { id: string; version: number }) => void;
+    const save = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+    const user = userEvent.setup();
+    render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={vi.fn().mockResolvedValue(updatedViews)} />);
+    await fillExpense(user);
+    const submit = screen.getByRole("button", { name: "บันทึกรายจ่าย" });
+    await user.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    for (const control of screen.getAllByRole("combobox")) expect(control).toBeDisabled();
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
+    expect(screen.getByLabelText("วันและเวลา (Asia/Bangkok)")).toBeDisabled();
+    expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeDisabled();
+    await user.click(submit);
+    expect(save).toHaveBeenCalledOnce();
+    await act(async () => complete({ id: transaction.id, version: 1 }));
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeEnabled();
   });
