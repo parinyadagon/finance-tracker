@@ -52,7 +52,7 @@ func TestIncomeBalanceRangeQueryFailureRollsBack(t *testing.T) {
 	}
 	result, err := f.service.CreateIncome(context.Background(), f.owner, "query-failure-012345", f.input)
 	var validation *application.ValidationError
-	if err == nil || errors.As(err, &validation) || result != (application.IncomeResult{}) || err.Error() != "income balance range query failed" {
+	if err == nil || errors.As(err, &validation) || result != (application.IncomeResult{}) || err.Error() != "transaction balance range query failed" {
 		t.Fatalf("result=%#v error=%v; want safe query failure", result, err)
 	}
 	assertNoIncomeWrites(t, f)

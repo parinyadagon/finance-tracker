@@ -11,14 +11,18 @@ import (
 
 type TransactionType string
 
-const TransactionTypeIncome TransactionType = "income"
+const (
+	TransactionTypeIncome  TransactionType = "income"
+	TransactionTypeExpense TransactionType = "expense"
+)
 
-// Transaction currently exposes the Income creation behavior needed by FT-10.
+// Transaction exposes Income and Expense creation without mutating references.
 type Transaction struct {
 	id                   TransactionID
 	ownerID              UserID
 	transactionType      TransactionType
 	amountMinor          AmountMinor
+	sourceAccountID      AccountID
 	destinationAccountID AccountID
 	categoryID           CategoryID
 	note                 TransactionNote
@@ -30,6 +34,17 @@ type Transaction struct {
 // The caller owns persistence, usage markers and the database transaction boundary.
 func NewIncomeTransaction(id TransactionID, ownerID UserID, account FinancialAccount, category Category,
 	amount AmountMinor, note TransactionNote, occurredAt, serverNow time.Time) (Transaction, error) {
+	return newCategorizedTransaction(id, ownerID, account, category, amount, note, occurredAt, serverNow, TransactionTypeIncome)
+}
+
+// NewExpenseTransaction uses the latest locked source account and expense category.
+func NewExpenseTransaction(id TransactionID, ownerID UserID, account FinancialAccount, category Category,
+	amount AmountMinor, note TransactionNote, occurredAt, serverNow time.Time) (Transaction, error) {
+	return newCategorizedTransaction(id, ownerID, account, category, amount, note, occurredAt, serverNow, TransactionTypeExpense)
+}
+
+func newCategorizedTransaction(id TransactionID, ownerID UserID, account FinancialAccount, category Category,
+	amount AmountMinor, note TransactionNote, occurredAt, serverNow time.Time, kind TransactionType) (Transaction, error) {
 	if !validID(string(id)) || !validID(string(ownerID)) {
 		return Transaction{}, ErrInvalidID
 	}
@@ -39,19 +54,28 @@ func NewIncomeTransaction(id TransactionID, ownerID UserID, account FinancialAcc
 	if !note.Valid() {
 		return Transaction{}, ErrInvalidTransactionNote
 	}
-	if !validID(string(account.ID())) || account.OwnerID() != ownerID || !account.IsActive() ||
-		!validID(string(category.ID())) || category.OwnerID() != ownerID || !category.IsActive() || category.Type() != CategoryTypeIncome {
-		return Transaction{}, ErrInvalidIncomeReference
+	categoryType, referenceError := CategoryTypeIncome, ErrInvalidIncomeReference
+	if kind == TransactionTypeExpense {
+		categoryType, referenceError = CategoryTypeExpense, ErrInvalidExpenseReference
 	}
-	if err := validateIncomeOccurrence(occurredAt, serverNow, account.TrackingStartDate()); err != nil {
+	if !validID(string(account.ID())) || account.OwnerID() != ownerID || !account.IsActive() ||
+		!validID(string(category.ID())) || category.OwnerID() != ownerID || !category.IsActive() || category.Type() != categoryType {
+		return Transaction{}, referenceError
+	}
+	if err := validateTransactionOccurrence(occurredAt, serverNow, account.TrackingStartDate()); err != nil {
 		return Transaction{}, err
 	}
-	return Transaction{id: id, ownerID: ownerID, transactionType: TransactionTypeIncome,
-		amountMinor: amount, destinationAccountID: account.ID(), categoryID: category.ID(),
-		note: note, occurredAt: occurredAt.UTC(), version: InitialVersion}, nil
+	transaction := Transaction{id: id, ownerID: ownerID, transactionType: kind,
+		amountMinor: amount, categoryID: category.ID(), note: note, occurredAt: occurredAt.UTC(), version: InitialVersion}
+	if kind == TransactionTypeExpense {
+		transaction.sourceAccountID = account.ID()
+	} else {
+		transaction.destinationAccountID = account.ID()
+	}
+	return transaction, nil
 }
 
-func validateIncomeOccurrence(occurredAt, serverNow time.Time, trackingStart LocalDate) error {
+func validateTransactionOccurrence(occurredAt, serverNow time.Time, trackingStart LocalDate) error {
 	if occurredAt.IsZero() || serverNow.IsZero() || !trackingStart.Valid() ||
 		occurredAt.Year() < 1 || occurredAt.Year() > 9999 || occurredAt.After(serverNow.Add(5*time.Minute)) {
 		return ErrInvalidOccurredAt
@@ -71,6 +95,7 @@ func (t Transaction) ID() TransactionID               { return t.id }
 func (t Transaction) OwnerID() UserID                 { return t.ownerID }
 func (t Transaction) Type() TransactionType           { return t.transactionType }
 func (t Transaction) AmountMinor() AmountMinor        { return t.amountMinor }
+func (t Transaction) SourceAccountID() AccountID      { return t.sourceAccountID }
 func (t Transaction) DestinationAccountID() AccountID { return t.destinationAccountID }
 func (t Transaction) CategoryID() CategoryID          { return t.categoryID }
 func (t Transaction) Note() TransactionNote           { return t.note }

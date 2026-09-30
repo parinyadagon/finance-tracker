@@ -3,10 +3,8 @@ package application
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"finance-tracker/apps/api/internal/ledger/domain"
@@ -66,125 +64,27 @@ func (s *IncomeService) CreateIncome(ctx context.Context, rawUserID, key string,
 		return IncomeResult{}, errors.New("income canonical payload failed")
 	}
 	request := idempotency.Request{UserID: owner, Operation: "create_income", Key: key, Hash: sha256.Sum256(payload)}
-	var result IncomeResult
+	var result transactionCreationResult
 	err = s.unitOfWork.WithinIncomeTransaction(ctx, func(tx IncomeTransaction) (bool, error) {
-		claimed, err := tx.Claim(ctx, request)
-		if err != nil {
-			return false, err
-		}
-		if !claimed {
-			record, err := tx.Read(ctx, request)
-			if err != nil {
-				return false, err
-			}
-			if record.Hash != request.Hash {
-				return false, ErrIdempotencyConflict
-			}
-			if err := json.Unmarshal(record.Metadata, &result); err != nil || result.ID != record.ResourceID || result.ID == "" || result.Version != 1 {
-				return false, errors.New("income replay state is invalid")
-			}
-			return false, nil
-		}
-		account, err := tx.LockAccount(ctx, domain.UserID(owner), domain.AccountID(input.DestinationAccountID))
-		if err != nil {
-			return false, err
-		}
-		category, err := tx.LockIncomeCategory(ctx, domain.UserID(owner), domain.CategoryID(input.CategoryID))
-		if err != nil {
-			return false, err
-		}
-		id, err := tx.NextTransactionID(ctx)
-		if err != nil {
-			return false, err
-		}
-		income, err := domain.NewIncomeTransaction(id, domain.UserID(owner), account, category, domain.AmountMinor(input.AmountMinor), note, input.OccurredAt, s.now())
-		if errors.Is(err, domain.ErrInvalidOccurredAt) {
-			return false, &ValidationError{FieldErrors: map[string][]string{"occurredAt": {"invalid"}}}
-		}
-		if errors.Is(err, domain.ErrInvalidIncomeReference) {
-			field := "categoryId"
-			if account.OwnerID() != domain.UserID(owner) || !account.IsActive() || account.ID() != domain.AccountID(input.DestinationAccountID) {
-				field = "destinationAccountId"
-			}
-			return false, &ValidationError{FieldErrors: map[string][]string{field: {"invalid"}}}
-		}
-		if err != nil {
-			return false, err
-		}
-		if err := tx.InsertIncome(ctx, income); err != nil {
-			return false, err
-		}
-		withinRange, err := tx.AccountBalancesWithinRange(ctx, income.OwnerID(), income.DestinationAccountID())
-		if err != nil {
-			return false, err
-		}
-		if !withinRange {
-			return false, &ValidationError{FieldErrors: map[string][]string{"amountMinor": {"invalid"}}}
-		}
-		if err := tx.MarkIncomeReferencesUsed(ctx, income); err != nil {
-			return false, err
-		}
-		result = IncomeResult{ID: string(id), Version: int32(income.Version())}
-		metadata, _ := json.Marshal(result)
-		if err := tx.Complete(ctx, request, idempotency.Record{Hash: request.Hash, ResourceID: result.ID, Metadata: metadata}); err != nil {
-			return false, err
-		}
-		return true, nil
+		return createCategorizedTransaction(ctx, tx, request,
+			categorizedInput{AccountID: input.DestinationAccountID, CategoryID: input.CategoryID, AmountMinor: input.AmountMinor, Note: input.Note, OccurredAt: input.OccurredAt},
+			note, s.now, categorizedWrites{accountField: "destinationAccountId", referenceError: domain.ErrInvalidIncomeReference,
+				lockCategory: tx.LockIncomeCategory, newTransaction: domain.NewIncomeTransaction,
+				insert: tx.InsertIncome, markUsed: tx.MarkIncomeReferencesUsed}, &result)
 	})
 	if err != nil {
 		return IncomeResult{}, err
 	}
-	return result, nil
+	return IncomeResult(result), nil
 }
 
 func validateIncomeInput(rawUserID, key string, input CreateIncomeInput) (string, CreateIncomeInput, domain.TransactionNote, error) {
-	fields := make(map[string][]string)
-	owner, ownerOK := canonicalIncomeUUID(rawUserID)
-	account, accountOK := canonicalIncomeUUID(input.DestinationAccountID)
-	category, categoryOK := canonicalIncomeUUID(input.CategoryID)
-	note, noteErr := domain.NewTransactionNote(input.Note)
-	if !ownerOK {
-		fields["userId"] = []string{"invalid"}
+	owner, canonical, note, err := validateCategorizedInput(rawUserID, key, "destinationAccountId",
+		categorizedInput{AccountID: input.DestinationAccountID, CategoryID: input.CategoryID, AmountMinor: input.AmountMinor, Note: input.Note, OccurredAt: input.OccurredAt})
+	if err != nil {
+		return "", CreateIncomeInput{}, domain.TransactionNote{}, err
 	}
-	if !accountOK {
-		fields["destinationAccountId"] = []string{"invalid"}
-	}
-	if !categoryOK {
-		fields["categoryId"] = []string{"invalid"}
-	}
-	if !domain.AmountMinor(input.AmountMinor).Valid() {
-		fields["amountMinor"] = []string{"invalid"}
-	}
-	if noteErr != nil {
-		fields["note"] = []string{"invalid"}
-	}
-	if !idempotency.ValidKey(key) {
-		fields["idempotencyKey"] = []string{"invalid"}
-	}
-	occurrence := input.OccurredAt.UTC()
-	if occurrence.IsZero() || occurrence.Year() < 1 || occurrence.Year() > 9999 {
-		fields["occurredAt"] = []string{"invalid"}
-	}
-	if len(fields) > 0 {
-		return "", CreateIncomeInput{}, domain.TransactionNote{}, &ValidationError{FieldErrors: fields}
-	}
-	input.DestinationAccountID = account
-	input.CategoryID = category
-	input.Note = note.Value()
-	input.OccurredAt = occurrence
+	input.DestinationAccountID, input.CategoryID = canonical.AccountID, canonical.CategoryID
+	input.Note, input.OccurredAt = canonical.Note, canonical.OccurredAt
 	return owner, input, note, nil
-}
-
-func canonicalIncomeUUID(raw string) (string, bool) {
-	if len(raw) != 36 || raw[8] != '-' || raw[13] != '-' || raw[18] != '-' || raw[23] != '-' {
-		return "", false
-	}
-	compact := strings.ReplaceAll(raw, "-", "")
-	if len(compact) != 32 {
-		return "", false
-	}
-	if _, err := hex.DecodeString(compact); err != nil {
-		return "", false
-	}
-	return strings.ToLower(raw), true
 }

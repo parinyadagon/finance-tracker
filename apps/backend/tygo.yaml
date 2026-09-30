@@ -30,4 +30,7 @@ packages:
       - "onboarding_test.go"
       - "income.go"
       - "income_test.go"
+      - "expense.go"
+      - "expense_test.go"
+      - "transaction.go"
       - "read_views.go"

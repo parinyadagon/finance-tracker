@@ -12,6 +12,13 @@ import (
 var _ application.TransactionReader = (*Repository)(nil)
 
 func (r *Repository) ListActiveIncomeCategories(ctx context.Context, owner domain.UserID) ([]application.CategoryResult, error) {
+	return r.listActiveCategories(ctx, owner, domain.CategoryTypeIncome)
+}
+func (r *Repository) ListActiveExpenseCategories(ctx context.Context, owner domain.UserID) ([]application.CategoryResult, error) {
+	return r.listActiveCategories(ctx, owner, domain.CategoryTypeExpense)
+}
+
+func (r *Repository) listActiveCategories(ctx context.Context, owner domain.UserID, kind domain.CategoryType) ([]application.CategoryResult, error) {
 	var rows []struct {
 		ID      string `db:"id"`
 		Name    string `db:"name"`
@@ -20,8 +27,8 @@ func (r *Repository) ListActiveIncomeCategories(ctx context.Context, owner domai
 		Version int32  `db:"version"`
 	}
 	if err := r.db.SelectContext(ctx, &rows, `SELECT id::text,name,color,icon,version FROM categories
- WHERE user_id=$1 AND type='income' AND archived_at IS NULL ORDER BY name_normalized,id`, owner); err != nil {
-		return nil, errors.New("income category query failed")
+ WHERE user_id=$1 AND type=$2 AND archived_at IS NULL ORDER BY name_normalized,id`, owner, kind); err != nil {
+		return nil, errors.New(string(kind) + " category query failed")
 	}
 	results := make([]application.CategoryResult, len(rows))
 	for i, row := range rows {

@@ -2,6 +2,8 @@
 
 คู่มือนี้เป็นจุดรวม prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และ troubleshooting ของ Full Stack ส่วนรายละเอียดโค้ดอยู่ใน [README ของ Backend](../apps/backend/README.md) และ [README ของ Frontend](../apps/frontend/README.md)
 
+ผลล่าสุดของ Expense Backend/API และ generated contracts อยู่ใน [FT-11A validation](../docs/product/ft-11a-validation.md) และหัวข้อ [ผลตรวจ FT-11A](#ft-11a-expense-backendapi-และ-generated-contracts--30-กันยายน-2026) ด้านล่าง
+
 ## ไฟล์ infrastructure
 
 | ไฟล์ | หน้าที่ |
@@ -295,3 +297,18 @@ FT-10D มี Income UI/network retry และ recent list ขั้นต่�
 Auth helper ใช้ empty-form client validation เป็น readiness signal และยืนยันว่าไม่มี Auth POST ระหว่างรอ ไม่เพิ่ม Sign Up/Login attempts ไม่มี temporary harness และไม่ใช้ `SIGNUP_E2E_MODE=skip` ในรอบ enabled acceptance Lifecycle/database checks จบก่อนรัน browser tests และไม่เปลี่ยน services ระหว่าง E2E
 
 FT-10E พร้อมให้เจ้าของตรวจรับ ยังไม่ได้ตรวจ Safari/อุปกรณ์จริงหรือเจ้าของตรวจรับ จึงยังไม่ปิด parent FT-10 ไม่มีการ deploy production หรือ merge PR ในงานนี้
+
+
+### FT-11A Expense Backend/API และ generated contracts — 30 กันยายน 2026
+
+ตรวจใน branch `codex/par-169-expense-backend-api` สำหรับ [PAR-169](https://linear.app/parinyadagon/issue/PAR-169) ขอบเขตและหลักฐานรายพฤติกรรมอยู่ใน [FT-11A validation](../docs/product/ft-11a-validation.md)
+
+- TDG Go unit coverage baseline ก่อนแก้ source ผ่านที่ **61.7%** โดยไม่เปิด PostgreSQL fixtures; helper digest ไม่ตรงกับ skill จึงไม่ execute ใช้ผล focused specifications ที่ fail ก่อน implementation และผ่านหลัง implementation/refactor ยืนยัน Red → Green
+- Domain/application/HTTP/PostgreSQL/composition tests ของ Expense ผ่าน รวม 1,150.75 − 250.25 = 900.50 บาท/replay, ownership, active expense categories, negative balance, all-instant signed `int64` range, concurrent claim/account locks, rollback/commit failure, revoked sessions และ safe matched-route logging
+- Income regression ผ่านหลังแชร์ creation/validation/SQL helpers; canonical Income hash คงเดิม และ key เดียวกันใช้ Income/Expense คนละ scope พร้อมกันได้โดยรอ Account lock เดียวกัน
+- `bash infra/app.sh generate-contracts` ผ่าน เพิ่ม `CreateExpenseRequest`, `ExpenseResponse`, `ExpenseCategoryResponse` จาก Go DTOs; generated Income/account/recent-view types เดิมคงเดิม
+- `bash infra/app.sh check --database` ผ่านจาก Git Bash บน Windows: production Bash syntax, Go formatting/vet/unit+PostgreSQL integration/API+migrator builds, Platform/Auth/Ledger contract drift, Vitest **213/213 ใน 43 files**, ESLint และ Next.js production TypeScript/standalone build
+- Dev migrations เป็น no-op ที่ version 6 ไม่เพิ่ม schema, dependency, mutable balance หรือ runtime grants ใน feature นี้
+- ตรวจเอกสาร, relative links และ diff แบบ manual; ไม่รวม `AGENTS.md`/`TDG.md` ที่ผู้ใช้แก้ไว้ก่อนเริ่มงานใน commit ของ FT-11A
+
+ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E, Safari/อุปกรณ์จริง หรือ production deployment ในรอบนี้ ผลนี้ยืนยัน Expense Backend/API และ generated contracts; UI/Mobile และการตรวจรับรวมอยู่ FT-11B/FT-11C ไม่ปิด parent FT-11 จาก checks รอบนี้

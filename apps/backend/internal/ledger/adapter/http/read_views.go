@@ -14,6 +14,7 @@ import (
 
 type ReadViewsUseCase interface {
 	ListActiveIncomeCategories(context.Context, string) ([]application.CategoryResult, error)
+	ListActiveExpenseCategories(context.Context, string) ([]application.CategoryResult, error)
 	ListRecentTransactions(context.Context, string) ([]application.TransactionResult, error)
 }
 
@@ -30,6 +31,21 @@ func RegisterReadViews(server *echo.Echo, views ReadViewsUseCase, sessions Curre
 		result := make([]IncomeCategoryResponse, len(categories))
 		for i, category := range categories {
 			result[i] = IncomeCategoryResponse{ID: category.ID, Name: category.Name, Color: category.Color, Icon: category.Icon, Version: category.Version}
+		}
+		return c.JSON(http.StatusOK, result)
+	})
+	server.GET("/api/categories/expense", func(c *echo.Context) error {
+		owner, err := authenticatedOwner(c, sessions, cookies)
+		if err != nil {
+			return err
+		}
+		categories, err := views.ListActiveExpenseCategories(c.Request().Context(), owner)
+		if err != nil {
+			return publicLedgerError(err)
+		}
+		result := make([]ExpenseCategoryResponse, len(categories))
+		for i, category := range categories {
+			result[i] = ExpenseCategoryResponse{ID: category.ID, Name: category.Name, Color: category.Color, Icon: category.Icon, Version: category.Version}
 		}
 		return c.JSON(http.StatusOK, result)
 	})
