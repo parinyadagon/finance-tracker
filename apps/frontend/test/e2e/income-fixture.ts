@@ -21,7 +21,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   expect(openingRows.filter((transaction) => transaction.destinationAccountId === created.id)).toEqual([]);
   await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
-  await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) }).getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายรับได้", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) }).getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้", { exact: true })).toBeVisible();
 
   const account = page.getByLabel("บัญชีปลายทาง");
   const category = page.getByLabel("หมวดรายรับ");
