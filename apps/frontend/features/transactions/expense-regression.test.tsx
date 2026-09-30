@@ -92,3 +92,20 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByText("บันทึกรายจ่ายแล้ว");
     for (const call of save.mock.calls) expect(call).toEqual(save.mock.calls[0]);
   });
+
+  it("preserves a conflicting intent and does not replace its key after checking recent rows", async () => {
+    const save = vi.fn().mockRejectedValue(APIError.http(409, "IDEMPOTENCY_CONFLICT", {}, "safe-conflict"));
+    const read = vi.fn().mockResolvedValue(updatedViews);
+    const user = userEvent.setup();
+    render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={read} />);
+    await fillExpense(user); await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+    expect(await screen.findByText(/คำขอบันทึกนี้ขัดแย้ง/)).toBeVisible();
+    expect(screen.getByText("รหัสอ้างอิง: safe-conflict")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "ตรวจรายการล่าสุด" }));
+    await screen.findByText("+฿1,250.75");
+    await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
+  });
