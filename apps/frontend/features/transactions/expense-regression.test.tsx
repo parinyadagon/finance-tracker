@@ -60,3 +60,17 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     await act(async () => complete({ id: transaction.id, version: 1 }));
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeEnabled();
   });
+
+  it("retries only reads after a confirmed save whose refresh failed", async () => {
+    const save = vi.fn().mockResolvedValue({ id: transaction.id, version: 1 });
+    const read = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue(updatedViews);
+    const user = userEvent.setup();
+    render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={read} />);
+    await fillExpense(user); await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+    expect(await screen.findByText("บันทึกสำเร็จ แต่โหลดรายการและยอดใหม่ไม่ได้")).toBeVisible();
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "โหลดข้อมูลอีกครั้ง" }));
+    expect(await screen.findByText("+฿1,250.75")).toBeVisible();
+    expect(save).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
