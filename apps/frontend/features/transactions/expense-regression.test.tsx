@@ -1,0 +1,43 @@
+import { render as renderBase, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { APIError } from "@/lib/api/error";
+import { ExpensePageContent } from "./expense-page-content";
+import { ExpenseIntentProvider } from "./expense-intent-provider";
+import { account, category, now, transaction } from "./fixtures.test-support";
+
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+const initialViews = { accounts: [account], categories: [category], recent: [] };
+const updatedViews = { ...initialViews, accounts: [{ ...account, balanceMinor: "115075", hasBeenUsed: true }], recent: [transaction] };
+const clock = () => new Date(now);
+const render = (view: ReactNode) => renderBase(view, { wrapper: ExpenseIntentProvider });
+
+async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
+  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
+  await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "เงินเดือน");
+}
+
+  it("keeps the draft, focuses server amount validation and gives a corrected intent a new key", async () => {
+    const save = vi.fn().mockRejectedValueOnce(APIError.http(422, "VALIDATION_ERROR", { amountMinor: ["invalid"] }, "safe-amount"))
+      .mockResolvedValue({ id: transaction.id, version: 1 });
+    const user = userEvent.setup();
+    render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={vi.fn().mockResolvedValue(updatedViews)} />);
+    await fillExpense(user);
+    await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+    const amount = screen.getByLabelText("จำนวนเงิน (บาท)");
+    await waitFor(() => expect(amount).toHaveFocus());
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(amount).toHaveValue("1,250.75");
+    expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("เงินเดือน");
+    expect(amount).toBeEnabled();
+    await user.clear(amount); await user.type(amount, "10.00");
+    await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1][0].amountMinor).toBe("1000");
+    expect(save.mock.calls[1][1]).not.toBe(save.mock.calls[0][1]);
+  });
