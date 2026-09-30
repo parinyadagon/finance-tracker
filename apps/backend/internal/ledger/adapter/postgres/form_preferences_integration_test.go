@@ -72,6 +72,11 @@ func TestFormPreferencesExcludeOtherOwnersArchivedAndDeletedReferences(t *testin
 	if err != nil || deleted.LastAccountID != nil {
 		t.Fatalf("deleted=%#v err=%v", deleted, err)
 	}
+	// Keep a non-deleted entry so the archive assertions cannot pass merely
+	// because the only transaction was deleted in the preceding check.
+	if _, err := f.service.CreateExpense(ctx, f.owner, "preference-archived-123", f.input); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.migrator.Exec(`UPDATE accounts SET archived_at=now() WHERE id=$1`, f.input.SourceAccountID); err != nil {
 		t.Fatal(err)
 	}
