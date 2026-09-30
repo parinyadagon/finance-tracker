@@ -54,6 +54,25 @@
 - หลีกเลี่ยงการคัดลอกกฎรายละเอียดเดียวกันไปหลายแห่ง ให้ลิงก์ไปยัง source of truth เมื่อทำได้
 - เมื่อเพิ่มหรือย้ายเอกสาร ให้อัปเดต `docs/README.md` หรือ README ของหมวดที่เกี่ยวข้องด้วย
 
+## รูปแบบการสร้าง Issue ใน Linear
+
+ใช้รูปแบบต่อไปนี้สำหรับ issue และ sub-issue ที่สร้างใหม่ โดยเขียนเนื้อหาหลักเป็นภาษาไทย:
+
+| หัวข้อ | เนื้อหาที่ต้องมี |
+|---|---|
+| ผลลัพธ์และขอบเขต | พฤติกรรมหรือผลลัพธ์ที่ต้องส่งมอบ และส่วนที่ได้รับผลกระทบ |
+| Test cases | Checklist ที่ยังไม่ติ๊ก (`- [ ]`) ระบุ scenario และผลที่คาดหวัง ครอบคลุม success, validation, ownership, failure/retry, concurrency และ regression ตามความเกี่ยวข้อง |
+| เกณฑ์ตรวจรับ | Checklist ที่ระบุเงื่อนไขจบงานและหลักฐานที่ต้องมี แยกจากรายละเอียด Test cases |
+| Dependencies | งานที่ต้องรอก่อน พร้อมลิงก์ issue และ dependency relation ใน Linear ที่สอดคล้องกัน |
+| วิธีส่งมอบและขอบเขต | Tests, generated output, เอกสารและ checks ที่เกี่ยวข้อง รวมสิ่งที่อยู่นอกขอบเขต |
+| แหล่งอ้างอิง | PRD, workflows, architecture และ implementation docs ที่เกี่ยวข้อง โดยตรวจว่าลิงก์หรือ path มีอยู่จริง |
+
+- จำนวน Test cases ขึ้นกับขอบเขตงาน ไม่จำเป็นต้องมี 7 ข้อเสมอไป; ใช้ PRD เป็น source of truth และไม่สร้าง business rules ใหม่จากการคาดเดา
+- เมื่อเป็น sub-issue ให้เชื่อม parent, ระบุลำดับ dependencies และเพิ่มลิงก์กับ checklist ของงานย่อยใน parent โดยรักษาเนื้อหาและ dependencies เดิม
+- ตั้งสถานะงานใหม่เป็น `Todo`; sub-issue ใช้ทีม, project, milestone และ priority เดียวกับ parent เว้นแต่เจ้าของระบุเป็นอย่างอื่น ไม่กำหนด assignee หรือวันครบกำหนดใหม่โดยไม่มีข้อมูลรองรับ
+- ตรวจรายการเดิมก่อนสร้างเพื่อหลีกเลี่ยง issue ซ้ำ และอ่านกลับหลังสร้างเพื่อยืนยัน parent, metadata, dependencies, Test cases และลิงก์ใน parent ถูกต้อง
+- การสร้าง issue หรือ checklist ไม่ใช่หลักฐานว่า implementation หรือ tests ผ่านแล้ว; เมื่อรันจริงให้บันทึกผลผ่าน/ไม่ผ่าน/ข้าม/ยังไม่ได้รันพร้อมหลักฐาน และให้เจ้าของตรวจรับผลรวมก่อนปิด parent ของงานที่ต้องทดลองใช้
+
 ## การแก้ Backend
 
 - อ่าน [README ของ Backend](apps/backend/README.md) ก่อนแก้ชื่อ module/import paths, dependencies หรือ API contract โดยรักษาชื่อปัจจุบันตามเอกสาร ไม่เปลี่ยนเพียงเพื่อให้ตรงกับชื่อโฟลเดอร์
