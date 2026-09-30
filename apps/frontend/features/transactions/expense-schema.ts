@@ -1,0 +1,38 @@
+import { z } from "zod";
+import type { AccountSummaryResponse, ExpenseCategoryResponse } from "@/lib/api/generated/ledger";
+
+import { parseIncomeAmount, toBangkokInput, parseBangkokInput } from "./schema";
+
+export function expenseFormSchema(accounts: AccountSummaryResponse[], categories: ExpenseCategoryResponse[], now = () => new Date()) {
+  return z.object({
+    sourceAccountId: z.string().refine((id) => accounts.some((account) => account.id === id), "กรุณาเลือกบัญชีที่ใช้งาน"),
+    categoryId: z.string().refine((id) => categories.some((category) => category.id === id), "กรุณาเลือกหมวดรายจ่ายที่ใช้งาน"),
+    amount: z.string().transform((value, context) => {
+      const minor = parseIncomeAmount(value);
+      if (minor !== undefined) return minor;
+      context.addIssue({ code: "custom", message: "กรอกจำนวนเงิน ฿0.01–฿999,999,999,999.99 ไม่เกิน 2 ตำแหน่ง" });
+      return z.NEVER;
+    }),
+    occurredAt: z.string().transform((value, context) => {
+      const instant = parseBangkokInput(value);
+      if (instant !== undefined) return instant;
+      context.addIssue({ code: "custom", message: "กรุณากรอกวันและเวลาที่ถูกต้อง" });
+      return z.NEVER;
+    }),
+    note: z.string().transform((value) => value.trim().normalize("NFC")).refine(
+      (value) => !value.includes("\0") && Array.from(value).length <= 500, "หมายเหตุมีอักขระที่ไม่รองรับหรือยาวเกิน 500 ตัวอักษร",
+    ),
+  }).superRefine((values, context) => {
+    const account = accounts.find((account) => account.id === values.sourceAccountId);
+    const instant = Date.parse(values.occurredAt);
+    if (account && toBangkokInput(new Date(values.occurredAt)).slice(0, 10) < account.trackingStartDate) {
+      context.addIssue({ code: "custom", path: ["occurredAt"], message: "วันและเวลาต้องไม่ก่อนวันที่เริ่มติดตามของบัญชี" });
+    }
+    if (instant > now().getTime() + 5 * 60 * 1000) {
+      context.addIssue({ code: "custom", path: ["occurredAt"], message: "วันและเวลาต้องไม่ล่วงหน้าเกิน 5 นาที" });
+    }
+  }).transform(({ amount, note, ...rest }) => ({ ...rest, amountMinor: amount, ...(note ? { note } : {}) }));
+}
+
+export type ExpenseFormInput = z.input<ReturnType<typeof expenseFormSchema>>;
+export type ExpenseFormValues = z.output<ReturnType<typeof expenseFormSchema>>;

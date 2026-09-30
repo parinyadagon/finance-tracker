@@ -17,7 +17,7 @@ export function toBangkokInput(date: Date): string {
   return `${parts.year.padStart(4, "0")}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
-function parseBangkokInput(value: string): string | undefined {
+export function parseBangkokInput(value: string): string | undefined {
   if (!/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) return undefined;
   const normalized = value.length === 16 ? `${value}:00` : value;
   const wallTime = Date.parse(`${normalized}Z`);
