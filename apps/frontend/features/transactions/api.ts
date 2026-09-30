@@ -1,4 +1,4 @@
-import type { CreateIncomeRequest } from "@/lib/api/generated/ledger";
+import type { CreateIncomeRequest, CreateExpenseRequest } from "@/lib/api/generated/ledger";
 import { requestBrowserJSON } from "@/lib/api/browser";
 import { isAccountList } from "@/lib/api/account";
 import { isIncomeResponse, isIncomeCategoryList, isRecentTransactionList } from "./contract";
@@ -8,6 +8,10 @@ const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
 
 export function createIncome(payload: CreateIncomeRequest, idempotencyKey: string, transport: Transport = defaultTransport) {
   return transport.requestJSON("/api/transactions/income", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isIncomeResponse });
+}
+
+export function createExpense(payload: CreateExpenseRequest, idempotencyKey: string, transport: Transport = defaultTransport) {
+  return transport.requestJSON("/api/transactions/expense", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isIncomeResponse });
 }
 
 export function readIncomeCategories(transport: Transport = defaultTransport) {
