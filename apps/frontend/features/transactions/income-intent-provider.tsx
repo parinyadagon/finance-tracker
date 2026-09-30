@@ -1,83 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { subscribeBrowserSessionReset } from "@/lib/api/browser";
-import type { createIncome, IncomeViews } from "./api";
-import { classifyIncomeFailure } from "./income-failure";
+import type { IncomeViews } from "./api";
 import type { IncomeFormInput, IncomeFormValues } from "./schema";
+import { createTransactionIntent } from "./transaction-intent";
 
-type Failure = ReturnType<typeof classifyIncomeFailure>;
-type Snapshot = { payload: IncomeFormValues; draft: IncomeFormInput; options: Pick<IncomeViews, "accounts" | "categories"> };
-type Intent = Snapshot & { key: string };
-type Outcome = { kind: "success" } | { kind: "rejected"; draft: IncomeFormInput; failure: Failure };
-type State = { pending: boolean; intent?: Intent; failure?: Failure; outcome?: Outcome };
-type Controller = {
-  state: State;
-  start: (snapshot: Snapshot, create: typeof createIncome) => Promise<void>;
-  retry: (create: typeof createIncome) => Promise<void>;
-  takeOutcome: () => Outcome | undefined;
-};
-const IncomeIntentContext = createContext<Controller | undefined>(undefined);
-
-export function IncomeIntentProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ pending: false });
-  const current = useRef(state);
-  const generation = useRef(0);
-  const invalidate = useCallback(() => { generation.current++; }, []);
-  const update = useCallback((next: State) => { current.current = next; setState(next); }, []);
-  useEffect(() => {
-    const unsubscribe = subscribeBrowserSessionReset(() => {
-      invalidate();
-      update({ pending: false });
-    });
-    return () => { unsubscribe(); invalidate(); };
-  }, [update, invalidate]);
-  const unresolved = Boolean(state.intent);
-  useEffect(() => {
-    if (!unresolved) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (!current.current.intent) return;
-      event.preventDefault();
-      event.returnValue = " ";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unresolved]);
-
-  const attempt = useCallback(async (intent: Intent, create: typeof createIncome, resolving: boolean) => {
-    const startedGeneration = generation.current;
-    update({ pending: true, intent });
-    try {
-      await create(intent.payload, intent.key);
-      if (generation.current !== startedGeneration) return;
-      update({ pending: false, outcome: { kind: "success" } });
-    } catch (error) {
-      if (generation.current !== startedGeneration) return;
-      const failure = classifyIncomeFailure(error, resolving);
-      if (failure.kind === "validation" || failure.kind === "rejected") {
-        update({ pending: false, outcome: { kind: "rejected", draft: intent.draft, failure } });
-      } else update({ pending: false, intent, failure });
-    }
-  }, [update]);
-  const start = useCallback(async (snapshot: Snapshot, create: typeof createIncome) => {
-    if (current.current.pending || current.current.intent || current.current.outcome) return;
-    const intent = { ...snapshot, payload: Object.freeze({ ...snapshot.payload }), draft: { ...snapshot.draft }, key: crypto.randomUUID() };
-    await attempt(intent, create, false);
-  }, [attempt]);
-  const retry = useCallback(async (create: typeof createIncome) => {
-    if (current.current.pending || !current.current.intent) return;
-    await attempt(current.current.intent, create, true);
-  }, [attempt]);
-  const takeOutcome = useCallback(() => {
-    const outcome = current.current.outcome;
-    if (outcome) update({ pending: false });
-    return outcome;
-  }, [update]);
-  return <IncomeIntentContext value={{ state, start, retry, takeOutcome }}>{children}</IncomeIntentContext>;
-}
-
-export function useIncomeIntent() {
-  const controller = useContext(IncomeIntentContext);
-  if (!controller) throw new Error("IncomeIntentProvider is required");
-  return controller;
-}
+const intent = createTransactionIntent<IncomeFormValues, IncomeFormInput, Pick<IncomeViews, "accounts" | "categories">>();
+export const IncomeIntentProvider = intent.Provider;
+export const useIncomeIntent = intent.useIntent;
