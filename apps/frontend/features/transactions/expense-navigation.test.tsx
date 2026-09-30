@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { clearBrowserSessionState } from "@/lib/api/browser";
 import { APIError } from "@/lib/api/error";
 import { ExpensePageContent } from "./expense-page-content";
 import { ExpenseIntentProvider } from "./expense-intent-provider";
@@ -39,4 +40,26 @@ it("restores a lost-response intent after page navigation and replays one mutati
   await screen.findByText("บันทึกรายจ่ายแล้ว");
   await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
   expect(attempts[1]).toEqual(attempts[0]); expect(records.size).toBe(1);
+});
+
+it("clears the unload guard synchronously on session reset and ignores a late response", async () => {
+  let complete!: (result: { id: string; version: number }) => void;
+  const create = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  const views = { accounts: [account], categories: [category], recent: [] };
+  const page = <ExpensePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
+  const layout = render(<ExpenseIntentProvider>{page}</ExpenseIntentProvider>);
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+  const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+  expect(unload()).toBe(true);
+  act(() => { clearBrowserSessionState(); expect(unload()).toBe(false); });
+  layout.rerender(<ExpenseIntentProvider><p>Login</p></ExpenseIntentProvider>);
+  await act(async () => complete({ id: transaction.id, version: 1 }));
+  layout.rerender(<ExpenseIntentProvider>{page}</ExpenseIntentProvider>);
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("");
+  expect(screen.queryByText("บันทึกรายจ่ายแล้ว")).not.toBeInTheDocument();
+  expect(unload()).toBe(false); expect(create).toHaveBeenCalledOnce();
 });
