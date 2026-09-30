@@ -27,3 +27,13 @@ func TestFormPreferencesUseAuthenticatedOwnerAndTransactionType(t *testing.T) {
 		t.Fatalf("result=%#v reader=%#v err=%v", result, reader, err)
 	}
 }
+
+func TestFormPreferencesRejectInvalidOwnerAndUnsupportedTypeBeforeReading(t *testing.T) {
+	for _, input := range []struct{ owner, kind string }{{"", "expense"}, {"11111111-1111-4111-8111-111111111111", "transfer"}, {"11111111-1111-4111-8111-111111111111", ""}} {
+		reader := &formPreferencesReader{}
+		result, err := application.NewFormPreferencesService(reader).ReadFormPreferences(context.Background(), input.owner, input.kind)
+		if err == nil || reader.owner != "" || result.LastAccountID != nil {
+			t.Fatalf("result=%#v reader=%#v err=%v", result, reader, err)
+		}
+	}
+}
