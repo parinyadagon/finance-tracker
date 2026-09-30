@@ -17,3 +17,12 @@ export async function readIncomeViews(transport: Transport = defaultTransport) {
   ]);
   return { accounts, categories, recent };
 }
+
+export async function readExpenseViews(transport: Transport = defaultTransport) {
+  const [accounts, categories, recent] = await Promise.all([
+    transport.requestJSON("/api/accounts", { validate: isAccountList }),
+    transport.requestJSON("/api/categories/expense", { validate: isIncomeCategoryList }),
+    readRecentTransactions(transport),
+  ]);
+  return { accounts, categories, recent };
+}

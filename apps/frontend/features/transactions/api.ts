@@ -29,3 +29,12 @@ export async function readIncomeViews() {
   return { accounts, categories, recent };
 }
 export type IncomeViews = Awaited<ReturnType<typeof readIncomeViews>>;
+
+export function readExpenseCategories(transport: Transport = defaultTransport) {
+  return transport.requestJSON("/api/categories/expense", { method: "GET", session: "required", validate: isIncomeCategoryList });
+}
+export async function readExpenseViews() {
+  const [accounts, categories, recent] = await Promise.all([readIncomeAccounts(), readExpenseCategories(), readRecentTransactions()]);
+  return { accounts, categories, recent };
+}
+export type ExpenseViews = Awaited<ReturnType<typeof readExpenseViews>>;

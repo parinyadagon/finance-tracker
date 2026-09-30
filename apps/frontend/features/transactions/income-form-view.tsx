@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { FormEventHandler } from "react";
 import type { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -35,6 +36,7 @@ type IncomeFormViewProps = {
 export function IncomeFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload }: IncomeFormViewProps) {
   return <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <header><h1 className="text-2xl font-semibold">เพิ่มรายรับ</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่ได้รับเข้าบัญชีการเงิน</p></header>
+    <nav aria-label="ประเภทรายการ" className="flex gap-4"><Link href="/transactions/new" aria-current={"page"}>รายรับ</Link><Link href="/transactions/new?type=expense" aria-current={undefined}>รายจ่าย</Link></nav>
     {notice && <p role="status">{notice}</p>}
     <Card>
       <CardHeader><CardTitle>ข้อมูลรายรับ</CardTitle><CardDescription>เลือกบัญชีและหมวดที่ใช้งานอยู่</CardDescription></CardHeader>
