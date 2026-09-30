@@ -24,3 +24,17 @@ it("creates Expense and refreshes the server balance without changing Income fie
   await screen.findByText(/900\.50/);
   expect(screen.queryByLabelText("บัญชีปลายทาง")).not.toBeInTheDocument();
 });
+
+it("warns about a negative balance without blocking Expense submission", async () => {
+  const create = vi.fn().mockResolvedValue({ id: transaction.id, version: 1 });
+  const views = { ...initialViews, accounts: [account] };
+  render(<ExpenseIntentProvider><ExpensePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} /></ExpenseIntentProvider>);
+  expect(screen.getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).toBeVisible();
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "250.25");
+  await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
+  await screen.findByText("บันทึกรายจ่ายแล้ว");
+  expect(create).toHaveBeenCalledOnce();
+});
