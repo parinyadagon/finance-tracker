@@ -4,7 +4,7 @@
 
 | หมวด | เนื้อหา |
 |---|---|
-| [Product](product/prd-thai.md) | PRD, requirements, [คำศัพท์กลางของโดเมน](product/domain-glossary.md), [product workflows](product/workflows/README.md), [แผนพัฒนา MVP](product/development-plan.md), [ผล validation FT-09](product/ft-09-validation.md), [ผล validation Income / FT-10](product/ft-10-validation.md), [ผล validation Expense Backend / FT-11A](product/ft-11a-validation.md), [ผล validation Expense UI / FT-11B](product/ft-11b-validation.md) และ [ผลตรวจรับรวม Expense / FT-11C](product/ft-11-validation.md) |
+| [Product](product/prd-thai.md) | PRD, requirements, [UI Style Guide](product/ui-style-guide.md), [คำศัพท์กลางของโดเมน](product/domain-glossary.md), [product workflows](product/workflows/README.md), [แผนพัฒนา MVP](product/development-plan.md), [ผล validation FT-09](product/ft-09-validation.md), [ผล validation Income / FT-10](product/ft-10-validation.md), [ผล validation Expense Backend / FT-11A](product/ft-11a-validation.md), [ผล validation Expense UI / FT-11B](product/ft-11b-validation.md) และ [ผลตรวจรับรวม Expense / FT-11C](product/ft-11-validation.md) |
 | [Decision Log](decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้ามหมวด |
 | [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), [Frontend architecture](architecture/frontend-architecture.md), concurrency และ operations |
 | [Database](database/README.md) | [Database Design: MVP v1](database/database-design.md), schema constraints และ [ERD](database/erd/README.md) |
@@ -17,6 +17,7 @@
 | [Frontend README](../apps/frontend/README.md) | สถานะ Frontend, คำสั่งรันและตรวจ Next.js |
 | [Local Development](../infra/README.md) | Prerequisites, คำสั่ง Full Stack Dev/Preview/checks, HTTPS, lifecycle และผล validation |
 | [AGENTS.md ที่ root](../AGENTS.md) | กติกาสำหรับ coding agents ทั้ง repository |
+| [DESIGN.md ที่ root](../DESIGN.md) | คู่มือ UX/UI สำหรับนักพัฒนาและ coding agents รวมค่าดีไซน์หลัก ตัวอย่าง components และลิงก์ไป UI Style Guide |
 
 ## ลำดับการอ่านที่แนะนำ
 
@@ -24,6 +25,7 @@
 2. อ่าน [คำศัพท์กลางของโดเมน](product/domain-glossary.md) เพื่อใช้ชื่อและความหมายให้ตรงกัน
 3. อ่าน [Backend Architecture](architecture/backend-architecture.md) เพื่อดู Strategic Domain Model, Context Map และขอบเขต module
 4. อ่าน [Frontend Architecture](architecture/frontend-architecture.md) เพื่อดู rendering, feature boundaries, data flow และ client-state policy
+   ใช้ [DESIGN.md](../DESIGN.md) และ [UI Style Guide](product/ui-style-guide.md) สำหรับแนวทาง presentation ที่ยืนยันแล้ว
 5. เปิด [Decision Log](decisions/README.md) เพื่อเข้าใจเหตุผลและ trade-off ของแนวทางสำคัญ
 6. ดู [Product Workflows](product/workflows/README.md) เพื่อเข้าใจ user flow
 7. อ่าน [Database Design: MVP v1](database/database-design.md) และ [ERD](database/erd/README.md) สำหรับการแปลง Aggregate เป็น persistence model

@@ -372,7 +372,7 @@ MVP ไม่จำเป็นต้องติดตั้ง third-party pro
 | DASH-03 | ต้องแสดงการ์ดรายรับรวม รายจ่ายรวม และเงินเหลือสุทธิของเดือนที่เลือก |
 | DASH-04 | ต้องแสดงยอดเงินรวมและยอดแยกตามบัญชี โดยแยกบัญชี archived เป็นอีกกลุ่มพร้อมป้ายสถานะ และยังรวมยอดของบัญชี archived ไว้ในยอดเงินรวม |
 | DASH-05 | เดือนปัจจุบันแสดง balance ล่าสุด ส่วนเดือนเก่าแสดง balance ณ สิ้นเดือนพร้อมป้ายวันที่ |
-| DASH-06 | ต้องแสดงรายจ่ายตามหมวดด้วย horizontal bar chart พร้อมจำนวนและเปอร์เซ็นต์ |
+| DASH-06 | ต้องแสดงรายจ่ายตามหมวดด้วย bar chart แนวตั้งเมื่อพื้นที่แสดงผลกว้างตั้งแต่ 768px และแนวนอนเมื่อแคบกว่า โดยใช้ข้อมูลเดียวกัน พร้อมจำนวนและเปอร์เซ็นต์ |
 | DASH-07 | ต้องแสดงรายการล่าสุดของเดือนที่เลือกในรูปแบบ list/table ไม่ใช้กราฟ |
 | DASH-08 | สีของค่าบวก/ลบต้องมีข้อความหรือไอคอนประกอบ ไม่ใช้สีอย่างเดียว |
 | DASH-09 | ต้องมี empty states พร้อม action ที่นำไปเพิ่มบัญชี รายการ หรืองบได้ |
@@ -525,8 +525,8 @@ monthly_net = total_income - total_expense
 
 ### 10.1 Visual direction
 
-- เรียบ สะอาด และน่าเชื่อถือ
-- พื้นหลังโทนกลาง สีเขียวเป็น primary accent
+- Modern Minimal เรียบ สะอาด เป็นมิตร และน่าเชื่อถือ โดยข้อมูลสำคัญครบ
+- พื้นหลังโทนกลาง สีน้ำเงินอ่อนเป็น primary accent การ์ดโค้งมนและมีเงาบาง ปุ่มทรง pill และปุ่มไอคอนวงกลม ตาม [UI Style Guide](ui-style-guide.md)
 - ตัวเลขสำคัญมี visual hierarchy ชัดเจน
 - ไม่ใช้ gamification หรือภาพประกอบจำนวนมาก
 - รองรับ Light และ Dark ตาม system preference และ manual override
@@ -548,7 +548,7 @@ monthly_net = total_income - total_expense
 
 ### 10.4 Charts และ accessibility
 
-- Category comparison ใช้ horizontal bar chart เป็นหลัก
+- Category comparison ใช้ bar chart แนวตั้งเมื่อพื้นที่แสดงผลกว้างตั้งแต่ 768px และแนวนอนเมื่อแคบกว่า โดยใช้ข้อมูลเดียวกันตาม [UI Style Guide](ui-style-guide.md)
 - Trend report ใช้ grouped bars สำหรับ income/expense และ line สำหรับ net เมื่ออ่านได้ชัด
 - Chart ต้องมี text alternative, legend และค่าตัวเลขที่เข้าถึงได้โดยไม่พึ่ง hover
 - สีเขียว/แดงต้องมีเครื่องหมาย ข้อความ หรือ icon ประกอบ

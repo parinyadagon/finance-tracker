@@ -366,9 +366,11 @@ Wire format ใช้ `amountMinor` เป็น decimal string ตาม PRD:
 
 ใช้ shadcn/ui source ที่อยู่ใน `components/ui` กับ Tailwind CSS v4 และ CSS variables ภายใน Frontend app เดียว ไม่แยก workspace package
 
+รายละเอียด presentation และ tokens ที่เจ้าของยืนยันอยู่ใน [UI Style Guide](../product/ui-style-guide.md) และคู่มือค่าดีไซน์พร้อมตัวอย่าง components สำหรับนักพัฒนาอยู่ใน [DESIGN.md](../../DESIGN.md) เอกสารเหล่านี้ไม่เปลี่ยน data/state ownership หรือ Container/Presentational boundaries ที่กำหนดไว้ใน architecture นี้
+
 - UI primitives ไม่มี finance behavior และไม่ import features
 - Feature components ประกอบ primitives และอยู่กับ capability ที่เป็นเจ้าของ
-- Design tokens ครอบคลุม neutral background, green primary accent, semantic success/warning/error, spacing, radius และ focus ring
+- Design tokens ครอบคลุม neutral background, pale blue primary accent, semantic success/warning/error, spacing, radius, soft elevation และ focus ring ตาม UI Style Guide โดย map เข้ากับ UI system เดิม
 - สีไม่เป็นช่องทางเดียวในการสื่อ state ทุก status มีข้อความ, icon หรือ marker ประกอบ
 - Theme มีค่า `light`, `dark`, `system` เก็บใน browser-local cookie โดย Next.js อ่าน cookie ตอน server render เพื่อหลีกเลี่ยง theme flash
 - UI ใช้ภาษาไทยและ `<html lang="th">` โดยยังไม่ติดตั้ง i18n framework
@@ -377,7 +379,7 @@ Responsive screen ใช้ semantic component tree และ read model เด�
 
 Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บน Recharts รุ่นที่ lockfile pin ตอนติดตั้ง:
 
-- Category comparison ใช้ horizontal bar
+- Category comparison ใช้ bar แนวตั้งเมื่อพื้นที่แสดงผลกว้างตั้งแต่ 768px และแนวนอนเมื่อแคบกว่า ตาม PRD/UI Style Guide โดยใช้ read model และ filter state เดียวกัน
 - Trend ใช้ grouped bars สำหรับ Income/Expense และ line สำหรับ net ตาม PRD
 - เปิด accessibility layer และรองรับ keyboard/focus
 - ทุก chart มี heading, legend, text summary และตารางค่าที่เข้าถึงได้โดยไม่พึ่ง hover
