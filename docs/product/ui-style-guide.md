@@ -147,11 +147,12 @@ Breakpoint วัดจากความกว้าง layout container ขอ
 ### Buttons และ Fields
 
 - Primary button ใช้พื้น `--ft-blue` ข้อความ/ไอคอน `--ft-blue-text` และเงาปุ่ม; secondary ใช้ surface กับขอบ และ text action ใช้สี accent text
-- Interaction ที่ปรับตาม feedback: primary hover ใช้ `#c5e1ff` / `#325471` (Light/Dark), ยก 2px และเงาชัดขึ้น; pressed ใช้ `#afd2f6` / `#3b6285`, ยุบ 1px/scale 0.98 และลดเงา ใช้ transition 150ms โดยไม่เปลี่ยนขนาด layout; reduced motion ปิด translate/scale
+- Interaction ที่ปรับตาม feedback: primary hover ใช้ `#c5e1ff` / `#325471` (Light/Dark), เปลี่ยนพื้นทันทีโดยไม่ขยับ/เปลี่ยนเงาและไม่มี animation; pressed ใช้ `#afd2f6` / `#3b6285`, ยุบ 1px/scale 0.98 และลดเงา เปลี่ยนสถานะทันทีโดยไม่เปลี่ยนขนาด layout; reduced motion ปิด translate/scale
 - เมนูหลักเน้นเฉพาะ route ปัจจุบันด้วยพื้น accent/น้ำหนักตัวอักษร ไม่ทำ “เพิ่มรายการ” เป็นไฮไลต์ถาวร ปุ่มเพิ่มรายการในเนื้อหายังคงเป็น primary action
-- ตัวเลือก Income/Expense เป็น segmented navigation พร้อม icon และ `aria-current` ของ route ที่เลือก รักษา links/route/state ownership เดิม แถวข้อมูลที่อ่านอย่างเดียวไม่แสดง feedback เสมือนกดได้
+- ตัวเลือก Income/Expense เป็น Tabs พร้อม icon และเส้นใต้แท็บที่เลือก ใช้ `aria-selected`/tabpanel กับลูกศรเลื่อน focus และ Enter/Space เปลี่ยน route เดิม Container เป็นผู้จัดการ navigation และรักษา state ownership แถวข้อมูลที่อ่านอย่างเดียวไม่แสดง feedback เสมือนกดได้
 - Preview ใช้ primary สูงขั้นต่ำ 40px และ icon button 38px แต่การนำไปใช้ให้พื้นที่สัมผัสอย่างน้อย 44×44px เป็นค่าเริ่มต้น โดยยังรักษาลักษณะ pill/วงกลม
 - Icon-only button ต้องมี accessible name; action สำคัญต้องเข้าถึงได้ด้วย keyboard และไม่พึ่ง tooltip
+- ฟอร์ม Income/Expense แสดง “โหลดตัวเลือกอีกครั้ง” ภายใน alert เฉพาะเมื่อไม่มีบัญชี/หมวดที่ใช้งาน หรือบันทึกถูกปฏิเสธและไม่มี pending intent; กรณีอ่านข้อมูลล้มเหลวใช้ read-retry alert เดิม ไม่แสดงปุ่ม reload ต่อท้ายฟอร์มในสถานะปกติ
 - Fields มี label ชัดเจน ไม่ใช้ placeholder แทน label; เชื่อม helper/error กับ field และใช้ input จำนวนเงินตาม PRD
 - Form เพิ่ม/แก้ Transaction ใช้ dedicated routes ตาม Frontend Architecture: Mobile เต็มจอ, iPad/Desktop เป็น centered panel Modal ที่ทดลองใน mockup ไม่ได้กำหนด routing หรือ submit behavior ของแอปจริง
 
@@ -172,7 +173,7 @@ Reports ใช้ grouped bars สำหรับ Income/Expense และ line 
 | Error | ข้อความภาษาไทยและ retry ตาม state ของ Container พร้อม request ID เมื่อมี; ไม่เผย finance payload |
 | Disabled / submitting | แสดงเหตุผลหรือสถานะเมื่อจำเป็น ป้องกัน action ซ้ำตาม orchestration เดิม และมี semantics ที่เหมาะสม |
 | Success / warning / negative | Label, icon หรือเครื่องหมายประกอบสี; ไม่ใช้ accent เป็นตัวแทนประเภท transaction |
-| Hover / pressed | ใช้พื้น/เงาและ translate/scale บนปุ่มที่กดได้ตาม interaction ด้านบน โดยไม่ทำให้ layout กระโดด; เมนู/ตัวเลือกมี pressed feedback และยังอ่าน label ได้ชัด |
+| Hover / pressed | Hover เปลี่ยนสีทันทีไม่มี animation/translate; pressed ใช้พื้น/เงาและ translate/scale ตาม interaction ด้านบน โดยไม่ทำให้ layout กระโดด; เมนู/ตัวเลือกมี pressed feedback และยังอ่าน label ได้ชัด |
 | Focus | Outline 2px, offset 2px ทั้งสองธีม โดยคง border field 1px เดิม ไม่ใช้ ring 3px ทับขอบ; สีต้องผ่าน contrast และไม่ถูก clipping |
 | Field error | Border แดง 1px พร้อมข้อความจาก Container; เมื่อ focus ใช้ outline สี error 2px ไม่มีวงแดงหนาค้างเมื่อไม่ได้ focus |
 

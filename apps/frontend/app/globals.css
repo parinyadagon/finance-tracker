@@ -56,7 +56,6 @@
   --shadow-surface: var(--surface-shadow);
   --shadow-hero: var(--hero-shadow);
   --shadow-primary: var(--primary-shadow);
-  --shadow-interactive: var(--interactive-shadow);
   --radius-field: 10px;
   --radius-floating: 16px;
   --color-popover-foreground: var(--popover-foreground);
@@ -83,7 +82,6 @@
   --primary: #dceeff;
   --primary-hover: #c5e1ff;
   --primary-pressed: #afd2f6;
-  --interactive-shadow: 0 4px 12px -4px #37577d44;
   --primary-foreground: #244f7b;
   --action-foreground: #244f7b;
   --secondary: #eff4fa;
@@ -141,7 +139,6 @@
   --primary: #263f58;
   --primary-hover: #325471;
   --primary-pressed: #3b6285;
-  --interactive-shadow: 0 4px 12px -4px #00000080;
   --primary-foreground: #c6e4ff;
   --action-foreground: #c6e4ff;
   --secondary: #242c37;
@@ -176,7 +173,6 @@
     --primary: #263f58;
     --primary-hover: #325471;
     --primary-pressed: #3b6285;
-    --interactive-shadow: 0 4px 12px -4px #00000080;
     --primary-foreground: #c6e4ff;
     --action-foreground: #c6e4ff;
     --secondary: #242c37;

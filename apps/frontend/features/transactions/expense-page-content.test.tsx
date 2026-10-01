@@ -5,7 +5,8 @@ import { ExpensePageContent } from "./expense-page-content";
 import { ExpenseIntentProvider } from "./expense-intent-provider";
 import { account, category, now, transaction } from "./fixtures.test-support";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 const expenseCategory = { ...category, name: "อาหาร" };
 const initialViews = { accounts: [{ ...account, balanceMinor: "115075" }], categories: [expenseCategory], recent: [] };
 
@@ -13,6 +14,7 @@ it("creates Expense and refreshes the server balance without changing Income fie
   const create = vi.fn().mockResolvedValue({ id: transaction.id, version: 1 });
   const read = vi.fn().mockResolvedValue({ ...initialViews, accounts: [{ ...account, balanceMinor: "90050" }] });
   render(<ExpenseIntentProvider><ExpensePageContent initialViews={initialViews} initialNow={now} clock={() => new Date(now)} create={create} read={read} /></ExpenseIntentProvider>);
+  expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
   const user = userEvent.setup();
   await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
   await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
@@ -23,6 +25,26 @@ it("creates Expense and refreshes the server balance without changing Income fie
   await waitFor(() => expect(read).toHaveBeenCalledOnce());
   await screen.findByText(/900\.50/);
   expect(screen.queryByLabelText("บัญชีปลายทาง")).not.toBeInTheDocument();
+});
+
+it("routes the Income tab without submitting Expense", async () => {
+  const create = vi.fn();
+  const user = userEvent.setup();
+  render(<ExpenseIntentProvider><ExpensePageContent initialViews={initialViews} initialNow={now} create={create} /></ExpenseIntentProvider>);
+  await user.click(screen.getByRole("tab", { name: "รายรับ" }));
+  expect(push).toHaveBeenCalledWith("/transactions/new");
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("offers reference reload only in the missing-options alert and preserves the Expense draft", async () => {
+  const read = vi.fn().mockResolvedValue(initialViews);
+  const user = userEvent.setup();
+  render(<ExpenseIntentProvider><ExpensePageContent initialViews={{ ...initialViews, categories: [] }} initialNow={now} read={read} /></ExpenseIntentProvider>);
+  await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "50.25");
+  await user.click(screen.getByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "บันทึกรายจ่าย" })).toBeEnabled());
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("50.25");
+  expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
 });
 
 it("shows the remembered account, frequent categories and money keyboard focus on entry", async () => {

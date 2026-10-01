@@ -116,5 +116,6 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
     onSubmit={(event) => void handleSubmit(submit)(event)}
     onRetry={() => void retry(create)}
     onReload={() => void reloadViews()}
+    onTypeChange={(type) => router.push(type === "expense" ? "/transactions/new?type=expense" : "/transactions/new")}
   />;
 }

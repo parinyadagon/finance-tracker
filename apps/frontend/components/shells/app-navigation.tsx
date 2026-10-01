@@ -36,7 +36,7 @@ export function AppNavigation() {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "focus-control press-feedback flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-field px-0.5 py-2 text-center text-[11px] leading-snug font-medium text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.96] md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm",
+                  "focus-control press-feedback flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-field px-0.5 py-2 text-center text-[11px] leading-snug font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.96] md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm",
                   current &&
                     "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-primary",
                 )}

@@ -20,7 +20,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const before: AccountSummaryResponse[] = await page.evaluate(async () => await (await fetch("/api/accounts", { cache: "no-store" })).json());
 
   await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
-  await page.getByRole("link", { name: "รายจ่าย", exact: true }).click();
+  await page.getByRole("tab", { name: "รายจ่าย", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
   const account = page.getByLabel("บัญชีต้นทาง");
   const category = page.getByLabel("หมวดรายจ่าย");
@@ -84,7 +84,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
     await page.getByRole("link", { name: "รายการ", exact: true }).click();
     await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
-    await page.getByRole("link", { name: "รายจ่าย", exact: true }).click();
+    await page.getByRole("tab", { name: "รายจ่าย", exact: true }).click();
     await expect(amount).toHaveValue("250.25");
     await expect(amount).toBeDisabled();
     await expect(page.getByLabel("หมายเหตุ (ไม่บังคับ)")).toHaveValue(note);
@@ -152,7 +152,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const rows: TransactionSummaryResponse[] = await page.evaluate(async () => await (await fetch("/api/transactions/recent", { cache: "no-store" })).json());
   expect(rows.filter(({ sourceAccountId }) => sourceAccountId === created.id)).toHaveLength(2);
   expect(rows.filter(({ sourceAccountId }) => sourceAccountId === created.id).map(({ id }) => id).sort()).toEqual([results[0].id, negativeResult.id].sort());
-  await page.getByRole("link", { name: "รายรับ", exact: true }).click();
+  await page.getByRole("tab", { name: "รายรับ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
   await expect(page.getByLabel("บัญชีปลายทาง")).not.toHaveValue(created.id);
 }

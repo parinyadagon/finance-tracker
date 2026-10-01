@@ -189,8 +189,8 @@ Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กั�
 | Submitting / disabled | `กำลังบันทึก…` และป้องกัน action ซ้ำตาม orchestration เดิม |
 | ยังยืนยันผลไม่ได้ | แสดงข้อความ/การ retry ตาม intent เดิม รักษา draft และ state ownership ตาม architecture |
 | Success / warning / negative | มี label, icon หรือเครื่องหมายร่วมกับสี เช่นเครื่องหมาย `+`/`−` ตามค่าที่แสดง |
-| Hover / pressed | Primary hover ยก 2px/เงาชัดขึ้นและใช้พื้น `#c5e1ff` / `#325471`; pressed ยุบ 1px/scale 0.98, ลดเงาและใช้ `#afd2f6` / `#3b6285` (Light/Dark), transition 150ms ไม่เปลี่ยน layout; reduced motion ปิด translate/scale |
-| Active navigation | เน้นเฉพาะ route ปัจจุบัน ไม่ไฮไลต์ “เพิ่มรายการ” ถาวร; Income/Expense ใช้ segmented links กับ icon และ aria-current เดิม แถวข้อมูล read-only ไม่แสดง interaction เสมือนปุ่ม |
+| Hover / pressed | Primary hover เปลี่ยนพื้นทันทีเป็น `#c5e1ff` / `#325471` โดยไม่ขยับ ไม่เปลี่ยนเงา และไม่มี animation; pressed ยุบ 1px/scale 0.98, ลดเงาและใช้ `#afd2f6` / `#3b6285` (Light/Dark) ทันที ไม่เปลี่ยน layout; reduced motion ปิด translate/scale |
+| Active navigation | เน้นเฉพาะ route ปัจจุบัน ไม่ไฮไลต์ “เพิ่มรายการ” ถาวร; Income/Expense ใช้ Tabs กับ icon, เส้นใต้แท็บที่เลือก, aria-selected และ tabpanel; ลูกศรเลื่อน focus แล้ว Enter/Space เปลี่ยน route เดิม แถวข้อมูล read-only ไม่แสดง interaction เสมือนปุ่ม |
 | Focus | Outline 2px, offset 2px ทั้งสองธีม คง field border 1px ไม่เพิ่ม ring ทับขอบ; สีต้องผ่าน contrast และไม่ถูก clipping |
 | Field error focus | Border แดง 1px กับข้อความเดิม; outline error 2px เมื่อ focus ไม่มีวงแดงหนาค้าง |
 

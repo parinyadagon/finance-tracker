@@ -108,3 +108,26 @@ Input/NativeSelect/Textarea, Button, Toggle และ navigation ใช้ focus
 | Native Safari/iPad, zoom/safe area บนอุปกรณ์จริง และเจ้าของตรวจรับ | **ยังไม่ได้รัน/ยังรอ**; Chromium emulation ไม่แทนผลอุปกรณ์จริง |
 
 หลักฐาน local อยู่ `apps/frontend/test-results/ui-interaction/receipt.json` และ 30 PNG: ปุ่มปกติ/hover/pressed 6 ภาพ กับหน้ารายการ, Income focus และ Expense อย่างละ 8 ภาพ ไฟล์เหล่านี้เป็น ignored artifacts; archive สำหรับ Linear รวมเฉพาะภาพและ receipt ไม่รวม scripts หรือ session data ส่งมอบเป็น atomic commit เพิ่มเติมบน branch เดิมตาม feedback โดยไม่ push/PR/merge/deploy
+
+## เอา hover animation ออกและเปลี่ยนประเภทเป็น Tabs — 1 ตุลาคม 2026
+
+ตาม feedback ถัดมา เอา hover translate/เงาเพิ่มและ transitions ออกจาก Button, Toggle และ App navigation แล้ว Hover เปลี่ยนสีทันที ส่วน pressed ยังมี feedback ทันทีและเคารพ reduced motion ค่า hover/pressed และ contrast เดิมยังใช้ได้
+
+รายรับ/รายจ่ายใช้ Tabs จาก Base UI ผ่าน primitives กลางที่ปรับจาก registry `@shadcn/tabs` ของ preset เดิม แสดงเส้นใต้แท็บที่เลือกพร้อม `aria-selected`, tablist และ tabpanel ลูกศรเลื่อน focus โดยยังไม่เปลี่ยนประเภท; Enter/Space หรือ click ให้ Container เปลี่ยน URL เดิมด้วย `router.push` ฟอร์มยังแยก Container/Presentational และ intent providers อยู่ใต้ authenticated layout เช่นเดิม
+
+เอาปุ่ม “โหลดตัวเลือกอีกครั้ง” ออกจากท้ายฟอร์มปกติ ย้ายไว้ภายใน alert เมื่อไม่มีบัญชี/หมวดที่ใช้งาน หรือบันทึกถูกปฏิเสธและไม่มี intent ที่รอยืนยัน กรณี read failure ใช้ “โหลดข้อมูลอีกครั้ง” เดิมโดยไม่แสดง reload ซ้ำ ปุ่มเหล่านี้อ่าน views จาก API เท่านั้น ไม่ส่ง transaction และไม่ล้าง draft ส่วน unknown outcome ยังมี “ตรวจผล / ลองอีกครั้ง” กับ “ตรวจรายการล่าสุด” ตามเดิม
+
+| การตรวจ | ผลจริงและหลักฐาน |
+|---|---|
+| Focused tests | **ผ่าน 19/19 ใน 3 files**: Income/Expense page-content และ Tabs รวม callback ไป URL เดิม, keyboard/manual activation, selected panel association, ไม่มี reload ปกติ, empty/rejected references และ draft preservation |
+| Full Frontend checks | **ผ่าน 240/240 tests ใน 51 files**, lint, `tsc --noEmit` และ production build |
+| HTTPS Preview/smoke | **ผ่าน** Docker rebuild/healthy services และ verified TLS smoke โดยไม่ reset ข้อมูลหรือ rate-limit counters |
+| Status/theme/CSP E2E | **ผ่าน 5/5** ด้วย `corepack pnpm test:e2e test/e2e/system-status.spec.ts --workers=1 --output=test-results/ui-tabs-status` |
+| Browser assertions | **ผ่าน** Light/Dark ที่ 390×844, 768×1024, 1024×768, 1440×900: ลูกศรยังไม่เปลี่ยนประเภทก่อน Enter, selected tab/panel ถูกต้อง, click/Back/Forward/reload ตรงกับ URL, ไม่มี routine reload button, ไม่มี horizontal overflow และ Mobile submit อยู่เหนือ dock |
+| Hover ใน browser | **ผ่าน** ทั้งสองธีม: translate/scale เป็น none, transition duration 0s, เงาเท่ากับก่อน hover และพื้นเปลี่ยนทันที |
+| Screenshots | 18 ภาพพร้อม receipt ใน `apps/frontend/test-results/ui-tabs/`; เปิดตรวจจริงตัวอย่าง Income Light 1440px/768px และ Expense Dark 390px ส่วน matrix ที่เหลือตรวจด้วย assertions |
+| Mutations/errors | Visual QA ไม่มี transaction mutations และไม่มี page/CSP errors; session อยู่เฉพาะ memory |
+| Full Auth/Income/Expense mutation E2E | **ยังไม่ได้รันซ้ำรอบนี้**; ปรับ selectors ใน Expense fixture จาก link เป็น tab ให้ตรงกับ UI โดยไม่กล่าวอ้างผลเต็ม suite หลังปรับ |
+| Native Safari/iPad/อุปกรณ์จริง และเจ้าของตรวจรับ | **ยังไม่ได้รัน/ยังรอ** |
+
+ส่งมอบเป็น atomic commit เพิ่มเติมบน local branch เดิมพร้อม tests, Expense fixture selectors, DESIGN.md, Style Guide, Frontend README และผลตรวจนี้ ไม่มี API/DTO/database change และยังไม่ถือว่า UI-05/UI-06 ส่งมอบครบ Archive สำหรับ Linear รวมเฉพาะ PNG และ receipt ไม่รวม scripts/session data ไม่รวม push, PR, merge หรือ deployment

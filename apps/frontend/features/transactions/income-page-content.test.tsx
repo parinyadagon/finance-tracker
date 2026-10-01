@@ -7,8 +7,8 @@ import { IncomePageContent } from "./income-page-content";
 import { IncomeIntentProvider } from "./income-intent-provider";
 import { account, category, now, payload, transaction } from "./fixtures.test-support";
 
-const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
 const initialViews = { accounts: [account], categories: [category], recent: [] };
 const updatedViews = { ...initialViews, accounts: [{ ...account, balanceMinor: "115075", hasBeenUsed: true }], recent: [transaction] };
@@ -28,6 +28,7 @@ describe("IncomePageContent", () => {
     const read = vi.fn().mockResolvedValue(updatedViews);
     const user = userEvent.setup();
     render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={read} />);
+    expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("วันและเวลา (Asia/Bangkok)")).toHaveValue("2026-09-29T10:00");
     await fillIncome(user);
     await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
@@ -110,6 +111,28 @@ describe("IncomePageContent", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "บันทึกรายรับ" })).toBeEnabled());
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("50.25");
     expect(screen.getByRole("option", { name: "เงินเดือน" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
+  });
+  it("routes the Expense tab through the existing navigation without submitting Income", async () => {
+    const save = vi.fn();
+    const user = userEvent.setup();
+    render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} />);
+    await user.click(screen.getByRole("tab", { name: "รายจ่าย" }));
+    expect(push).toHaveBeenCalledWith("/transactions/new?type=expense");
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("can reload stale references after rejection without resubmitting or clearing the draft", async () => {
+    const save = vi.fn().mockRejectedValue(APIError.http(422, "VALIDATION_ERROR", { destinationAccountId: ["inactive"] }));
+    const read = vi.fn().mockResolvedValue(initialViews);
+    const user = userEvent.setup();
+    render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={read} />);
+    await fillIncome(user);
+    await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+    await user.click(await screen.findByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" }));
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
+    expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("เงินเดือน");
   });
   it("locks all fields during a pending request and prevents repeated submission", async () => {
     let complete!: (result: { id: string; version: number }) => void;
