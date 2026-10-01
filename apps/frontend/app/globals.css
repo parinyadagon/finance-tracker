@@ -49,11 +49,14 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
   --color-action-foreground: var(--action-foreground);
   --color-floating-edge: var(--floating-edge);
   --shadow-surface: var(--surface-shadow);
   --shadow-hero: var(--hero-shadow);
   --shadow-primary: var(--primary-shadow);
+  --shadow-interactive: var(--interactive-shadow);
   --radius-field: 10px;
   --radius-floating: 16px;
   --color-popover-foreground: var(--popover-foreground);
@@ -78,6 +81,9 @@
   --popover: var(--card);
   --popover-foreground: var(--foreground);
   --primary: #dceeff;
+  --primary-hover: #c5e1ff;
+  --primary-pressed: #afd2f6;
+  --interactive-shadow: 0 4px 12px -4px #37577d44;
   --primary-foreground: #244f7b;
   --action-foreground: #244f7b;
   --secondary: #eff4fa;
@@ -133,6 +139,9 @@
   --foreground: #edf2fa;
   --card: #20252d;
   --primary: #263f58;
+  --primary-hover: #325471;
+  --primary-pressed: #3b6285;
+  --interactive-shadow: 0 4px 12px -4px #00000080;
   --primary-foreground: #c6e4ff;
   --action-foreground: #c6e4ff;
   --secondary: #242c37;
@@ -165,6 +174,9 @@
     --foreground: #edf2fa;
     --card: #20252d;
     --primary: #263f58;
+    --primary-hover: #325471;
+    --primary-pressed: #3b6285;
+    --interactive-shadow: 0 4px 12px -4px #00000080;
     --primary-foreground: #c6e4ff;
     --action-foreground: #c6e4ff;
     --secondary: #242c37;
@@ -204,12 +216,26 @@
     @apply font-sans;
   }
   a:focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 3px;
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .focus-control {
+    outline: none;
+  }
+  .focus-control:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .focus-control[aria-invalid="true"]:focus-visible {
+    outline-color: var(--destructive);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .press-feedback {
+    translate: none !important;
+    scale: none !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
