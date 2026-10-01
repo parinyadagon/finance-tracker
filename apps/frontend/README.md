@@ -12,6 +12,8 @@ FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` แ�
 
 นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม App Shell ใช้ floating sidebar ตั้งแต่ 768px กับ bottom dock ที่รองรับ safe area เมื่อจอแคบกว่า และ Auth Shell ใช้ tokens เดียวกัน
 
+ปุ่มหลักมีสี/เงาแยกสำหรับ hover และ pressed พร้อมยกขึ้น 2px/ยุบเมื่อกด; reduced motion ปิดการเคลื่อนและย่อขนาด เมนูเน้นเฉพาะ route ปัจจุบัน ส่วนลิงก์รายรับ/รายจ่ายใช้ [TransactionTypeNavigation](features/transactions/transaction-type-navigation.tsx) แสดงประเภทที่เลือก และหน้ารายการมีปุ่ม “เพิ่มรายการ” ไป route เดิม Focus ของ controls ใช้ outline 2px เว้นระยะ 2px โดยไม่เพิ่มความหนา border หรือ ring ซ้อน การปรับนี้เป็น presentation ไม่เปลี่ยน API, draft/retry intent หรือขอบเขต Transaction list เต็ม
+
 Dashboard เริ่มต้นปรับยอดเงินรวมเป็น hero ขนาด 36px/44px และรวมบัญชีเป็นแถวใน section เดียวแล้ว ชื่อยาว wrap ได้และยอดติดลบมีข้อความ/ไอคอนกำกับ ยังคงใช้ active accounts และ exact `BigInt` money formatting เดิม ชื่อเดือนแสดง Gregorian calendar/ปี ค.ศ. ตาม PRD ไม่มี monthly aggregates, balance as-of หรือกราฟของ FT-20 ดูผล focused/full checks, HTTPS Preview และข้อจำกัดการตรวจ browser ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
 ## Income form และ network retry (FT-10D)

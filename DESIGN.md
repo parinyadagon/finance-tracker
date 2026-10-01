@@ -189,8 +189,10 @@ Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กั�
 | Submitting / disabled | `กำลังบันทึก…` และป้องกัน action ซ้ำตาม orchestration เดิม |
 | ยังยืนยันผลไม่ได้ | แสดงข้อความ/การ retry ตาม intent เดิม รักษา draft และ state ownership ตาม architecture |
 | Success / warning / negative | มี label, icon หรือเครื่องหมายร่วมกับสี เช่นเครื่องหมาย `+`/`−` ตามค่าที่แสดง |
-| Hover / pressed | Feedback บน control โดย label ยังอ่านได้ และ layout ไม่กระโดด |
-| Focus | Outline อ้างอิง 3px, offset 3px ทั้งสองธีม สีต้องผ่าน contrast และไม่ถูก clipping |
+| Hover / pressed | Primary hover ยก 2px/เงาชัดขึ้นและใช้พื้น `#c5e1ff` / `#325471`; pressed ยุบ 1px/scale 0.98, ลดเงาและใช้ `#afd2f6` / `#3b6285` (Light/Dark), transition 150ms ไม่เปลี่ยน layout; reduced motion ปิด translate/scale |
+| Active navigation | เน้นเฉพาะ route ปัจจุบัน ไม่ไฮไลต์ “เพิ่มรายการ” ถาวร; Income/Expense ใช้ segmented links กับ icon และ aria-current เดิม แถวข้อมูล read-only ไม่แสดง interaction เสมือนปุ่ม |
+| Focus | Outline 2px, offset 2px ทั้งสองธีม คง field border 1px ไม่เพิ่ม ring ทับขอบ; สีต้องผ่าน contrast และไม่ถูก clipping |
+| Field error focus | Border แดง 1px กับข้อความเดิม; outline error 2px เมื่อ focus ไม่มีวงแดงหนาค้าง |
 
 ตรวจ WCAG 2.2 AA ตาม PRD ทั้งข้อความ control และกราฟ พร้อม keyboard navigation, accessible names, zoom และ reduced motion สีใน preview และ checklist ที่เขียนไว้ไม่ใช่หลักฐานว่า implementation ผ่าน accessibility แล้ว
 

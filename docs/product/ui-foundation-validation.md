@@ -87,3 +87,24 @@ Focused Dashboard/account gate/shells **ผ่าน 12/12 tests ใน 3 files*
 UI-01 commit `f685bf4` และ UI-02 commit `2eb283f` ตามด้วย atomic commit UI-03 ที่รวม Dashboard/tests/README และผลตรวจเอกสารนี้ `DESIGN.md`/UI Style Guide ถูก commit บนฐาน `codex/design-guide` แล้ว และ UI-01 ปรับ contrast เพิ่มเติม; ไม่มี URL บน remote ของ implementation รอบนี้
 
 ส่งมอบเฉพาะ local branch โดยรักษา `TDG.md` untracked เดิม ไม่รวม push, PR, merge หรือ production deployment ส่วน Dashboard เต็มยังอยู่ [FT-20 / PAR-135](https://linear.app/parinyadagon/issue/PAR-135) และ parent UI ยังต้องให้เจ้าของตรวจรับก่อนปิด
+
+## ปรับ interaction feedback ตามผลทดลองใช้ — 1 ตุลาคม 2026
+
+ปรับ primitives ให้ปุ่มหลักยกขึ้น 2px พร้อมสี/เงาเมื่อ hover และยุบเหลือ 98% พร้อมสี pressed เมื่อกด ใช้ transition 150ms และปิด translate/scale เมื่อ reduced motion เมนู App Shell เน้นเฉพาะ route ปัจจุบัน จึงไม่เน้น “เพิ่มรายการ” ค้างบนหน้าอื่น ส่วนหน้ารายการใช้ปุ่ม “เพิ่มรายการ” และลิงก์สลับรายรับ/รายจ่ายแสดงประเภทที่เลือกด้วยพื้น เส้นขอบ น้ำหนักข้อความ และ `aria-current` รักษา semantic links/routes เดิม
+
+Input/NativeSelect/Textarea, Button, Toggle และ navigation ใช้ focus outline 2px เว้นระยะ 2px โดย border ยังคง 1px ไม่มี ring ซ้อน; error ใช้เส้นสี destructive พร้อมข้อความจาก flow เดิม อัปเดต DESIGN.md และ Style Guide ให้ตรงกับพฤติกรรมนี้ ไม่มี API, DTO, database, state ownership หรือ intent provider change และไม่ถือว่า UI-05/UI-06 ส่งมอบครบแล้ว
+
+| การตรวจ | ผลจริงและหลักฐาน |
+|---|---|
+| Focused Vitest | **ผ่าน 41/41 ใน 6 files**: shells, theme control, logout, accounts และ Income/Expense page-content |
+| Full Frontend checks | **ผ่าน 234/234 tests ใน 50 files**, lint, `tsc --noEmit` และ production build |
+| HTTPS Preview | **ผ่าน** rebuild/healthy services และ verified TLS smoke; ไม่ reset ข้อมูลหรือ rate-limit counters |
+| Status/theme/CSP E2E | **ผ่าน 5/5** ด้วย `corepack pnpm test:e2e test/e2e/system-status.spec.ts --workers=1 --output=test-results/ui-interaction-status` หลัง build interaction styles; rebuild สุดท้ายเพิ่มเพียง icon attribute |
+| Browser interaction matrix | **ผ่าน** Chromium Light/Dark ที่ 390×844, 768×1024, 1024×768, 1440×900: active route เดียว, shortcut, keyboard สลับ Income/Expense, focus input/select border 1px/outline 2px/offset 2px, ไม่มี horizontal overflow และ Mobile actions อยู่เหนือ dock |
+| Hover/pressed/reduced motion | **ผ่าน** computed styles ทั้งสองธีม: hover ยก 2px/เปลี่ยนสีและเงา, pressed scale 0.98/เลื่อน 1px/ไม่มีเงาทึบ; reduced motion ไม่เคลื่อนหรือย่อ ไม่มี page/CSP errors และไม่มี transaction mutations ใน visual QA |
+| Contrast ของปุ่มหลัก | **ผ่านการคำนวณ** Light text/hover **6.29:1**, text/pressed **5.39:1**; Dark text/hover **6.03:1**, text/pressed **4.87:1** |
+| Manual screenshots | เปิดตรวจภาพตัวอย่างปุ่ม hover/pressed, หน้ารายการ Light Desktop/Dark Mobile, Income focus Light Desktop/Dark Mobile และ Expense Light 768px; matrix ที่เหลือตรวจด้วย browser assertions ไม่กล่าวอ้าง manual inspection ทุกภาพ |
+| Full Auth mutation E2E | **ยังไม่ได้รันซ้ำในรอบ feedback นี้**; ผล 9 ผ่าน/1 ข้ามในรอบ UI-01–UI-03 ด้านบนเป็น baseline ก่อนการปรับนี้ |
+| Native Safari/iPad, zoom/safe area บนอุปกรณ์จริง และเจ้าของตรวจรับ | **ยังไม่ได้รัน/ยังรอ**; Chromium emulation ไม่แทนผลอุปกรณ์จริง |
+
+หลักฐาน local อยู่ `apps/frontend/test-results/ui-interaction/receipt.json` และ 30 PNG: ปุ่มปกติ/hover/pressed 6 ภาพ กับหน้ารายการ, Income focus และ Expense อย่างละ 8 ภาพ ไฟล์เหล่านี้เป็น ignored artifacts; archive สำหรับ Linear รวมเฉพาะภาพและ receipt ไม่รวม scripts หรือ session data ส่งมอบเป็น atomic commit เพิ่มเติมบน branch เดิมตาม feedback โดยไม่ push/PR/merge/deploy

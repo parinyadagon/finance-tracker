@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { SubmitEventHandler } from "react";
 import type { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,6 +14,7 @@ import type { ExpenseViews } from "./api";
 import type { ExpenseFormInput } from "./expense-schema";
 import type { classifyIncomeFailure } from "./income-failure";
 import { AccountBalances, RecentTransactions } from "./recent-transactions";
+import { TransactionTypeNavigation } from "./transaction-type-navigation";
 
 type ExpenseFormViewProps = {
   fields: { [Field in keyof ExpenseFormInput]: UseFormRegisterReturn<Field> };
@@ -36,7 +36,7 @@ type ExpenseFormViewProps = {
 export function ExpenseFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload }: ExpenseFormViewProps) {
   return <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <header><h1 className="text-2xl font-semibold">เพิ่มรายจ่าย</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่จ่ายออกจากบัญชีการเงิน</p></header>
-    <nav aria-label="ประเภทรายการ" className="flex gap-4"><Link href="/transactions/new" aria-current={undefined}>รายรับ</Link><Link href="/transactions/new?type=expense" aria-current={"page"}>รายจ่าย</Link></nav>
+    <TransactionTypeNavigation type="expense" />
     {notice && <p role="status">{notice}</p>}
     <Card>
       <CardHeader><CardTitle>ข้อมูลรายจ่าย</CardTitle><CardDescription>เลือกบัญชีและหมวดที่ใช้งานอยู่</CardDescription></CardHeader>
