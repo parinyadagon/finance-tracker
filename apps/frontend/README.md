@@ -6,7 +6,7 @@ Frontend มี shared server/browser transports, typed API errors, CSRF bootstr
 
 FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts) และ `hasBeenUsed` ใน account summary แล้ว FT-10D ใช้ flag นี้ล็อกยอดตั้งต้น/วันที่เริ่มติดตามเมื่อแก้บัญชีที่เคยมีธุรกรรม โดยยังแก้ชื่อและประเภทได้ Account transport รักษา flag ใน safe conflict snapshot ด้วย รายการล่าสุดขั้นพื้นฐานและขอบเขต API อยู่ใน [Backend README](../backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c)
 
-FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว FT-11B เชื่อมฟอร์ม Expense และพฤติกรรม Mobile แล้ว รายละเอียดและสถานะการตรวจอยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md)
+FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว FT-11B เชื่อมฟอร์ม Expense และพฤติกรรม Mobile แล้ว รายละเอียด implementation อยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md) ส่วนหลักฐานยอด/รายการหลัง reload, validation/conflict/isolation ผ่าน browser/API และ checklist เจ้าของตรวจรับรวมอยู่ใน [FT-11C validation](../../docs/product/ft-11-validation.md)
 
 ## Income form และ network retry (FT-10D)
 

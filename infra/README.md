@@ -325,3 +325,17 @@ FT-10E พร้อมให้เจ้าของตรวจรับ ยั
 - TypeScript browser fixtures และ Vitest **230/230**/lint หลัง refactor ผ่าน ตรวจ Markdown/relative links/diff แบบ manual และรักษา `TDG.md` เดิมของผู้ใช้ไว้นอก commits
 
 ยังต้องรัน enabled suite อีกครั้งหลัง rate-limit window ผ่าน Linux/race/GitHub Actions, Safari/อุปกรณ์จริงและการตรวจรับของเจ้าของยังไม่ได้ทำ ไม่ปิด FT-11/FT-11C หรือ deploy production จากผลรอบนี้
+
+### ผลตรวจ FT-11C — 30 กันยายน 2026
+
+ตรวจใน branch `codex/par-171-ft-11c-expense-validation` จาก `main` ที่ `8390acf` สำหรับ [PAR-171](https://linear.app/parinyadagon/issue/PAR-171) เพิ่ม acceptance tests และ [บันทึก validation รวม Expense](../docs/product/ft-11-validation.md) ไม่มี production code, dependency, migration หรือ generated contract เปลี่ยน
+
+- TypeScript/focused ESLint ผ่าน และ Playwright discovery ยังคง 10 tests ใน 2 files ใช้ session จาก Auth scenario เดิม ไม่เพิ่ม Sign Up/Login attempts; browser context แยกสำหรับผู้ใช้อีกคนใช้ session ที่มีอยู่แล้วและเก็บเฉพาะ memory
+- `bash infra/app.sh check --database` ผ่านบน Windows/Git Bash รวม production Bash syntax, Go formatting/vet/unit/PostgreSQL integration/API+migrator builds, contract drift, Vitest **230/230 ใน 50 files**, ESLint และ Next.js production TypeScript/standalone build Dev migration เป็น no-op
+- Preview rebuild/start และ `bash infra/app.sh smoke --mode preview` ผ่าน verified TLS, Web/assets, liveness/readiness และ routing
+- Enabled HTTPS Preview E2E ผ่าน **9 scenarios / ข้าม disabled 1 รายการ** ใน 1.3 นาที รวมยอด 900.50 บาทหลัง reload, −99.50 บาทพร้อม Warning และสอง Transaction IDs หลัง reload, real commit/lost-response/navigation/replay, invalid amount/date/409 ที่ไม่เขียนข้อมูล และ foreign account/category ทั้งสองทิศทางที่ไม่เปลี่ยนข้อมูลของทั้งสองผู้ใช้
+- Disabled HTTPS Preview E2E ผ่าน **6 scenarios / ข้าม enabled 4 รายการ** ใน 4.6 วินาที ใช้ `AUTH_SIGNUP_ENABLED=false` เฉพาะ Preview API แล้วคืน default true หลัง suite จบ
+- รอบ enabled ใช้ random `PREVIEW_AUTH_RATE_LIMIT_HMAC_SECRET` ผ่าน environment เพื่อแยก test keys โดยไม่เปลี่ยน attempts/window หรือลบ counters; ไม่แก้ `infra/.env.local` หลังตรวจคืน key จากไฟล์เดิมและ smoke ผ่านอีกครั้ง ไม่เปลี่ยน lifecycle/services ระหว่าง browser tests
+- เปิดดู Expense screenshots ทั้ง 390×844, 768×1024, 1024×768, 1440×900 แบบ manual ไม่พบ horizontal overflow Artifacts อยู่ใน Frontend `test-results/ft-11c-enabled/` และ `test-results/ft-11c-disabled/` ซึ่ง Git ignore ตรวจ Markdown/relative links/diff และรักษา `TDG.md` เดิมไว้นอกงาน
+
+Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปกรณ์จริงและเจ้าของตรวจรับยังไม่ได้ทำ ณ รอบ local วันที่ 30 กันยายน ไม่ปิด FT-11C/parent FT-11 จากผลอัตโนมัติ และไม่มี production deployment ในรอบนี้ เจ้าของตรวจรับผลรวมและอนุมัติสร้าง PR พร้อม squash merge วันที่ 1 ตุลาคม 2026 ตาม [FT-11C validation](../docs/product/ft-11-validation.md#การตรวจรับของเจ้าของ--1-ตุลาคม-2026); ผล CI/merge ของรอบส่งมอบบันทึกใน PAR-171 แยกจากผล local ข้างต้น

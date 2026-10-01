@@ -58,6 +58,8 @@ Browser artifacts อยู่ใต้ `apps/frontend/test-results/ft-11b-focus
 
 ## Checklist สำหรับเจ้าของตรวจรับใน FT-11C
 
+ผลตรวจรวมหลังส่งมอบ FT-11B อยู่ใน [FT-11C validation](ft-11-validation.md) โดยรักษาผล local ของรอบ FT-11B ด้านบนเป็น historical evidence ของรอบนั้น
+
 - [ ] ทดลอง Income/Expense บนอุปกรณ์ที่ใช้จริง ตรวจบัญชีที่เลือกและลำดับหมวด
 - [ ] ทดลอง lost-response retry/navigation, validation และ warning โดยไม่สร้างรายการซ้ำ
 - [ ] ตรวจ Safari/iPad จริง; Chromium viewport ไม่ถือเป็นผล Safari/อุปกรณ์จริง
