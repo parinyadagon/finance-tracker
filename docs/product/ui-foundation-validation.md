@@ -25,3 +25,11 @@ Button/Input/NativeSelect และ ThemeControl ที่ใช้ ToggleGroup 
 | Browser/screenshots | **ยังไม่ได้รัน ณ UI-01**; ratios ข้างต้นไม่แทนการตรวจ browser/focus/zoom จริง |
 
 ยังไม่ใช่การรับรอง accessibility ทั้งแอปหรือผลเจ้าของตรวจรับ; หลักฐาน browser และผลรวมจะบันทึกเมื่อ UI-02/UI-03 พร้อม
+
+## UI-02 — Responsive shells และ navigation
+
+App Shell ใช้ floating sidebar กว้าง 240px ตั้งแต่ 768px และ bottom dock เมื่อพื้นที่แคบกว่า Header บน Mobile อยู่ใน document flow และ wrap ได้ Main สำรองพื้นที่ `96px + safe-area-inset-bottom` ส่วน dock ยกจากขอบล่าง `12px + safe-area-inset-bottom` Sidebar scroll ได้เมื่อความสูงจอไม่พอ และ Auth Shell ใช้พื้น/ระยะตาม tokens เดียวกัน
+
+ยังใช้ navigation tree/model เดิม รวม links ไป Budget/Reports ที่ยังไม่มี implementation; งานนี้ไม่ได้เพิ่ม routes ดังกล่าว รักษา actions, authenticated context, providers และ session/account gate เดิม
+
+Focused Vitest ของ shells/theme/logout/route boundary/account gate **ผ่าน 21/21 tests ใน 6 files** เพิ่ม regression ของ active menu `/transactions/new`, `/settings/accounts` และ `/` โดยยืนยันว่ามี active link เพียงรายการเดียว Browser/focus/viewport evidence ยังรอตรวจรวมเมื่อ UI-03 พร้อม
