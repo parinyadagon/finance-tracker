@@ -9,6 +9,7 @@ import {
 import { verifyAccountManagement } from "./account-management-fixture";
 import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
+import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
@@ -156,6 +157,10 @@ test.describe("enabled public Sign Up", () => {
     test.setTimeout(180_000);
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
+    let foreignExpense: {
+      references: Awaited<ReturnType<typeof prepareForeignExpense>>;
+      storageState: Awaited<ReturnType<typeof context.storageState>>;
+    } | undefined;
 
     await page.goto("/sign-up");
     const targetOrigin = new URL(page.url()).origin;
@@ -413,6 +418,10 @@ test.describe("enabled public Sign Up", () => {
         expect(accountlessLogin.status()).toBe(200);
         await expect(page).toHaveURL(/\/onboarding$/);
         await verifyAccountOwnership(page, ownerAccounts);
+        foreignExpense = {
+          references: await prepareForeignExpense(page),
+          storageState: await context.storageState(),
+        };
       }
       await page.goto("about:blank");
       await context.clearCookies();
@@ -491,6 +500,19 @@ test.describe("enabled public Sign Up", () => {
     await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
       await verifyExpense(page, testInfo);
     });
+    expect(foreignExpense).toBeDefined();
+    const foreignContext = await browser.newContext({
+      baseURL: targetOrigin, ignoreHTTPSErrors: true,
+      storageState: foreignExpense!.storageState,
+    });
+    try {
+      const foreignPage = await foreignContext.newPage();
+      await foreignPage.goto("/transactions/new?type=expense");
+      await expect(foreignPage.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
+      await verifyExpenseIsolation(page, foreignPage, foreignExpense!.references);
+    } finally {
+      await foreignContext.close();
+    }
   });
 });
 
