@@ -8,9 +8,11 @@ FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts
 
 FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว FT-11B เชื่อมฟอร์ม Expense และพฤติกรรม Mobile แล้ว รายละเอียด implementation อยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md) ส่วนหลักฐานยอด/รายการหลัง reload, validation/conflict/isolation ผ่าน browser/API และ checklist เจ้าของตรวจรับรวมอยู่ใน [FT-11C validation](../../docs/product/ft-11-validation.md)
 
-## UI foundation และ responsive shells (UI-01–UI-02)
+## UI foundation, responsive shells และ Dashboard เริ่มต้น (UI-01–UI-03)
 
-นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม App Shell ใช้ floating sidebar ตั้งแต่ 768px กับ bottom dock ที่รองรับ safe area เมื่อจอแคบกว่า และ Auth Shell ใช้ tokens เดียวกัน Dashboard ยังไม่ได้ปรับใน UI-02 ดูผลตรวจและข้อจำกัดใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
+นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม App Shell ใช้ floating sidebar ตั้งแต่ 768px กับ bottom dock ที่รองรับ safe area เมื่อจอแคบกว่า และ Auth Shell ใช้ tokens เดียวกัน
+
+Dashboard เริ่มต้นปรับยอดเงินรวมเป็น hero ขนาด 36px/44px และรวมบัญชีเป็นแถวใน section เดียวแล้ว ชื่อยาว wrap ได้และยอดติดลบมีข้อความ/ไอคอนกำกับ ยังคงใช้ active accounts และ exact `BigInt` money formatting เดิม ชื่อเดือนแสดง Gregorian calendar/ปี ค.ศ. ตาม PRD ไม่มี monthly aggregates, balance as-of หรือกราฟของ FT-20 ดูผล focused/full checks, HTTPS Preview และข้อจำกัดการตรวจ browser ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
 ## Income form และ network retry (FT-10D)
 
