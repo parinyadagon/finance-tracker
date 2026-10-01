@@ -7,8 +7,9 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import { AppShell } from "./app-shell";
 import { AuthShell } from "./auth-shell";
 
+const navigationState = vi.hoisted(() => ({ pathname: "/transactions" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/transactions",
+  usePathname: () => navigationState.pathname,
 }));
 
 function renderWithTheme(children: React.ReactNode) {
@@ -46,7 +47,24 @@ describe("AuthShell", () => {
 });
 
 describe("AppShell", () => {
+  it.each([
+    ["/transactions/new", "เพิ่มรายการ"],
+    ["/settings/accounts", "ตั้งค่า"],
+    ["/", "หน้าแรก"],
+  ])("marks only the correct menu for %s", (pathname, label) => {
+    navigationState.pathname = pathname;
+    renderWithTheme(
+      <AppShell username="parinya" email="owner@example.com">
+        <h1>หน้าจริง</h1>
+      </AppShell>,
+    );
+    const nav = screen.getByRole("navigation", { name: "เมนูหลัก" });
+    expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(1);
+  });
+
   it("renders one navigation tree from the shared model", () => {
+    navigationState.pathname = "/transactions";
     renderWithTheme(
       <AppShell
         actions={<Button>ออกจากระบบทดสอบ</Button>}

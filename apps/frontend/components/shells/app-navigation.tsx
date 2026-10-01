@@ -24,9 +24,9 @@ export function AppNavigation() {
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="fixed inset-x-0 bottom-0 border-t bg-sidebar/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:static md:flex-1 md:border-t-0 md:bg-transparent md:px-3 md:pb-0 md:backdrop-blur-none"
+      className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-floating border border-floating-edge bg-sidebar p-1.5 shadow-surface md:static md:z-auto md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:px-3 md:pb-4 md:shadow-none"
     >
-      <ul className="grid grid-cols-6 md:flex md:flex-col md:gap-1">
+      <ul className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:gap-1.5">
         {appNavigationItems.map((item) => {
           const { href, icon: Icon, label } = item;
           const action = "action" in item && item.action;
@@ -37,15 +37,15 @@ export function AppNavigation() {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[0.65rem] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring/50 md:min-h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm",
+                  "flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-field px-0.5 py-2 text-center text-[11px] leading-snug font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm",
                   current &&
                     "bg-sidebar-accent text-sidebar-accent-foreground",
                   action &&
-                    "mx-auto -mt-3 size-14 rounded-full bg-sidebar-primary text-sidebar-primary-foreground shadow-sm hover:bg-sidebar-primary/85 hover:text-sidebar-primary-foreground md:mx-0 md:mt-0 md:size-auto md:rounded-lg",
+                    "bg-sidebar-primary text-sidebar-primary-foreground shadow-primary hover:bg-sidebar-primary/85 hover:text-sidebar-primary-foreground md:rounded-full",
                 )}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span className={cn(action && "md:inline")}>{label}</span>
+                <span>{label}</span>
               </Link>
             </li>
           );
