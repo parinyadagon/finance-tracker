@@ -31,19 +31,22 @@ type IncomeFormViewProps = {
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetry: () => void;
   onReload: () => void;
+  onTypeChange: (type: "income" | "expense") => void;
 };
 
-export function IncomeFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload }: IncomeFormViewProps) {
+export function IncomeFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload, onTypeChange }: IncomeFormViewProps) {
   return <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <header><h1 className="text-2xl font-semibold">เพิ่มรายรับ</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่ได้รับเข้าบัญชีการเงิน</p></header>
-    <TransactionTypeNavigation type="income" />
+    <TransactionTypeNavigation type="income" onTypeChange={onTypeChange}>
     {notice && <p role="status">{notice}</p>}
     <Card>
       <CardHeader><CardTitle>ข้อมูลรายรับ</CardTitle><CardDescription>เลือกบัญชีและหมวดที่ใช้งานอยู่</CardDescription></CardHeader>
       <CardContent className="flex flex-col gap-4">
         {!hasIntent && (views.accounts.length === 0 || views.categories.length === 0) && <Alert>
           <AlertTitle>{views.accounts.length === 0 ? "ไม่มีบัญชีที่ใช้งาน" : "ไม่มีหมวดรายรับที่ใช้งาน"}</AlertTitle>
-          <AlertDescription>กรุณาตรวจบัญชีและหมวดที่ใช้งานก่อนบันทึก หรือโหลดตัวเลือกอีกครั้ง</AlertDescription>
+          <AlertDescription>กรุณาตรวจบัญชีและหมวดที่ใช้งานก่อนบันทึก
+            {!readFailure && <Button type="button" variant="outline" disabled={busy} onClick={onReload}>โหลดตัวเลือกอีกครั้ง</Button>}
+          </AlertDescription>
         </Alert>}
         <form noValidate onSubmit={onSubmit}>
           <FieldGroup>
@@ -88,9 +91,9 @@ export function IncomeFormView({ fields, errors, views, options, locked, pending
                 <Button type="button" disabled={busy || pending} onClick={onRetry}>ตรวจผล / ลองอีกครั้ง</Button>
                 <Button type="button" variant="outline" disabled={busy || pending} onClick={onReload}>ตรวจรายการล่าสุด</Button>
               </div>}
+              {!hasIntent && !readFailure && views.accounts.length > 0 && views.categories.length > 0 && <Button type="button" variant="outline" disabled={busy} onClick={onReload}>โหลดตัวเลือกอีกครั้ง</Button>}
             </AlertDescription></Alert>}
             <Button type="submit" disabled={locked || views.accounts.length === 0 || views.categories.length === 0}>{pending && <Spinner aria-label="กำลังบันทึก" />}บันทึกรายรับ</Button>
-            {!hasIntent && <Button type="button" variant="outline" disabled={busy} onClick={onReload}>โหลดตัวเลือกอีกครั้ง</Button>}
           </FieldGroup>
         </form>
       </CardContent>
@@ -101,5 +104,6 @@ export function IncomeFormView({ fields, errors, views, options, locked, pending
     </AlertDescription></Alert>}
     <AccountBalances accounts={views.accounts} />
     <RecentTransactions transactions={views.recent} />
+    </TransactionTypeNavigation>
   </section>;
 }
