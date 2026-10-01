@@ -18,6 +18,8 @@ Finance Tracker คือโครงการออกแบบเว็บแ�
 |---|---|
 | [Documentation Index](docs/README.md) | สารบัญเอกสารทั้งหมดและลำดับการอ่านที่แนะนำ |
 | [Product Requirements Document](docs/product/prd-thai.md) | เป้าหมาย ขอบเขต requirements, business rules และ acceptance criteria ของ MVP |
+| [Design Guide](DESIGN.md) | คู่มือ UX/UI สำหรับนักพัฒนาและ coding agents รวมค่าดีไซน์และตัวอย่าง components |
+| [UI Style Guide](docs/product/ui-style-guide.md) | สี Light/Dark, typography, spacing, components และ responsive presentation ที่ยืนยันแล้ว |
 | [Domain Glossary](docs/product/domain-glossary.md) | คำศัพท์กลางทางธุรกิจที่ใช้ร่วมกันในเอกสาร API และ source code |
 | [Product Workflows](docs/product/workflows/README.md) | User flows, Mermaid diagrams และ styled diagrams ของ workflow หลัก |
 | [Decision Log](docs/decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้าม product และ technical concerns |

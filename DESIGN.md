@@ -1,0 +1,219 @@
+# Finance Tracker Design
+
+คู่มือ UX/UI สำหรับนักพัฒนาและ coding agents อ่านไฟล์นี้เพื่อเลือกสี ฟอนต์ ระยะ มุม เงา layout และรูปแบบ component ได้ทันที แนวทางที่เจ้าของยืนยันคือ **Modern Minimal** ดูสะอาด เป็นมิตร ข้อมูลสำคัญครบ ใช้น้ำเงินอ่อนและเงาบางให้การ์ดดูลอย
+
+ค่าต่อไปนี้ตรงกับ preview ที่ยืนยันและ [UI Style Guide](docs/product/ui-style-guide.md) ซึ่งเก็บรายละเอียดเพิ่มเติม เมื่อเปลี่ยนค่าร่วม ให้ปรับเอกสารทั้งสองให้สอดคล้อง เอกสารนี้เป็นข้อกำหนดการออกแบบ; ตรวจสถานะ implementation จริงจาก [Frontend README](apps/frontend/README.md)
+
+## 1. ทิศทางและลำดับความสำคัญ
+
+- พื้นหลังโทนกลาง การ์ดเรียบโค้งมน ใช้ accent บน action, active navigation และจุดเน้นที่ช่วยอ่านข้อมูล
+- Dashboard ให้ยอดเงินรวมเด่นที่สุด ตามด้วยรายรับ รายจ่าย และเงินเหลือสุทธิของเดือนที่เลือก
+- ถัดมาเป็นรายจ่ายตามหมวด บัญชี และรายการล่าสุด ให้ข้อมูลครบตาม PRD รวมกลุ่มบัญชี archived และป้ายวันที่ของยอดย้อนหลัง
+- Section โปร่ง แถวบัญชี/รายการกระชับปานกลาง ใช้เส้นแบ่งบางภายใน list/table
+- Dashboard มีกราฟรายจ่ายตามหมวดหนึ่งชุด ส่วนแนวโน้มอยู่ใน Reports และรายการล่าสุดใช้ list/table
+- UI ใช้ภาษาไทย วันที่ไทยใช้ปี ค.ศ. และเวลา Asia/Bangkok; ไม่ใส่ gamification หรือภาพตกแต่งจำนวนมาก
+
+## 2. สีและ Theme
+
+ใช้ semantic tokens ตามหน้าที่ ชื่อ `--ft-*` เป็นชื่ออ้างอิงจาก preview ให้ map เข้ากับ CSS variables/shadcn tokens ของ Frontend เดิม รองรับ `light`, `dark`, `system` ด้วยกลไก theme เดิม
+
+| Token | Light | Dark | ใช้กับ |
+|---|---|---|---|
+| `--ft-bg` | `#f0f4fa` | `#14171c` | พื้นหลังหน้า |
+| `--ft-surface` | `#ffffff` | `#20252d` | Card, sidebar และ dock |
+| `--ft-text` | `#202b3c` | `#edf2fa` | ข้อความหลัก |
+| `--ft-sub` | `#68778b` | `#a6b2c4` | ข้อความรองและ metadata |
+| `--ft-line` | `#e9edf3` | `#303640` | เส้นแบ่งและ chart grid |
+| `--ft-blue` | `#dceeff` | `#263f58` | Primary button และ active navigation |
+| `--ft-blue-text` | `#244f7b` | `#c6e4ff` | ข้อความ/ไอคอนบน accent และ text action |
+| `--ft-bar` | `#98c8f2` | `#8dbce8` | แท่งกราฟที่เน้น |
+| `--ft-bar-soft` | `#c4ddf5` | `#52799c` | แท่งกราฟทั่วไป |
+| `--ft-soft` | `#eff4fa` | `#242c37` | พื้นหลังไอคอนและพื้นที่รอง |
+| `--ft-green` | `#267754` | `#8bd0af` | ค่าบวก/สำเร็จพร้อม label หรือเครื่องหมาย |
+| `--ft-edge` | `#ffffff` | `#353d49` | ขอบ floating surfaces |
+| `--ft-shadow-color` | `#37577d29` | `#00000066` | เงาชั้นกว้าง |
+| `--ft-contact-shadow` | `#37577d0b` | `#00000033` | เงาใกล้พื้นผิว |
+| `--ft-hero-end` | `#edf6ff` | `#223142` | ปลาย gradient ของยอดรวม |
+| `--ft-button-shadow-color` | `#528cc322` | `#00000044` | เงาปุ่ม primary |
+
+Dark ใช้พื้น charcoal และ accent น้ำเงิน สีเขียวเป็น semantic positive/success ส่วน Warning/Error ใช้ semantic roles ของ UI system เดิมร่วมกับข้อความและ icon/marker สถานะต้องอ่านได้โดยไม่พึ่งสี
+
+Palette นี้เก็บค่าดีไซน์ที่ยืนยัน การนำไปใช้ต้องตรวจ contrast ตาม WCAG 2.2 AA ในพื้นผิวจริง โดยเฉพาะขอบ control, focus และข้อมูลบนกราฟ
+
+## 3. Typography
+
+ใช้ `Noto Sans Thai, sans-serif` สำหรับภาษาไทยและ `Inter, sans-serif` สำหรับตัวเลข/Latin ยอดเงินใช้ `font-variant-numeric: tabular-nums`; จำนวนเงินในแถวจัดชิดขวา
+
+| บทบาท | iPad/Desktop | Mobile | Weight / line-height |
+|---|---|---|---|
+| ข้อความ UI ฐาน | 14px | 14px | 400 / 1.6 |
+| Heading ของหน้า | 26px | 24px | 600 / 1.35 |
+| Heading ของ section | 15px | 15px | 600 / 1.5 |
+| ยอดเงินรวม | 44px | 36px | 500 / 1.25 |
+| สัญลักษณ์สกุลเงินข้างยอดรวม | 26px | 23px | 400 / ตามยอดรวม |
+| ยอดรายรับ/รายจ่าย/เงินเหลือสุทธิ | 21px | 16px | 500 / 1.4 |
+| ยอดรายบัญชี | 15px | 15px | 500 / 1.5 |
+| Label และชื่อรายการ | 12–13px | 12–13px | 400–500 / 1.6 |
+| Metadata และข้อความรอง | 11–12px | 11–12px | 400 / 1.6 |
+| Primary button | 14px | 14px | 600 / 1.6 |
+| Input/select | 16px | 16px | 400 / 1.6 |
+
+ชื่อยาวและข้อความสำคัญต้อง wrap ได้ ยอดใหญ่และการ zoom ต้องไม่ทำให้ข้อมูลหายหรือหน้า scroll แนวนอน
+
+## 4. Spacing, Radius และ Shadow
+
+| ตำแหน่ง | iPad/Desktop | Mobile |
+|---|---|---|
+| Main padding | 27px ด้านบน / 28px ด้านข้างและด้านล่าง | 20px แนวตั้ง / 17px แนวนอน |
+| ระยะระหว่าง section | 24px | 18px |
+| Detail grid gap | 19px | 18px |
+| Card padding | 19px แนวตั้ง / 20px แนวนอน | 17px |
+| Hero padding | 23px ด้านบน / 25px แนวนอน | 19px ด้านบน / 17px แนวนอน |
+| แถวบัญชี/รายการ | 12px แนวตั้ง | 11–12px แนวตั้ง |
+| ระยะไอคอนกับข้อความ | 7–11px | 7–11px |
+
+| บทบาท | Radius |
+|---|---|
+| Card | เริ่มต้น 14px; ช่วงที่เลือกไว้ 12–16px |
+| Sidebar / mobile dock | 16px |
+| ปุ่มที่มีพื้นผิว/กรอบ | 9999px แบบ pill |
+| ปุ่มไอคอน | 9999px และกว้างเท่ากับสูง |
+| Field, icon tile, active navigation | 10px |
+| แท่งกราฟแนวตั้ง | 6px เฉพาะมุมด้านบน |
+| แท่งกราฟแนวนอน | 4px |
+
+ค่าเริ่มต้น elevation คือ `0.2` ใช้เงากับ card, sidebar และ dock ส่วน hero/primary button ใช้สูตรเฉพาะ ตัวอย่าง declarations ด้านล่างใช้ร่วมกับสีในตาราง โดยยังต้อง map เข้ากับ UI system ก่อนนำไปใช้:
+
+```css
+:root {
+  --ft-radius: 14px;
+  --ft-elevation: 0.2;
+  --ft-shadow:
+    0 calc(12px * var(--ft-elevation))
+      calc(28px * var(--ft-elevation))
+      calc(-8px * var(--ft-elevation)) var(--ft-shadow-color),
+    0 calc(2px * var(--ft-elevation))
+      calc(5px * var(--ft-elevation)) var(--ft-contact-shadow);
+  --ft-hero-shadow:
+    0 calc(16px * var(--ft-elevation))
+      calc(36px * var(--ft-elevation))
+      calc(-10px * var(--ft-elevation)) var(--ft-shadow-color),
+    0 calc(2px * var(--ft-elevation))
+      calc(5px * var(--ft-elevation)) var(--ft-contact-shadow);
+  --ft-button-shadow:
+    0 calc(4px * var(--ft-elevation))
+      calc(10px * var(--ft-elevation)) var(--ft-button-shadow-color);
+}
+```
+
+Hero ใช้ `linear-gradient(115deg, var(--ft-surface) 66%, var(--ft-hero-end))` แบบบาง เงาไม่แทน focus หรือสถานะการทำงาน
+
+## 5. Layout และ Responsive
+
+Breakpoint อยู่ที่ **768px ของ layout container ทั้งหน้า** รวม sidebar เมื่อแสดง ไม่วัดจาก card ของกราฟ ชื่ออุปกรณ์ไม่บังคับ layout: iPad ใน split view ที่แคบกว่า 768px ใช้ presentation ของ Mobile ได้
+
+| พื้นที่ | น้อยกว่า 768px | ตั้งแต่ 768px |
+|---|---|---|
+| Navigation | Floating bottom dock | Floating sidebar |
+| เนื้อหาหลัก | หนึ่งคอลัมน์ | Hero เต็มความกว้าง และ grid กราฟ/บัญชี |
+| Category chart | แท่งแนวนอน | แท่งแนวตั้ง |
+| รายการล่าสุด | List/card | List/table |
+| Form เพิ่ม/แก้รายการ | Dedicated route เต็มจอ | Dedicated route เป็น centered panel |
+
+โครงสร้าง Dashboard สำหรับจัด layout:
+
+```text
+iPad/Desktop                           Mobile
+┌─────────┬──────────────────────┐     ┌────────────────────────┐
+│ Sidebar │ Heading + Actions    │     │ Heading + Actions      │
+│         ├──────────────────────┤     ├────────────────────────┤
+│         │ ยอดเงินรวม           │     │ ยอดเงินรวม             │
+│         │ Income / Expense/Net │     │ Income / Expense / Net │
+│         ├────────────┬─────────┤     ├────────────────────────┤
+│         │ กราฟหมวด   │ บัญชี   │     │ กราฟหมวดแนวนอน         │
+│         │ แนวตั้ง    │         │     ├────────────────────────┤
+│         ├────────────┴─────────┤     │ บัญชี                  │
+│         │ รายการล่าสุด         │     ├────────────────────────┤
+└─────────┴──────────────────────┘     │ รายการล่าสุด            │
+                                      ├────────────────────────┤
+                                      │ Bottom navigation      │
+                                      └────────────────────────┘
+```
+
+Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กับ `minmax(220px, 1fr)` ให้ stack เมื่อพื้นที่ไม่พอ โดยยังคงทิศทางกราฟตาม breakpoint ของทั้งหน้า Bottom navigation ต้องไม่บังเนื้อหาหรือ control
+
+กราฟทั้งสองทิศทางใช้ read model และ filter state เดียวกัน แสดงชื่อหมวด จำนวนและเปอร์เซ็นต์ครบ พร้อม heading, legend, text summary และตารางค่าที่อ่านได้โดยไม่พึ่ง hover Reports ใช้ grouped bars สำหรับ Income/Expense และ line สำหรับ net ตาม PRD
+
+## 6. ตัวอย่าง Components
+
+ตัวอย่างนี้ระบุหน้าตาและการแสดงผล ส่วนข้อมูล สถานะจริง และ event handlers รับจาก Container ผ่าน props
+
+| Component / ตัวอย่าง | รูปแบบที่ใช้ |
+|---|---|
+| Primary: `+ เพิ่มรายการ` | พื้น blue, ข้อความ blue-text, pill, weight 600, เงาปุ่ม; padding อ้างอิง 8px 14px |
+| Secondary: `ยกเลิก` | พื้น surface, ข้อความหลัก, ขอบที่มองเห็นชัด, pill |
+| Text action: `ดูทั้งหมด` | ข้อความ blue-text และพื้นที่กดที่เหมาะสม |
+| Icon button: เปลี่ยนธีม | วงกลม มี accessible name และ visible focus |
+| Hero card: `ยอดเงินรวม` + จำนวนเงิน | Surface พร้อม gradient บาง, radius 14px, hero shadow; label รองและยอดเด่น |
+| Section card: `รายจ่ายตามหมวด` | Surface, radius 14px, shadow ปกติ, heading และข้อมูลครบ |
+| Account/transaction row | เส้นแบ่งบาง ไอคอนพื้น soft ชื่อและ metadata ทางซ้าย ยอดชิดขวา |
+| Field: `จำนวนเงิน (บาท)` | Label แยกจาก input, font 16px, radius 10px, helper/error ที่เชื่อมกับ field |
+
+ใช้พื้นที่สัมผัสอย่างน้อย **44×44px** เป็นค่าเริ่มต้นของปุ่มและ control แม้ preview ใช้ primary สูง 40px และ icon button 38px ให้เพิ่มพื้นที่ใช้งานโดยรักษาทรงเดิม ปุ่มที่เป็นไอคอนอย่างเดียวต้องมี accessible name
+
+ตัวอย่างโครงสร้างฟอร์ม ไม่ได้กำหนด business validation เพิ่ม:
+
+```text
+เพิ่มรายการ
+จำนวนเงิน (บาท)    [ กรอกจำนวนเงิน                 ]
+บัญชี             [ เลือกบัญชี                    ]
+หมวดหมู่          [ เลือกหมวดหมู่                 ]
+วันที่และเวลา      [ ตามรูปแบบฟอร์มและ Asia/Bangkok ]
+หมายเหตุ          [ ไม่บังคับ                      ]
+
+[ ยกเลิก ]                         [ บันทึก ]
+```
+
+ใช้ label จริง ไม่ใช้ placeholder แทน label ฟอร์มมี full-page route ตาม architecture และ validation ตาม PRD ข้อมูล/interaction ใน mockup เป็นตัวอย่าง ไม่แทน routing, submit หรือ retry behavior
+
+## 7. States และ Accessibility
+
+| State | ตัวอย่างและกติกา |
+|---|---|
+| Loading | `กำลังโหลดข้อมูล…` พร้อม skeleton รักษาขนาด section; ไม่แทนยอดที่ยังไม่มาด้วย 0 |
+| Empty | `ยังไม่มีรายการในเดือนนี้` พร้อม action ตาม PRD; ไม่ทิ้งกราฟว่าง |
+| Read error | `โหลดข้อมูลไม่สำเร็จ` พร้อม retry และ request ID เมื่อมี ตาม state ของ Container |
+| Field error | ข้อความภาษาไทยใต้ field ที่เกี่ยวข้อง ผูกด้วย semantics และจัด focus ตาม validation เดิม |
+| Submitting / disabled | `กำลังบันทึก…` และป้องกัน action ซ้ำตาม orchestration เดิม |
+| ยังยืนยันผลไม่ได้ | แสดงข้อความ/การ retry ตาม intent เดิม รักษา draft และ state ownership ตาม architecture |
+| Success / warning / negative | มี label, icon หรือเครื่องหมายร่วมกับสี เช่นเครื่องหมาย `+`/`−` ตามค่าที่แสดง |
+| Hover / pressed | Feedback บน control โดย label ยังอ่านได้ และ layout ไม่กระโดด |
+| Focus | Outline อ้างอิง 3px, offset 3px ทั้งสองธีม สีต้องผ่าน contrast และไม่ถูก clipping |
+
+ตรวจ WCAG 2.2 AA ตาม PRD ทั้งข้อความ control และกราฟ พร้อม keyboard navigation, accessible names, zoom และ reduced motion สีใน preview และ checklist ที่เขียนไว้ไม่ใช่หลักฐานว่า implementation ผ่าน accessibility แล้ว
+
+## 8. การนำไปใช้และตรวจรับ
+
+ใช้ shadcn/ui primitives, Tailwind และ CSS variables ตาม Frontend Architecture โดย Container/custom hook เป็นเจ้าของข้อมูล submit, retry และ conflict ส่วน Presentational แสดง props และ callbacks รักษา state owner และ lifetime เดิม รวม `IncomeIntentProvider` และใช้ semantic component tree/read model เดียวก่อนแยก presentation
+
+รายการต่อไปนี้เป็นเกณฑ์ตรวจ implementation ในอนาคต:
+
+- [ ] สี ฟอนต์ ระยะ radius และเงาตรงกับค่าร่วมในเอกสารนี้และ Style Guide
+- [ ] ยอดรวมเด่น ข้อมูล Dashboard ครบตาม PRD และรายการล่าสุดใช้ list/table
+- [ ] กราฟเปลี่ยนทิศทางที่ 768px โดยชื่อ จำนวน เปอร์เซ็นต์ และ filter state ไม่เปลี่ยน
+- [ ] Mobile/iPad/Desktop, split view, ชื่อยาว ยอดใหญ่และ zoom ใช้งานได้โดยหน้าไม่ล้นแนวนอน
+- [ ] Loading, empty, error, submit, disabled และ focus แสดงตาม state จริง
+- [ ] Light/Dark ผ่านการตรวจ contrast, keyboard, accessible names และข้อมูลข้อความ/ตารางของกราฟ
+- [ ] Form routing, Container/Presentational boundaries และ retry/conflict lifetime ไม่เปลี่ยนจากการปรับภาพ
+
+## แหล่งอ้างอิง
+
+| เอกสาร | หน้าที่ |
+|---|---|
+| [PRD](docs/product/prd-thai.md) | Source of truth ของ requirements, business rules, acceptance criteria และขอบเขต MVP |
+| [UI Style Guide](docs/product/ui-style-guide.md) | รายละเอียดดีไซน์เพิ่มเติมและที่มาของค่าจาก preview |
+| [Frontend Architecture](docs/architecture/frontend-architecture.md) | Rendering, navigation, feature boundaries และ data/state ownership |
+| [Frontend README](apps/frontend/README.md) | สถานะ implementation และคำสั่งตรวจที่มีอยู่จริง |
+| [AGENTS.md](AGENTS.md) | กติกาการทำงานภายใน repository |
+
+ข้อกำหนด presentation ในเอกสารนี้ขยายจาก PRD หากเอกสารขัดกัน ให้ยึด PRD และปรับเอกสารสนับสนุนให้สอดคล้อง การบันทึกคู่มือนี้ไม่ได้เปลี่ยน API หรือรับรองว่า UI ปรับครบแล้ว
