@@ -8,6 +8,10 @@ FT-10C มี [generated Income/read-view contracts](lib/api/generated/ledger.ts
 
 FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` และ `ExpenseCategoryResponse` ใน [Ledger DTOs](lib/api/generated/ledger.ts) พร้อม [Expense Backend/API](../backend/README.md#expense-backendapi-และ-generated-contracts-ft-11a) แล้ว FT-11B เชื่อมฟอร์ม Expense และพฤติกรรม Mobile แล้ว รายละเอียด implementation อยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md) ส่วนหลักฐานยอด/รายการหลัง reload, validation/conflict/isolation ผ่าน browser/API และ checklist เจ้าของตรวจรับรวมอยู่ใน [FT-11C validation](../../docs/product/ft-11-validation.md)
 
+## UI foundation (UI-01)
+
+นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม ส่วน responsive shells และ Dashboard ยังไม่ได้ปรับใน UI-01 ดูผลตรวจและข้อจำกัดใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
+
 ## Income form และ network retry (FT-10D)
 
 [หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server

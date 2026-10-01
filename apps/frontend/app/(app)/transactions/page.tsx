@@ -15,7 +15,7 @@ export default async function TransactionsPage() {
   }
   return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold">รายการธุรกรรม</h1>
-      <Link href="/transactions/new" className="text-primary underline underline-offset-4">เพิ่มรายรับ</Link>
+      <Link href="/transactions/new" className="text-action-foreground underline underline-offset-4">เพิ่มรายรับ</Link>
     </header>
     <RecentTransactions transactions={transactions} />
   </div>;
