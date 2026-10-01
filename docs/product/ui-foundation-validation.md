@@ -32,4 +32,58 @@ App Shell ใช้ floating sidebar กว้าง 240px ตั้งแต่
 
 ยังใช้ navigation tree/model เดิม รวม links ไป Budget/Reports ที่ยังไม่มี implementation; งานนี้ไม่ได้เพิ่ม routes ดังกล่าว รักษา actions, authenticated context, providers และ session/account gate เดิม
 
-Focused Vitest ของ shells/theme/logout/route boundary/account gate **ผ่าน 21/21 tests ใน 6 files** เพิ่ม regression ของ active menu `/transactions/new`, `/settings/accounts` และ `/` โดยยืนยันว่ามี active link เพียงรายการเดียว Browser/focus/viewport evidence ยังรอตรวจรวมเมื่อ UI-03 พร้อม
+Focused Vitest ของ shells/theme/logout/route boundary/account gate รอบส่งมอบ **ผ่าน 28/28 tests ใน 6 files** เพิ่ม regression ของ active menu `/transactions/new`, `/settings/accounts` และ `/` โดยยืนยันว่ามี active link เพียงรายการเดียว หลักฐาน browser/focus/viewport อยู่ในผลตรวจรวมด้านล่าง
+
+## UI-03 — Dashboard เริ่มต้น
+
+[Dashboard](../../apps/frontend/features/onboarding/dashboard.tsx) ยังคงเป็น presentation จาก props แสดงยอดรวมผ่าน Card hero ที่ 36px บน Mobile/44px ตั้งแต่ 768px ใช้ `BigInt` และ formatter เดิมโดยไม่แปลงยอดเป็น floating point บัญชีอยู่ใน accessible list เดียว มีชื่อ ประเภท ยอดชิดขวา และข้อความ/ไอคอนยอดติดลบ ชื่อและยอดหลายหลัก wrap ได้โดยไม่ตัดข้อมูล
+
+ชื่อเดือนระบุ `calendar: "gregory"` และ `numberingSystem: "latn"` จึงแสดงปี ค.ศ. ตาม PRD พร้อม regression ที่แก้ expectation จาก พ.ศ. Skeleton ใช้รูปทรง hero/section โดยไม่แสดงยอดศูนย์ ไม่มีการเปลี่ยน initial reads, session/account gate, error handling หรือ Income/Expense intent providers
+
+Focused Dashboard/account gate/shells **ผ่าน 12/12 tests ใน 3 files** เพิ่ม test ของยอดที่เกิน JavaScript safe integer, exact total/เศษสตางค์, ชื่อเต็มและ accessible list ไม่เพิ่ม tests ที่ผูกกับ CSS class
+
+## ผลตรวจรวม UI-01–UI-03 — 1 ตุลาคม 2026
+
+ใช้คำสั่งจาก [Frontend README](../../apps/frontend/README.md) และ [Local Development](../../infra/README.md) บน Windows/PowerShell โดยเรียก infrastructure ผ่าน Git Bash ไม่มีการ reset volumes, ข้อมูล หรือ rate-limit counters และไม่เปลี่ยน rate-limit configuration เพื่อให้ tests ผ่าน
+
+| การตรวจ | ผลจริงและหลักฐาน |
+|---|---|
+| `corepack pnpm test` | **ผ่าน 234/234 tests ใน 50 files** รวมบัญชี, Auth, theme/shells/logout, Income/Expense และ route/read failures |
+| `corepack pnpm lint` | **ผ่าน** |
+| `corepack pnpm exec tsc --noEmit` | **ผ่าน** |
+| `corepack pnpm build` | **ผ่าน** production standalone build; routes เดิมและ self-hosted font assets |
+| `bash infra/app.sh preview` | **ผ่าน** Docker production Frontend build และ healthy Preview services |
+| `bash infra/app.sh smoke --mode preview` | **ผ่าน** verified TLS, Web/Next.js asset, liveness/readiness 200, routing และ safe error envelope |
+| `corepack pnpm test:e2e --workers=1 --output=test-results/ui-foundation-e2e` | **ผ่าน 9 scenarios / ข้าม 1** ใน 1.6 นาที โหมด enabled ตามค่าเดิม; disabled Sign Up scenario ข้ามตาม mode |
+| Final Preview status/theme/CSP E2E | **ผ่าน 5/5** หลังแก้ลำดับการแสดง dock และ rebuild Preview; output `test-results/ui-foundation-final-status/` ไม่รัน Auth mutations ซ้ำเพื่อรักษา rate-limit state |
+| Browser visual QA | **ผ่าน** Auth Shell/Sign Up และ Dashboard ทั้ง Light/Dark ที่ 390×844, 768×1024, 1024×768, 1440×900 ไม่มี horizontal overflow; เปิดตรวจ screenshots จริงทุกภาพใน matrix นี้ |
+| Shared controls regression | **ผ่าน** Income ใช้ Input/NativeSelect/Textarea ขนาดตัวอักษร 16px และความสูงอย่างน้อย 44px (Textarea 64px); ThemeControl 44×44px; ตรวจ Income ทั้ง Light/Dark ที่ 390×844/1440×900 และเปิดตรวจภาพจริง |
+| Keyboard/focus, dock และจอเตี้ย | **ผ่าน** nested active routes, focus ที่เมนู Settings ใน sidebar สูง 400px, รายการเข้าถึงได้ผ่าน scrolling; Mobile ปุ่มท้ายฟอร์มบัญชี scroll มาอยู่เหนือ dock และ main มี bottom padding อย่างน้อย 96px; hit-testing ยืนยัน dock ไม่ถูกการ์ดทับ รวม desktop reflow equivalent |
+| Theme/CSP/font | **ผ่าน** Light/Dark preference อยู่หลัง reload และ initial HTML ตรง cookie; System เปลี่ยนตาม emulated color scheme; ไม่มี page errors/CSP violations ใน visual QA และไม่มี requests ไป Google Fonts runtime; E2E final headers/nonces ผ่าน |
+| Long names/exact money/reload | **ผ่าน** ใช้ผู้ใช้ synthetic จาก E2E เดิม เพิ่มบัญชีชื่อไทยยาวและยอด 90,071,992,547,409.93 บาทผ่านฟอร์ม/API จริงพร้อมบัญชียอดติดลบ; exact total เทียบผล `GET /api/accounts` และยังถูกต้องหลัง reload; accessible list มีจำนวนบัญชีตรงกับ API |
+| Reflow/reduced motion | **ผ่าน** ที่ความกว้าง 320 CSS px และ desktop 200% reflow equivalent (720×450 CSS px, device scale factor 2) ทั้ง Light/Dark; emulated reduced motion ลด transition ตาม CSS |
+| Contrast | **ผ่านการคำนวณ** text/input/focus ratios ตาม UI-01; เปิดตรวจความอ่านง่ายของ hero/fields/focus ทั้งสองธีม ไม่ใช้สีเพียงอย่างเดียวสื่อยอดติดลบ |
+| Backend checks และ Linux/race/CI | **ยังไม่ได้รันในรอบนี้** ไม่มี Backend/API/DTO/migration change; full-stack flows ผ่าน E2E แต่ไม่แทน Backend test suite หรือ CI |
+| Disabled Sign Up suite | **ข้ามตาม mode**; รอบนี้ไม่เปลี่ยน availability configuration |
+| Native browser menu zoom, Safari/iPad จริง และ safe area บนอุปกรณ์จริง | **ยังไม่ได้รัน**; Chromium emulation/reflow และ CSS `env(safe-area-inset-bottom)` ไม่แทนการตรวจอุปกรณ์จริง |
+| เจ้าของทดลองใช้/ตรวจรับ | **ยังรอ**; UI-01–UI-03 ส่ง In Review และ parent ยัง In Progress เพื่อรอ UI-04–UI-09/การตรวจรับผลรวม |
+
+### หลักฐาน local
+
+รอบเปิดตรวจภาพ reflow พบ dock ถูกการ์ดคำเตือนทับบางส่วน จึงแก้ stacking layer ใน UI-02 และตรวจใหม่บน rebuilt Preview ผ่าน ทั้ง screenshots/hit-testing, focused tests, full Vitest, lint, TypeScript, production build และ status/theme/CSP E2E หลักฐานชุดสุดท้ายด้านล่างเป็นภาพหลังแก้แล้ว Full enabled E2E ผ่านก่อนการแก้เฉพาะ CSS stacking นี้
+
+ต้นฉบับ artifacts อยู่ local และไม่ถูก commit ตาม convention ของ repository ภาพ Dashboard ครบ matrix, ภาพ foundation/focus ที่เลือก และสำเนารายงานนี้แนบใน Linear สำหรับตรวจรับ; repository ยังไม่ได้ push:
+
+- `apps/frontend/test-results/ui-foundation-e2e/` — ผล Playwright และ screenshots จาก fixtures เดิม
+- `apps/frontend/test-results/ui-foundation/visual-receipt.json` — viewport/theme, dimensions, controls และผลตรวจ 22 screenshots
+- `apps/frontend/test-results/ui-foundation/zoom-receipt.json` — วิธีและผล desktop 200% reflow equivalent อีก 2 screenshots
+- ชื่อภาพ `dashboard-{light|dark}-{width}x{height}.png` และ `auth-sign-up-{light|dark}-{width}x{height}.png` ครบ matrix ข้างต้น; `income-shared-controls-{light|dark}-{390x844|1440x900}.png` แสดง shared controls
+- `dashboard-light-reflow-320.png`, `dashboard-short-sidebar-keyboard-focus.png` และ `dashboard-{light|dark}-zoom-equivalent-200.png` แสดง reflow/focus เพิ่มเติม
+
+ภาพ full-page บน Mobile แสดง dock คงที่ตาม viewport ระหว่างรายการได้ จึงตรวจ clearance ด้วยการ scroll ปุ่มท้ายฟอร์มเพิ่มเติม ไม่สรุปจากภาพ full-page เพียงอย่างเดียว Session อยู่เฉพาะ browser memory ไม่บันทึก cookies/tokens ลง artifacts
+
+### การส่งมอบ
+
+UI-01 commit `f685bf4` และ UI-02 commit `2eb283f` ตามด้วย atomic commit UI-03 ที่รวม Dashboard/tests/README และผลตรวจเอกสารนี้ `DESIGN.md`/UI Style Guide ถูก commit บนฐาน `codex/design-guide` แล้ว และ UI-01 ปรับ contrast เพิ่มเติม; ไม่มี URL บน remote ของ implementation รอบนี้
+
+ส่งมอบเฉพาะ local branch โดยรักษา `TDG.md` untracked เดิม ไม่รวม push, PR, merge หรือ production deployment ส่วน Dashboard เต็มยังอยู่ [FT-20 / PAR-135](https://linear.app/parinyadagon/issue/PAR-135) และ parent UI ยังต้องให้เจ้าของตรวจรับก่อนปิด

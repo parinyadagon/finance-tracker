@@ -13,12 +13,26 @@ describe("Dashboard", () => {
       { id: "a", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
       { id: "b", name: "ธนาคาร", type: "bank", openingBalanceMinor: "200000", balanceMinor: "200000", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
     ]} />);
-    expect(screen.getByRole("heading", { name: "ภาพรวมเดือนกันยายน 2569" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "ภาพรวมเดือนกันยายน 2026" })).toBeVisible();
     expect(screen.getByText("ยอดเงินรวม")).toBeVisible();
     expect(screen.getByText("฿749.25")).toBeVisible();
     expect(screen.getAllByText("เงินสด")[0]).toBeVisible();
     expect(screen.getByText("ธนาคาร")).toBeVisible();
     expect(screen.getAllByText(/ยอดติดลบ/)[0]).toBeVisible();
     expect(screen.queryByText("รายรับ")).not.toBeInTheDocument();
+  });
+
+  it("keeps exact large balances and full account names in one accessible list", () => {
+    const name = "บัญชีธนาคารสำหรับเงินออมระยะยาวและค่าใช้จ่ายของครอบครัว";
+    render(<Dashboard month="2026-10" accounts={[
+      { id: "large", name, type: "bank", openingBalanceMinor: "9007199254740993", balanceMinor: "9007199254740993", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
+      { id: "cash", name: "เงินสด", type: "cash", openingBalanceMinor: "1", balanceMinor: "1", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false },
+    ]} />);
+    expect(screen.getByLabelText("ยอดเงินรวม ฿90,071,992,547,409.94")).toBeVisible();
+    expect(screen.getByText("฿90,071,992,547,409.93")).toBeVisible();
+    expect(screen.getByText(name)).toBeVisible();
+    expect(screen.getAllByRole("list", { name: "บัญชีที่ใช้งาน" })).toHaveLength(1);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
