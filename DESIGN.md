@@ -22,7 +22,7 @@
 | `--ft-bg` | `#f0f4fa` | `#14171c` | พื้นหลังหน้า |
 | `--ft-surface` | `#ffffff` | `#20252d` | Card, sidebar และ dock |
 | `--ft-text` | `#202b3c` | `#edf2fa` | ข้อความหลัก |
-| `--ft-sub` | `#68778b` | `#a6b2c4` | ข้อความรองและ metadata |
+| `--ft-sub` | `#607085` | `#a6b2c4` | ข้อความรองและ metadata |
 | `--ft-line` | `#e9edf3` | `#303640` | เส้นแบ่งและ chart grid |
 | `--ft-blue` | `#dceeff` | `#263f58` | Primary button และ active navigation |
 | `--ft-blue-text` | `#244f7b` | `#c6e4ff` | ข้อความ/ไอคอนบน accent และ text action |
@@ -39,6 +39,8 @@
 Dark ใช้พื้น charcoal และ accent น้ำเงิน สีเขียวเป็น semantic positive/success ส่วน Warning/Error ใช้ semantic roles ของ UI system เดิมร่วมกับข้อความและ icon/marker สถานะต้องอ่านได้โดยไม่พึ่งสี
 
 Palette นี้เก็บค่าดีไซน์ที่ยืนยัน การนำไปใช้ต้องตรวจ contrast ตาม WCAG 2.2 AA ในพื้นผิวจริง โดยเฉพาะขอบ control, focus และข้อมูลบนกราฟ
+
+ค่า text รอง Light ปรับเป็น `#607085` เพื่อให้ contrast บนพื้น `#f0f4fa` ได้ 4.58:1; implementation ใช้ input border `#7c8ba1` (Light) / `#8391a5` (Dark) และ focus `#244f7b` / `#8dbce8` แยกจากเส้นตกแต่งบาง สี text action ใช้ accent text แยกจากพื้น primary น้ำเงินอ่อน
 
 ## 3. Typography
 

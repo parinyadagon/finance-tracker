@@ -31,7 +31,7 @@
 | `--ft-bg` | `#f0f4fa` | `#14171c` | พื้นหลังหลัก |
 | `--ft-surface` | `#ffffff` | `#20252d` | Card, sidebar และพื้นผิวหลัก |
 | `--ft-text` | `#202b3c` | `#edf2fa` | ข้อความหลัก |
-| `--ft-sub` | `#68778b` | `#a6b2c4` | ข้อความรองและ metadata |
+| `--ft-sub` | `#607085` | `#a6b2c4` | ข้อความรองและ metadata |
 | `--ft-line` | `#e9edf3` | `#303640` | เส้นแบ่งข้อมูลและ grid ของกราฟ |
 | `--ft-blue` | `#dceeff` | `#263f58` | Primary button และ active navigation |
 | `--ft-blue-text` | `#244f7b` | `#c6e4ff` | ข้อความ/ไอคอนบน accent และ text action |
@@ -48,6 +48,8 @@
 Theme มี `light`, `dark`, `system` ตามกลไกเดิมใน Frontend Architecture โดย Dark ใช้พื้น charcoal และ accent น้ำเงิน สีเขียวใช้เฉพาะ semantic positive/success ตามตาราง
 
 Success/Warning/Error ใช้ semantic roles ของ UI system เดิมร่วมกับ label และ icon/marker สีแดงหรือสีเตือนไม่แทนชื่อประเภท transaction หรือข้อความข้อผิดพลาด Palette จาก preview ไม่ใช่หลักฐานว่า contrast ผ่านแล้ว โดยเฉพาะสีเส้นบางและแท่งกราฟ ต้องตรวจ contrast กับพื้นหลังจริงก่อนใช้สื่อข้อมูลหรือขอบ control ที่จำเป็นต่อการใช้งาน
+
+ค่า text รอง Light ปรับเป็น `#607085` เพื่อให้ contrast บนพื้น `#f0f4fa` ได้ 4.58:1; implementation ใช้ input border `#7c8ba1` (Light) / `#8391a5` (Dark) และ focus `#244f7b` / `#8dbce8` แยกจากเส้นตกแต่งบาง สี text action ใช้ accent text แยกจากพื้น primary น้ำเงินอ่อน
 
 ## Typography
 

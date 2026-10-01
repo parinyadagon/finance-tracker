@@ -19,6 +19,8 @@
 | [AGENTS.md ที่ root](../AGENTS.md) | กติกาสำหรับ coding agents ทั้ง repository |
 | [DESIGN.md ที่ root](../DESIGN.md) | คู่มือ UX/UI สำหรับนักพัฒนาและ coding agents รวมค่าดีไซน์หลัก ตัวอย่าง components และลิงก์ไป UI Style Guide |
 
+[UI Foundation validation](product/ui-foundation-validation.md) บันทึก implementation และผลตรวจของ UI-01–UI-03 โดยแยกจากขอบเขต Dashboard เต็ม/กราฟที่ยังไม่พัฒนา
+
 ## ลำดับการอ่านที่แนะนำ
 
 1. เริ่มจาก [PRD ภาษาไทย](product/prd-thai.md)
