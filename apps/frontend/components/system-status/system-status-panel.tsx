@@ -45,10 +45,10 @@ function StatusRow({
   testId: string;
 }) {
   return (
-    <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-1">
         <dt className="font-medium">{label}</dt>
-        <dd className="text-sm text-muted-foreground">{description}</dd>
+        <dd className="text-xs text-muted-foreground">{description}</dd>
         {status.requestId ? (
           <dd className="text-xs text-muted-foreground">
             Request ID: <code>{status.requestId}</code>
@@ -89,7 +89,7 @@ export function SystemStatusPanel({ initialHealth }: { initialHealth: SystemHeal
     <Card className="w-full max-w-2xl" data-testid="system-status-page">
       <CardHeader>
         <CardTitle>
-          <h1 className="text-xl font-semibold">สถานะระบบ</h1>
+          <h1 className="text-page-title font-semibold">สถานะระบบ</h1>
         </CardTitle>
         <CardDescription>
           ตรวจเส้นทางจาก Next.js ไปยัง Go API และ PostgreSQL
@@ -125,7 +125,7 @@ export function SystemStatusPanel({ initialHealth }: { initialHealth: SystemHeal
         </dl>
       </CardContent>
       <CardFooter className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           ตรวจล่าสุด: <time dateTime={health.checkedAt}>{formatCheckedAt(health.checkedAt)}</time>
         </p>
         <Button type="button" onClick={refresh} disabled={refreshing}>

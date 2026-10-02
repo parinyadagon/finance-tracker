@@ -160,7 +160,7 @@ export function OnboardingPageContent({
   return (
     <Card>
       <CardHeader>
-        <CardTitle><h1 className="text-xl font-semibold">สร้างบัญชีการเงินแรก</h1></CardTitle>
+        <CardTitle><h1 className="text-page-title font-semibold">สร้างบัญชีการเงินแรก</h1></CardTitle>
         <CardDescription>เตรียมบัญชีสำหรับติดตามยอดเงินของคุณ</CardDescription>
       </CardHeader>
       <CardContent>

@@ -215,6 +215,11 @@ test.describe("enabled public Sign Up", () => {
       await expect(page.getByLabel("ชื่อบัญชี")).toBeVisible();
       await expect(page.getByRole("button", { name: "สร้างบัญชีแรก" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      for (const theme of ["light", "dark"] as const) {
+        await page.getByRole("button", { name: theme === "light" ? "ใช้ธีมสว่าง" : "ใช้ธีมมืด", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await page.screenshot({ path: testInfo.outputPath(`onboarding-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: true });
+      }
     }
     await page.getByLabel("ชื่อบัญชี").focus();
     await page.keyboard.press("Tab");

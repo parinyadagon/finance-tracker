@@ -12,10 +12,10 @@ export function AuthShell({
 }) {
   return (
     <main className="flex min-h-dvh flex-col bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-4 px-[17px] py-5 md:px-7">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-primary text-primary-foreground">
-            <WalletCardsIcon className="size-5" aria-hidden="true" />
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary text-primary-foreground">
+            <WalletCardsIcon className="size-4" aria-hidden="true" />
           </span>
           <div className="flex flex-col">
             <span className="font-semibold">Finance Tracker</span>
@@ -29,8 +29,8 @@ export function AuthShell({
           {actions}
         </div>
       </header>
-      <div className="flex flex-1 items-center justify-center px-[17px] py-10 md:px-7">
-        <div className="w-full min-w-0 max-w-md">{children}</div>
+      <div className="flex flex-1 items-center justify-center px-4 py-6 md:px-5">
+        <div className="w-full min-w-0 max-w-sm">{children}</div>
       </div>
     </main>
   );

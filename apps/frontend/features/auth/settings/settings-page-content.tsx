@@ -24,15 +24,15 @@ export function SettingsPageContent({
   const session = useAuthenticatedUser();
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">การตั้งค่า</h1>
+        <h1 className="text-page-title font-semibold tracking-tight">การตั้งค่า</h1>
         <p className="text-sm text-muted-foreground">
           ตรวจสอบข้อมูลผู้ใช้ จัดการบัญชีการเงิน และเปลี่ยนรหัสผ่าน
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>บัญชีการเงิน</CardTitle>

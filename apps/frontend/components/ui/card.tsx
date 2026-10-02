@@ -3,12 +3,12 @@ import { cn } from "cn"
 import { cva, type VariantProps } from "class-variance-authority"
 
 const cardVariants = cva(
-  "group/card flex min-w-0 flex-col gap-(--card-spacing) rounded-lg bg-card py-(--card-spacing) text-sm text-card-foreground shadow-surface [--card-spacing:17px] md:[--card-spacing:20px] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:12px] *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg",
+  "group/card flex min-w-0 flex-col gap-(--card-spacing) rounded-lg bg-card py-(--card-spacing) text-sm text-card-foreground shadow-surface [--card-spacing:12px] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:12px] *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg",
   {
     variants: {
       variant: {
         default: "",
-        hero: "[background:var(--hero-background)] shadow-hero [--card-spacing:19px] md:[--card-spacing:25px]",
+        hero: "[background:var(--hero-background)] shadow-hero [--card-spacing:16px]",
       },
     },
     defaultVariants: { variant: "default" },
@@ -50,7 +50,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-title"
       className={cn(
-        "font-heading text-[15px] leading-normal font-semibold group-data-[size=sm]/card:text-sm",
+        "min-w-0 font-heading text-sm [overflow-wrap:anywhere] leading-normal font-semibold group-data-[size=sm]/card:text-sm",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-xs text-muted-foreground", className)}
       {...props}
     />
   )
@@ -85,7 +85,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("px-(--card-spacing)", className)}
+      className={cn("min-w-0 px-(--card-spacing) [overflow-wrap:anywhere]", className)}
       {...props}
     />
   )

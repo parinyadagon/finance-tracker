@@ -27,13 +27,13 @@ export function SafeErrorPanel({
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>
-        <CardTitle role="heading" aria-level={1}>
-          {title}
+        <CardTitle>
+          <h1 className="text-page-title">{title}</h1>
         </CardTitle>
         <CardDescription>{message}</CardDescription>
         <CardAction>
           <TriangleAlertIcon
-            className="size-5 text-muted-foreground"
+            className="size-4 text-muted-foreground"
             aria-hidden="true"
           />
         </CardAction>

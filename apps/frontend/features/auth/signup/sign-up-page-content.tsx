@@ -17,7 +17,7 @@ export function SignUpPageContent({ enabled }: { enabled: boolean }) {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="text-xl font-semibold">สร้างบัญชีใหม่</h1>
+          <h1 className="text-page-title font-semibold">สร้างบัญชีใหม่</h1>
         </CardTitle>
         <CardDescription>
           เริ่มต้นจัดการรายรับ รายจ่าย และเป้าหมายทางการเงินของคุณ

@@ -139,3 +139,37 @@ Input/NativeSelect/Textarea, Button, Toggle และ navigation ใช้ focus
 หลักฐานก่อนแบ่ง commits: scoped real-API Income/Expense ผ่าน 1 scenario ใน 27.9s ด้วยผู้ใช้ synthetic เดิมบน working tree ที่รวม Small แล้ว (`apps/frontend/test-results/ui-small-resume-output/`) ครอบคลุม validation, lost response/navigation/replay และยอดหลัง reload ผลนี้ไม่ใช่การรัน E2E ของ fixture-only snapshot โดยลำพัง Full E2E หลังแก้ selector มี 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม เพราะ Sign Up ได้ 429 ไม่ reset counters หรือเปลี่ยน configuration เพื่อให้ผ่าน
 
 ตรวจ snapshot ที่ stage แยกจาก Small ก่อน commit แล้ว: `corepack pnpm test` ผ่าน 240/240 ใน 51 files, `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit` และ `corepack pnpm build` ผ่านทั้งหมด ผลนี้ตรวจจากสำเนา index ที่ไม่มี Small changes ไม่รัน Full E2E ซ้ำในรอบแบ่ง commits; ข้อจำกัด 429 ด้านบนยังคงอยู่
+
+## Small ตามอุปกรณ์ — 1–2 ตุลาคม 2026 (local commits)
+
+ปรับ shared primitives และทุกหน้าที่มี implementation แล้วให้กระชับขึ้นบน `codex/ui-foundation-dashboard` จากฐาน `fe744b2` รอบนี้แบ่งส่งมอบเป็น local commits ตามคำขอเจ้าของ: fixture fixes อยู่ใน `9d5fbd6` (`fix(e2e): stabilize transaction navigation fixtures`) และ Small UI พร้อมเอกสารและ fixture ที่เพิ่มการเก็บ Onboarding screenshots อยู่ใน commit `feat(web): apply compact responsive UI sizing` ที่มีเอกสารส่วนนี้ รักษา `TDG.md` untracked เดิม ไม่มี push/PR/merge หรือ production deployment
+
+ใช้ CSS tokens กลาง: controls สูง 36px/ปุ่ม lg 40px, fields 14px และ Textarea ขั้นต่ำ 56px เมื่อ viewport ตั้งแต่ 768px; Mobile และ `pointer: coarse` ใช้ 44px/48px, fields 16px และ Textarea 64px หัวข้อหน้า 20px/22px, Dashboard total 28px/32px, Card padding 12px/hero 16px, fields gap 12px และ sections gap 16px Sidebar 208px, Dashboard สูงสุด 896px, forms/รายการ/บัญชี/Settings 672px และ Auth 384px
+
+คง radius, สี, focus 2px/offset 2px, hover ที่ไม่มี animation และ bottom dock/safe-area spacing เดิม ปรับชื่อบัญชี/ปุ่มแก้ไขที่ยาวให้ wrap ในพื้นที่แคบลง รวม skeleton และหัวข้อ error/404 ให้ตรงกับ layout ใหม่ ไม่ใช้ transform ย่อทั้งหน้า ไม่มี API/DTO/database change หรือการย้าย state/intent ownership การปรับขนาดนี้ไม่ใช่การส่งมอบ UI-04–UI-09 ครบทุกข้อ
+
+| การตรวจ | ผลจริงและหลักฐาน |
+|---|---|
+| Frontend Vitest | **ผ่าน 240/240 ใน 51 files** รวม Auth, accounts, Dashboard, theme/shells และ Income/Expense; หลังปรับ semantic h1 ของ safe error ตรวจ focused error เพิ่ม **ผ่าน 1/1** |
+| Lint / TypeScript / build | **ผ่าน** lint, `tsc --noEmit` และ host production build; rebuilt Preview ผ่าน production compile/TypeScript อีกครั้งหลังปรับ Tabs/หัวข้อ error |
+| HTTPS Preview / TLS smoke | **ผ่าน** healthy services และ verified TLS, assets, readiness/routing; ไม่ reset ข้อมูลหรือ rate-limit counters |
+| Browser matrix | **ผ่าน 94 checks / 95 screenshots** จาก `test-results/ui-small/receipt.json`: Login, Sign Up, System Status, Dashboard, บัญชี, Income/Expense, รายการล่าสุด และ Settings ทั้ง Light/Dark ที่ 390×844, 768×1024, 1024×768, 1440×900; ตรวจขนาด/ฟอนต์ controls, heading, card spacing และ overflow จริง |
+| Touch / keyboard / focus / dock | **ผ่าน** coarse pointer ที่ 1024×768 ทั้งสองธีมคง fields 16px และ controls 44px; focus input border 1px/outline 2px/offset 2px, submit scroll มาอยู่เหนือ dock และ sidebar สูง 400px เข้าถึง Settings ด้วย keyboard ได้ |
+| Long names / money / reflow | **ผ่าน** ชื่อบัญชียาว wrap ได้ ยอดรวมตรงกับ API แบบ exact money; ไม่มี horizontal overflow ที่ 320 CSS px และ desktop 200% reflow equivalent (720×450 CSS px, device scale factor 2) ทั้งสองธีม |
+| Onboarding screenshots | 8 ภาพ Light/Dark ครบ 4 viewports อยู่ใน `test-results/ui-small-e2e/`; ได้จาก Auth scenario ก่อนล้มเหลวที่ Income selector เปิดตรวจตัวอย่าง Dark 768px แล้ว |
+| Error / 404 screenshots | **ผ่าน 4/4 checks** Light/Dark ที่ 390px/1440px พร้อมขนาดหัวข้อและปุ่มกลับหน้าแรก; หลักฐาน `test-results/ui-small/error-receipt.json` และ 4 PNG |
+| Final status/theme/CSP | **ผ่าน 5/5** หลัง rebuild สุดท้ายที่แก้หัวข้อ error/404; `test-results/ui-small-final-status/` และ TLS smoke สุดท้ายผ่าน |
+| Full E2E รอบแรก | **8 ผ่าน / 1 ไม่ผ่าน / 1 ข้าม**: Auth scenario ไปถึง Income lost-response journey แล้ว strict selector “เพิ่มรายการ” พบทั้งเมนูและ content action จึงแก้ Income/Expense fixtures ให้ scope เมนูอย่างชัดเจน |
+| Full E2E หลังแก้ selector | **8 ผ่าน / 1 ไม่ผ่าน / 1 ข้าม**: Sign Up ได้ `429` แทน `201` ตาม rate-limit state ที่สะสม ไม่แก้ configuration/reset counters เพื่อให้ผ่าน; ผลเต็ม suite หลังแก้จึงยังไม่ยืนยัน |
+| Scoped Income/Expense E2E | **ผ่าน 1 scenario ใน 27.9s** ผ่าน temporary harness ที่เรียก fixtures เดิมด้วยผู้ใช้ synthetic เดิมโดยไม่ Sign Up: validation, keyboard/viewports, response loss/navigation/replay key เดิม, reload/exact balance, negative balance, pending guards และ account-edit guards; `test-results/ui-small-resume-output/` |
+| Fixture prerequisites | ทำ Income empty-form check ให้เลือก placeholder บัญชีก่อน submit เพื่อไม่ให้ remembered-account hint ของผู้ใช้เดิมเปลี่ยน first-invalid field; retry harness ผ่านโดยไม่เปลี่ยน business logic |
+| Manual inspection | เปิดตรวจตัวอย่างทั้ง 10 หน้าที่ปรับ รวม coarse pointer และ long-name cards; matrix ที่เหลือตรวจด้วย assertions ไม่กล่าวอ้างเปิดดูทุกภาพ |
+| Native Safari/iPad, browser-menu zoom, safe area อุปกรณ์จริง และเจ้าของตรวจรับ | **ยังไม่ได้รัน/ยังรอ**; emulation ไม่แทนผลอุปกรณ์จริง |
+
+Visual matrix ไม่มี transaction mutations และไม่มี page/CSP errors ส่วน scoped fixtures เขียนเฉพาะข้อมูลผู้ใช้ synthetic ผ่าน API จริงตาม flow เดิม Temporary harnesses เป็น ignored local files ไม่รวมใน source หรือ archive; ไม่บันทึก session/cookies ลงหลักฐาน Archive สำหรับ Linear รวมเฉพาะ PNG และ receipts ไม่รวม traces ซึ่งอาจมีข้อมูล session
+
+ระหว่างตรวจแก้ visual harness ให้ใช้ theme cookie ผ่านหน้า Auth สำหรับ System Status ที่ไม่มี theme control และ scroll controls ไปกลาง viewport ก่อนยืนยัน dock clearance; การมองเห็นภายใน viewport เพียงอย่างเดียวไม่ยืนยันว่าปุ่มอยู่เหนือ fixed dock ความล้มเหลวจาก harness ก่อนแก้ไม่ใช่ผลตรวจผ่านของ UI ชุดสุดท้าย
+
+### Checks รอบแบ่ง commits — 2 ตุลาคม 2026
+
+ตรวจชุด Small จาก snapshot ของ index แยกจาก working tree แล้ว: `corepack pnpm test` ผ่าน 240/240 ใน 51 files, `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit` และ `corepack pnpm build` ผ่านทั้งหมด `corepack pnpm exec playwright test --list` อ่านได้ 10 tests ใน 2 files (เป็น discovery ไม่ใช่ผลรัน E2E) ตรวจ hash ยืนยันว่า application/fixture source ตรงกับ working tree ที่ผ่าน HTTPS Preview/browser เดิมข้างต้น ไม่มีการรัน Full E2E หรือ reset counters ซ้ำเพื่อแบ่ง commits ตรวจ relative links และ staged whitespace ผ่าน

@@ -160,9 +160,9 @@ export function AccountsPageContent({
   });
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">จัดการบัญชีการเงิน</h1>
+        <h1 className="text-page-title font-semibold tracking-tight">จัดการบัญชีการเงิน</h1>
         <p className="text-sm text-muted-foreground">ดู เพิ่ม และแก้บัญชีที่ใช้งานอยู่</p>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,7 +174,7 @@ export function AccountsPageContent({
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {accounts.length === 0 ? <p>ยังไม่มีบัญชีการเงินที่ใช้งาน</p> : (
         <section aria-labelledby="accounts-list-title">
-          <h2 id="accounts-list-title" className="mb-3 text-lg font-semibold">บัญชีที่ใช้งาน</h2>
+          <h2 id="accounts-list-title" className="mb-3 text-base font-semibold">บัญชีที่ใช้งาน</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {accounts.map((account) => (
               <Card key={account.id}>
@@ -182,12 +182,12 @@ export function AccountsPageContent({
                   <CardTitle><h3>{account.name}</h3></CardTitle>
                   <CardDescription>{typeNames[account.type]}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-1 text-sm">
+                <CardContent className="flex flex-col gap-1 text-sm">
                   <p>ยอดคงเหลือ: <span className="tabular-nums">{formatMinorBaht(account.balanceMinor)}</span></p>
                   <p>ยอดตั้งต้น: <span className="tabular-nums">{formatMinorBaht(account.openingBalanceMinor)}</span></p>
                   <p>วันที่เริ่มติดตาม: {formatLocalDate(account.trackingStartDate)}</p>
                   {BigInt(account.balanceMinor) < BigInt(0) && <p>ยอดติดลบ</p>}
-                  <Button type="button" variant="outline" className="mt-2" disabled={selectionLocked} onClick={() => selectAccount(account)}>แก้ไข {account.name}</Button>
+                  <Button type="button" variant="outline" className="mt-2 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={selectionLocked} onClick={() => selectAccount(account)}>แก้ไข {account.name}</Button>
                 </CardContent>
               </Card>
             ))}

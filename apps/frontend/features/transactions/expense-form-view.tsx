@@ -35,8 +35,8 @@ type ExpenseFormViewProps = {
 };
 
 export function ExpenseFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload, onTypeChange }: ExpenseFormViewProps) {
-  return <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-    <header><h1 className="text-2xl font-semibold">เพิ่มรายจ่าย</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่จ่ายออกจากบัญชีการเงิน</p></header>
+  return <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <header><h1 className="text-page-title font-semibold">เพิ่มรายจ่าย</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่จ่ายออกจากบัญชีการเงิน</p></header>
     <TransactionTypeNavigation type="expense" onTypeChange={onTypeChange}>
     {notice && <p role="status">{notice}</p>}
     <Card>

@@ -14,7 +14,7 @@ export default async function SystemStatusPage() {
   const health = await readServerSystemHealth();
 
   return (
-    <main className="flex min-h-full flex-1 items-center justify-center bg-muted/30 p-4 sm:p-8">
+    <main className="flex min-h-full flex-1 items-center justify-center bg-muted/30 p-4 md:p-5">
       <SystemStatusPanel initialHealth={health} />
     </main>
   );
