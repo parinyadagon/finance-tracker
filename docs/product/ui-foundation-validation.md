@@ -173,3 +173,140 @@ Visual matrix ไม่มี transaction mutations และไม่มี pag
 ### Checks รอบแบ่ง commits — 2 ตุลาคม 2026
 
 ตรวจชุด Small จาก snapshot ของ index แยกจาก working tree แล้ว: `corepack pnpm test` ผ่าน 240/240 ใน 51 files, `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit` และ `corepack pnpm build` ผ่านทั้งหมด `corepack pnpm exec playwright test --list` อ่านได้ 10 tests ใน 2 files (เป็น discovery ไม่ใช่ผลรัน E2E) ตรวจ hash ยืนยันว่า application/fixture source ตรงกับ working tree ที่ผ่าน HTTPS Preview/browser เดิมข้างต้น ไม่มีการรัน Full E2E หรือ reset counters ซ้ำเพื่อแบ่ง commits ตรวจ relative links และ staged whitespace ผ่าน
+
+## Select และ Calendar-only Date — 2 ตุลาคม 2026 (working tree)
+
+ส่งมอบบน `codex/ui-foundation-dashboard` จาก `6fcaede28a97db7924c38cbd998bc67d516db6ab` เป็น working-tree changes ให้เจ้าของทดลอง **ยังไม่ stage/commit/push/เปิด PR** รักษา `TDG.md` untracked เดิม (SHA-256 `0614e00f18c6636c5579b7257017dcae5b6faf97c603ca1d6b6a05fa6d066d2d`)
+
+เพิ่ม Select, Calendar, Popover จาก registry `@shadcn` (Base UI) โดยไม่ overwrite Button/Input/Textarea เพิ่ม dependencies `react-day-picker@10.0.2` และ `date-fns@4.4.0` บัญชี/หมวด Income/Expense ใช้ controlled Select; DatePicker กลางเลือกวันที่ผ่าน Calendar เท่านั้น พร้อมชื่อเดือน/วันไทย ปี ค.ศ. และปุ่มล้าง ใช้ใน Onboarding/บัญชีและ DateTimePicker ของ transaction forms เวลาเป็น shadcn Input `type="time" step="1"`
+
+Controller/useController อยู่ใน Container; คง schemas, API errors, pinned references และ intent providers เดิม ค่า `YYYY-MM-DD` และ wall-time string ไม่ normalize เมื่อ mount/re-render การแก้/ล้างแต่ละส่วนรักษาอีกส่วน; Calendar ใช้ UTC เป็น civil-date representation ส่วนการแปลง Asia/Bangkok และ historical offsets ยังคงอยู่ใน transaction schema ไม่มี API/DTO/database change หรือ date limits ใหม่เกินปี 1–9999 ของ schema เดิม
+
+Popup ปิดเมื่อ fields ล็อก Escape คืน focus และ validation focus ไป trigger/ช่องเวลา ตรวจและแก้ ref ของ Calendar day button เพื่อให้ลูกศรย้าย focus จริง Onboarding รอปลด pending ก่อน focus server date error Select ที่มีรายการยาวใช้ list เป็น scroll container ภายใน popup สูงไม่เกินพื้นที่ที่มี/20rem เพื่อไม่ให้ options ล้นจอ Mobile รักษา Small tokens, semantic themes, outline focus และปุ่มไม่มี hover animation
+
+### ผลตรวจจริง
+
+| Check | ผลและขอบเขต |
+|---|---|
+| Focused บัญชี/Income/Expense/navigation | ผ่าน 41/41 ใน 5 files หลังเปลี่ยน controls/fixtures |
+| Date controls + Onboarding focused | ผ่าน 20/20; หลังเพิ่ม delayed server date error และ missing date/time ตรวจเพิ่มในชุด timezone ด้านล่าง |
+| Timezone `America/Los_Angeles` | ผ่าน 42/42 ใน 5 files: controls, Income/schema, Expense/schema, Onboarding; รวม leap day, ปี 1/99/9999, seconds, partial values, reset, no mount normalization และ historical Bangkok offset |
+| Full Frontend `corepack pnpm test` | ผ่าน 257/257 ใน 52 files; มี validation-focus tests ของ missing date/time และ delayed Onboarding date error |
+| Final focused controls | ผ่าน 14/14 หลังปรับการเลื่อนรายการ/ใช้ Button outline เดิม |
+| `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit`, `corepack pnpm build` | ผ่าน; Docker Preview production build ผ่านด้วย |
+| `bash infra/app.sh preview` / `smoke --mode preview` | ผ่าน healthy HTTPS Preview และ verified TLS/web/assets/API/DB/routing/error envelope ไม่ลบ volume/reset counters |
+| Final status/theme/CSP E2E | ผ่าน 5/5 (`apps/frontend/test-results/ui-controls-status-final/`) |
+| Full E2E | ล่าสุด 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม; ผ่าน Auth → Onboarding → เพิ่ม/แก้บัญชี/validation/conflict แล้วหยุดที่ Sign Up allowance ได้ 429 แทน 201 ตาม counters เดิม; disabled-mode case ข้ามตาม configuration ไม่กล่าวอ้างว่า full suite ผ่าน |
+| Scoped real API Income/Expense | ผ่าน 1 scenario (ประมาณ 1 นาที) ด้วยผู้ใช้ synthetic เดิม ไม่ Sign Up; validation/pending, response loss/navigation/replay key+payload เดิม, exact balance/reload, guards, remembered references และ negative balance |
+| Onboarding / Accounts popup matrix | ผ่านอย่างละ 1 scenario ด้วย synthetic sessions เดิม บน Preview ล่าสุด ไม่มี Sign Up เพิ่ม; Light/Dark ครบสี่ viewport |
+| Popup screenshots/manual inspection | ผ่าน matrix ที่ 390×844, 768×1024, 1024×768, 1440×900; Income/Expense อย่างละ 24 PNG, Accounts/Onboarding อย่างละ 8 PNG รวม 64 PNG ตรวจ overflow, options เลื่อนถึงท้าย, Escape focus return และ touch targets ≥44px บน 390px |
+| Native Safari/iPad, native time-picker UX, safe-area อุปกรณ์จริง, browser-menu zoom และเจ้าของตรวจรับ | ยังไม่ได้รัน/ยังรอ; Chromium emulation และ unit tests ไม่แทนการตรวจอุปกรณ์จริงหรือ owner acceptance |
+
+Full unit tests รอบแรกขณะรันพร้อม Docker build timeout 14 scenarios ที่ limit 5s; จำกัด Vitest workers เป็น 4 แล้วตรวจผ่านโดยไม่เพิ่ม timeout/decrease assertions และ exclude `test-results/**` เพื่อไม่เอา temporary Playwright harness มารันเป็น unit tests
+
+E2E รอบก่อนผลล่าสุดพบ fixture วัด touch targets ระหว่าง popup scale animation และ selector วันที่ชนปุ่มล้าง: เปลี่ยนเป็นรอ geometry และ exact labels แล้วตรวจผ่าน Scoped รอบแรกพบ long Select list ล้น viewport จึงแก้ให้ scroll ที่ List; รอบถัดมาพบ icon fallback text ทำให้ assertion เทียบทั้ง trigger ไม่ตรง จึงตรวจ SelectValue แทน แล้ว scoped scenario ผ่านครบ ผล browser ที่ผ่านอ้างอิงรอบหลังแก้ ไม่ใช้ภาพ/ผลล้มเหลวเป็นหลักฐานผ่าน
+
+### หลักฐานและขอบเขตส่งมอบ
+
+- `apps/frontend/test-results/ui-controls-scoped-output/`: Income/Expense flow และ 48 popup PNG ของรอบที่ผ่าน
+- `apps/frontend/test-results/ui-controls-onboarding-output/`, `ui-controls-accounts-output/`: popup matrices ของ Preview ล่าสุด รวม 16 PNG
+- `apps/frontend/test-results/ui-controls-full-final/`: Full E2E รวม Account/Onboarding evidence และ failure 429; `ui-controls-status-final/`: status/theme/CSP 5/5
+- Archive สำหรับ Linear รวมเฉพาะ 64 popup PNG และ receipt ของผลตรวจ ไม่รวม scripts, traces, credentials, session/cookies หรือ temporary harnesses
+- อัปเดต README, DESIGN.md และ UI Style Guide ให้ตรงกับ controls ที่ใช้จริง; เอกสารนี้อยู่ใน index ของ Frontend README เดิม ไม่เพิ่ม validation document ใหม่
+- อัปเดต evidence/checklists เฉพาะ controls ที่ตรวจผ่านใน PAR-172/173/176/177/179/181 โดยคง status/dependencies/owner acceptance เดิม ไม่ถือว่า UI-04–UI-09 หรือ parent เสร็จครบ
+
+
+## UIArc Date/Time Picker — 2 ตุลาคม 2026 (working tree)
+
+**สถานะ: ถูกแทนด้วย shadcn Date/Time Picker ในหัวข้อถัดไป** ผลตรวจและ attachments รอบนี้เป็นหลักฐานของเวอร์ชันเดิม ไม่ใช้ยืนยันชุดปัจจุบัน.
+
+### ขอบเขตและที่มา
+
+เปลี่ยน DatePicker/Calendar เป็น [UIArc Date Picker](https://uiarc.dev/components/date-picker) และเวลาเป็น [UIArc Time Picker](https://uiarc.dev/components/time-picker) ตามที่เจ้าของเลือก ติดตั้ง source และ dependencies ผ่านคำสั่งจริงใน Frontend:
+
+```powershell
+corepack pnpm dlx shadcn@latest add https://uiarc.dev/r/date-picker.json https://uiarc.dev/r/time-picker.json -y
+```
+
+Source อยู่ใน `apps/frontend/components/arc/` โดยรักษา Calendar/rolling value จาก registry แล้วปรับ import aliases, Thai/Gregorian labels, civil-date helpers, scoped CSS tokens และ Base UI portal สำหรับ collision/keyboard/focus/locks Foundation ของ Arc map เข้ากับ Light/Dark/System และ Small เดิม ไม่ overwrite theme tokens ทั้งโปรเจกต์ Trigger ใช้ field radius 10px และปุ่มไม่มี hover animation; ถอด Calendar/dependencies `react-day-picker` และ `date-fns` ที่ไม่ได้ใช้แล้วออก เพิ่ม `motion` ตาม registry โดยยังใช้ `lucide-react` เดิม
+
+วันที่ยังเลือกผ่านปฏิทินเท่านั้นและล้างได้ เวลาแสดง 24 ชั่วโมง มีรายการช่วง 15 นาทีพร้อมค่าปัจจุบันแบบ exact และ Select นาที/วินาทีเพื่อเลือกเวลาละเอียดได้ครบทุกนาที การเปลี่ยนนาทีรักษาวินาทีเดิม; วันที่/เวลาแยกกันและไม่เติมค่า partial อัตโนมัติ
+
+ฟอร์มใหม่ใช้วันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) เช่นเดียวกับ requirement TXN-06; reset หลังบันทึกสำเร็จใช้ clock ปัจจุบัน บัญชี/Onboarding ใช้วันที่วันนี้ ส่วน draft/retry intent เดิมไม่ถูกทับ ไม่มี API/DTO/database changes และไม่มีการย้าย RHF หรือ intent state ออกจาก Containers/providers เดิม
+
+### ผลตรวจ
+
+| การตรวจ | ผลและหลักฐาน |
+|---|---|
+| Frontend unit/component tests | ผ่าน 261/261, 52 files บนโค้ดรายการเวลา 15 นาทีพร้อม precision controls |
+| `TZ=America/Los_Angeles` focused controls/schema/Income/Onboarding | ผ่าน 46/46, 5 files รวม Gregorian leap day, seconds, Bangkok midnight, independent clear/reset, validation focus, pending locks และ historical timezone schema |
+| Frontend lint / `tsc --noEmit` | ผ่านบน source/fixtures ล่าสุด |
+| Production build และ HTTPS Preview | build รอบล่าสุดผ่านใน Preview; smoke ตรวจ TLS/Web/assets/API/DB/routing/error envelope ผ่าน |
+| System Status/theme/CSP E2E | ผ่าน 5/5; รอบสุดท้ายอ้างอิง `apps/frontend/test-results/uiarc-status-output/` |
+| Real API Income/Expense scoped E2E | ผ่าน 1/1 บน Preview รอบสุดท้าย ใช้ synthetic user เดิม ไม่ Sign Up เพิ่ม ตรวจ default Bangkok time, เลือกเวลา/วินาทีจริง, exact UTC payload, response loss/navigation/replay, guards, preference ordering, balances และ reload |
+| Calendar/Time/Select presentation | ผ่าน 80 PNG; Onboarding/Accounts อย่างละ 1/1 และ Income/Expense 1/1 ทั้ง Light/Dark ที่ 390×844, 768×1024, 1024×768, 1440×900 ตรวจ viewport overflow, touch targets, scrolling, selected-time centering และ Escape/focus return; ภาพ viewport สำหรับตรวจ controls โดยตรง |
+| Full Auth/Sign Up E2E | ไม่รันซ้ำในรอบนี้; ผลเดิม 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม โดย Sign Up 429 ยังคงเป็นข้อจำกัดเดิม ไม่ reset counters หรือข้อมูลเพื่อให้ผ่าน |
+| อุปกรณ์จริงและเจ้าของตรวจรับ | ยังไม่ได้รัน/ยังรอ; Chromium viewport ไม่แทน native Safari/iPad, browser-menu zoom, safe-area อุปกรณ์จริง หรือ owner acceptance |
+
+ระหว่างพัฒนาพบ caption selector ซ้ำจาก accessible/visual text ของ Arc จึงเปลี่ยน fixture ให้เลือก grid ตามชื่อเดือนจริง และพบ unit timeout เมื่อ render รายการ 1,440 นาที จึงใช้ interval 15 นาทีของ Arc พร้อม precision controls; ผลผ่านอ้างอิงรอบหลังแก้ ไม่เพิ่ม timeout หรือลด assertions เพื่อให้ผ่าน
+
+### การส่งมอบและหลักฐาน
+
+- `apps/frontend/test-results/uiarc-scoped-output/`: Income/Expense journey และ Calendar/Time/Select matrices
+- `apps/frontend/test-results/uiarc-onboarding-output/`, `uiarc-accounts-output/`: Onboarding/บัญชี calendar matrices
+- `apps/frontend/test-results/uiarc-status-output/`: theme/CSP/status E2E
+- README, DESIGN.md และ UI Style Guide ปรับให้ตรงกับ controls ปัจจุบัน ส่วนผล shadcn Calendar ในหัวข้อก่อนหน้าเป็นบันทึกของ implementation รอบก่อน ซึ่งถูกแทนด้วย UIArc ในรอบนี้
+- ส่งมอบเป็น working-tree changes บน `codex/ui-foundation-dashboard` จาก `6fcaede` ไม่ stage/commit/push/PR/production deployment และรักษา `TDG.md` เดิม
+- แนบ `uiarc-validation.md` และ `uiarc-picker-evidence.zip` (80 PNG + receipt/report, 6,104,592 bytes) ใน PAR-172 พร้อมติ๊ก 11 ข้อที่ตรวจผ่านใน PAR-172/173/176/177/179/181 และอ่านกลับยืนยัน metadata/status/dependencies/checklists เดิม; หลักฐานไม่มี scripts/traces/session/cookies/credentials ของ temporary harnesses
+
+## shadcn Date/Time Picker — 2 ตุลาคม 2026 (working tree)
+
+### ขอบเขตและพฤติกรรมปัจจุบัน
+
+แทน UIArc ด้วย [ตัวอย่าง Time Picker ของ shadcn](https://ui.shadcn.com/docs/components/base/date-picker#time-picker): วันที่ใช้ Button + Base UI Popover + Calendar จาก registry `@shadcn` เวลาใช้ Input `type="time" step="1"` รองรับวินาทีและซ่อน indicator ตามตัวอย่าง; รูปแบบการแสดง/เลือกเวลาเป็นของ browser และ locale ของอุปกรณ์ ไม่มี custom time popup
+
+- ติดตั้งผ่าน `corepack pnpm dlx shadcn@latest add @shadcn/calendar -y` และตอบไม่ overwrite Button เดิม; `react-day-picker` 10.0.2 / `date-fns` 4.4.0 จาก registry
+- ลบ source ทั้ง 9 ไฟล์ใน `components/arc`, CSS import, registry `@uiarc`, dependency `motion`/lock entries และ helpers/tests เฉพาะ Arc แล้ว
+- Calendar เลือกวันที่เท่านั้น ไม่มี input date/datetime-local; ภาษาไทย ปี ค.ศ. ปุ่มเดือนก่อน/ถัดไปและ clear แยก ใช้ UTC civil dates ภายในเพื่อไม่เลื่อนวันตาม timezone ของเครื่อง
+- Date trigger ใช้ field radius 10px แทน pill และ Time Input ใช้ radius เดียวกัน ตรวจ computed style จริงบน Preview ทุกธีม/viewport ขนาด Small และ focus/hover behavior เดิมยังอยู่
+- ค่าเริ่มต้นฟอร์มใหม่เป็นวัน/เวลาปัจจุบันตาม Asia/Bangkok (รวมวินาที); success reset ใช้ clock ใหม่ตาม flow เดิม ส่วน draft/intent/ค่าแก้บัญชีไม่ทับหรือ normalize เมื่อ mount
+- Date/time selection และ clear เป็นอิสระ; Controller bindings, validation focus, pending locks, used-account guards, conflict, session reset และ intent providers ยังคงอยู่ที่ Container/schema เดิม ไม่มี API/DTO/database changes
+
+### ผลตรวจจริง
+
+| การตรวจ | ผลและหลักฐาน |
+|---|---|
+| Focused controls/Accounts/Onboarding/Income/Expense | ผ่าน 59/59, 5 files; controls 16/16 ผ่านอีกครั้งหลังแก้มุม trigger |
+| Frontend tests | ผ่าน 259/259, 52 files ด้วย `corepack pnpm test --reporter=dot --maxWorkers=2` |
+| Timezone ต่างจากไทย | ผ่าน 44/44, 5 files เมื่อ `$env:TZ='America/Los_Angeles'`; controls/schema/Income/Onboarding รวม leap day, seconds, independent clear/reset, draft preservation, keyboard/focus และ historical offsets |
+| Frontend lint / TypeScript | `corepack pnpm lint` และ `corepack pnpm exec tsc --noEmit` ผ่านบน source/fixtures สุดท้าย |
+| Production build | `corepack pnpm build` และ Docker Preview production build ผ่านรอบสุดท้าย ไม่มี Arc import ที่เหลือ |
+| HTTPS Preview / smoke | `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` ผ่าน ตรวจ TLS/Web/assets/API/DB/routing/error envelope โดยไม่ลบข้อมูลเดิม |
+| Real API Income/Expense scoped E2E | ผ่าน 1/1 รอบสุดท้าย (57.1s), ใช้ synthetic user เดิม ไม่สมัครเพิ่ม ตรวจ default Bangkok date/time ใกล้เวลาปัจจุบัน <60s, เวลา/วินาที 13 ผ่าน Input, exact UTC payload, response loss/navigation/replay, guards/preferences/balances/reload |
+| Onboarding / Accounts presentation | ผ่านอย่างละ 1/1 รอบสุดท้าย (6.5s / 8.5s), ใช้ session/user เดิม ตรวจ Calendar และ radius 10px |
+| Status/theme/System/CSP E2E | ผ่าน 5/5; ใช้ theme cookie ใน HTML แรก, System switching และ CSP nonce |
+| Light/Dark / responsive controls | 80 PNG ที่ 390×844, 768×1024, 1024×768, 1440×900; ตรวจ popup bounds/no horizontal overflow, Mobile day/option/time-input touch targets ≥44px, Select scrolling, Escape/focus return และ radius 10px; ตรวจภาพตัวอย่าง Light/Dark ด้วยตนเอง |
+| Full Auth/Sign Up E2E | ไม่รันซ้ำ; ผลเดิม 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม โดย Sign Up 429 แทน 201 เป็นข้อจำกัดเดิม ไม่ reset counters หรือข้อมูลเพื่อให้ผ่าน |
+| Native device / owner acceptance | ยังไม่ได้รัน Safari/iPad/OS time UI จริง, browser-menu zoom และ safe-area อุปกรณ์จริง; Chromium viewport ไม่แทนการตรวจรับของเจ้าของ |
+
+รอบ Full tests ครั้งแรกขณะมี build ร่วมกันได้ 258 ผ่าน/1 timeout (Income HTTP 5000ms); ข้อนั้นผ่านเมื่อรันแยก 1/1 และทั้งชุดผ่าน 259/259 เมื่อใช้ 2 workers ไม่เปลี่ยน timeout หรือลด assertions ผลผ่านข้างต้นอ้างอิงรอบหลังแก้ ระหว่างตรวจภาพพบ Button pill ชนะ `rounded-field` จึงใช้ `rounded-field!` เฉพาะ Date trigger และเพิ่ม computed-radius assertions ก่อน rebuild/ตรวจ browser รอบสุดท้าย
+
+คำสั่งตรวจ focused ใช้ `corepack pnpm exec vitest run ... --reporter=dot` จาก Frontend; browser ใช้ `corepack pnpm exec playwright test --config test-results/shadcn-{scoped,onboarding,accounts}/playwright.config.ts` เป็น private temporary harnesses ที่เรียก fixtures ของ repository กับ session/user เดิม ส่วน status ใช้ `corepack pnpm exec playwright test test/e2e/system-status.spec.ts --workers=1 --output test-results/shadcn-status-output` ไม่มี harnesses/credentials ถูกส่งมอบ
+
+### หลักฐานและการส่งมอบ
+
+- `apps/frontend/test-results/shadcn-scoped-output/`: 64 PNG สำหรับ Select/Calendar/Time Input ของ Income/Expense
+- `apps/frontend/test-results/shadcn-onboarding-output/` และ `shadcn-accounts-output/`: อย่างละ 8 PNG
+- `apps/frontend/test-results/shadcn-status-output/`: Status/theme/CSP results
+- `apps/frontend/test-results/shadcn-evidence/`: `shadcn-picker-validation.md`, `receipt.json` และ `shadcn-picker-evidence.zip` มีเฉพาะ 80 PNG/receipt/report ไม่มี scripts/traces/session/cookies/credentials
+- ผล/attachments UIArc ในหัวข้อก่อนหน้าเป็นหลักฐานย้อนหลังของชุดที่ถูกแทนแล้ว ไม่ใช้ยืนยันชุดปัจจุบัน เอกสารปัจจุบันอยู่ที่ Frontend README, DESIGN.md และ UI Style Guide
+- Working-tree changes บน `codex/ui-foundation-dashboard` จาก `6fcaede`; ไม่ stage/commit/push/PR/deploy production รักษา untracked `TDG.md` (SHA256 `0614E00F18C6636C5579B7257017DCAE5B6FAF97C603CA1D6B6A05FA6D066D2D`) และงานเดิมที่ไม่เกี่ยวข้อง
+- Linear: อัปเดตเฉพาะขอบเขต controls ที่ตรวจจริง โดยคง status/parent/dependencies/owner acceptance เดิม; parent และ UI-04–UI-09 ยังไม่ใช่งานเสร็จครบ
+
+แนบ `shadcn-picker-validation.md` และ `shadcn-picker-evidence.zip` (5,965,177 bytes) ใน PAR-172 แล้ว; ติ๊ก 11 ข้อใหม่ใน PAR-172/173/176/177/179/181 และอ่านกลับยืนยัน metadata/status/parent/dependencies กับ unchecked checklists เดิม พร้อมระบุ UIArc checks เป็นหลักฐานย้อนหลังของชุดที่ถูกแทนแล้ว
+
+## การส่งมอบ controls เป็น local commit — 2 ตุลาคม 2026
+
+แบ่งชุด Select/Date/Time controls เป็น `feat(web): adopt shadcn select and date-time controls` บน `codex/ui-foundation-dashboard` จาก `6fcaede`; หลักฐาน working-tree/UIArc ก่อนหน้าเป็นบันทึกตามเวลาที่ตรวจ ไม่ใช่สถานะการส่งมอบล่าสุด แยกการแก้ Calendar 320px เป็น commit ถัดไป
+
+ตรวจ snapshot ของ index แยกจาก working tree แล้ว: Frontend tests ผ่าน 259/259 (52 files, 118.42s) ด้วย `corepack pnpm exec vitest run --reporter=dot --maxWorkers=2`; `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน ใช้ frozen lockfile ใน snapshot และตรวจว่ารหัส source ตรงกับ index หลัง checks ไม่มี screenshots/archives/private harnesses/credentials/TDG.md อยู่ใน commit ไม่ push/เปิด PR/production deploy

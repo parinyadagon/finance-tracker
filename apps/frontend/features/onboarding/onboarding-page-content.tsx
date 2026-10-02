@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AccountSummaryResponse, CompleteOnboardingRequest } from "@/lib/api/generated/ledger";
@@ -44,11 +45,16 @@ export function OnboardingPageContent({
   const [preparation, setPreparation] = useState<"loading" | "ready" | "failed">("loading");
   const [prepareFailure, setPrepareFailure] = useState<Failure>();
   const [failure, setFailure] = useState<Failure>();
+  const [focusTarget, setFocusTarget] = useState<{ field: keyof OnboardingFormInput }>();
   const { register, control, handleSubmit, setError, setFocus, formState: { errors, isSubmitting } } =
     useForm<OnboardingFormInput, unknown, OnboardingFormValues>({
       resolver: zodResolver(onboardingFormSchema),
       defaultValues: { name: "", type: "" as OnboardingFormInput["type"], openingBalance: "0.00", trackingStartDate: today },
     });
+
+  useEffect(() => {
+    if (!isSubmitting && focusTarget) setFocus(focusTarget.field);
+  }, [isSubmitting, focusTarget, setFocus]);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +102,7 @@ export function OnboardingPageContent({
   }
 
   async function onSubmit(values: OnboardingFormValues) {
+    setFocusTarget(undefined);
     setFailure(undefined);
     try {
       await submit(values);
@@ -121,7 +128,8 @@ export function OnboardingPageContent({
           setError(formField, { type: "server", message: fieldMessages[serverField]?.[code] ?? "ข้อมูลไม่ถูกต้อง" });
         }
         if (firstInvalid) {
-          focusField(firstInvalid);
+          if (firstInvalid === "type") focusField(firstInvalid);
+          else setFocusTarget({ field: firstInvalid });
           return;
         }
       }
@@ -202,7 +210,7 @@ export function OnboardingPageContent({
               </Field>
               <Field data-invalid={Boolean(errors.trackingStartDate)}>
                 <FieldLabel htmlFor="onboarding-date">วันที่เริ่มติดตาม</FieldLabel>
-                <Input id="onboarding-date" type="date" aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby={errors.trackingStartDate ? "onboarding-date-error" : undefined} {...register("trackingStartDate")} />
+                <Controller name="trackingStartDate" control={control} render={({ field }) => <DatePicker id="onboarding-date" label="วันที่เริ่มติดตาม" aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby={errors.trackingStartDate ? "onboarding-date-error" : undefined}  {...field} disabled={isSubmitting} />} />
                 <FieldError id="onboarding-date-error" errors={[errors.trackingStartDate]} />
               </Field>
               {failure && (

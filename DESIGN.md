@@ -174,13 +174,16 @@ Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กั�
 จำนวนเงิน (บาท)    [ กรอกจำนวนเงิน                 ]
 บัญชี             [ เลือกบัญชี                    ]
 หมวดหมู่          [ เลือกหมวดหมู่                 ]
-วันที่และเวลา      [ ตามรูปแบบฟอร์มและ Asia/Bangkok ]
+วันที่             [ เปิด Calendar ] [ ล้างวันที่ ]
+เวลา (Asia/Bangkok) [ HH:mm:ss ]
 หมายเหตุ          [ ไม่บังคับ                      ]
 
 [ ยกเลิก ]                         [ บันทึก ]
 ```
 
 ใช้ label จริง ไม่ใช้ placeholder แทน label ฟอร์มมี full-page route ตาม architecture และ validation ตาม PRD ข้อมูล/interaction ใน mockup เป็นตัวอย่าง ไม่แทน routing, submit หรือ retry behavior
+
+วันที่ใน Onboarding/บัญชีและ transaction forms เลือกผ่าน shadcn Popover + Calendar เท่านั้น; เวลาใช้ shadcn Input `type="time" step="1"` รองรับวินาทีตามตัวอย่าง Time Picker และ UI ของ browser/อุปกรณ์; ฟอร์มใหม่เริ่มวันและเวลาปัจจุบันตาม Asia/Bangkok รายละเอียด Select, DatePicker, เวลาและการรักษา draft อยู่ใน [UI Style Guide](docs/product/ui-style-guide.md#select-และ-datetime-controls)
 
 ## 7. States และ Accessibility
 

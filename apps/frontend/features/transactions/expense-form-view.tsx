@@ -1,13 +1,14 @@
 "use client";
 
 import type { SubmitEventHandler } from "react";
-import type { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
+import type { ControllerRenderProps, FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { ExpenseViews } from "./api";
@@ -17,7 +18,7 @@ import { AccountBalances, RecentTransactions } from "./recent-transactions";
 import { TransactionTypeNavigation } from "./transaction-type-navigation";
 
 type ExpenseFormViewProps = {
-  fields: { [Field in keyof ExpenseFormInput]: UseFormRegisterReturn<Field> };
+  fields: { [Field in keyof ExpenseFormInput]: Field extends "amount" | "note" ? UseFormRegisterReturn<Field> : ControllerRenderProps<ExpenseFormInput, Field> };
   errors: FieldErrors<ExpenseFormInput>;
   views: ExpenseViews;
   options: Pick<ExpenseViews, "accounts" | "categories">;
@@ -52,18 +53,12 @@ export function ExpenseFormView({ fields, errors, views, options, locked, pendin
           <FieldGroup>
             <Field data-invalid={Boolean(errors.sourceAccountId)} data-disabled={locked}>
               <FieldLabel htmlFor="expense-account">บัญชีต้นทาง</FieldLabel>
-              <NativeSelect className="w-full" id="expense-account" disabled={locked} aria-invalid={Boolean(errors.sourceAccountId)} aria-describedby="expense-account-error" {...fields.sourceAccountId}>
-                <NativeSelectOption value="">เลือกบัญชี</NativeSelectOption>
-                {options.accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{account.name}</NativeSelectOption>)}
-              </NativeSelect>
+              <OptionSelect id="expense-account" disabled={locked} aria-invalid={Boolean(errors.sourceAccountId)} aria-describedby="expense-account-error"  {...fields.sourceAccountId} options={options.accounts} placeholder="เลือกบัญชี" />
               <FieldError id="expense-account-error" errors={[errors.sourceAccountId]} />
             </Field>
             <Field data-invalid={Boolean(errors.categoryId)} data-disabled={locked}>
               <FieldLabel htmlFor="expense-category">หมวดรายจ่าย</FieldLabel>
-              <NativeSelect className="w-full" id="expense-category" disabled={locked} aria-invalid={Boolean(errors.categoryId)} aria-describedby="expense-category-error" {...fields.categoryId}>
-                <NativeSelectOption value="">เลือกหมวดรายจ่าย</NativeSelectOption>
-                {options.categories.map((category) => <NativeSelectOption key={category.id} value={category.id}>{category.name}</NativeSelectOption>)}
-              </NativeSelect>
+              <OptionSelect id="expense-category" disabled={locked} aria-invalid={Boolean(errors.categoryId)} aria-describedby="expense-category-error"  {...fields.categoryId} options={options.categories} placeholder="เลือกหมวดรายจ่าย" />
               <FieldError id="expense-category-error" errors={[errors.categoryId]} />
             </Field>
             <Field data-invalid={Boolean(errors.amount)} data-disabled={locked}>
@@ -73,8 +68,8 @@ export function ExpenseFormView({ fields, errors, views, options, locked, pendin
               <FieldError id="expense-amount-error" errors={[errors.amount]} />
             </Field>
             <Field data-invalid={Boolean(errors.occurredAt)} data-disabled={locked}>
-              <FieldLabel htmlFor="expense-time">วันและเวลา (Asia/Bangkok)</FieldLabel>
-              <Input id="expense-time" type="datetime-local" step="1" disabled={locked} aria-invalid={Boolean(errors.occurredAt)} aria-describedby="expense-time-help expense-time-error" {...fields.occurredAt} />
+              <FieldDescription>วันและเวลา (Asia/Bangkok)</FieldDescription>
+              <DateTimePicker id="expense-time" disabled={locked} aria-invalid={Boolean(errors.occurredAt)} aria-describedby="expense-time-help expense-time-error" {...fields.occurredAt} />
               <FieldDescription id="expense-time-help">ไม่ก่อนวันเริ่มติดตามของบัญชี และไม่ล่วงหน้าเกิน 5 นาที</FieldDescription>
               <FieldError id="expense-time-error" errors={[errors.occurredAt]} />
             </Field>

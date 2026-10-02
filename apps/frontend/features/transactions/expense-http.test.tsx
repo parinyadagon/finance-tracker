@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -39,8 +40,8 @@ it("recovers a lost committed response through the real transport with the same 
   const user = userEvent.setup();
   render(<ExpensePageContent initialViews={{ accounts: [account], categories: [category], recent: [] }} initialNow={now} clock={() => new Date(now)}
     create={(values, key) => createExpense(values, key, transport)} read={read} />, { wrapper: ExpenseIntentProvider });
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "250.25");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "อาหาร");
   await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));

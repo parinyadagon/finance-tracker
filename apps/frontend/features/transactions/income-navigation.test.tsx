@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -22,8 +23,8 @@ it("restores a lost-response intent after page navigation and replays one mutati
   const read = vi.fn().mockResolvedValue(initialViews);
   const page = <IncomePageContent initialViews={initialViews} initialNow={now} clock={() => new Date(now)} create={create} read={read} />;
   const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "  เงินเดือน  ");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
@@ -34,8 +35,8 @@ it("restores a lost-response intent after page navigation and replays one mutati
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
   expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("  เงินเดือน  ");
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
-  expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveDisplayValue(account.name);
-  expect(screen.getByLabelText("หมวดรายรับ")).toHaveDisplayValue(category.name);
+  expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveTextContent(account.name);
+  expect(screen.getByLabelText("หมวดรายรับ")).toHaveTextContent(category.name);
   await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
   await screen.findByText("บันทึกรายรับแล้ว");
   await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
@@ -50,8 +51,8 @@ it("restores off-page server validation without warning and starts a corrected i
   const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
   const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "  เงินเดือน  ");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
@@ -78,8 +79,8 @@ it("keeps a pending request alive off-page and consumes its success only once", 
     clock={() => new Date(now)} create={create} read={read} />;
   const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
   layout.rerender(<IncomeIntentProvider><p>รายการ</p></IncomeIntentProvider>);
@@ -109,8 +110,8 @@ it("warns before unloading an unresolved intent on any app page and stops after 
   const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
   expect(unload()).toBe(false);
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
   await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
@@ -131,8 +132,8 @@ it("clears the unload guard synchronously on session reset and ignores a late re
   const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
   const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
   const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };

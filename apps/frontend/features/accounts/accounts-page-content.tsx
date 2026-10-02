@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AccountSummaryResponse, CreateAccountRequest, UpdateAccountRequest } from "@/lib/api/generated/ledger";
@@ -226,7 +227,7 @@ export function AccountsPageContent({
               </Field>
               <Field data-invalid={Boolean(errors.trackingStartDate)} data-disabled={isSubmitting || usedAccount}>
                 <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
-                <Input id="accounts-date" type="date" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error" {...register("trackingStartDate")} />
+                <Controller name="trackingStartDate" control={control} render={({ field }) => <DatePicker id="accounts-date" label="วันที่เริ่มติดตาม" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error"  {...field} />} />
                 <FieldDescription id="accounts-date-help">{usedAccount ? "บัญชีนี้เคยมีธุรกรรมแล้ว จึงแก้ยอดตั้งต้นและวันที่เริ่มติดตามไม่ได้" : "หลังมีธุรกรรมแล้วจะแก้วันที่เริ่มติดตามไม่ได้"}</FieldDescription>
                 <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
               </Field>

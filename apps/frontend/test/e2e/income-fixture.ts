@@ -1,3 +1,5 @@
+import { verifyControlPresentation } from "./control-presentation-fixture";
+import { chooseOption, chooseTime, dateText } from "./controls";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { AccountSummaryResponse, IncomeResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
 import { resolveAPIRequestTarget } from "./request-target";
@@ -27,29 +29,27 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const category = page.getByLabel("หมวดรายรับ");
   const amount = page.getByLabel("จำนวนเงิน (บาท)");
   const submit = page.getByRole("button", { name: "บันทึกรายรับ", exact: true });
-  await account.selectOption("");
+  await chooseOption(page, account, "");
   await submit.click(); await expect(account).toBeFocused();
-  await account.selectOption(created.id);
+  await chooseOption(page, account, created.id);
   await account.focus(); await page.keyboard.press("Tab"); await expect(category).toBeFocused();
-  await category.selectOption({ index: 1 });
+  await chooseOption(page, category, { index: 1 });
   await page.keyboard.press("Tab"); await expect(amount).toBeFocused();
   await amount.fill("0"); await submit.focus(); await page.keyboard.press("Enter");
   await expect(amount).toBeFocused(); await expect(amount).toHaveAttribute("aria-invalid", "true");
   const expectedInput = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  expect(await page.getByLabel("วันและเวลา (Asia/Bangkok)").inputValue()).toContain(expectedInput);
+  await expect(page.getByLabel("วันที่ (Asia/Bangkok)")).toContainText(dateText(expectedInput));
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
-    await page.setViewportSize(viewport);
-    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
-      const control = page.getByLabel(label);
-      await expect(control).toBeVisible();
-      const bounds = await control.boundingBox();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0); expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: testInfo.outputPath(`income-${viewport.width}x${viewport.height}.png`), fullPage: true });
-  }
+  const timeTrigger = page.getByLabel("เวลา (Asia/Bangkok)", { exact: true });
+  const initialTime = await timeTrigger.inputValue();
+  expect(initialTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const defaultInstant = new Date(`${today}T${initialTime}+07:00`).getTime();
+  expect(Math.abs(Date.now() - defaultInstant)).toBeLessThan(60_000);
+  const chosenTime = `${initialTime.slice(0, 5)}:13`;
+  await chooseTime(page, timeTrigger, chosenTime);
+
+  await verifyControlPresentation(page, testInfo, "income", ["บัญชีปลายทาง", "หมวดรายรับ"], "วันที่ (Asia/Bangkok)");
 
   await amount.fill("1,250.75");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(note);
@@ -68,11 +68,12 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   try {
     await submit.click();
     await expect(page.getByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
-    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
-      await expect(page.getByLabel(label)).toBeDisabled();
+    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "เวลา (Asia/Bangkok)", "วันที่ (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
+      await expect(page.getByLabel(label, { exact: true })).toBeDisabled();
     }
     await expect(amount).toBeDisabled(); await expect(amount).toHaveValue("1,250.75");
     expect(attempts).toHaveLength(1);
+    expect(JSON.parse(attempts[0].body!).occurredAt).toBe(new Date(`${today}T${chosenTime}+07:00`).toISOString());
     await page.getByRole("link", { name: "รายการ", exact: true }).click();
     await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
     await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
@@ -125,7 +126,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await page.goto("/settings/accounts");
   await page.getByRole("button", { name: `แก้ไข ${accountName}`, exact: true }).click();
   await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
-  await expect(page.getByLabel("วันที่เริ่มติดตาม")).toBeDisabled();
+  await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toBeDisabled();
   const editedName = `${accountName} แก้ไขแล้ว`;
   await page.getByLabel("ชื่อบัญชี").fill(editedName);
   await page.getByRole("button", { name: "ธนาคาร", exact: true }).click();
@@ -137,7 +138,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await page.reload();
   await page.getByRole("button", { name: `แก้ไข ${editedName}`, exact: true }).click();
   await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
-  await expect(page.getByLabel("วันที่เริ่มติดตาม")).toBeDisabled();
+  await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toBeDisabled();
   await page.goto("/transactions");
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
   await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText(editedName, { exact: true })).toBeVisible();
@@ -155,8 +156,8 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const acceptanceCreated: AccountSummaryResponse = await acceptanceAccount.json();
   expect(acceptanceCreated).toMatchObject({ openingBalanceMinor: "100000", balanceMinor: "100000", hasBeenUsed: false });
   await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
-  await account.selectOption(acceptanceCreated.id);
-  await category.selectOption({ index: 1 });
+  await chooseOption(page, account, acceptanceCreated.id);
+  await chooseOption(page, category, { index: 1 });
   await amount.fill("500.00");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(acceptanceNote);
   const acceptanceIncomeResponse = page.waitForResponse((response) => response.url().endsWith("/api/transactions/income") && response.request().method() === "POST");

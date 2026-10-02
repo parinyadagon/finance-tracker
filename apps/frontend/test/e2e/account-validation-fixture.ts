@@ -1,3 +1,4 @@
+import { chooseDate, dateText } from "./controls";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
@@ -34,7 +35,7 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
     await page.getByLabel("ชื่อบัญชี").fill("ธนาคารแก้ไขแล้ว");
     await page.getByRole("button", { name: "เงินสด", exact: true }).click();
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("2,000.25");
-    await page.getByLabel("วันที่เริ่มติดตาม").fill("2026-09-25");
+    await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), "2026-09-25");
     const responsePromise = page.waitForResponse((response) =>
       response.url().endsWith(`/api/accounts/${bank.id}`) && response.request().method() === "PATCH",
     );
@@ -134,7 +135,7 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
     await page.getByLabel("ชื่อบัญชี").fill("  บัญชีทดสอบ  ");
     await page.getByRole("button", { name: "ธนาคาร", exact: true }).click();
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("99.99");
-    await page.getByLabel("วันที่เริ่มติดตาม").fill("2026-09-25");
+    await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), "2026-09-25");
     const responsePromise = page.waitForResponse((response) =>
       response.url().endsWith("/api/accounts") && response.request().method() === "POST",
     );
@@ -146,7 +147,7 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
     await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
     await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("  บัญชีทดสอบ  ");
     await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toHaveValue("99.99");
-    await expect(page.getByLabel("วันที่เริ่มติดตาม")).toHaveValue("2026-09-25");
+    await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toContainText(dateText("2026-09-25"));
     const account = before.find((item) => item.name === "ชื่อยืนยันหลังโหลดล่าสุด")!;
     const values = { name: account.name, type: account.type, openingBalanceMinor: account.openingBalanceMinor, trackingStartDate: account.trackingStartDate, version: account.version };
     const duplicateEdit = await mutateAccount(page, `/api/accounts/${account.id}`, "PATCH", { ...values, name: "บัญชีทดสอบ" });

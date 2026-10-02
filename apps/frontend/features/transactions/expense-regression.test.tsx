@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { act, render as renderBase, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
@@ -16,8 +17,8 @@ const clock = () => new Date(now);
 const render = (view: ReactNode) => renderBase(view, { wrapper: ExpenseIntentProvider });
 
 async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "เงินเดือน");
 }
@@ -53,7 +54,7 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     for (const control of screen.getAllByRole("combobox")) expect(control).toBeDisabled();
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
-    expect(screen.getByLabelText("วันและเวลา (Asia/Bangkok)")).toBeDisabled();
+    expect(screen.getByLabelText("เวลา (Asia/Bangkok)")).toBeDisabled();
     expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeDisabled();
     await user.click(submit);
     expect(save).toHaveBeenCalledOnce();

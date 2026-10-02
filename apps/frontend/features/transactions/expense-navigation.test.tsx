@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -22,8 +23,8 @@ it("restores a lost-response intent after page navigation and replays one mutati
   const read = vi.fn().mockResolvedValue(initialViews);
   const page = <ExpensePageContent initialViews={initialViews} initialNow={now} clock={() => new Date(now)} create={create} read={read} />;
   const layout = render(<ExpenseIntentProvider>{page}</ExpenseIntentProvider>);
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "  เงินเดือน  ");
   await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
@@ -34,8 +35,8 @@ it("restores a lost-response intent after page navigation and replays one mutati
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
   expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("  เงินเดือน  ");
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
-  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveDisplayValue(account.name);
-  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveDisplayValue(category.name);
+  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveTextContent(account.name);
+  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveTextContent(category.name);
   await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
   await screen.findByText("บันทึกรายจ่ายแล้ว");
   await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
@@ -49,8 +50,8 @@ it("clears the unload guard synchronously on session reset and ignores a late re
   const page = <ExpensePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
   const layout = render(<ExpenseIntentProvider>{page}</ExpenseIntentProvider>);
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "10");
   await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
   const unload = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };

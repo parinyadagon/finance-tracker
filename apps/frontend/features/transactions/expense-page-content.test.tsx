@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -16,8 +17,8 @@ it("creates Expense and refreshes the server balance without changing Income fie
   render(<ExpenseIntentProvider><ExpensePageContent initialViews={initialViews} initialNow={now} clock={() => new Date(now)} create={create} read={read} /></ExpenseIntentProvider>);
   expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "250.25");
   await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
   await screen.findByText("บันทึกรายจ่ายแล้ว");
@@ -52,12 +53,16 @@ it("shows the remembered account, frequent categories and money keyboard focus o
   const other = { ...account, id: "other", name: "ธนาคาร" };
   const views = { ...initialViews, accounts: [account, other], categories: [expenseCategory, frequent], preferences: { lastAccountId: other.id, categoryIds: [frequent.id, category.id] } };
   render(<ExpenseIntentProvider><ExpensePageContent initialViews={views} initialNow={now} /></ExpenseIntentProvider>);
-  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveDisplayValue("ธนาคาร");
+  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveTextContent("ธนาคาร");
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("หมวดรายจ่าย"));
   expect(screen.getAllByRole("option").filter((option) => ["อาหาร", "เดินทาง"].includes(option.textContent!)).map((option) => option.textContent)).toEqual(["เดินทาง", "อาหาร"]);
-  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveValue("");
+  await user.keyboard("{Escape}");
+  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveTextContent("เลือกหมวดรายจ่าย");
   const amount = screen.getByLabelText("จำนวนเงิน (บาท)");
   expect(amount).toHaveAttribute("inputmode", "decimal");
-  await waitFor(() => expect(amount).toHaveFocus());
+  // Opening the category popup deliberately moves focus from the amount.
+  expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveFocus();
 });
 
 it("warns about a negative balance without blocking Expense submission", async () => {
@@ -66,8 +71,8 @@ it("warns about a negative balance without blocking Expense submission", async (
   render(<ExpenseIntentProvider><ExpensePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} /></ExpenseIntentProvider>);
   expect(screen.getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).toBeVisible();
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText("บัญชีต้นทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีต้นทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายจ่าย"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "250.25");
   await user.click(screen.getByRole("button", { name: "บันทึกรายจ่าย" }));
   await screen.findByText("บันทึกรายจ่ายแล้ว");

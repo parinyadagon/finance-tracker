@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +8,21 @@ import { APIError } from "@/lib/api/error";
 import { OnboardingPageContent } from "./onboarding-page-content";
 
 describe("OnboardingPageContent", () => {
+  it("unlocks and focuses the calendar trigger after a delayed date field rejection", async () => {
+    let reject!: (error: unknown) => void;
+    const submit = vi.fn(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const user = userEvent.setup();
+    render(<OnboardingPageContent prepare={vi.fn().mockResolvedValue(undefined)} submit={submit} today="2026-09-24" />);
+    await user.type(await screen.findByLabelText("ชื่อบัญชี"), "เงินสด");
+    await user.click(screen.getByRole("button", { name: "เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชีแรก" }));
+    const date = screen.getByLabelText("วันที่เริ่มติดตาม");
+    expect(date).toBeDisabled();
+    await act(async () => reject(APIError.http(422, "VALIDATION_ERROR", { trackingStartDate: ["invalid"] })));
+    await waitFor(() => { expect(date).toBeEnabled(); expect(date).toHaveFocus(); });
+    expect(date).toHaveTextContent("24 กันยายน 2026");
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("เงินสด");
+  });
   it("waits for preparation before opening the form and submits four fields", async () => {
     let finishPrepare!: () => void;
     const prepare = vi.fn(() => new Promise<void>((resolve) => { finishPrepare = resolve; }));
