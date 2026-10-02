@@ -1,3 +1,5 @@
+import { verifyControlPresentation } from "./control-presentation-fixture";
+import { chooseTime, chooseOption } from "./controls";
 import { expect, type Page, type Request, type TestInfo } from "@playwright/test";
 import type { AccountSummaryResponse, ExpenseResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
 import { resolveAPIRequestTarget } from "./request-target";
@@ -34,9 +36,8 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   };
   await expect(amount).toBeFocused();
   await expect(amount).toHaveAttribute("inputmode", "decimal");
-  await account.selectOption(created.id);
-  await category.selectOption({ index: 1 });
-  const categoryId = await category.inputValue();
+  await chooseOption(page, account, created.id);
+  const categoryId = await chooseOption(page, category, { index: 1 });
   page.on("request", recordInvalidRequest);
   try {
     await amount.fill("0");
@@ -50,19 +51,16 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   await amount.fill("250.25");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(note);
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
-    await page.setViewportSize(viewport);
-    for (const label of ["บัญชีต้นทาง", "หมวดรายจ่าย", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
-      const control = page.getByLabel(label);
-      await expect(control).toBeVisible();
-      const bounds = await control.boundingBox();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: testInfo.outputPath(`expense-${viewport.width}x${viewport.height}.png`), fullPage: true });
-  }
+  const timeTrigger = page.getByLabel("เวลา (Asia/Bangkok)", { exact: true });
+  const initialTime = await timeTrigger.inputValue();
+  expect(initialTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const defaultInstant = new Date(`${today}T${initialTime}+07:00`).getTime();
+  expect(Math.abs(Date.now() - defaultInstant)).toBeLessThan(60_000);
+  const chosenTime = `${initialTime.slice(0, 5)}:13`;
+  await chooseTime(page, timeTrigger, chosenTime);
+
+  await verifyControlPresentation(page, testInfo, "expense", ["บัญชีต้นทาง", "หมวดรายจ่าย"], "วันที่ (Asia/Bangkok)");
 
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
   const attempts: { key: string | undefined; body: string | null }[] = [];
@@ -124,10 +122,12 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   expect(saved.recent.filter(({ sourceAccountId }) => sourceAccountId === created.id)).toEqual([
     expect.objectContaining({ id: results[0].id, type: "expense", amountMinor: "25025", sourceAccountId: created.id, categoryId, note }),
   ]);
-  await expect(account).toHaveValue(created.id);
-  await expect(category.locator("option").nth(1)).toHaveAttribute("value", categoryId);
-  await expect(category).toHaveValue("");
-  await category.selectOption(categoryId);
+  await expect(account.locator('[data-slot="select-value"]')).toHaveText(accountName);
+  await expect(category.locator('[data-slot="select-value"]')).toHaveText("เลือกหมวดรายจ่าย");
+  await category.click();
+  await expect(page.getByRole("option").nth(1)).toHaveAttribute("data-value", categoryId);
+  await page.keyboard.press("Escape");
+  await chooseOption(page, category, categoryId);
   await amount.fill("1000.00");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(`${note} ยอดติดลบ`);
   const negativeResponse = page.waitForResponse((response) => response.url().endsWith("/api/transactions/expense") && response.request().method() === "POST");
@@ -154,5 +154,5 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   expect(rows.filter(({ sourceAccountId }) => sourceAccountId === created.id).map(({ id }) => id).sort()).toEqual([results[0].id, negativeResult.id].sort());
   await page.getByRole("tab", { name: "รายรับ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
-  await expect(page.getByLabel("บัญชีปลายทาง")).not.toHaveValue(created.id);
+  await expect(page.getByLabel("บัญชีปลายทาง").locator('[data-slot="select-value"]')).not.toHaveText(accountName);
 }

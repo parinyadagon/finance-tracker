@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { act, render as renderBase, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
@@ -16,20 +17,35 @@ const clock = () => new Date(now);
 const render = (view: ReactNode) => renderBase(view, { wrapper: IncomeIntentProvider });
 
 async function fillIncome(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "เงินเดือน");
 }
 
 describe("IncomePageContent", () => {
+  it.each(["date", "time"] as const)("focuses a missing %s without losing the rest of the Income draft", async (part) => {
+    const save = vi.fn(); const user = userEvent.setup();
+    render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} />);
+    await fillIncome(user);
+    const date = screen.getByLabelText("วันที่ (Asia/Bangkok)");
+    const time = screen.getByLabelText("เวลา (Asia/Bangkok)");
+    if (part === "date") await user.click(screen.getByRole("button", { name: "ล้างวันที่ธุรกรรม" }));
+    else await user.click(screen.getByRole("button", { name: "ล้างเวลาธุรกรรม" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
+    await waitFor(() => expect(part === "date" ? date : time).toHaveFocus());
+    expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1,250.75");
+    if (part === "date") expect(time).toHaveValue("10:00:00");
+    else expect(date).toHaveTextContent("29 กันยายน 2026");
+    expect(save).not.toHaveBeenCalled();
+  });
   it("saves exact Income payload and refreshes server-derived recent rows and balance", async () => {
     const save = vi.fn().mockResolvedValue({ id: transaction.id, version: 1 });
     const read = vi.fn().mockResolvedValue(updatedViews);
     const user = userEvent.setup();
     render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={read} />);
     expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("วันและเวลา (Asia/Bangkok)")).toHaveValue("2026-09-29T10:00");
+    expect(screen.getByLabelText("เวลา (Asia/Bangkok)")).toHaveValue("10:00:00");
     await fillIncome(user);
     await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -50,7 +66,7 @@ describe("IncomePageContent", () => {
     await fillIncome(user);
     await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
     expect(await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
-    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "วันและเวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
+    for (const label of ["บัญชีปลายทาง", "หมวดรายรับ", "จำนวนเงิน (บาท)", "เวลา (Asia/Bangkok)", "หมายเหตุ (ไม่บังคับ)"]) {
       expect(screen.getByLabelText(label)).toBeDisabled();
     }
     await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
@@ -93,8 +109,8 @@ describe("IncomePageContent", () => {
     await user.click(await screen.findByRole("button", { name: "ตรวจรายการล่าสุด" }));
     await screen.findByText("+฿1,250.75");
     expect(screen.queryByText("บันทึกรายรับแล้ว")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveDisplayValue("เงินสด");
-    expect(screen.getByLabelText("หมวดรายรับ")).toHaveDisplayValue("เงินเดือน");
+    expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveTextContent("เงินสด");
+    expect(screen.getByLabelText("หมวดรายรับ")).toHaveTextContent("เงินเดือน");
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "ตรวจผล / ลองอีกครั้ง" }));
     await screen.findByText("บันทึกรายรับแล้ว");
@@ -110,7 +126,9 @@ describe("IncomePageContent", () => {
     await user.click(screen.getByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "บันทึกรายรับ" })).toBeEnabled());
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("50.25");
-    expect(screen.getByRole("option", { name: "เงินเดือน" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("หมวดรายรับ"));
+    expect(await screen.findByRole("option", { name: "เงินเดือน" })).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("button", { name: "โหลดตัวเลือกอีกครั้ง" })).not.toBeInTheDocument();
   });
   it("routes the Expense tab through the existing navigation without submitting Income", async () => {
@@ -145,7 +163,7 @@ describe("IncomePageContent", () => {
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     for (const control of screen.getAllByRole("combobox")) expect(control).toBeDisabled();
     expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toBeDisabled();
-    expect(screen.getByLabelText("วันและเวลา (Asia/Bangkok)")).toBeDisabled();
+    expect(screen.getByLabelText("เวลา (Asia/Bangkok)")).toBeDisabled();
     expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeDisabled();
     await user.click(submit);
     expect(save).toHaveBeenCalledOnce();

@@ -1,3 +1,4 @@
+import { verifyControlPresentation } from "./control-presentation-fixture";
 import {
   expect,
   request as requestFactory,
@@ -221,6 +222,7 @@ test.describe("enabled public Sign Up", () => {
         await page.screenshot({ path: testInfo.outputPath(`onboarding-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: true });
       }
     }
+    await verifyControlPresentation(page, testInfo, "onboarding", [], "วันที่เริ่มติดตาม");
     await page.getByLabel("ชื่อบัญชี").focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "เงินสด" })).toBeFocused();

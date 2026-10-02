@@ -1,3 +1,5 @@
+import { verifyControlPresentation } from "./control-presentation-fixture";
+import { chooseDate, dateText } from "./controls";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 const accounts = [
@@ -21,7 +23,7 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
       await page.getByLabel("ชื่อบัญชี").fill(account.name);
       await page.getByRole("button", { name: account.typeLabel, exact: true }).click();
       await page.getByLabel("ยอดตั้งต้น (บาท)").fill(account.inputBalance);
-      await page.getByLabel("วันที่เริ่มติดตาม").fill(trackingStartDate);
+      await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), trackingStartDate);
       const responsePromise = page.waitForResponse((response) =>
         response.url().endsWith("/api/accounts") && response.request().method() === "POST",
       );
@@ -101,7 +103,7 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
       await expect(page.getByRole("heading", { name: "จัดการบัญชีการเงิน" })).toBeVisible();
       for (const account of accounts) await expect(card(account.name)).toBeVisible();
       for (const label of ["ชื่อบัญชี", "ยอดตั้งต้น (บาท)", "วันที่เริ่มติดตาม"]) {
-        const input = page.getByLabel(label);
+        const input = page.getByLabel(label, { exact: true });
         await expect(input).toBeVisible();
         const bounds = await input.boundingBox();
         expect(bounds).not.toBeNull();
@@ -128,13 +130,14 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
     await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
     await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("ธนาคารทดสอบ");
     await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toHaveValue("1250.75");
-    await expect(page.getByLabel("วันที่เริ่มติดตาม")).toHaveValue(trackingStartDate);
+    await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toContainText(dateText(trackingStartDate));
     await addNew.focus();
     await page.keyboard.press("Space");
     await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
     await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("");
   });
 
+  await verifyControlPresentation(page, testInfo, "accounts", [], "วันที่เริ่มติดตาม");
   if (originalViewport) await page.setViewportSize(originalViewport);
   await page.getByRole("link", { name: "หน้าแรก", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);

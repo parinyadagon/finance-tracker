@@ -9,10 +9,12 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Portalled controls and HTTP replay scenarios are CPU-heavy in jsdom.
+    maxWorkers: 4,
     environmentOptions: {
       jsdom: { url: "http://localhost/" },
     },
-    exclude: ["test/e2e/**", "node_modules/**", ".next/**"],
+    exclude: ["test/e2e/**", "test-results/**", "node_modules/**", ".next/**"],
     setupFiles: ["./test/setup.ts"],
   },
 });

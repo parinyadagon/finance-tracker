@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { prepareFormOptions } from "./form-preferences";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useController, useForm } from "react-hook-form";
 import { createIncome, readIncomeViews, type IncomeViews } from "./api";
 import { incomeFormSchema, toBangkokInput, type IncomeFormInput, type IncomeFormValues } from "./schema";
 import { classifyIncomeFailure } from "./income-failure";
@@ -40,10 +40,13 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
   const [focusTarget, setFocusTarget] = useState<{ field: keyof IncomeFormInput }>();
   const [notice, setNotice] = useState<string>();
   const prepared = prepareFormOptions(views);
-  const { register, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<IncomeFormInput, unknown, IncomeFormValues>({
+  const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<IncomeFormInput, unknown, IncomeFormValues>({
     resolver: zodResolver(incomeFormSchema(views.accounts, views.categories, clock)),
     defaultValues: intent?.draft ?? (state.outcome?.kind === "rejected" ? state.outcome.draft : blankValues(new Date(initialNow), prepared.lastAccountId)),
   });
+  const accountField = useController({ name: "destinationAccountId", control }).field;
+  const categoryField = useController({ name: "categoryId", control }).field;
+  const timeField = useController({ name: "occurredAt", control }).field;
   const locked = busy || state.pending || Boolean(intent);
   const options = intent?.options ?? prepared;
   const entered = useRef(false);
@@ -103,10 +106,10 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
 
   return <IncomeFormView
     fields={{
-      destinationAccountId: register("destinationAccountId"),
-      categoryId: register("categoryId"),
+      destinationAccountId: accountField,
+      categoryId: categoryField,
       amount: register("amount"),
-      occurredAt: register("occurredAt"),
+      occurredAt: timeField,
       note: register("note"),
     }}
     errors={errors} views={views} options={options}

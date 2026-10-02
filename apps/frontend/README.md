@@ -18,6 +18,19 @@ Small เป็นค่าเริ่มต้นทั่วหน้าท�
 
 Dashboard เริ่มต้นปรับยอดเงินรวมเป็น hero ขนาด 28px/32px และรวมบัญชีเป็นแถวใน section เดียวแล้ว ชื่อยาว wrap ได้และยอดติดลบมีข้อความ/ไอคอนกำกับ ยังคงใช้ active accounts และ exact `BigInt` money formatting เดิม ชื่อเดือนแสดง Gregorian calendar/ปี ค.ศ. ตาม PRD ไม่มี monthly aggregates, balance as-of หรือกราฟของ FT-20 ดูผล focused/full checks, HTTPS Preview และข้อจำกัดการตรวจ browser ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
+## Select และวันที่ผ่านปฏิทิน
+
+Input ข้อความ/จำนวนเงิน/รหัสผ่านและ Textarea ยังคงใช้ shadcn primitives เดิม บัญชีและหมวด Income/Expense ใช้ [OptionSelect](components/ui/option-select.tsx) ที่ประกอบจาก Select ของ registry `@shadcn` (Base UI); placeholder เลือกเพื่อล้างค่าได้ Popup ใช้รายการที่เลื่อนภายในและรักษาลำดับบัญชีล่าสุด/หมวดใช้บ่อย รวมตัวเลือกที่ตรึงไว้ใน pending intent
+
+[DatePicker](components/ui/date-picker.tsx) ประกอบจาก Button + Base UI Popover + [Calendar](components/ui/calendar.tsx) ของ registry `@shadcn` เลือกวันที่ผ่านปฏิทินเท่านั้น ไม่มีช่องพิมพ์วันที่ มีเดือน/วันภาษาไทย ปี ค.ศ. ปุ่มเดือนก่อน/ถัดไปและปุ่มล้าง ใช้ใน Onboarding/บัญชี และรักษาการล็อกวันที่ของบัญชีที่เคยมีธุรกรรม [DateTimePicker](components/ui/date-time-picker.tsx) แยกวันที่จาก shadcn Input `type="time" step="1"` ตาม [ตัวอย่าง Time Picker](https://ui.shadcn.com/docs/components/base/date-picker#time-picker) รองรับวินาที ส่วนการเลือกเวลาใช้ UI ของ browser/อุปกรณ์ การเลือก/ล้างแต่ละส่วนรักษาอีกส่วนไว้ ค่า partial ยังคงให้ schema เดิมตรวจ ไม่เติมเวลาหรือวันที่อัตโนมัติ
+
+
+Containers เชื่อม React Hook Form ผ่าน Controller/useController แล้วส่ง controlled bindings ให้ส่วนแสดงผล DatePicker เก็บ `YYYY-MM-DD`; DateTimePicker เก็บ wall-time string เดิม และไม่ normalize draft เมื่อ mount การแปลง Asia/Bangkok → UTC รวม historical offsets ยังคงเป็นหน้าที่ schema ของ feature Calendar ตั้ง `timeZone="UTC"` ภายในเพื่อแทน civil date โดยไม่เลื่อนวันตาม timezone ของอุปกรณ์; ไม่ได้ใช้ UTC แปลความหมายเวลาธุรกรรม Popover ปิดเมื่อ controls ล็อกและรองรับ keyboard/Escape/focus return
+
+ติดตั้ง Calendar ผ่าน `corepack pnpm dlx shadcn@latest add @shadcn/calendar -y` โดยคง Button เดิมไว้; Calendar ใช้ `react-day-picker` และ `date-fns` ตาม registry ถอด source/CSS/registry ของ UIArc และ dependency `motion` แล้ว ขนาด Small, มุม fields 10px, semantic Light/Dark tokens, outline focus เดิม และปุ่มไม่มี hover animation ยังใช้ร่วมกัน
+
+ฟอร์มรายรับ/รายจ่ายใหม่เริ่มด้วยวันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) และ reset หลังบันทึกสำเร็จด้วย clock ปัจจุบัน ส่วนบัญชี/Onboarding เริ่มด้วยวันที่วันนี้จาก server; การเปิด picker/กลับมามี intent draft ไม่ทับค่าเดิม ดูผลตรวจชุดปัจจุบันใน [validation](../../docs/product/ui-foundation-validation.md#shadcn-datetime-picker--2-ตุลาคม-2026-working-tree)
+
 ## Income form และ network retry (FT-10D)
 
 [หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server

@@ -1,13 +1,14 @@
 "use client";
 
 import type { SubmitEventHandler } from "react";
-import type { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
+import type { ControllerRenderProps, FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { IncomeViews } from "./api";
@@ -17,7 +18,7 @@ import { AccountBalances, RecentTransactions } from "./recent-transactions";
 import { TransactionTypeNavigation } from "./transaction-type-navigation";
 
 type IncomeFormViewProps = {
-  fields: { [Field in keyof IncomeFormInput]: UseFormRegisterReturn<Field> };
+  fields: { [Field in keyof IncomeFormInput]: Field extends "amount" | "note" ? UseFormRegisterReturn<Field> : ControllerRenderProps<IncomeFormInput, Field> };
   errors: FieldErrors<IncomeFormInput>;
   views: IncomeViews;
   options: Pick<IncomeViews, "accounts" | "categories">;
@@ -52,18 +53,12 @@ export function IncomeFormView({ fields, errors, views, options, locked, pending
           <FieldGroup>
             <Field data-invalid={Boolean(errors.destinationAccountId)} data-disabled={locked}>
               <FieldLabel htmlFor="income-account">บัญชีปลายทาง</FieldLabel>
-              <NativeSelect className="w-full" id="income-account" disabled={locked} aria-invalid={Boolean(errors.destinationAccountId)} aria-describedby="income-account-error" {...fields.destinationAccountId}>
-                <NativeSelectOption value="">เลือกบัญชี</NativeSelectOption>
-                {options.accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{account.name}</NativeSelectOption>)}
-              </NativeSelect>
+              <OptionSelect id="income-account" disabled={locked} aria-invalid={Boolean(errors.destinationAccountId)} aria-describedby="income-account-error"  {...fields.destinationAccountId} options={options.accounts} placeholder="เลือกบัญชี" />
               <FieldError id="income-account-error" errors={[errors.destinationAccountId]} />
             </Field>
             <Field data-invalid={Boolean(errors.categoryId)} data-disabled={locked}>
               <FieldLabel htmlFor="income-category">หมวดรายรับ</FieldLabel>
-              <NativeSelect className="w-full" id="income-category" disabled={locked} aria-invalid={Boolean(errors.categoryId)} aria-describedby="income-category-error" {...fields.categoryId}>
-                <NativeSelectOption value="">เลือกหมวดรายรับ</NativeSelectOption>
-                {options.categories.map((category) => <NativeSelectOption key={category.id} value={category.id}>{category.name}</NativeSelectOption>)}
-              </NativeSelect>
+              <OptionSelect id="income-category" disabled={locked} aria-invalid={Boolean(errors.categoryId)} aria-describedby="income-category-error"  {...fields.categoryId} options={options.categories} placeholder="เลือกหมวดรายรับ" />
               <FieldError id="income-category-error" errors={[errors.categoryId]} />
             </Field>
             <Field data-invalid={Boolean(errors.amount)} data-disabled={locked}>
@@ -73,8 +68,8 @@ export function IncomeFormView({ fields, errors, views, options, locked, pending
               <FieldError id="income-amount-error" errors={[errors.amount]} />
             </Field>
             <Field data-invalid={Boolean(errors.occurredAt)} data-disabled={locked}>
-              <FieldLabel htmlFor="income-time">วันและเวลา (Asia/Bangkok)</FieldLabel>
-              <Input id="income-time" type="datetime-local" step="1" disabled={locked} aria-invalid={Boolean(errors.occurredAt)} aria-describedby="income-time-help income-time-error" {...fields.occurredAt} />
+              <FieldDescription>วันและเวลา (Asia/Bangkok)</FieldDescription>
+              <DateTimePicker id="income-time" disabled={locked} aria-invalid={Boolean(errors.occurredAt)} aria-describedby="income-time-help income-time-error" {...fields.occurredAt} />
               <FieldDescription id="income-time-help">ไม่ก่อนวันเริ่มติดตามของบัญชี และไม่ล่วงหน้าเกิน 5 นาที</FieldDescription>
               <FieldError id="income-time-error" errors={[errors.occurredAt]} />
             </Field>

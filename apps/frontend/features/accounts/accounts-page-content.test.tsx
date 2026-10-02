@@ -1,3 +1,5 @@
+import { selectDate } from "@/test/controls";
+import { dateDisplay, parseDateValue } from "@/components/ui/date-value";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -49,20 +51,20 @@ describe("AccountsPageContent", () => {
     await user.click(bank);
     await user.clear(balance);
     await user.type(balance, "1,250.75");
-    await user.clear(date);
-    await user.type(date, "2026-09-26");
+    await selectDate(user, date, "2026-09-26");
     await user.click(submit);
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
 
     for (const control of [name, balance, date, bank, cash, wallet, submit]) expect(control).toBeDisabled();
     await user.type(name, "ชื่อระหว่างรอ");
     await user.type(balance, "9");
-    await user.type(date, "2026-09-27");
+    await user.click(date);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(wallet);
     await user.click(submit);
     expect(name).toHaveValue("ธนาคารใหม่");
     expect(balance).toHaveValue("1,250.75");
-    expect(date).toHaveValue("2026-09-26");
+    expect(date).toHaveTextContent(dateDisplay.format(parseDateValue("2026-09-26")!));
     expect(bank).toHaveAttribute("aria-pressed", "true");
     const values = {
       name: "ธนาคารใหม่", type: "bank", openingBalanceMinor: "125075", trackingStartDate: "2026-09-26",
@@ -77,7 +79,7 @@ describe("AccountsPageContent", () => {
     });
     expect(name).toHaveValue("");
     expect(balance).toHaveValue("0.00");
-    expect(date).toHaveValue("2026-09-26");
+    expect(date).toHaveTextContent(dateDisplay.format(parseDateValue("2026-09-26")!));
     expect(bank).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -115,7 +117,7 @@ describe("AccountsPageContent", () => {
       await user.clear(balance);
       await user.type(balance, "invalid");
     }
-    if (field === "trackingStartDate") await user.clear(date);
+    if (field === "trackingStartDate") await user.click(screen.getByRole("button", { name: "ล้างวันที่เริ่มติดตาม" }));
     const target = { name, type: cash, openingBalance: balance, trackingStartDate: date }[field];
     const disabledWhenFocused: boolean[] = [];
     target.addEventListener("focus", () => disabledWhenFocused.push(target.matches(":disabled")));
@@ -129,7 +131,7 @@ describe("AccountsPageContent", () => {
     expect(create).not.toHaveBeenCalled();
     expect(name).toHaveValue(field === "name" ? "" : "ธนาคาร");
     expect(balance).toHaveValue(field === "openingBalance" ? "invalid" : "0.00");
-    expect(date).toHaveValue(field === "trackingStartDate" ? "" : "2026-09-26");
+    expect(date).toHaveTextContent(field === "trackingStartDate" ? "เลือกวันที่" : dateDisplay.format(parseDateValue("2026-09-26")!));
   });
 
   it("focuses the first type option when type validation fails", async () => {
@@ -268,7 +270,7 @@ describe("AccountsPageContent", () => {
     });
     expect(name).toHaveValue("ธนาคาร");
     expect(balance).toHaveValue("0.00");
-    expect(date).toHaveValue("2026-09-26");
+    expect(date).toHaveTextContent(dateDisplay.format(parseDateValue("2026-09-26")!));
     expect(bank).toHaveAttribute("aria-pressed", "true");
 
     create.mockResolvedValueOnce({ ...second, name: "ธนาคารใหม่", trackingStartDate: "2026-09-26" });

@@ -160,6 +160,15 @@ Small layout: sidebar กว้าง 208px, Dashboard สูงสุด 896px,
 - Fields มี label ชัดเจน ไม่ใช้ placeholder แทน label; เชื่อม helper/error กับ field และใช้ input จำนวนเงินตาม PRD
 - Form เพิ่ม/แก้ Transaction ใช้ dedicated routes ตาม Frontend Architecture: Mobile เต็มจอ, iPad/Desktop เป็น centered panel Modal ที่ทดลองใน mockup ไม่ได้กำหนด routing หรือ submit behavior ของแอปจริง
 
+### Select และ Date/Time controls
+
+- ข้อความ/จำนวนเงิน/รหัสผ่านใช้ shadcn Input และหมายเหตุใช้ Textarea เดิม บัญชี/หมวด Income/Expense ใช้ Select (Base UI) ที่มี labels จริง, placeholder และรายการเลื่อนภายใน popup; รักษาลำดับ references จาก Container
+- วันที่ประกอบจาก shadcn Button + Popover + Calendar (`@shadcn`) เลือกผ่านปฏิทินเท่านั้น ไม่มีช่องพิมพ์วันที่ แสดงชื่อเดือน/วันภาษาไทย ปี ค.ศ. พร้อมเดือนก่อน/ถัดไปและปุ่มล้างแยก การกดวันเดิมไม่ล้างค่า
+- เวลาใช้ shadcn Input `type="time" step="1"` ตาม [ตัวอย่าง Time Picker](https://ui.shadcn.com/docs/components/base/date-picker#time-picker) รองรับวินาที โดย UI การเลือก/รูปแบบการแสดงเวลาขึ้นกับ browser และ locale ของอุปกรณ์; ไม่มี custom time popup การเลือก/ล้างวันที่ไม่เปลี่ยนเวลา และการแก้/ล้างเวลาไม่เปลี่ยนวันที่
+- ฟอร์มใหม่เริ่มจากวัน/เวลาปัจจุบันตาม Asia/Bangkok; draft เดิมและค่า partial ไม่ถูกเติมหรือทับจากค่าเริ่มต้น มุม Date trigger/Time input ใช้ field radius 10px
+- Popup ใช้ semantic surfaces และ Small controls เดิม Escape คืน focus และปิดเมื่อ fields ถูกล็อก ไม่เพิ่ม animation ให้ปุ่ม; ไม่เพิ่มช่วงวันที่หรือ business validation จากดีไซน์
+- ฟอร์มเก็บ civil date/wall-time string เดิม ไม่มี timezone conversion หรือการ normalize draft เมื่อ mount; Container/schema และ intent providers ยังคงรับผิดชอบ validation/API/retry ตามเดิม
+
 ### Charts
 
 Dashboard มี Expense by category หนึ่งชุด ทั้งสองทิศทางใช้ read model, filter state, จำนวนเงิน และเปอร์เซ็นต์เดียวกัน ไม่โหลดข้อมูลอีกชุดเมื่อเปลี่ยน orientation

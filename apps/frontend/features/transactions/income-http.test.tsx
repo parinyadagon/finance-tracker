@@ -1,3 +1,4 @@
+import { selectValue } from "@/test/controls";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -37,8 +38,8 @@ it("recovers a lost committed response through the real transport with the same 
   const user = userEvent.setup();
   render(<IncomePageContent initialViews={{ accounts: [account], categories: [category], recent: [] }} initialNow={now} clock={() => new Date(now)}
     create={(values, key) => createIncome(values, key, transport)} read={read} />, { wrapper: IncomeIntentProvider });
-  await user.selectOptions(screen.getByLabelText("บัญชีปลายทาง"), account.id);
-  await user.selectOptions(screen.getByLabelText("หมวดรายรับ"), category.id);
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+  await selectValue(user, screen.getByLabelText("หมวดรายรับ"), category.id);
   await user.type(screen.getByLabelText("จำนวนเงิน (บาท)"), "1,250.75");
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "เงินเดือน");
   await user.click(screen.getByRole("button", { name: "บันทึกรายรับ" }));
