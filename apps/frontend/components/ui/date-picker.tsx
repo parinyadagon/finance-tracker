@@ -25,8 +25,9 @@ export function DatePicker({ value, onChange, onBlur, label = "วันที�
         onBlur={onBlur} />}>
         <span>{date ? dateDisplay.format(date) : "เลือกวันที่"}</span><ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
       </PopoverTrigger>
-      {open && !disabled && <PopoverContent align="start" className="p-0" aria-label={`เลือก${label}`}>
+      {open && !disabled && <PopoverContent align="start" collisionPadding={4} className="p-0 max-[360px]:max-w-[calc(100vw-8px)]" aria-label={`เลือก${label}`}>
         <Calendar mode="single" required selected={date} defaultMonth={date ?? bangkokToday()} today={bangkokToday()}
+          className="max-[360px]:p-0.5 max-[360px]:[&_button]:outline-offset-[-2px]"
           timeZone="UTC" locale={th} autoFocus
           startMonth={parseDateValue("0001-01-01")} endMonth={parseDateValue("9999-12-31")}
           formatters={{ formatCaption: (month) => monthDisplay.format(month) }}
