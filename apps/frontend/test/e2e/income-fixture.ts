@@ -19,7 +19,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   expect(created).toMatchObject({ openingBalanceMinor: "-10000", balanceMinor: "-10000", hasBeenUsed: false });
   const openingRows = await page.evaluate(async () => await (await fetch("/api/transactions/recent", { cache: "no-store" })).json() as TransactionSummaryResponse[]);
   expect(openingRows.filter((transaction) => transaction.destinationAccountId === created.id)).toEqual([]);
-  await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
   await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) }).getByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้", { exact: true })).toBeVisible();
 
@@ -27,6 +27,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const category = page.getByLabel("หมวดรายรับ");
   const amount = page.getByLabel("จำนวนเงิน (บาท)");
   const submit = page.getByRole("button", { name: "บันทึกรายรับ", exact: true });
+  await account.selectOption("");
   await submit.click(); await expect(account).toBeFocused();
   await account.selectOption(created.id);
   await account.focus(); await page.keyboard.press("Tab"); await expect(category).toBeFocused();
@@ -74,7 +75,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
     expect(attempts).toHaveLength(1);
     await page.getByRole("link", { name: "รายการ", exact: true }).click();
     await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+    await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
     await expect(page.getByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
     await expect(amount).toBeDisabled(); await expect(amount).toHaveValue("1,250.75");
     await expect(page.getByLabel("หมายเหตุ (ไม่บังคับ)")).toHaveValue(note);
@@ -153,7 +154,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   expect(acceptanceAccount.status()).toBe(201);
   const acceptanceCreated: AccountSummaryResponse = await acceptanceAccount.json();
   expect(acceptanceCreated).toMatchObject({ openingBalanceMinor: "100000", balanceMinor: "100000", hasBeenUsed: false });
-  await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
   await account.selectOption(acceptanceCreated.id);
   await category.selectOption({ index: 1 });
   await amount.fill("500.00");

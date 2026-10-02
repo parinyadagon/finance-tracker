@@ -131,3 +131,11 @@ Input/NativeSelect/Textarea, Button, Toggle และ navigation ใช้ focus
 | Native Safari/iPad/อุปกรณ์จริง และเจ้าของตรวจรับ | **ยังไม่ได้รัน/ยังรอ** |
 
 ส่งมอบเป็น atomic commit เพิ่มเติมบน local branch เดิมพร้อม tests, Expense fixture selectors, DESIGN.md, Style Guide, Frontend README และผลตรวจนี้ ไม่มี API/DTO/database change และยังไม่ถือว่า UI-05/UI-06 ส่งมอบครบ Archive สำหรับ Linear รวมเฉพาะ PNG และ receipt ไม่รวม scripts/session data ไม่รวม push, PR, merge หรือ deployment
+
+## Transaction E2E fixtures — 2 ตุลาคม 2026
+
+แก้ Income/Expense fixtures ให้เลือก “เพิ่มรายการ” ภายใน navigation “เมนูหลัก” เพื่อไม่ชนกับ content action ที่มี accessible name เดียวกัน และกำหนดบัญชีเป็น placeholder ก่อนตรวจ empty-form validation เพื่อไม่ให้ remembered-account hints เปลี่ยน first-invalid field ไม่มีการเปลี่ยน UI, API หรือ business rules ใน logical change นี้
+
+หลักฐานก่อนแบ่ง commits: scoped real-API Income/Expense ผ่าน 1 scenario ใน 27.9s ด้วยผู้ใช้ synthetic เดิมบน working tree ที่รวม Small แล้ว (`apps/frontend/test-results/ui-small-resume-output/`) ครอบคลุม validation, lost response/navigation/replay และยอดหลัง reload ผลนี้ไม่ใช่การรัน E2E ของ fixture-only snapshot โดยลำพัง Full E2E หลังแก้ selector มี 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม เพราะ Sign Up ได้ 429 ไม่ reset counters หรือเปลี่ยน configuration เพื่อให้ผ่าน
+
+ตรวจ snapshot ที่ stage แยกจาก Small ก่อน commit แล้ว: `corepack pnpm test` ผ่าน 240/240 ใน 51 files, `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit` และ `corepack pnpm build` ผ่านทั้งหมด ผลนี้ตรวจจากสำเนา index ที่ไม่มี Small changes ไม่รัน Full E2E ซ้ำในรอบแบ่ง commits; ข้อจำกัด 429 ด้านบนยังคงอยู่
