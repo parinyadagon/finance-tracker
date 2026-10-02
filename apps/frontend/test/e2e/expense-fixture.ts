@@ -19,7 +19,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const created: AccountSummaryResponse = await response.json();
   const before: AccountSummaryResponse[] = await page.evaluate(async () => await (await fetch("/api/accounts", { cache: "no-store" })).json());
 
-  await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
   await page.getByRole("tab", { name: "รายจ่าย", exact: true }).click();
   await expect(page.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
   const account = page.getByLabel("บัญชีต้นทาง");
@@ -83,7 +83,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
     expect(attempts).toHaveLength(1);
     await page.getByRole("link", { name: "รายการ", exact: true }).click();
     await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+    await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
     await page.getByRole("tab", { name: "รายจ่าย", exact: true }).click();
     await expect(amount).toHaveValue("250.25");
     await expect(amount).toBeDisabled();
