@@ -15,6 +15,15 @@
 }
 
 @theme inline {
+  --spacing-control: var(--control-height);
+  --spacing-control-lg: var(--control-height-lg);
+  --spacing-textarea: var(--textarea-height);
+  --text-field: var(--field-font-size);
+  --text-field--line-height: var(--field-line-height);
+  --text-page-title: var(--page-title-size);
+  --text-page-title--line-height: 1.4;
+  --text-dashboard-total: var(--dashboard-total-size);
+  --text-dashboard-total--line-height: 1.25;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter), var(--font-noto-sans-thai), sans-serif;
@@ -72,6 +81,13 @@
 }
 
 :root {
+  --control-height: 44px;
+  --control-height-lg: 48px;
+  --textarea-height: 64px;
+  --field-font-size: 16px;
+  --field-line-height: 24px;
+  --page-title-size: 20px;
+  --dashboard-total-size: 28px;
   color-scheme: light;
   --background: #f0f4fa;
   --foreground: #202b3c;
@@ -196,6 +212,28 @@
     --contact-shadow: #00000033;
     --hero-end: #223142;
     --primary-shadow-color: #00000044;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --control-height: 36px;
+    --control-height-lg: 40px;
+    --textarea-height: 56px;
+    --field-font-size: 14px;
+    --field-line-height: 20px;
+    --page-title-size: 22px;
+    --dashboard-total-size: 32px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+    --control-height-lg: 48px;
+    --textarea-height: 64px;
+    --field-font-size: 16px;
+    --field-line-height: 24px;
   }
 }
 

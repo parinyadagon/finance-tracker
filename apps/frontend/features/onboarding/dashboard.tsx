@@ -29,9 +29,9 @@ export function Dashboard({ accounts, month }: { accounts: AccountSummaryRespons
   const hasNegative = accounts.some((account) => BigInt(account.balanceMinor) < BigInt(0));
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-[18px] md:gap-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl leading-snug font-semibold md:text-[26px]">ภาพรวมเดือน{monthLabel(month)}</h1>
+        <h1 className="text-page-title font-semibold">ภาพรวมเดือน{monthLabel(month)}</h1>
         <p className="text-muted-foreground">ยอดคงเหลือปัจจุบันจากบัญชีการเงินที่ใช้งาน</p>
       </header>
       <Card variant="hero">
@@ -40,7 +40,7 @@ export function Dashboard({ accounts, month }: { accounts: AccountSummaryRespons
           <CardDescription>รวมยอดคงเหลือของบัญชีที่ใช้งาน</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-[36px] leading-tight font-medium break-all tabular-nums md:text-[44px]" aria-label={`ยอดเงินรวม ${formatBaht(total)}`}>
+          <p className="text-dashboard-total font-medium break-all tabular-nums" aria-label={`ยอดเงินรวม ${formatBaht(total)}`}>
             {formatBaht(total)}
           </p>
         </CardContent>
@@ -61,10 +61,10 @@ export function Dashboard({ accounts, month }: { accounts: AccountSummaryRespons
           <CardContent>
             <ul aria-labelledby="active-accounts-title" className="flex flex-col divide-y divide-border">
               {accounts.map((account) => (
-                <li key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-                  <div className="flex min-w-0 flex-1 basis-[140px] items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-muted text-action-foreground">
-                      <WalletCardsIcon className="size-5" aria-hidden="true" />
+                <li key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 first:pt-0 last:pb-0">
+                  <div className="flex min-w-0 flex-1 basis-[140px] items-center gap-2">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-muted text-action-foreground">
+                      <WalletCardsIcon className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <p className="font-medium [overflow-wrap:anywhere]">{account.name}</p>
@@ -72,7 +72,7 @@ export function Dashboard({ accounts, month }: { accounts: AccountSummaryRespons
                     </div>
                   </div>
                   <div className="ml-auto max-w-full text-right">
-                    <p className="text-[15px] font-medium break-all tabular-nums">{formatBaht(BigInt(account.balanceMinor))}</p>
+                    <p className="text-sm font-medium break-all tabular-nums">{formatBaht(BigInt(account.balanceMinor))}</p>
                     {BigInt(account.balanceMinor) < BigInt(0) && (
                       <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
                         <CircleAlertIcon className="size-3.5" aria-hidden="true" />ยอดติดลบ

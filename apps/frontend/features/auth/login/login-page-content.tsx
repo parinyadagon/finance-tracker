@@ -16,7 +16,7 @@ export function LoginPageContent() {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="text-xl font-semibold">เข้าสู่ระบบ</h1>
+          <h1 className="text-page-title font-semibold">เข้าสู่ระบบ</h1>
         </CardTitle>
         <CardDescription>
           กลับมาจัดการรายรับ รายจ่าย และเป้าหมายทางการเงินของคุณ

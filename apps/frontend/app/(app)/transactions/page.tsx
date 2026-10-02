@@ -15,8 +15,8 @@ export default async function TransactionsPage() {
     if (failure.kind === "unavailable") return <RouteUnavailable requestId={failure.requestId} />;
     throw error;
   }
-  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold">รายการธุรกรรม</h1>
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">รายการธุรกรรม</h1>
       <Link href="/transactions/new" className={buttonVariants()}><PlusIcon data-icon="inline-start" aria-hidden="true" />เพิ่มรายการ</Link>
     </header>
     <RecentTransactions transactions={transactions} />

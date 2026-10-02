@@ -46,19 +46,21 @@ Palette นี้เก็บค่าดีไซน์ที่ยืนยั
 
 ใช้ `Noto Sans Thai, sans-serif` สำหรับภาษาไทยและ `Inter, sans-serif` สำหรับตัวเลข/Latin ยอดเงินใช้ `font-variant-numeric: tabular-nums`; จำนวนเงินในแถวจัดชิดขวา
 
-| บทบาท | iPad/Desktop | Mobile | Weight / line-height |
+| บทบาท | Desktop ≥768px | Mobile | Weight / line-height |
 |---|---|---|---|
 | ข้อความ UI ฐาน | 14px | 14px | 400 / 1.6 |
-| Heading ของหน้า | 26px | 24px | 600 / 1.35 |
-| Heading ของ section | 15px | 15px | 600 / 1.5 |
-| ยอดเงินรวม | 44px | 36px | 500 / 1.25 |
+| Heading ของหน้า | 22px | 20px | 600 / 1.4 |
+| Heading ของ section / Card | 14–16px | 14–16px | 600 / 1.5 |
+| ยอดเงินรวม | 32px | 28px | 500 / 1.25 |
 | สัญลักษณ์สกุลเงินข้างยอดรวม | 26px | 23px | 400 / ตามยอดรวม |
 | ยอดรายรับ/รายจ่าย/เงินเหลือสุทธิ | 21px | 16px | 500 / 1.4 |
-| ยอดรายบัญชี | 15px | 15px | 500 / 1.5 |
-| Label และชื่อรายการ | 12–13px | 12–13px | 400–500 / 1.6 |
+| ยอดรายบัญชี | 14px | 14px | 500 / 1.5 |
+| Label และชื่อรายการ | 14px | 14px | 400–500 / 1.6 |
 | Metadata และข้อความรอง | 11–12px | 11–12px | 400 / 1.6 |
 | Primary button | 14px | 14px | 600 / 1.6 |
-| Input/select | 16px | 16px | 400 / 1.6 |
+| Input/select | 14px | 16px | 400 / 20px หรือ 24px |
+
+ขนาด Small นี้ใช้กับ implementation ที่มีแล้ว; จอสัมผัสคงฟอนต์ fields 16px แม้ viewport กว้าง ใช้ไอคอน controls 16px/navigation 18px, helper/error 12px ส่วนสัญลักษณ์/aggregates/กราฟที่ยังไม่ implement ในตารางเป็นแนวทาง preview เดิม ไม่ใช่สถานะส่งมอบ
 
 ชื่อยาวและข้อความสำคัญต้อง wrap ได้ ยอดใหญ่และการ zoom ต้องไม่ทำให้ข้อมูลหายหรือหน้า scroll แนวนอน
 
@@ -66,13 +68,13 @@ Palette นี้เก็บค่าดีไซน์ที่ยืนยั
 
 | ตำแหน่ง | iPad/Desktop | Mobile |
 |---|---|---|
-| Main padding | 27px ด้านบน / 28px ด้านข้างและด้านล่าง | 20px แนวตั้ง / 17px แนวนอน |
-| ระยะระหว่าง section | 24px | 18px |
-| Detail grid gap | 19px | 18px |
-| Card padding | 19px แนวตั้ง / 20px แนวนอน | 17px |
-| Hero padding | 23px ด้านบน / 25px แนวนอน | 19px ด้านบน / 17px แนวนอน |
-| แถวบัญชี/รายการ | 12px แนวตั้ง | 11–12px แนวตั้ง |
-| ระยะไอคอนกับข้อความ | 7–11px | 7–11px |
+| Main padding | 20px | 16px; ด้านล่างเผื่อ dock/safe area |
+| ระยะระหว่าง section | 16px | 16px |
+| Detail grid gap | 12px | 12px |
+| Card padding | 12px | 12px |
+| Hero padding | 16px | 16px |
+| แถวบัญชี Dashboard | 8px แนวตั้ง | 8px แนวตั้ง |
+| ระยะไอคอนกับข้อความ | 6–8px | 6–8px |
 
 | บทบาท | Radius |
 |---|---|
@@ -83,6 +85,8 @@ Palette นี้เก็บค่าดีไซน์ที่ยืนยั
 | Field, icon tile, active navigation | 10px |
 | แท่งกราฟแนวตั้ง | 6px เฉพาะมุมด้านบน |
 | แท่งกราฟแนวนอน | 4px |
+
+Small layout: sidebar กว้าง 208px, Dashboard สูงสุด 896px, forms/รายการ/Settings/บัญชีสูงสุด 672px และ Auth 384px; gap ระหว่าง fields 12px คง safe-area spacing ของ dock เดิม ไม่เพิ่มสวิตช์ density และไม่ใช้ transform ย่อทั้งหน้า
 
 ค่าเริ่มต้น elevation คือ `0.2` ใช้เงากับ card, sidebar และ dock ส่วน hero/primary button ใช้สูตรเฉพาะ ตัวอย่าง declarations ด้านล่างใช้ร่วมกับสีในตาราง โดยยังต้อง map เข้ากับ UI system ก่อนนำไปใช้:
 
@@ -159,9 +163,9 @@ Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กั�
 | Hero card: `ยอดเงินรวม` + จำนวนเงิน | Surface พร้อม gradient บาง, radius 14px, hero shadow; label รองและยอดเด่น |
 | Section card: `รายจ่ายตามหมวด` | Surface, radius 14px, shadow ปกติ, heading และข้อมูลครบ |
 | Account/transaction row | เส้นแบ่งบาง ไอคอนพื้น soft ชื่อและ metadata ทางซ้าย ยอดชิดขวา |
-| Field: `จำนวนเงิน (บาท)` | Label แยกจาก input, font 16px, radius 10px, helper/error ที่เชื่อมกับ field |
+| Field: `จำนวนเงิน (บาท)` | Label แยกจาก input, font 16px บน Mobile/จอสัมผัส และ 14px บน Desktop, radius 10px, helper/error ที่เชื่อมกับ field |
 
-ใช้พื้นที่สัมผัสอย่างน้อย **44×44px** เป็นค่าเริ่มต้นของปุ่มและ control แม้ preview ใช้ primary สูง 40px และ icon button 38px ให้เพิ่มพื้นที่ใช้งานโดยรักษาทรงเดิม ปุ่มที่เป็นไอคอนอย่างเดียวต้องมี accessible name
+ใช้ Small เป็นค่าเริ่มต้น: controls สูง 36px บน Desktop ตั้งแต่ 768px และ 44px บน Mobile/จอสัมผัส (`pointer: coarse`); ปุ่ม lg สูง 40px/48px ตามลำดับ และ Textarea ขั้นต่ำ 56px/64px ปุ่มที่เป็นไอคอนอย่างเดียวต้องมี accessible name
 
 ตัวอย่างโครงสร้างฟอร์ม ไม่ได้กำหนด business validation เพิ่ม:
 

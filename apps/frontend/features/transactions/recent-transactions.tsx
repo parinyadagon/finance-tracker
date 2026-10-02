@@ -7,12 +7,12 @@ const typeLabels: Record<string, string> = { income: "รายรับ", expen
 
 export function AccountBalances({ accounts }: { accounts: AccountSummaryResponse[] }) {
   return <section aria-labelledby="income-balances-title" className="flex flex-col gap-3">
-    <h2 id="income-balances-title" className="text-lg font-semibold">ยอดคงเหลือปัจจุบัน</h2>
+    <h2 id="income-balances-title" className="text-base font-semibold">ยอดคงเหลือปัจจุบัน</h2>
     <div className="grid gap-3 sm:grid-cols-2">
       {accounts.map((account) => <Card key={account.id}>
         <CardHeader><CardTitle className="break-words"><h3>{account.name}</h3></CardTitle><CardDescription>บัญชีที่ใช้งาน</CardDescription></CardHeader>
         <CardContent><p className="tabular-nums">{formatTransactionMoney(account.balanceMinor)}</p>
-          {BigInt(account.balanceMinor) < BigInt(0) && <p className="text-sm text-muted-foreground">คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้</p>}
+          {BigInt(account.balanceMinor) < BigInt(0) && <p className="text-xs text-muted-foreground">คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้</p>}
         </CardContent>
       </Card>)}
     </div>
@@ -21,8 +21,8 @@ export function AccountBalances({ accounts }: { accounts: AccountSummaryResponse
 
 export function RecentTransactions({ transactions }: { transactions: TransactionSummaryResponse[] }) {
   return <section aria-labelledby="recent-transactions-title" className="flex flex-col gap-3">
-    <h2 id="recent-transactions-title" className="text-lg font-semibold">รายการล่าสุด</h2>
-    <p className="text-sm text-muted-foreground">แสดงรายการล่าสุดไม่เกิน 20 รายการ</p>
+    <h2 id="recent-transactions-title" className="text-base font-semibold">รายการล่าสุด</h2>
+    <p className="text-xs text-muted-foreground">แสดงรายการล่าสุดไม่เกิน 20 รายการ</p>
     {transactions.length === 0 ? <Empty><EmptyHeader><EmptyTitle>ยังไม่มีรายการ</EmptyTitle><EmptyDescription>บันทึกรายการแรกเพื่อเริ่มติดตามธุรกรรม</EmptyDescription></EmptyHeader></Empty> :
       <ul className="flex flex-col gap-3">
         {transactions.map((transaction) => <li key={transaction.id}>
@@ -33,7 +33,7 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
             <CardContent className="flex flex-col gap-2">
               <p className="tabular-nums">{transaction.type === "income" ? "+" : transaction.type === "expense" ? "−" : ""}{formatTransactionMoney(transaction.amountMinor)}</p>
               <p className="break-words">{[transaction.sourceAccountName, transaction.destinationAccountName].filter(Boolean).join(" → ")}</p>
-              {transaction.note && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{transaction.note}</p>}
+              {transaction.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{transaction.note}</p>}
             </CardContent>
           </Card>
         </li>)}

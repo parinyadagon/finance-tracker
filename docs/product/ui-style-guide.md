@@ -55,19 +55,21 @@ Success/Warning/Error ใช้ semantic roles ของ UI system เดิม�
 
 ใช้ `Noto Sans Thai, sans-serif` สำหรับ UI ภาษาไทย และ `Inter, sans-serif` สำหรับตัวเลข/Latin พร้อม `font-variant-numeric: tabular-nums` ในยอดเงิน จำนวนเงินในแถวจัดชิดขวา
 
-| บทบาท | iPad/Desktop ใน preview | Mobile ใน preview | Weight / line-height |
+| บทบาท | Desktop ≥768px | Mobile | Weight / line-height |
 |---|---|---|---|
 | ข้อความ UI ฐาน | 14px | 14px | 400 / 1.6 |
-| Heading ของหน้า | 26px | 24px | 600 / 1.35 |
-| Heading ของ section | 15px | 15px | 600 / 1.5 |
-| ยอดเงินรวม | 44px | 36px | 500 / 1.25 |
+| Heading ของหน้า | 22px | 20px | 600 / 1.4 |
+| Heading ของ section / Card | 14–16px | 14–16px | 600 / 1.5 |
+| ยอดเงินรวม | 32px | 28px | 500 / 1.25 |
 | สัญลักษณ์สกุลเงินข้างยอดรวม | 26px | 23px | 400 / ตามยอดรวม |
 | ยอดรายรับ/รายจ่าย/เงินเหลือสุทธิ | 21px | 16px | 500 / 1.4 |
-| ยอดรายบัญชี | 15px | 15px | 500 / 1.5 |
-| Label และชื่อรายการ | 12–13px | 12–13px | 400–500 / 1.6 |
+| ยอดรายบัญชี | 14px | 14px | 500 / 1.5 |
+| Label และชื่อรายการ | 14px | 14px | 400–500 / 1.6 |
 | Metadata, chart label และข้อความรอง | 11–12px | 11–12px | 400 / 1.6 |
 | ข้อความ primary button | 14px | 14px | 600 / 1.6 |
-| Input/select สำหรับการกรอกข้อมูล | 16px | 16px | 400 / 1.6 |
+| Input/select สำหรับการกรอกข้อมูล | 14px | 16px | 400 / 20px หรือ 24px |
+
+ขนาด Small นี้ใช้กับ implementation ที่มีแล้ว; จอสัมผัสคงฟอนต์ fields 16px แม้ viewport กว้าง ใช้ไอคอน controls 16px/navigation 18px, helper/error 12px ส่วนสัญลักษณ์/aggregates/กราฟที่ยังไม่ implement ในตารางเป็นแนวทาง preview เดิม ไม่ใช่สถานะส่งมอบ
 
 ค่าตารางเก็บลำดับภาพจาก preview ไม่บังคับให้ชื่อยาวหรือข้อความสำคัญถูกย่อจนอ่านไม่ได้ อนุญาต wrap และขยาย layout เมื่อผู้ใช้ zoom/เพิ่มขนาดข้อความ ไม่ซ่อนยอดเงินจริงเพื่อรักษารูปแบบตัวอย่าง
 
@@ -75,15 +77,15 @@ Success/Warning/Error ใช้ semantic roles ของ UI system เดิม�
 
 ### Spacing และความหนาแน่น
 
-| ตำแหน่ง | iPad/Desktop ใน preview | Mobile ใน preview |
+| ตำแหน่ง | Desktop ≥768px | Mobile |
 |---|---|---|
-| Main content padding | 27px ด้านบน / 28px ด้านข้างและด้านล่าง | 20px แนวตั้ง / 17px แนวนอน |
-| ระยะระหว่าง section | 24px | 18px |
-| Detail grid gap | 19px | 18px |
-| Card padding | 19px แนวตั้ง / 20px แนวนอน | 17px |
-| Hero padding | 23px ด้านบน / 25px แนวนอน | 19px ด้านบน / 17px แนวนอน |
-| แถวบัญชี/รายการ | 12px แนวตั้ง | 11–12px แนวตั้ง |
-| ระยะไอคอนกับข้อความ | 7–11px | 7–11px |
+| Main content padding | 20px | 16px; ด้านล่างเผื่อ dock/safe area |
+| ระยะระหว่าง section | 16px | 16px |
+| Detail grid gap | 12px | 12px |
+| Card padding | 12px | 12px |
+| Hero padding | 16px | 16px |
+| แถวบัญชี Dashboard | 8px แนวตั้ง | 8px แนวตั้ง |
+| ระยะไอคอนกับข้อความ | 6–8px | 6–8px |
 
 ใช้ spacing ตามบทบาทนี้ให้สม่ำเสมอ: section โปร่ง แถวข้อมูลกระชับปานกลาง หากพื้นที่ไม่พอให้เปลี่ยน layout แทนการลดทุกระยะจนแน่น
 
@@ -144,13 +146,15 @@ Hero ใช้ `linear-gradient(115deg, var(--ft-surface) 66%, <Hero gradient en
 
 Breakpoint วัดจากความกว้าง layout container ของหน้า (พื้นที่แอปทั้งหมด รวม sidebar เมื่อแสดง) ไม่ใช้ความกว้าง card ของกราฟหรือชื่ออุปกรณ์อย่างเดียว iPad ใน split view จึงใช้ presentation ของพื้นที่แคบได้ Grid กราฟ/บัญชีใน preview ใช้สัดส่วน `1.45fr` กับ `minmax(220px, 1fr)`; ให้ stack เมื่อเนื้อหาไม่พอ และไม่ทำให้หน้า scroll แนวนอน
 
+Small layout: sidebar กว้าง 208px, Dashboard สูงสุด 896px, forms/รายการ/Settings/บัญชีสูงสุด 672px และ Auth 384px; gap ระหว่าง fields 12px คง safe-area spacing ของ dock เดิม ไม่เพิ่มสวิตช์ density และไม่ใช้ transform ย่อทั้งหน้า
+
 ### Buttons และ Fields
 
 - Primary button ใช้พื้น `--ft-blue` ข้อความ/ไอคอน `--ft-blue-text` และเงาปุ่ม; secondary ใช้ surface กับขอบ และ text action ใช้สี accent text
 - Interaction ที่ปรับตาม feedback: primary hover ใช้ `#c5e1ff` / `#325471` (Light/Dark), เปลี่ยนพื้นทันทีโดยไม่ขยับ/เปลี่ยนเงาและไม่มี animation; pressed ใช้ `#afd2f6` / `#3b6285`, ยุบ 1px/scale 0.98 และลดเงา เปลี่ยนสถานะทันทีโดยไม่เปลี่ยนขนาด layout; reduced motion ปิด translate/scale
 - เมนูหลักเน้นเฉพาะ route ปัจจุบันด้วยพื้น accent/น้ำหนักตัวอักษร ไม่ทำ “เพิ่มรายการ” เป็นไฮไลต์ถาวร ปุ่มเพิ่มรายการในเนื้อหายังคงเป็น primary action
 - ตัวเลือก Income/Expense เป็น Tabs พร้อม icon และเส้นใต้แท็บที่เลือก ใช้ `aria-selected`/tabpanel กับลูกศรเลื่อน focus และ Enter/Space เปลี่ยน route เดิม Container เป็นผู้จัดการ navigation และรักษา state ownership แถวข้อมูลที่อ่านอย่างเดียวไม่แสดง feedback เสมือนกดได้
-- Preview ใช้ primary สูงขั้นต่ำ 40px และ icon button 38px แต่การนำไปใช้ให้พื้นที่สัมผัสอย่างน้อย 44×44px เป็นค่าเริ่มต้น โดยยังรักษาลักษณะ pill/วงกลม
+- Small เป็นค่าเริ่มต้น: Button/Input/Select/Tabs/Toggle สูง 36px บน Desktop ตั้งแต่ 768px และ 44px บน Mobile หรือ `pointer: coarse`; ปุ่ม lg สูง 40px/48px และ Textarea ขั้นต่ำ 56px/64px รักษารูปทรง pill/วงกลม
 - Icon-only button ต้องมี accessible name; action สำคัญต้องเข้าถึงได้ด้วย keyboard และไม่พึ่ง tooltip
 - ฟอร์ม Income/Expense แสดง “โหลดตัวเลือกอีกครั้ง” ภายใน alert เฉพาะเมื่อไม่มีบัญชี/หมวดที่ใช้งาน หรือบันทึกถูกปฏิเสธและไม่มี pending intent; กรณีอ่านข้อมูลล้มเหลวใช้ read-retry alert เดิม ไม่แสดงปุ่ม reload ต่อท้ายฟอร์มในสถานะปกติ
 - Fields มี label ชัดเจน ไม่ใช้ placeholder แทน label; เชื่อม helper/error กับ field และใช้ input จำนวนเงินตาม PRD
