@@ -307,6 +307,53 @@ Source อยู่ใน `apps/frontend/components/arc/` โดยรักษ�
 
 ## การส่งมอบ controls เป็น local commit — 2 ตุลาคม 2026
 
+Commit ของชุด controls: `6535304c8e185208062aaecfc25e5406be613ea3` (`feat(web): adopt shadcn select and date-time controls`)
+
 แบ่งชุด Select/Date/Time controls เป็น `feat(web): adopt shadcn select and date-time controls` บน `codex/ui-foundation-dashboard` จาก `6fcaede`; หลักฐาน working-tree/UIArc ก่อนหน้าเป็นบันทึกตามเวลาที่ตรวจ ไม่ใช่สถานะการส่งมอบล่าสุด แยกการแก้ Calendar 320px เป็น commit ถัดไป
 
 ตรวจ snapshot ของ index แยกจาก working tree แล้ว: Frontend tests ผ่าน 259/259 (52 files, 118.42s) ด้วย `corepack pnpm exec vitest run --reporter=dot --maxWorkers=2`; `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน ใช้ frozen lockfile ใน snapshot และตรวจว่ารหัส source ตรงกับ index หลัง checks ไม่มี screenshots/archives/private harnesses/credentials/TDG.md อยู่ใน commit ไม่ push/เปิด PR/production deploy
+
+## แก้ Calendar overflow ที่ 320px — 2 ตุลาคม 2026 (working tree)
+
+### การแก้ review finding
+
+Reviewer พบ Calendar กว้าง 324px แต่ Popover กว้างสูงสุด 296px ที่ viewport 320px ทำให้คอลัมน์ขวาต้องเลื่อนแนวนอนก่อนเลือก แก้เฉพาะ DatePicker โดยใช้ `max-[360px]:max-w-[calc(100vw-8px)]`, Calendar padding ด้านละ 2px และปุ่มวันที่ 44px ครบเจ็ดคอลัมน์ รวมกว้าง 312px พร้อมพื้นที่ขอบจอด้านละ 4px
+
+PopoverContent เพิ่ม optional `collisionPadding` ส่งต่อให้ Base UI Positioner; DatePicker ใช้ 4px ส่วน caller อื่นยังใช้ default ของ Base UI เดิม ปุ่มใน Calendar ใช้ focus outline offset -2px เฉพาะจอ <360px จึงเห็น outline 2px อยู่ด้านในครบแม้ padding แคบ ตั้งแต่ 360px ใช้ Calendar padding และขนาดเดิม ไม่มีการเปลี่ยน API, validation, default Bangkok date/time, Controller bindings หรือ intent ownership
+
+### ผลตรวจจริง
+
+| การตรวจ | ผล/หลักฐาน |
+|---|---|
+| Focused controls/Onboarding/Accounts | ผ่าน 40/40, 3 files ด้วย `corepack pnpm exec vitest run components/ui/date-controls.test.tsx features/onboarding/onboarding-page-content.test.tsx features/accounts/accounts-page-content.test.tsx --reporter=dot --maxWorkers=2` |
+| Frontend lint / TypeScript | `corepack pnpm lint` และ `corepack pnpm exec tsc --noEmit` ผ่านหลังปรับ fixtures รอบสุดท้าย |
+| Production build / HTTPS Preview | `corepack pnpm build` และ `bash infra/app.sh preview` ผ่าน; `bash infra/app.sh smoke --mode preview` ผ่าน TLS/Web/assets/API/DB/routing/error envelope |
+| Onboarding presentation | ผ่าน 1/1 (10.8s), Light/Dark ที่ 320×568 และสี่ viewport เดิม ใช้ accountless session เดิม ไม่ Sign Up เพิ่ม |
+| Accounts presentation | ผ่าน 1/1 (12.7s), Light/Dark ที่ห้า viewport ใช้ synthetic user เดิม |
+| Income/Expense scoped E2E | ผ่าน 1/1 (1.3m), ทั้งสองฟอร์มผ่าน Light/Dark ที่ห้า viewport และ real API navigation/retry/replay/UTC payload/balance/reload เดิม |
+| Calendar regression ที่ 320px | ผ่านทั้ง Onboarding/Accounts/Income/Expense × Light/Dark: popup 312px, scrollWidth ≤ clientWidth+1, ปุ่มทั้ง 7 คอลัมน์ ≥44px อยู่ภายใน popup, เลือกคอลัมน์แรก/สุดท้ายโดยไม่ pan, เดือนก่อน/ถัดไป, Home/End/Enter, focus outline อยู่ด้านใน, Escape/focus return |
+| Responsive evidence | 108 PNG: 84 Income/Expense, 12 Onboarding, 12 Accounts รวม focus screenshots ที่ 320px; สี่ viewport เดิมคือ 390×844, 768×1024, 1024×768, 1440×900 ทั้ง Light/Dark พร้อม no horizontal overflow/radius 10px/scroll checks |
+| Manual visual inspection | ตรวจภาพ Onboarding Dark และ Income Light ที่ 320px เห็นครบ 7 คอลัมน์และ outline ของวันที่ขวาสุดไม่ถูกตัด; vertical scrolling ภายใน popup ยังคงทำงานเมื่อต้องรองรับจอเตี้ย |
+| Browser zoom 200% จริง | ยังไม่ได้รัน; Chromium headless viewport 320px ไม่แทน browser-menu zoom และไม่มีการอ้าง CSS/page scale ว่าเป็น browser zoom |
+| Full Frontend / Full Auth / native devices | ไม่รันซ้ำรอบนี้เพราะเป็น layout fix; ผล 259/259 และ Full Auth ข้อจำกัด Sign Up 429 ในหัวข้อก่อนหน้าเป็นหลักฐานเดิม Safari/iPad/อุปกรณ์จริงและเจ้าของตรวจรับยังรอ |
+
+รอบ browser แรก fixture วัด geometry ระหว่าง popup เปิด/เปลี่ยนตำแหน่ง จึงได้ day width <44px และ popup y ติดลบชั่วคราว เพิ่มการรอ `getAnimations().finished` และ polling จนปุ่มเต็ม 44px ก่อนวัดใหม่ ไม่มีการลดเกณฑ์ width/overflow/focus assertions หรือเพิ่ม test timeout ผลผ่านในตารางเป็นรอบหลังแก้ fixture
+
+Regression เลือกวันริมซ้ายและผ่าน keyboard ไปวันริมขวา แล้วคืนวันที่เดิมก่อนทำ journey ต่อ เพื่อรักษา draft/payload ของฟอร์ม; scoped E2E ส่ง API payload เดิมและผ่านโดยไม่ reset ข้อมูลหรือ rate-limit counters
+
+### การส่งมอบ
+
+- Source ที่แก้รอบนี้คือ DatePicker, PopoverContent และ shared `test/e2e/control-presentation-fixture.ts` พร้อม README/Style Guide/validation ไม่มี dependency หรือ generated contract changes
+- หลักฐานรอบนี้อยู่ใน `apps/frontend/test-results/calendar320-{scoped,onboarding,accounts}-output/`; harnesses เป็น temporary/ignored ไม่รวมใน commit หรือ attachments
+- `calendar320-evidence/` มีรายงาน/receipt และ PNG เท่านั้น ไม่รวม scripts, traces, session, cookies หรือ credentials
+- Working-tree changes บน `codex/ui-foundation-dashboard` จาก `6fcaede`; ไม่ stage/commit/push/PR/deploy production รักษา `TDG.md` เดิมและการเปลี่ยนแปลงอื่นก่อนเริ่มงาน
+
+แนบ `calendar320-validation.md` และ `calendar320-evidence.zip` (6,490,514 bytes) ใน PAR-172 แล้ว ติ๊ก 7 ข้อใหม่ใน PAR-172/173/176/177/179/181 และอ่านกลับยืนยัน metadata/status/parent/dependencies/unchecked checklists เดิม; ไม่ติ๊ก browser zoom 200% ที่ยังไม่ได้รัน
+
+## การส่งมอบ Calendar fix เป็น local commit — 2 ตุลาคม 2026
+
+ส่งชุดแก้ 320px เป็น `fix(web): prevent calendar overflow on narrow screens` ต่อจาก controls commit `6535304c8e185208062aaecfc25e5406be613ea3`; working-tree notes ก่อนหน้าเป็นสถานะตามเวลาที่ตรวจ ส่งมอบ local commits เท่านั้น ไม่ push/เปิด PR/production deploy
+
+ตรวจ snapshot ของ index ชุดสุดท้ายแยกจาก working tree แล้ว: Full Frontend tests ผ่าน 259/259 (52 files, 130.66s) ด้วย `corepack pnpm exec vitest run --reporter=dot --maxWorkers=2`; `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน ตรวจ source ทั้ง 461 ไฟล์ว่าตรงกับ index หลัง checks ใช้หลักฐาน HTTPS Preview/108 PNG เดิมเนื่องจาก implementation สุดท้ายไม่เปลี่ยนเพิ่ม; Full Auth E2E และ browser zoom 200% จริงไม่ได้รันซ้ำ ไม่ reset ข้อมูลหรือ rate-limit counters
+
+Hashes ของทั้งสอง commits พร้อมผล checks สุดท้ายบันทึกใน local validation receipt `apps/frontend/test-results/commit-split-20261002/local-commits-validation.md` หลังสร้าง commits และแนบเป็นข้อความใน Linear; receipt/artifacts/private harnesses ไม่อยู่ใน Git commit
