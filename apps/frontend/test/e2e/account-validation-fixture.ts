@@ -2,6 +2,7 @@ import { chooseAccountType, chooseDate, dateText } from "./controls";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import { formatMinorBaht } from "@/features/accounts/adapters";
 
 import { resolveAPIRequestTarget } from "./request-target";
 
@@ -266,5 +267,78 @@ export async function verifyAccountOwnership(page: Page, ownerAccounts: AccountS
     const list = page.getByRole("region", { name: "บัญชีที่ใช้งาน", exact: true });
     await expect(list.getByRole("heading", { level: 3 })).toHaveCount(1);
     await expect(list.getByRole("heading", { name: "บัญชีทดสอบ", exact: true })).toBeVisible();
+  });
+}
+
+// Both pages already have authenticated, onboarded users. No Sign Up or successful
+// mutations are needed, so this can also run against existing Preview sessions.
+export async function verifyEstablishedAccountOwnership(firstPage: Page, secondPage: Page) {
+  expect(firstPage.context()).not.toBe(secondPage.context());
+  const pages = [firstPage, secondPage];
+  const snapshots = await Promise.all(pages.map(readAccounts));
+  for (const accounts of snapshots) expect(accounts.length).toBeGreaterThan(0);
+  const firstIds = new Set(snapshots[0].map(({ id }) => id));
+  expect(snapshots[1].filter(({ id }) => firstIds.has(id))).toEqual([]);
+
+  const sorted = (rows: { name: string; balance: string }[]) =>
+    rows.map((row) => JSON.stringify(row)).sort();
+  async function verifyPresentation(page: Page, accounts: AccountSummaryResponse[]) {
+    const expected = sorted(accounts.map((account) => ({
+      name: account.name, balance: formatMinorBaht(account.balanceMinor),
+    })));
+    for (const path of ["/", "/settings/accounts"]) {
+      await page.goto(path);
+      for (const reload of [false, true]) {
+        if (reload) await page.reload();
+        await expect(page).toHaveURL(new RegExp(`${path === "/" ? "/" : "/settings/accounts"}$`));
+        const region = page.getByRole("region", { name: "บัญชีที่ใช้งาน", exact: true });
+        await expect(region).toBeVisible();
+        if (path === "/") {
+          const rows = region.getByRole("listitem");
+          await expect(rows).toHaveCount(accounts.length);
+          const actual = await Promise.all((await rows.all()).map(async (row) => ({
+            name: (await row.locator("p").nth(0).innerText()).trim(),
+            balance: (await row.locator("p").nth(2).innerText()).trim(),
+          })));
+          expect(sorted(actual)).toEqual(expected);
+          const total = accounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0));
+          await expect(page.getByLabel(`ยอดเงินรวม ${formatMinorBaht(total.toString())}`, { exact: true })).toBeVisible();
+        } else {
+          const cards = region.locator('[data-slot="card"]');
+          await expect(cards).toHaveCount(accounts.length);
+          const actual = await Promise.all((await cards.all()).map(async (card) => ({
+            name: (await card.getByRole("heading", { level: 3 }).innerText()).trim(),
+            balance: (await card.locator("p").filter({ hasText: /^ยอดคงเหลือ:/ }).innerText()).replace(/^ยอดคงเหลือ:\s*/, ""),
+          })));
+          // Compare complete rows as a multiset: different owners may share names.
+          expect(sorted(actual)).toEqual(expected);
+        }
+        expect(await readAccounts(page)).toEqual(accounts);
+      }
+    }
+  }
+
+  await test.step("both owners see only their own API snapshot on Dashboard and Accounts, including reload", async () => {
+    for (let index = 0; index < pages.length; index++) await verifyPresentation(pages[index], snapshots[index]);
+  });
+  await test.step("valid cross-owner PATCH requests return safe 404s in both directions without changing either owner", async () => {
+    for (let index = 0; index < pages.length; index++) {
+      for (const account of snapshots[1 - index]) {
+        const result = await mutateAccount(pages[index], `/api/accounts/${account.id}`, "PATCH", {
+          name: "ตรวจ ownership ข้ามผู้ใช้", type: account.type,
+          openingBalanceMinor: account.openingBalanceMinor,
+          trackingStartDate: account.trackingStartDate, version: account.version,
+        });
+        expect(result).toMatchObject({ status: 404, payload: { code: "NOT_FOUND" } });
+        for (const field of ["currentAccount", "currentVersion", "ownerId", "userId", "user_id"]) {
+          expect(result.payload).not.toHaveProperty(field);
+        }
+        expect(JSON.stringify(result.payload)).not.toContain(account.id);
+      }
+    }
+    for (let index = 0; index < pages.length; index++) {
+      expect(await readAccounts(pages[index])).toEqual(snapshots[index]);
+      await verifyPresentation(pages[index], snapshots[index]);
+    }
   });
 }
