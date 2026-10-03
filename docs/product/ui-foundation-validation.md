@@ -497,3 +497,50 @@ Scoped runner รอบแรกเพิ่ม precondition ที่อ้า�
 ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
 
 ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits
+
+## UI-04 — ตรวจ ownership ของบัญชี — 3 ตุลาคม 2026 (working tree)
+
+### การเปลี่ยนแปลงและขอบเขต
+
+เพิ่ม `verifyEstablishedAccountOwnership(firstPage, secondPage)` ใน `account-validation-fixture.ts` รับ Pages ใน browser contexts แยกกันของผู้ใช้ที่ผ่าน Onboarding แล้ว ตรวจ API IDs ไม่ปะปนกัน และ Dashboard/รายการบัญชีกับ snapshot ของผู้ใช้แต่ละคนรวม reload เปรียบเทียบชื่อ/ยอดแบบ multiset เพื่อรองรับชื่อเหมือนกันข้ามเจ้าของ ใช้ exact BigInt money formatting เดิม
+
+ส่ง PATCH ข้ามผู้ใช้ทั้งสองทิศทางสำหรับทุกบัญชีด้วย field values/version ปัจจุบัน ต้องได้ `404 NOT_FOUND` โดยไม่มี currentAccount/currentVersion/ownerId/userId/user_id หรือ ID ของบัญชีเป้าหมายใน error จากนั้นตรวจ full account snapshots (รวมชื่อ ยอด version) และ UI หลัง reload ว่าไม่เปลี่ยน Helper เดิมสำหรับผู้ใช้ที่ยังไม่มีบัญชียังคงอยู่ และเพิ่มเรียก helper ใหม่ท้าย Auth scenario ก่อน Expense isolation โดยใช้ sessions ที่ fixture สร้างไว้แล้ว
+
+ไม่พบ production defect รอบนี้ เปลี่ยนเฉพาะ E2E fixtures กับ README/validation ไม่มี UI/API/DTO/database changes; scoped runner ใช้ session เดิมของผู้ใช้ A และ Login ผู้ใช้ทดสอบ B เดิมหนึ่งครั้ง ไม่มี Sign Up ใหม่หรือ successful finance mutations และไม่ reset ข้อมูล/counters
+
+### ผลตรวจจริง
+
+| การตรวจ | ผล/หลักฐาน |
+|---|---|
+| Accounts component regression | ผ่าน 21/21 ใน 1 file, 40.47s ด้วย `corepack pnpm exec vitest run features/accounts/accounts-page-content.test.tsx --maxWorkers=1 --reporter=dot`; validation focus/draft, pending locks, used-account guards, conflict/version, unknown outcome/status read และ Dialog/Calendar |
+| Scoped HTTPS Preview ownership | ผ่าน 1/1, 22.4s (test 18.9s) ด้วย `corepack pnpm exec playwright test --config test-results/ownership-20261003/playwright.config.ts` |
+| ผู้ใช้/บัญชี/คำขอ | 2 ผู้ใช้เดิมใน contexts แยกกัน มี active accounts 42 และ 3; PATCH ข้ามเจ้าของครบ 45 ครั้งได้ 404 ทั้งหมด snapshot ของทั้งสองคนเหมือนเดิมก่อน/หลัง ไม่มี Sign Up ใหม่ |
+| Dashboard/Accounts และ reload | ตรวจจำนวน/ชื่อ/ยอดรายบัญชีกับ API แบบ multiset และยอดรวม exact; ก่อน/หลังคำขอที่ถูกปฏิเสธ รวม reload ของทั้งสองหน้าและทั้งสองผู้ใช้ผ่าน |
+| Browser evidence | 8 PNG เฉพาะ main content: Dashboard/Accounts × 2 ผู้ใช้ × Light/Dark; ผู้ใช้ A ที่390×844 และ B ที่1440×900 เปิดตรวจภาพบัญชีของ B ใน Light ด้วยตนเอง; matrix ห้า viewport/Calendar/Dialog เดิมเป็นหลักฐานแยกก่อนหน้า |
+| Frontend lint | `corepack pnpm lint` ผ่าน |
+| TypeScript | `corepack pnpm exec tsc --noEmit` ผ่านหลังเก็บ partial source backups เก่าออกจาก compiler scan โดยไม่แก้ tsconfig |
+| Playwright discovery | `corepack pnpm exec playwright test --list` ผ่าน 10 tests ใน 2 files; helper ใหม่อยู่ใน Auth scenario เดิม |
+| Full Frontend | ผ่าน 266/266 ใน 52 files, 385.50s ด้วย `corepack pnpm test --maxWorkers=1 --reporter=dot` |
+| Production build/Preview rebuild | ไม่รันรอบนี้: ไม่มี production source/dependency/config เปลี่ยน ใช้ HTTPS Preview implementation เดิม |
+| Full Auth suite/Expense isolation | ไม่รันซ้ำและไม่ถือว่า ownership scoped แทนทั้ง suite; ผล Full E2E เดิมยัง8ผ่าน/1ไม่ผ่าน/1ข้ามจาก Sign Up429 |
+| Native devices/zoom/owner acceptance | ยังไม่ได้รัน/ยังรอเหมือนเดิม รอบนี้ปิดเฉพาะหลักฐาน ownership ของบัญชี |
+
+TypeScript รอบแรกไม่ผ่านเพราะ `test-results/commit-split-20261003/original/` เป็นสำเนา source บางไฟล์จากรอบแบ่ง commits ซึ่งมี imports ไปไฟล์ที่ไม่ได้สำรองไว้ ย้ายสำเนาเดิมทั้งโฟลเดอร์ไป task archive ใน Windows Temp และรักษาเนื้อหาเดิมไว้ ตำแหน่งบันทึกใน ignored `test-results/ownership-20261003/artifact-location.json`; ไม่ลบ artifacts หรือแก้ compiler config การรัน Full Frontend ครั้งแรกส่ง argument separator ผิด จึงหยุดก่อนจบแล้วเรียกคำสั่ง 1 worker ที่ถูกต้องข้างต้น ไม่เพิ่ม timeout/ลด assertions
+
+### การส่งมอบ
+
+Working-tree changes บน `codex/ui-foundation-dashboard` จาก `a560b77`; ไม่ stage/commit/push/PR/merge/production deploy รักษา `TDG.md` untracked SHA256 เดิม `0614E00F18C6636C5579B7257017DCAE5B6FAF97C603CA1D6B6A05FA6D066D2D`
+
+หลักฐานที่แชร์ได้อยู่ใน `apps/frontend/test-results/ownership-evidence/`: รายงาน/receipt/8 PNG เท่านั้น ไม่รวม private runner, session, cookies, credentials, traces หรือ snapshots ที่มี account IDs ของผู้ใช้ หลักฐานนี้ใช้ติ๊ก ownership และเกณฑ์รวม PAR-176 กับ checklist UI-04 ใน PAR-172 เมื่อ checks ผ่านครบ; parent ยังรอเจ้าของตรวจรับและงาน UI-06/UI-07/UI-09
+
+แนบ `ownership-evidence.zip` (1,832,878 bytes: 8 PNG/receipt/report เท่านั้น) ใน PAR-172 แล้ว ติ๊ก3ข้อเดิมและผลตรวจใหม่ใน PAR-176 พร้อม checklist UI-04 และ scoped ownership ของบัญชีใน PAR-172; อ่านกลับยืนยันเนื้อหาเดิม/status/metadata/dependencies โดยไม่ติ๊ก archived references/transaction isolation/Full Auth/เจ้าของตรวจรับรวม ParentยังIn Progress ส่วนสถานะPAR-176คงเดิมตามขอบเขตงานนี้ ไม่ปิดissueหรือparent
+
+## ส่งมอบ ownership เป็น local commit — 3 ตุลาคม 2026
+
+รวม ownership helper, การเรียกใน Auth fixture, Frontend README และผล validation เป็นหนึ่ง logical change ด้วย `test(e2e): verify account ownership across existing users` บน `codex/ui-foundation-dashboard` จาก `a560b77` ข้อความ working-tree และสถานะก่อนหน้าเป็นบันทึกตามเวลาที่ตรวจ ก่อนรอบ local commit นี้
+
+เจ้าของสั่งปรับสถานะงานที่ checks ครบเป็น Done แล้ว: PAR-176 เป็น Done ส่วน parent PAR-172 และ UI-06/UI-07/UI-09 เป็น In Progress ตามข้อที่ยังค้าง Parentยังรอการตรวจรับผลรวม
+
+ใช้ผล Full Frontend266/266 และ scoped ownership1/1 (45 cross-owner PATCH404/snapshotsเดิม) ของ source เดิม พร้อมตรวจ staged diff/whitespace/Markdown links และ checks ที่เกี่ยวข้องก่อนcommit รอบนี้ไม่มี production source/dependency/configเปลี่ยน จึงไม่รัน production build/Preview rebuild และไม่รัน Full Authซ้ำ คงข้อจำกัด Sign Up429ตามจริง ไม่ resetข้อมูล/counters
+
+Hash และผล checks ของรอบส่งมอบบันทึกใน ignored local receipt และ Linear หลังสร้าง commit ไม่ใส่ self-referencing hash ใน source ของ commit ไม่รวม TDG.md/screenshots/archives/private runners/session/cookies/credentials และไม่ push/PR/merge/production deployment

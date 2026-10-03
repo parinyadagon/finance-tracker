@@ -11,7 +11,7 @@ import { verifyAccountManagement } from "./account-management-fixture";
 import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
-import { readAccounts, verifyAccountEdits, verifyAccountOwnership } from "./account-validation-fixture";
+import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstablishedAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 
@@ -516,6 +516,7 @@ test.describe("enabled public Sign Up", () => {
       const foreignPage = await foreignContext.newPage();
       await foreignPage.goto("/transactions/new?type=expense");
       await expect(foreignPage.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
+      await verifyEstablishedAccountOwnership(page, foreignPage);
       await verifyExpenseIsolation(page, foreignPage, foreignExpense!.references);
     } finally {
       await foreignContext.close();
