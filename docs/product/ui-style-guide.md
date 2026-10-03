@@ -170,6 +170,14 @@ Small layout: sidebar กว้าง 208px, Dashboard สูงสุด 896px,
 - Popup ใช้ semantic surfaces และ Small controls เดิม Escape คืน focus และปิดเมื่อ fields ถูกล็อก ไม่เพิ่ม animation ให้ปุ่ม; ไม่เพิ่มช่วงวันที่หรือ business validation จากดีไซน์
 - ฟอร์มเก็บ civil date/wall-time string เดิม ไม่มี timezone conversion หรือการ normalize draft เมื่อ mount; Container/schema และ intent providers ยังคงรับผิดชอบ validation/API/retry ตามเดิม
 
+### Dialog สำหรับบัญชี
+
+เพิ่ม/แก้บัญชีใช้ shadcn Dialog (Base UI); การเพิ่มรายการ Income/Expense ยังใช้ dedicated route ตามเดิม ตั้งแต่ 768px อยู่กลางจอ กว้างสูงสุดบัญชี 512px และสูงไม่เกิน viewport ลบขอบ 32px ต่ำกว่า 768px เต็มจอด้วย dynamic viewport height Header/footer คงที่ body เลื่อนภายในและรองรับ safe area; overlay อยู่เหนือ bottom navigation
+
+ปิดผ่าน X, Escape หรือปุ่มปิดเมื่อไม่ pending; backdrop ไม่ปิดและคืน focus ไป trigger เดิม บัญชีเก็บ draft/errors/conflict ใน memory ของ Container เมื่อเปิดงานเดิมกลับมา หากเปลี่ยนไปสร้างหรือแก้บัญชีอื่นขณะ draft เปลี่ยนแล้วใช้ Alert Dialog “ทิ้งข้อมูลที่กรอกไว้?” เริ่ม focus ที่ “กรอกต่อ” ระหว่าง mutation ล็อกการปิด/ส่งซ้ำ และ unknown outcome ต้องตรวจรายการก่อน mutation ใหม่ สำเร็จปิดฟอร์มและแจ้งผลบนรายการ
+
+Calendar ในบัญชีใช้ Base UI Popover ซ้อน Dialog, Escape ปิด Calendar ก่อนคืน focus ไป date trigger โดย Dialog ยังเปิดอยู่ รูปแบบใช้ Small, semantic Light/Dark tokens, field radius 10px และปุ่มไม่มี hover animation
+
 ### Charts
 
 Dashboard มี Expense by category หนึ่งชุด ทั้งสองทิศทางใช้ read model, filter state, จำนวนเงิน และเปอร์เซ็นต์เดียวกัน ไม่โหลดข้อมูลอีกชุดเมื่อเปลี่ยน orientation

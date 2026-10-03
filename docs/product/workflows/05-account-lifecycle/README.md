@@ -17,6 +17,28 @@
 - ทุก account เป็นของ authenticated `user_id` และมี `version` เริ่มต้นที่ 1
 - Account name ต้อง unique แบบ case-insensitive เฉพาะบัญชี active
 
+## UI เพิ่ม/แก้บัญชีที่ implement แล้ว
+
+หน้า `/settings/accounts` เปิดฟอร์มสี่ field ใน Dialog จากปุ่มเพิ่มหรือแก้ ปิดแล้วเก็บ draft/errors/conflict ของงานเดิมใน memory ของ Container; ไม่กู้หลังออกจากหน้าหรือ reload เปลี่ยนงานที่มี dirty draft ใช้ Alert Dialog ยืนยันก่อน reset ส่วนบัญชีที่เคยมีธุรกรรมยังล็อกยอดตั้งต้น/วันที่เริ่มติดตามตาม guards เดิม
+
+```mermaid
+flowchart TD
+    List[รายการบัญชี] --> Open[เปิด Dialog เพิ่มหรือแก้บัญชี]
+    Open -- ปิดเมื่อไม่ pending --> Retain[เก็บ draft/errors/conflict และคืน focus]
+    Retain --> List
+    List -- เลือกงานอื่นขณะ draft เปลี่ยน --> Confirm{ทิ้งข้อมูลที่กรอกไว้?}
+    Confirm -- กรอกต่อ --> Open
+    Confirm -- ทิ้งข้อมูล --> New[reset ตามงานที่เลือกแล้วเปิด Dialog]
+    Open -- submit --> Pending[ล็อก fields และการปิด]
+    Pending -- success --> Saved[อัปเดตรายการจาก API response และปิด Dialog]
+    Saved --> List
+    Pending -- validation / conflict / failure --> Open
+    Pending -- response ไม่แน่ชัด --> Check[คง draft ตรวจรายการก่อน mutation ใหม่]
+    Check --> Open
+```
+
+รายละเอียด API/concurrency ด้านล่างยังเป็น source ของ workflow; Archive/Unarchive/Delete เป็นขอบเขตที่กำหนดใน PRD และไม่ได้เพิ่ม implementation ในรอบ Dialog ผลตรวจจริงดู [UI validation](../../ui-foundation-validation.md)
+
 ## Lifecycle State
 
 ```mermaid

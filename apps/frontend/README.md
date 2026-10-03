@@ -48,6 +48,13 @@ Intent อยู่เฉพาะ memory ของ authenticated layout จึ�
 
 Logout/Password Change สำเร็จและ required-session `401` แจ้ง reset ผ่าน browser transport ก่อนเปลี่ยน document Provider ล้าง intent/outcome และยกเลิกคำเตือนทันที พร้อมไม่รับ late response ของ generation เดิม `CSRF_INVALID` ล้างเฉพาะ CSRF cache จึงยัง retry intent เดิมได้
 
+## ฟอร์มบัญชีใน Dialog
+
+[Accounts Container](features/accounts/accounts-page-content.tsx) เป็นเจ้าของ RHF, draft, version/conflict และ API; [Account Form Dialog](features/accounts/account-form-dialog.tsx) รับ bindings/status/callbacks เป็น Presentational ฟอร์มเดิมทั้งสี่ field อยู่ใน Dialog ที่เปิดจากปุ่มเพิ่ม/แก้ ปิดแล้วเก็บ draft/errors/conflict ใน memory จนออกจากหน้าหรือ reload เปิดงานเดิมต่อได้; เปลี่ยนงานที่มี dirty draft ใช้ Alert Dialog ยืนยันทิ้งข้อมูล เริ่ม focus ที่ “กรอกต่อ” Unknown save outcome คงคำเตือนและบังคับ status read ก่อนเริ่ม mutation ใหม่ สำเร็จใช้ API response อัปเดตรายการแล้วปิดฟอร์ม
+
+
+Shared [Dialog](components/ui/dialog.tsx) และ [Alert Dialog](components/ui/alert-dialog.tsx) จาก registry `@shadcn` ใช้ Base UI เดิม โดยไม่ overwrite Button `DialogContent variant="form"` เต็มจอเมื่อ <768px และ centered บนจอกว้าง (บัญชีสูงสุด512px) Header/footer คงที่ body เลื่อน จำกัดความสูงด้วย `dvh`/safe areas Backdrop ไม่ปิดฟอร์ม และ pending ล็อก fields/close/submit Calendar ใช้ Popover ซ้อน Dialog เดิม Escape ปิดทีละชั้นและคืน focus; ไม่เปลี่ยน API/DTO/database/routes หรือ intent providers ผลตรวจจริงและข้อจำกัดอยู่ใน [UI validation](../../docs/product/ui-foundation-validation.md)
+
 ## เริ่ม Full Stack
 
 เปิด Git Bash ที่ repository root แล้วใช้ entrypoint กลาง:

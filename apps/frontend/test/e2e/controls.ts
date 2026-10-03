@@ -30,3 +30,8 @@ export async function chooseTime(page: Page, input: Locator, value: string) {
   await expect(input).toHaveValue(value);
   await input.press("Tab");
 }
+
+export async function chooseAccountType(page: Page, label: string) {
+  const option = page.getByRole("button", { name: label, exact: true });
+  if (await option.getAttribute("aria-pressed") !== "true") await option.click();
+}

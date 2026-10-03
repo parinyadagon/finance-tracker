@@ -357,3 +357,23 @@ Regression เลือกวันริมซ้ายและผ่าน ke
 ตรวจ snapshot ของ index ชุดสุดท้ายแยกจาก working tree แล้ว: Full Frontend tests ผ่าน 259/259 (52 files, 130.66s) ด้วย `corepack pnpm exec vitest run --reporter=dot --maxWorkers=2`; `corepack pnpm lint`, `corepack pnpm build` และ `corepack pnpm exec tsc --noEmit` ผ่าน ตรวจ source ทั้ง 461 ไฟล์ว่าตรงกับ index หลัง checks ใช้หลักฐาน HTTPS Preview/108 PNG เดิมเนื่องจาก implementation สุดท้ายไม่เปลี่ยนเพิ่ม; Full Auth E2E และ browser zoom 200% จริงไม่ได้รันซ้ำ ไม่ reset ข้อมูลหรือ rate-limit counters
 
 Hashes ของทั้งสอง commits พร้อมผล checks สุดท้ายบันทึกใน local validation receipt `apps/frontend/test-results/commit-split-20261002/local-commits-validation.md` หลังสร้าง commits และแนบเป็นข้อความใน Linear; receipt/artifacts/private harnesses ไม่อยู่ใน Git commit
+
+## ส่งมอบ local commit ส่วนที่ 1: Account Dialog และ shared primitives — 3 ตุลาคม 2026
+
+| การตรวจ snapshot | ผลจริง |
+|---|---|
+| `corepack pnpm install --frozen-lockfile` | ผ่าน (exit 0, 57.02s) |
+| `corepack pnpm exec vitest run --maxWorkers=1 --reporter=dot` | ผ่าน (exit 0, 213.56s) |
+| `corepack pnpm lint` | ผ่าน (exit 0, 15.24s) |
+| `corepack pnpm build` | ผ่าน (exit 0, 23.45s) |
+| `corepack pnpm exec tsc --noEmit` | ผ่าน (exit 0, 8.73s) |
+| `corepack pnpm exec playwright test --list` | ผ่าน (exit 0, 2.13s) |
+| Full Frontend tests | 263/263 ผ่าน |
+
+Account Dialog/shared Dialog/Alert Dialog, draft/discard/pending/conflict/status read และ Calendar ซ้อน Dialog พร้อม account tests/workflow ส่งมอบในชุดนี้ ขั้นเปิด Account Dialog ก่อนเพิ่มบัญชีใน Income/Expense รวมอยู่ด้วย ส่วนรหัสผ่านยังเป็นฟอร์มเดิม และ transaction Calendar helper ยังใช้ locator เดิมจากฐาน; บัญชีใช้ชื่อ popup เฉพาะเพื่อแยกจาก Dialog ชั้นนอก
+
+ใช้หลักฐาน Preview เดิมเฉพาะบัญชี/shared controls ที่ implementation ไม่เปลี่ยน: draft/validation/conflict/status read, Light/Dark ห้า viewport รวม320px, Calendar Escape สองชั้น/focus return หลักฐานรวม Password/strict transaction locator ยังไม่ใช่ผลของ snapshot นี้
+
+ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
+
+ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits
