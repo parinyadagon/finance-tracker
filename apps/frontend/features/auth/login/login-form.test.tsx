@@ -110,4 +110,26 @@ describe("LoginForm", () => {
     await act(async () => resolve());
     expect(navigate).toHaveBeenCalledOnce();
   });
+
+  it("shows a safe service failure and permits an explicit corrected retry", async () => {
+    const submit = vi.fn().mockRejectedValueOnce(APIError.http(503, "INTERNAL_ERROR", { password: ["private backend detail"] }, "login-safe"))
+      .mockResolvedValueOnce({ username: "alice", email: "alice@example.com" });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<LoginForm submit={submit} navigate={navigate} />);
+    await fillLogin(user);
+    await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("ระบบไม่พร้อมใช้งานชั่วคราว");
+    expect(alert).toHaveTextContent("รหัสอ้างอิง: login-safe");
+    expect(alert).not.toHaveTextContent(/private backend detail|INTERNAL_ERROR/);
+    expect(screen.getByLabelText("อีเมลหรือชื่อผู้ใช้")).toHaveValue("Alice");
+    expect(screen.getByLabelText("รหัสผ่าน")).toHaveValue("");
+    expect(submit).toHaveBeenCalledOnce();
+    await user.type(screen.getByLabelText("รหัสผ่าน"), "password1234");
+    await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledWith("/onboarding");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

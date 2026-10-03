@@ -1,4 +1,6 @@
 import { verifyControlPresentation } from "./control-presentation-fixture";
+import { authViewports, verifyAuthPresentation } from "./auth-presentation-fixture";
+import { verifyOnboardingLostResponse } from "./onboarding-recovery-fixture";
 import {
   expect,
   request as requestFactory,
@@ -102,24 +104,12 @@ test.describe("enabled public Sign Up", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("renders Sign Up at mobile, tablet, and desktop sizes", async ({ page }) => {
-    for (const viewport of [
-      { width: 390, height: 844 },
-      { width: 768, height: 1024 },
-      { width: 1024, height: 768 },
-      { width: 1440, height: 900 },
-    ]) {
-      await page.setViewportSize(viewport);
-      await page.goto("/sign-up");
-      await expect(
-        page.getByRole("heading", { name: "สร้างบัญชีใหม่" }),
-      ).toBeVisible();
-      await expect(page.getByRole("button", { name: "สร้างบัญชี" })).toBeVisible();
+  for (const viewport of authViewports) {
+    test(`renders Auth forms in both themes with keyboard at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
       await page.goto("/login");
-      await expect(page.getByRole("heading", { name: "เข้าสู่ระบบ" })).toBeVisible();
-      await expect(page.getByLabel("อีเมลหรือชื่อผู้ใช้")).toBeVisible();
-    }
-  });
+      await verifyAuthPresentation(page, info, [viewport]);
+    });
+  }
 
   test("rejects missing CSRF and an untrusted Origin", async ({ page, request }) => {
     const payload = {
@@ -209,6 +199,7 @@ test.describe("enabled public Sign Up", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/onboarding$/);
     for (const viewport of [
+      { width: 320, height: 568 },
       { width: 390, height: 844 },
       { width: 768, height: 1024 },
       { width: 1024, height: 768 },
@@ -232,14 +223,7 @@ test.describe("enabled public Sign Up", () => {
     await page.getByLabel("ชื่อบัญชี").fill("บัญชีทดสอบ");
     await page.getByRole("button", { name: "เงินสด" }).click();
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("-1,250.75");
-    const historyLength = await page.evaluate(() => history.length);
-    const onboarding = page.waitForResponse(
-      (candidate) => candidate.url().endsWith("/api/onboarding/complete") && candidate.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "สร้างบัญชีแรก" }).click();
-    expect((await onboarding).status()).toBe(201);
-    await expect(page).toHaveURL(/\/$/);
-    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    await verifyOnboardingLostResponse(page, testInfo);
     await expect(page.getByRole("heading", { name: /ภาพรวมเดือน/ })).toBeVisible();
     await expect(page.getByLabel("ยอดเงินรวม −฿1,250.75")).toBeVisible();
     await expect(page.getByText("มียอดติดลบ")).toBeVisible();
@@ -536,7 +520,7 @@ test.describe("disabled public Sign Up", () => {
     "disabled Sign Up scenario is not selected",
   );
 
-  test("shows the disabled state before a form", async ({ page }) => {
+  test("shows the disabled state before a form", async ({ page }, info) => {
     await page.goto("/sign-up");
     await expect(
       page
@@ -547,5 +531,28 @@ test.describe("disabled public Sign Up", () => {
     await expect(
       page.getByRole("link", { name: "ไปหน้าเข้าสู่ระบบ" }),
     ).toBeVisible();
+    for (const viewport of authViewports) {
+      await page.setViewportSize(viewport);
+      for (const theme of ["light", "dark"] as const) {
+        await page.getByRole("button", { name: theme === "light" ? "ใช้ธีมสว่าง" : "ใช้ธีมมืด", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+        await expect(page.getByLabel("ชื่อผู้ใช้")).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath(`auth-signup-disabled-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: true });
+      }
+    }
+    const rejection = await page.evaluate(async body => {
+      const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
+      const { token } = await csrfResponse.json();
+      const response = await fetch("/api/auth/sign-up", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": token }, body: JSON.stringify(body),
+      });
+      return { status: response.status, code: (await response.json()).code };
+    }, { username: `disabled_${suffix}`, email: `disabled-${suffix}@example.com`, password });
+    expect(rejection).toEqual({ status: 403, code: "SIGNUP_DISABLED" });
+    await page.getByRole("link", { name: "ไปหน้าเข้าสู่ระบบ" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel("รหัสผ่าน", { exact: true })).toHaveAttribute("type", "password");
   });
 });

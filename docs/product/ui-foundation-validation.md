@@ -617,3 +617,50 @@ Review พบว่า component/E2E helpers ใช้วันแรกใน g
 ตรวจ snapshot ของ index: focused43/43ใน2files (71.49s), lint, TypeScript และ Playwright discovery10tests/2filesผ่าน ตรวจrelative links128จุด/code fences/staged whitespaceและไฟล์ทั้ง6ตรงกับsnapshot ใช้production buildที่ผ่านในUI-06 commitก่อนหน้าเพราะไม่มีproduction source/dependency/configเปลี่ยนในชุดhelper และใช้scoped Preview2/2กับ68PNGเดิมที่ตรงกับโค้ด ไม่รันFull FrontendหรือFull Authซ้ำในรอบcommitนี้ ไม่ถือdiscoveryเป็นผลE2E
 
 บันทึกทั้งสองcommit hashes/checksในignored local receiptเพื่ออัปเดตLinearหลังเชื่อมต่อใหม่ อ่านPAR-172/178/179/181ในรอบcommitแล้วconnectorยังตอบUNAUTHORIZED จึงไม่เปลี่ยนchecklist/status/metadata/dependencies ParentยังรอUI-07/UI-09และเจ้าของตรวจรับตามหลักฐานอ่านกลับครั้งก่อน
+
+## UI-07 — Auth และ Onboarding — 3 ตุลาคม 2026 (working tree)
+
+ทำบน `codex/ui-foundation-dashboard` จาก `242e2f8` หน้า Login/Sign Up/Onboarding และ Modern Minimal/Small implementation มีอยู่แล้ว รอบนี้เพิ่ม regression และ browser evidence โดยไม่เปลี่ยน production source, API, DTO, database, theme cookie หรือ state ownership อ้างอิง [PRD](prd-thai.md), [Authentication/Session](workflows/02-authentication-session/README.md) และ [Onboarding](workflows/04-onboarding/README.md)
+
+### การปรับ
+
+- เพิ่ม20regressions: Public Server Pages12ข้อสำหรับsession/account gate, explicit401, safe error/request ID, explicit retry, availabilityอ่านไม่ได้/ปิดรับสมัครและunexpected error; Login1ข้อสำหรับsafe503/ล้างpasswordแล้วretry; Sign Up4ข้อสำหรับduplicate email/รักษาทุกfield, disabledระหว่างกรอก,429และpassword confirmation; Onboarding3ข้อสำหรับprepare retry, status readล้มเหลวและread-before-mutationเมื่อผลยังไม่แน่ชัด
+- เพิ่มAuth presentation helperใช้ฟอร์มจริงและclient validationเป็นreadiness signal ตรวจkeyboardตามลำดับ, focus, password fields, touch targetsและoverflowทั้งLight/Darkที่320×568,390×844,768×1024,1024×768,1440×900 ใช้ข้อมูลdummyที่ไม่ส่งไปAuth API ไม่มีAuth POSTในmatrix แยกเป็น5testsตามviewportเพื่อคงtimeoutเดิม
+- เพิ่มOnboarding lost-response helperในAuth scenarioเดิม ไม่เพิ่มSign Upสำหรับhelper: APIสร้างบัญชีจริงได้201แล้วตัดเฉพาะresponse draftยังอยู่ กดretryผ่านkeyboardแล้วอ่านบัญชีก่อนเปิดDashboard ตรวจบัญชี1รายการ/mutation1ครั้ง/ยอดตั้งต้นexactและhistory replace เพิ่มOnboarding form screenshotsที่320pxด้วย
+- Disabled fixtureตรวจทั้งหน้า/API403/keyboardไปLoginและ10screenshots ใช้Previewconfigurationจริง พร้อมscoped Loginของผู้ใช้ทดสอบเดิม ไม่มีการเปลี่ยนpolicy/HMAC/data/countersเพื่อให้testsผ่าน
+
+### ผลตรวจจริง
+
+| การตรวจ | ผล |
+|---|---|
+| Focused Auth/Onboarding/route tests | รอบแรก101ผ่าน/1ไม่ผ่านใน17files,63.23s: testใหม่ค้นrole=statusชนSpinnerภายในparagraph แก้locatorให้ชี้ข้อความสถานะโดยคงassertionเดิม แล้วOnboardingผ่าน10/10,9.64s Full Frontendรอบสุดท้ายตรวจทุกข้ออีกครั้ง |
+| Full Frontend | `corepack pnpm test --maxWorkers=1 --reporter=dot` ผ่าน320/320ใน57files,259.68s แบบ1workerและไม่มีbuild/browser jobsพร้อมกัน รวม20regressionsใหม่และบัญชี/Income/Expenseที่ใช้primitivesร่วมกัน |
+| Lint / TypeScript / discovery / build | `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit --incremental false`, `corepack pnpm exec playwright test --list` และ `corepack pnpm build` ผ่าน Discovery14tests/2filesไม่ใช่ผลFull E2E; buildสร้างstandalone outputได้ ไม่มีproduction source/dependency/configเปลี่ยนจึงไม่rebuildPreview |
+| HTTPS Preview smoke | `bash infra/app.sh smoke --mode preview` ผ่าน TLS/Web/assets/API/liveness/readiness/routing/error envelopeก่อนเริ่ม ไม่rebuildPreviewในรอบtest-onlyนี้ |
+| Full enabled browser รอบสุดท้าย | `SIGNUP_E2E_MODE=enabled corepack pnpm test:e2e --workers=1 --output=test-results/ui07-enabled-reviewed-output` ได้12ผ่าน/1ไม่ผ่าน/1ข้าม (1.5นาที); Auth lifecycleหยุดเมื่อSign Up allowanceคาด201แต่ได้429 ไม่เพิ่มtimeout/ลดassertions/resetcounters จึงยังไม่ถือว่าFull Authผ่าน |
+| ขั้นที่ผ่านก่อน429 | Sign Up201→prepare204/concurrent prepareสองครั้ง/invalid account422→Onboarding; unknown completion201/อ่านสถานะ/บัญชี1รายการ/mutation1ครั้ง→Dashboardและreload; account gate, session rotation/stale401, Logout, genericcredential failures, Login429/Retry-After, email/usernameLogin200และduplicate username/email422 ผ่าน หลัง429ยังไม่ได้รันส่วนaccountless Login/password/Income/Expense/isolationท้ายAuth scenarioในรอบนี้ |
+| Accountless session scoped | ผู้ใช้ทดสอบเดิมไม่เพิ่มSign Up/Login: `/login`และ`/`ไปOnboarding, preparationครั้งแรกจำลองrequestไม่ถึงAPIแล้วkeyboard retryได้204 Category IDs/countsเดิม7income/11expenseและaccountsยังว่าง ผ่าน1/1 (2.3s),อีก1testข้ามตามmode |
+| Disabled browser | ตั้งเฉพาะAUTH_SIGNUP_ENABLED=falseบนapi-previewโดยคงenvironmentอื่นตรงกับก่อนตรวจ `SIGNUP_E2E_MODE=disabled corepack pnpm test:e2e --workers=1 --output=test-results/ui07-disabled-output` ผ่าน6/6 (6.1s),ข้าม8enabled testsตามmode รวมAPI403และSSR/CSP/theme tests |
+| Existing Login while disabled | scopedใช้credentialsทดสอบเดิม Login200→Dashboard, authenticated Sign Up/OnboardingไปDashboard ผ่าน1/1 (2.7s),อีก1testข้ามตามmode ไม่มีการสมัครเพิ่มและไม่แนบcredentials/sessionในหลักฐาน |
+| Onboarding recovery scoped หลังแก้type check | ใช้sessionผู้ใช้ทดสอบที่สมัครไว้ในรอบแรกและยังไม่มีบัญชี ไม่สมัคร/Loginเพิ่ม ส่งcompleteจริง201แล้วตัดresponse กดretryอ่านผล→Dashboard/reload ยอดexact−125075 บัญชี1รายการ/mutation1ครั้ง ผ่าน1/1 (3.3s) ด้วยhelperที่ส่งมอบ |
+| Restore Preview config | คืนenvironmentของapi-previewตรงกับก่อนตรวจทุกkey ตรวจเทียบruntimeconfigurationทั้งก่อน/ระหว่าง/หลังแล้ว ต่างเฉพาะSign Up flagระหว่างตรวจ ไม่มีการเปลี่ยนHMAC/limits/windows/delays/databaseหรือresetcounters |
+| Browser screenshots | 56PNGที่แชร์ได้: Auth20,Onboarding23 (form10/Calendar10/focus2/unknown1),disabled10,prepare failure1และscoped recovery2 มีDOMgeometry/functionalassertionsร่วมกับภาพ ตรวจภาพSign Up320pxLight,Login390pxDarkและOnboarding unknown outcome1440pxDarkด้วยตา ข้อความ/fields/focusไม่ล้นหรือซ้อน ไม่ใช้ภาพแทนผลAPI/tests |
+| Native accessibility / zoom / owner acceptance | ยังไม่ได้รันNVDA/VoiceOver, Safari/อุปกรณ์จริง หรือbrowser-menu zoom200% และยังรอเจ้าของตรวจรับผลรวมอยู่ในUI-09 |
+
+รอบbrowserแรกของhelperใหม่ใช้`route.fetch()`ตรงกับ`.localhost`จึงติดNodeDNS ENOTFOUND จากนั้นใช้`resolveAPIRequestTarget`/Host headerแบบfixturesเดิม รอบต่อมาพบlocatorrole=alertชนNext.js route announcerจึงscopeภายในmain รอบสุดท้ายhelperผ่านและsuiteไปถึง429จริง การตรวจfixtureช่วงแรกมีSign Upจริงในbucketเดิม จึงไม่อ้างว่าallowanceของsuiteเริ่มจากbucketว่าง ไม่เปลี่ยนsecret/window/countersหรือค่าexpectedเพื่อให้ผ่าน
+
+TypeScriptรอบหลังFull Frontendพบ`fullPage`ที่ใช้กับLocator.screenshotในhelperและprivate runner ซึ่งเป็นoptionของPage.screenshotเท่านั้น ถอดoptionที่ไม่รองรับโดยคงการถ่ายmain content แล้วlint/TypeScript/discovery/buildผ่าน พร้อมscoped recovery1/1ด้วยhelperหลังแก้ Full Frontendไม่ต้องรันซ้ำจากการแก้optionเฉพาะE2E/runnerที่ไม่ถูกcollectในVitest
+
+### การส่งมอบและข้อค้าง
+
+ส่งเป็นworking-tree changes ยังไม่stage/commit/push/PR/merge/deploy รักษา `TDG.md` untracked/hashเดิม `0614E00F18C6636C5579B7257017DCAE5B6FAF97C603CA1D6B6A05FA6D066D2D` หลักฐานภาพ/receipts/reportที่แชร์ได้อยู่ในignored `apps/frontend/test-results/ui07-evidence/` ไม่รวมprivate runners, real credentials, cookies/session, traces, API IDsหรือconfiguration secrets
+
+Full enabled Authยังต้องรันหลังrate-limit windowอนุญาตโดยไม่resetcounters และUI-09ยังรอการตรวจรวมกับเจ้าของ รอบนี้LinearตอบUNAUTHORIZED/ต้องเชื่อมต่อใหม่ตั้งแต่อ่านPAR-179 จึงยังไม่ติ๊กchecklist/แนบหลักฐาน/เปลี่ยนstatusและไม่กล่าวอ้างว่าอ่านกลับสำเร็จ คงparentรอการตรวจรับตามเดิม
+
+รอบส่งมอบสุดท้ายlint/TypeScript/discoveryผ่านหลังสร้างprivate scoped recovery runner ตรวจrelative links135จุด/code fencesและgit diff --checkผ่าน ไม่มีstaged changes HEADยัง242e2f8และTDG.md/hashเดิม อ่านPAR-179/172ซ้ำแล้วLinearยังUNAUTHORIZED เก็บreceipt/report/56PNGใน`ui07-evidence.zip`ภายในignored artifactsพร้อมส่งหลังเชื่อมต่อใหม่ ไม่แนบtracesหรือข้อมูลrequest headers
+
+### ส่งมอบ UI-07 เป็น local commit
+
+เจ้าของสั่ง commit หลัง read-only review ซึ่งไม่พบ actionable issue รวม20regressions, Auth presentation/Onboarding recovery fixtures และเอกสารเป็นหนึ่ง logical change ข้อความ working-tree ข้างต้นเป็นประวัติตามเวลาที่ตรวจ ปัจจุบันส่งเป็น local commit บน branchเดิม ไม่ push/PR/merge/deploy และไม่รวม TDG.md/screenshots/private artifacts
+
+ใช้ผล Full Frontend320/320, production build และ HTTPS Preview เดิมที่ตรงกับ source ซึ่งไม่มีการเปลี่ยนเพิ่มเติมหลังตรวจ รัน lint/TypeScript/Playwright discovery และตรวจ staged diff/whitespace/relative links/code fencesก่อน commit เก็บ hash และผลตรวจใน ignored local receipt Full enabled E2E ยังคง12ผ่าน/1ไม่ผ่าน/1ข้ามจาก Sign Up429; UI-09และเจ้าของตรวจรับยังค้าง อ่าน PAR-179 ในรอบ commit แล้ว Linear ยังตอบ UNAUTHORIZED จึงยังอัปเดต checklist/status หรือแนบหลักฐานไม่ได้

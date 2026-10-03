@@ -26,6 +26,14 @@ Dashboard เริ่มต้นปรับยอดเงินรวมเ�
 
 คงขอบเขตล่าสุดไม่เกิน20รายการ ไม่มี search/filter/sort/pagination หรือ edit/delete/undo ของ FT-12 และไม่มี API/DTO/database change Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
 
+## Auth และ Onboarding (UI-07)
+
+Login/Sign Up ใช้ Auth Shell, Small controls และ Light/Dark tokens เดิม เพิ่ม [public route tests](app/auth-routes.test.tsx) สำหรับ session/account gate, safe read failure และ explicit retry รวม regression ของ duplicate email, password confirmation, Sign Up ที่ปิดระหว่างกรอก, rate limit และ Onboarding prepare/status-read retry โดยรักษา form draft และ API contracts
+
+[auth-presentation-fixture.ts](test/e2e/auth-presentation-fixture.ts) ตรวจ Login/Sign Up ทั้งสองธีมที่320×568,390×844,768×1024,1024×768,1440×900 รวม keyboard/focus, password fields, touch targets และ overflow โดยใช้ client validation เป็น readiness signalและไม่ส่ง Auth POST แต่ละ viewportเป็นtestแยกเพื่อคงtimeoutเดิม ส่วน disabled fixture ตรวจหน้า/API403และเส้นทางกลับLoginด้วยconfigurationจริง
+
+[onboarding-recovery-fixture.ts](test/e2e/onboarding-recovery-fixture.ts) ใช้ผู้ใช้ใหม่ใน Auth scenario เดิม: ส่งคำขอสร้างบัญชีไปAPIจริงแล้วตัดเฉพาะresponse ตรวจว่าdraftยังอยู่และปุ่มretryอ่านบัญชีที่สร้างสำเร็จแล้วก่อนเปิดDashboard มีบัญชีเพียงหนึ่งและmutationเพียงครั้งเดียว ไม่เพิ่มSign Upเพื่อทดสอบกรณีนี้ ผลFull/scoped browserและข้อจำกัด429อยู่ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
+
 ## Select และวันที่ผ่านปฏิทิน
 
 Input ข้อความ/จำนวนเงิน/รหัสผ่านและ Textarea ยังคงใช้ shadcn primitives เดิม บัญชีและหมวด Income/Expense ใช้ [OptionSelect](components/ui/option-select.tsx) ที่ประกอบจาก Select ของ registry `@shadcn` (Base UI); placeholder เลือกเพื่อล้างค่าได้ Popup ใช้รายการที่เลื่อนภายในและรักษาลำดับบัญชีล่าสุด/หมวดใช้บ่อย รวมตัวเลือกที่ตรึงไว้ใน pending intent

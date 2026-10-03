@@ -103,4 +103,60 @@ describe("OnboardingPageContent", () => {
     expect(readAccounts).toHaveBeenCalledOnce();
     expect(submit).toHaveBeenCalledOnce();
   });
+
+  it("retries failed preparation once while keeping the account form unavailable", async () => {
+    let complete!: () => void;
+    const prepare = vi.fn().mockRejectedValueOnce(APIError.http(503, "INTERNAL_ERROR", {}, "prepare-safe"))
+      .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const user = userEvent.setup();
+    render(<OnboardingPageContent prepare={prepare} today="2026-10-03" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("รหัสอ้างอิง: prepare-safe");
+    expect(screen.queryByLabelText("ชื่อบัญชี")).not.toBeInTheDocument();
+    await user.dblClick(screen.getByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("กำลังเตรียมหมวดหมู่เริ่มต้น")).toHaveAttribute("role", "status");
+    expect(screen.queryByLabelText("ชื่อบัญชี")).not.toBeInTheDocument();
+    await act(async () => complete());
+    expect(await screen.findByLabelText("ชื่อบัญชี")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps an uncertain draft when the status read fails and retries only the read", async () => {
+    const submit = vi.fn().mockRejectedValue(APIError.network());
+    const readAccounts = vi.fn().mockRejectedValueOnce(APIError.http(503, "INTERNAL_ERROR", {}, "read-safe"))
+      .mockResolvedValueOnce([{ id: "already-created" }]);
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<OnboardingPageContent prepare={vi.fn().mockResolvedValue(undefined)} submit={submit} readAccounts={readAccounts} navigate={navigate} today="2026-10-03" />);
+    await user.type(await screen.findByLabelText("ชื่อบัญชี"), "บัญชีเดิม");
+    await user.click(screen.getByRole("button", { name: "เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชีแรก" }));
+    await user.click(await screen.findByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(await screen.findByText("ยังตรวจสอบสถานะบัญชีไม่ได้ กรุณาลองอีกครั้ง")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("read-safe");
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("บัญชีเดิม");
+    expect(submit).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(readAccounts).toHaveBeenCalledTimes(2);
+    expect(submit).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith("/");
+  });
+
+  it("resubmits the preserved draft only after a successful empty status read", async () => {
+    const order: string[] = [];
+    const submit = vi.fn().mockImplementationOnce(async () => { order.push("submit"); throw APIError.network(); })
+      .mockImplementationOnce(async () => { order.push("retry"); return { id: "new-account" }; });
+    const readAccounts = vi.fn(async () => { order.push("read"); return []; });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<OnboardingPageContent prepare={vi.fn().mockResolvedValue(undefined)} submit={submit} readAccounts={readAccounts} navigate={navigate} today="2026-10-03" />);
+    await user.type(await screen.findByLabelText("ชื่อบัญชี"), "บัญชีเดิม");
+    await user.click(screen.getByRole("button", { name: "เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชีแรก" }));
+    await user.click(await screen.findByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(order).toEqual(["submit", "read", "retry"]);
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
+    expect(navigate).toHaveBeenCalledWith("/");
+  });
 });
