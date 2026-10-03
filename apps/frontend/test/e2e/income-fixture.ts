@@ -50,7 +50,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const chosenTime = `${initialTime.slice(0, 5)}:13`;
   await chooseTime(page, timeTrigger, chosenTime);
 
-  await verifyControlPresentation(page, testInfo, "income", ["บัญชีปลายทาง", "หมวดรายรับ"], "วันที่ (Asia/Bangkok)");
+  await verifyControlPresentation(page, testInfo, "income", ["บัญชีปลายทาง", "หมวดรายรับ"], "วันที่ (Asia/Bangkok)", "เลือกวันที่ธุรกรรม");
 
   await amount.fill("1,250.75");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(note);
