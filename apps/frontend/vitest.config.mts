@@ -9,8 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // Portalled controls and HTTP replay scenarios are CPU-heavy in jsdom.
-    maxWorkers: 4,
+    // Bound CPU-heavy portalled controls and HTTP replay tests on small CI runners.
+    maxWorkers: 2,
     environmentOptions: {
       jsdom: { url: "http://localhost/" },
     },
