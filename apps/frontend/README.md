@@ -18,6 +18,14 @@ Small เป็นค่าเริ่มต้นทั่วหน้าท�
 
 Dashboard เริ่มต้นปรับยอดเงินรวมเป็น hero ขนาด 28px/32px และรวมบัญชีเป็นแถวใน section เดียวแล้ว ชื่อยาว wrap ได้และยอดติดลบมีข้อความ/ไอคอนกำกับ ยังคงใช้ active accounts และ exact `BigInt` money formatting เดิม ชื่อเดือนแสดง Gregorian calendar/ปี ค.ศ. ตาม PRD ไม่มี monthly aggregates, balance as-of หรือกราฟของ FT-20 ดูผล focused/full checks, HTTPS Preview และข้อจำกัดการตรวจ browser ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
+## รายการธุรกรรมล่าสุด (UI-06)
+
+หน้า `/transactions` ใช้ Server Page อ่านข้อมูลและ `RecentTransactions` แสดงผลจาก props ด้วย semantic list เดียวทุก breakpoint ชื่อบัญชี/หมวดมาจาก history response จึงแสดง archived references ได้แม้ไม่อยู่ใน active options; ไม่ infer สถานะ archived หรือเพิ่ม badge จากข้อมูลที่ contract ไม่มี Amount ใช้ exact minor-unit strings/BigInt และ Adjustment ยอดบวกแสดง `+` ส่วนยอดลบแสดง `−` วันที่ใช้ Asia/Bangkok และปี ค.ศ.
+
+เพิ่ม component/server-reader/Server Page regressions สำหรับประเภททั้งหมด, nullable references, empty state, read failure/401, explicit retry, ข้อความยาว และจำนวนเงินหลายหลัก Browser helpers [recent-transactions-fixture.ts](test/e2e/recent-transactions-fixture.ts) ตรวจ API snapshot/ลำดับ/reload/keyboard/dock และ Light/Dark ห้า viewport รวม 320px ด้วย session เดิม ส่วน [presentation fixture](test/e2e/recent-transactions-presentation-fixture.ts) render component จริงกับ CSS/fonts จาก Preview เพื่อทดสอบชื่อบัญชี80/หมวด50/หมายเหตุ500ตัวอักษรและยอดสูงสุด ไม่ mock server reads หรือเพิ่ม production route ข้อมูล fixture ไม่ใช่หลักฐานการ archive หรือ mutation บน Preview; archived joins ตรวจด้วย PostgreSQL isolated-schema test เดิม ดูผลจริงและข้อจำกัดใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
+
+คงขอบเขตล่าสุดไม่เกิน20รายการ ไม่มี search/filter/sort/pagination หรือ edit/delete/undo ของ FT-12 และไม่มี API/DTO/database change Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
+
 ## Select และวันที่ผ่านปฏิทิน
 
 Input ข้อความ/จำนวนเงิน/รหัสผ่านและ Textarea ยังคงใช้ shadcn primitives เดิม บัญชีและหมวด Income/Expense ใช้ [OptionSelect](components/ui/option-select.tsx) ที่ประกอบจาก Select ของ registry `@shadcn` (Base UI); placeholder เลือกเพื่อล้างค่าได้ Popup ใช้รายการที่เลื่อนภายในและรักษาลำดับบัญชีล่าสุด/หมวดใช้บ่อย รวมตัวเลือกที่ตรึงไว้ใน pending intent

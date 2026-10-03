@@ -10,6 +10,8 @@ import {
 import { verifyAccountManagement } from "./account-management-fixture";
 import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
+import { verifyRecentTransactions } from "./recent-transactions-fixture";
+import { verifyRecentTransactionStressPresentation } from "./recent-transactions-presentation-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstablishedAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
@@ -506,6 +508,10 @@ test.describe("enabled public Sign Up", () => {
     });
     await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
       await verifyExpense(page, testInfo);
+    });
+    await test.step("verifies recent history, reload and responsive accessibility with the existing session", async () => {
+      await verifyRecentTransactions(page, testInfo);
+      await verifyRecentTransactionStressPresentation(page, testInfo);
     });
     expect(foreignExpense).toBeDefined();
     const foreignContext = await browser.newContext({

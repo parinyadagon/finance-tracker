@@ -544,3 +544,46 @@ Working-tree changes บน `codex/ui-foundation-dashboard` จาก `a560b77`;
 ใช้ผล Full Frontend266/266 และ scoped ownership1/1 (45 cross-owner PATCH404/snapshotsเดิม) ของ source เดิม พร้อมตรวจ staged diff/whitespace/Markdown links และ checks ที่เกี่ยวข้องก่อนcommit รอบนี้ไม่มี production source/dependency/configเปลี่ยน จึงไม่รัน production build/Preview rebuild และไม่รัน Full Authซ้ำ คงข้อจำกัด Sign Up429ตามจริง ไม่ resetข้อมูล/counters
 
 Hash และผล checks ของรอบส่งมอบบันทึกใน ignored local receipt และ Linear หลังสร้าง commit ไม่ใส่ self-referencing hash ใน source ของ commit ไม่รวม TDG.md/screenshots/archives/private runners/session/cookies/credentials และไม่ push/PR/merge/production deployment
+
+## UI-06 — รายการธุรกรรมล่าสุด — 3 ตุลาคม 2026 (working tree)
+
+ทำบน `codex/ui-foundation-dashboard` จาก `feb3b6b` ปิดช่องว่าง regression ของหน้า `/transactions` ที่มี implementation แล้ว ไม่เพิ่ม Transaction list เต็มของ FT-12 หรือแก้ API/DTO/database
+
+### การปรับและขอบเขตหลักฐาน
+
+- เพิ่ม component/presentation/server-reader/Server Page tests รวม28ข้อ ครอบคลุม Income/Expense/Transfer/Adjustment, exact money รวมค่าที่เกิน JavaScript safe integer, nullable references, archived labels, empty state, API limit20, Bangkok/Gregorian date, session401, safe read failure และ keyboard explicit retry
+- พบ Adjustment ยอดบวกไม่มีเครื่องหมาย `+` ตาม PRD/workflow จึงแก้เฉพาะ sign ใน `RecentTransactions`; ยอดลบยังใช้ `−` เดิม ไม่เพิ่ม reconciliation/Transfer form หรือ actions ใหม่
+- ชื่อบัญชี80/หมวด50/หมายเหตุ500ตัวอักษรแบบ unbroken รวมหมายเหตุหลายบรรทัดและยอดสูงสุดตาม VAL-02 ผ่าน component/browser layout checks จึงไม่เปลี่ยน CSS หรือ Small layout เพิ่ม รักษา semantic list เดียวและ Container/Presentational เดิม
+- Browser helper ตรวจลำดับ/ชื่อ/ยอด/เวลาเทียบ API ของ session ปัจจุบันทั้งก่อนและหลัง reload, keyboard เพิ่มรายการ, focus outline, พื้นที่เหนือ bottom dock และไม่มี horizontal overflow ทั้งห้า viewport/สองธีม เรียกท้าย Income/Expense ใน Auth fixture เดิม
+- Presentation fixture render component จริงด้วย renderer จาก dependencies ของ Vitest ใน middleware mode (ไม่มี listening server) แล้วใช้ CSS/fonts ของ Preview ผ่าน URL ที่ intercept เฉพาะ test ไม่เพิ่ม production route หรือ mock server API ชุดนี้เป็น controlled fixture ไม่ใช่หลักฐานว่า archive/mutation บน Preview สำเร็จ
+
+### ผลตรวจจริง
+
+| การตรวจ | ผล |
+|---|---|
+| Focused component/presentation/server-reader/route tests | ผ่าน28/28 ใน4files,19.59s; Full Frontend รอบสุดท้ายตรวจ source หลังปรับ fixture boundaries อีกครั้ง |
+| PostgreSQL archived history | `go test -count=1 -run '^TestTransactionReadViewsFilterOwnersArchivesDeletesAndOrder$' -v ./internal/ledger/adapter/postgres` ผ่าน1/1 (2.771s) โดยใช้ Dev PostgreSQL/isolated schema ผ่าน environment ตาม infra README: archived account/category names ยังอ่านได้, deleted rows ไม่แสดง, latest limit/order20 และ owner isolation ผ่าน ไม่แก้/เก็บถาวรข้อมูล Preview |
+| ESLint / TypeScript / discovery / production build | `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit`, `corepack pnpm exec playwright test --list` และ `corepack pnpm build` ผ่าน; discovery10tests/2filesไม่ใช่ผล Full E2E |
+| HTTPS Preview rebuild/smoke | `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` ผ่าน verified TLS/Web/assets/API/readiness/routing/error envelope; ไม่มี migration ใหม่ ไม่ reset data/counters |
+| Scoped browser หลัง rebuild | ผ่าน3/3 (40.3s): APIจริง20รายการ/reload/keyboard, APIจริงของผู้ใช้เดิมอีกคนที่ว่าง0รายการ และ controlled component stress matrix ทั้งสามชุดผ่าน Light/Dark ที่320×568,390×844,768×1024,1024×768,1440×900 |
+| Screenshots/manual inspection | 30 PNG: real list10, real empty10, fixture10; ตรวจภาพ320pxLight/390pxDarkของfixtureและ390pxLight emptyด้วยตา ข้อความ/ยอดครบ ไม่ล้นหรือซ้อน ใช้ DOM geometry assertions ครบmatrix ไม่ใช้ screenshotsแทน functional tests |
+| Full Frontend รอบสุดท้าย | `corepack pnpm test --maxWorkers=1 --reporter=dot` ผ่าน294/294 ใน56files,440.92s โดยรันลำพังและคง timeout/assertions เดิม รวมบัญชี/Onboarding/Income/Expense ที่ใช้ presentation/primitives ร่วมกัน |
+| Full Auth E2E / native accessibility | ไม่รัน Full Authซ้ำ รอบก่อนยัง8ผ่าน/1ไม่ผ่าน/1ข้ามจาก Sign Up429; ไม่ถือ scoped3/3แทนFull Auth ยังไม่ได้รัน NVDA/VoiceOverจริง, Safari/อุปกรณ์จริง หรือ browser-menu zoom200% |
+
+รอบ Full Frontend แรกได้290ผ่าน/4ไม่ผ่านใน56files (527.76s) โดย4ข้อเป็น Income navigation/replay/validation เดิมที่เกิน timeout5000msขณะมี build/browser jobs ร่วมกัน จากนั้นแยกรัน suite ลำพังผ่าน294/294โดยไม่เพิ่ม timeout/ลด assertions รอบเตรียม browser fixture พบปัญหาของ runner ในการ render JSX, UTF-8 และการรอ redirectก่อนอ่านข้อมูล แก้เฉพาะ test infrastructure ไม่ reset session/rate-limit counters หรือเพิ่ม Sign Up
+
+### การส่งมอบ
+
+เป็น working-tree changes ยังไม่ stage/commit/push/PR/merge/deploy; `TDG.md` untracked/hashเดิม `0614E00F18C6636C5579B7257017DCAE5B6FAF97C603CA1D6B6A05FA6D066D2D` Screenshots/receipts/report ที่แชร์ได้อยู่ใน ignored `apps/frontend/test-results/ui06-evidence/` แยกจาก private sessions/credentials/runners/trace/API snapshots
+
+ติ๊ก PAR-178 และ checklist UI-06 ใน PAR-172 เฉพาะ checks ที่มีหลักฐานชุดนี้ เมื่อ checksครบจึงตั้งPAR-178เป็นDoneและอ่านกลับ ParentยังIn ProgressรอUI-07/UI-09และเจ้าของตรวจรับผลรวม ไม่ติ๊ก transaction/category isolation ทั้งชุดหรือFull Authจากการอ่านบัญชีของผู้ใช้สองคนรอบนี้
+
+ส่งหลักฐาน `ui06-evidence.zip` (2,863,496 bytes:30PNG/receipts/reportเท่านั้น) แนบใน PAR-178 แล้ว ติ๊ก5ข้อที่เหลือและตั้งDone พร้อมติ๊กUI-06ในPAR-172 อ่านกลับยืนยันparentยังIn Progress และteam/project/milestone/priority/assignee/due date/estimate/parent/dependenciesเดิม ชุด lint/TypeScript/discovery/production buildสุดท้ายผ่านหลังตรวจ source รอบสุดท้าย ตรวจrelative links127จุด/code fencesและgit diff --checkผ่าน ไม่มีstaged changesหรือcommitใหม่
+
+### ส่งมอบ UI-06 เป็น local commit
+
+เจ้าของสั่ง commit หลัง read-only review แล้ว ส่งโค้ด Regression/Browser fixtures และเอกสาร UI-06 เป็นหนึ่ง logical change บน local branch ข้อความ working-tree ข้างต้นเป็นสถานะตามเวลาที่ตรวจ เก็บ hashes และผลตรวจ snapshot ของ index ใน ignored local receipt ไม่รวม TDG.md/screenshots/private artifacts และไม่ push/PR/merge/deploy การแก้ Calendar test helpers ส่งเป็น commit ถัดไป
+
+ตรวจ snapshot ของ index แยกจาก working tree: focused tests ผ่าน28/28 (4files,20.77s), lint, production build, TypeScript และ Playwright discovery10tests/2filesผ่าน ตรวจrelative links127จุด/code fencesและstaged whitespaceผ่าน ใช้หลักฐานFull Frontend294/294, PostgreSQL1/1 และHTTPS Preview3/3ของimplementationเดิม ไม่รันFull Authซ้ำ
+
+การเตรียม snapshot ครั้งแรกใช้ junction ของ dependencies จึง build ไม่ผ่านเพราะ Turbopack ไม่อนุญาต symlink ออกนอก filesystem root และ tsc ก่อนbuildยังไม่มี LayoutProps ที่ Next.js สร้าง จากนั้น export index ใหม่และติดตั้งตาม frozen lockfileแบบoffline ผ่าน แล้วbuild/tsc/discoveryผ่านโดยไม่แก้ source/configuration; artifactsทั้งหมดอยู่นอก repository

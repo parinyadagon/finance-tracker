@@ -31,7 +31,7 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
               <CardDescription><time dateTime={transaction.occurredAt}>{formatTransactionInstant(transaction.occurredAt)}</time> (Asia/Bangkok)</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <p className="tabular-nums">{transaction.type === "income" ? "+" : transaction.type === "expense" ? "−" : ""}{formatTransactionMoney(transaction.amountMinor)}</p>
+              <p className="tabular-nums">{transaction.type === "income" || (transaction.type === "adjustment" && BigInt(transaction.amountMinor) > BigInt(0)) ? "+" : transaction.type === "expense" ? "−" : ""}{formatTransactionMoney(transaction.amountMinor)}</p>
               <p className="break-words">{[transaction.sourceAccountName, transaction.destinationAccountName].filter(Boolean).join(" → ")}</p>
               {transaction.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{transaction.note}</p>}
             </CardContent>
