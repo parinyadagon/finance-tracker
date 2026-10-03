@@ -664,3 +664,9 @@ Full enabled Authยังต้องรันหลังrate-limit windowอ�
 เจ้าของสั่ง commit หลัง read-only review ซึ่งไม่พบ actionable issue รวม20regressions, Auth presentation/Onboarding recovery fixtures และเอกสารเป็นหนึ่ง logical change ข้อความ working-tree ข้างต้นเป็นประวัติตามเวลาที่ตรวจ ปัจจุบันส่งเป็น local commit บน branchเดิม ไม่ push/PR/merge/deploy และไม่รวม TDG.md/screenshots/private artifacts
 
 ใช้ผล Full Frontend320/320, production build และ HTTPS Preview เดิมที่ตรงกับ source ซึ่งไม่มีการเปลี่ยนเพิ่มเติมหลังตรวจ รัน lint/TypeScript/Playwright discovery และตรวจ staged diff/whitespace/relative links/code fencesก่อน commit เก็บ hash และผลตรวจใน ignored local receipt Full enabled E2E ยังคง12ผ่าน/1ไม่ผ่าน/1ข้ามจาก Sign Up429; UI-09และเจ้าของตรวจรับยังค้าง อ่าน PAR-179 ในรอบ commit แล้ว Linear ยังตอบ UNAUTHORIZED จึงยังอัปเดต checklist/status หรือแนบหลักฐานไม่ได้
+
+### ส่งมอบการแก้ปี System Status — 4 ตุลาคม 2026
+
+ปรับวันที่ “ตรวจล่าสุด” ให้ใช้ Gregorian calendar และ Latin digits ตาม PRD §10.3 โดยคงภาษาไทยและ Asia/Bangkok รวม component regressions ข้ามวัน/ปีและ E2E assertion ที่เทียบปีจาก ISO datetime เดิม ไม่มีการเปลี่ยน health reads, API หรือ workflow ส่งเป็น commit เฉพาะ defect นี้แยกจาก UI-09 presentation helpers และผลตรวจรวม
+
+ผลตรวจ source ล่าสุดก่อนแบ่ง commits: focused System Status 3/3 และ Full Frontend 322/322, lint/TypeScript/production build ผ่าน; HTTPS Preview หลัง rebuild ผ่าน System Status 11/11 รวม Gregorian assertion ผลตรวจ snapshot ของแต่ละ commit และ hashes บันทึกใน ignored local receipt โดย Full Auth 180s timeout, browser zoom/native accessibility และ owner acceptance ยังคงค้าง ไม่อ้างว่า merge เท่ากับผลตรวจเหล่านี้ผ่าน

@@ -66,6 +66,8 @@ function StatusRow({
 
 function formatCheckedAt(value: string): string {
   return new Intl.DateTimeFormat("th-TH", {
+    calendar: "gregory",
+    numberingSystem: "latn",
     dateStyle: "medium",
     timeStyle: "medium",
     timeZone: "Asia/Bangkok",

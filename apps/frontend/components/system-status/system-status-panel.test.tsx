@@ -8,6 +8,16 @@ import { server } from "@/test/mocks/server";
 import { SystemStatusPanel } from "./system-status-panel";
 
 describe("SystemStatusPanel", () => {
+  it.each([
+    ["2026-09-16T18:30:00.000Z", "17 ก.ย. 2026 01:30:00"],
+    ["2026-12-31T18:59:00.000Z", "1 ม.ค. 2027 01:59:00"],
+  ])("shows %s using the Bangkok day and Gregorian year", (checkedAt, expected) => {
+    const { container } = render(<SystemStatusPanel initialHealth={{ api: { state: "available" }, database: { state: "available" }, checkedAt }} />);
+    const time = container.querySelector("time")!;
+    expect(time).toHaveTextContent(expected);
+    expect(time).toHaveAttribute("datetime", checkedAt);
+  });
+
   it("refreshes through the HTTP boundary and renders only safe failure details", async () => {
     let releaseLiveness!: () => void;
     const livenessGate = new Promise<void>((resolve) => { releaseLiveness = resolve; });
