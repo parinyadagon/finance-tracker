@@ -450,3 +450,50 @@ Password Dialog/Container/tests/workflow ส่งมอบต่อจากบ
 ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
 
 ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits
+
+## แก้ Calendar locator ใน Income/Expense E2E — 3 ตุลาคม 2026 (หลักฐานก่อน local commits)
+
+### ขอบเขตและสาเหตุ
+
+`verifyControlPresentation` เคยใช้ชื่อ field สร้างชื่อ popup ทำให้ Income/Expense ค้นหา `เลือกวันที่ (Asia/Bangkok)` แต่ DateTimePicker แสดง Calendar dialog ชื่อ `เลือกวันที่ธุรกรรม` เพิ่ม optional `calendarDialogName` โดยค่าเริ่มต้นยังเป็น `เลือก${dateLabel}` และให้ Income/Expense ส่งชื่อ popup จริงแยกจากชื่อ field บัญชี/Onboarding ใช้ค่าเริ่มต้นเดิม
+
+ขั้นเปิด Dialog ส่งมอบใน local commit ส่วนที่1แล้ว: ปรับขั้นเตรียมบัญชีใน Income ทั้งบัญชีหลักและบัญชีตัวอย่างตรวจรับ รวม Expense ให้กด “เพิ่มบัญชีใหม่” เปิด Dialog ก่อนกรอก แก้เฉพาะ E2E helper/fixtures ไม่มี production UI/API/DTO/database/dependency change และคง assertions, timeout ของ fixtures, draft และ retry providers เดิม
+
+### ผลตรวจจริง
+
+| การตรวจ | ผลและหลักฐาน |
+|---|---|
+| lint | ผ่าน `corepack pnpm lint` |
+| TypeScript | ผ่าน `corepack pnpm exec tsc --noEmit` |
+| Playwright discovery | ผ่าน `corepack pnpm exec playwright test --list`: 10 tests ใน 2 files |
+| Scoped HTTPS Preview | ผ่าน 3/3 (1.2 นาที, 1 worker) ด้วย `corepack pnpm exec playwright test --config test-results/calendar-locator-20261003/playwright.config.ts --reporter=list` ใช้ cookies ของผู้ใช้ synthetic เดิม ไม่ Sign Up เพิ่ม |
+| Income/Expense fixtures เดิม | ผ่านทั้งสองฟอร์มใน scenario เดียว (53.1s): เพิ่มบัญชีผ่าน Dialog/real API, validation, Calendar/Select/เวลา, response สูญหายหลัง real commit, เปลี่ยนหน้า/กลับมา, replay key/payload/transaction เดิม, conflict, balances/reload และ used-account guards ตาม assertions ใน fixtures รวมบัญชีตัวอย่างตรวจรับของ Income |
+| Default popup name | Onboarding ผ่าน (6.5s), บัญชีผ่าน (9.6s) โดยไม่ส่ง parameter ใหม่: เปิด Calendar, Escape/focus return และ Calendar ภายใน Account Dialog ยังไม่ปิด Dialog ชั้นนอก |
+| Themes/viewports | ทั้งสี่ฟอร์มผ่าน Light/Dark ที่ 320×568, 390×844, 768×1024, 1024×768, 1440×900; popup bounds/no horizontal overflow, touch targets ≥44px บน Mobile, เลือกคอลัมน์แรก/สุดท้ายและเปลี่ยนเดือน ที่ 320px popup 312px ครบ 7 คอลัมน์พร้อม focus outline ด้านใน |
+| Screenshots | 108 PNG ใน `apps/frontend/test-results/calendar-locator-20261003-output/`: Income 42, Expense 42, บัญชี 12, Onboarding 12 |
+| Diff/working tree | `git diff --check` ผ่าน ไม่ stage; HEAD ยัง `28cd45d2447600ab063b033344a7ff5505fda61c` และ TDG.md ยัง untracked/hash เดิม |
+| ไม่ได้รันซ้ำ | Full Frontend tests/production build/Full Auth E2E ไม่ได้รันซ้ำในงานที่แก้เฉพาะ fixtures นี้; Full E2E ก่อนหน้ายังเป็น 8 ผ่าน/1 ไม่ผ่าน/1 ข้าม (Sign Up 429) ไม่ reset ข้อมูล/counters ไม่กล่าวอ้างว่า full suite ผ่าน Native devices/browser zoom 200% และเจ้าของตรวจรับยังรอ |
+
+Scoped runner รอบแรกเพิ่ม precondition ที่อ้างชื่อ Dashboard heading ผิด ทำให้หยุดก่อนเข้า fixtures แก้เฉพาะ ignored runner ให้ตรวจ authenticated navigation ที่มีอยู่จริง แล้วรอบสุดท้ายผ่านทั้งหมด ไม่มีการลด assertions หรือเพิ่ม timeout ของ fixtures
+
+### การส่งมอบ
+
+ส่งเป็น working-tree changes บน `codex/ui-foundation-dashboard` ยังไม่ stage/commit/push/PR หลักฐานที่แบ่งปันได้ประกอบด้วยรายงานและ PNG เท่านั้น ไม่รวม private runner/session/cookies/credentials/traces เพิ่มผลและ checked items เฉพาะ scoped checks รอบนี้ใน PAR-172/177/181 โดยคง metadata/status/dependencies และ checklist เดิม ไม่ปิด parent ก่อนเจ้าของตรวจรับ
+
+## ส่งมอบ local commit ส่วนที่ 3: Calendar locator ใน E2E — 3 ตุลาคม 2026
+
+| การตรวจ snapshot | ผลจริง |
+|---|---|
+| `corepack pnpm install --frozen-lockfile` | ผ่าน (exit 0, 55.15s) |
+| `corepack pnpm exec vitest run --maxWorkers=1 --reporter=dot` | ผ่าน (exit 0, 216.37s) |
+| `corepack pnpm lint` | ผ่าน (exit 0, 16.08s) |
+| `corepack pnpm build` | ผ่าน (exit 0, 23.45s) |
+| `corepack pnpm exec tsc --noEmit` | ผ่าน (exit 0, 8.86s) |
+| `corepack pnpm exec playwright test --list` | ผ่าน (exit 0, 2.09s) |
+| Full Frontend tests | 266/266 ผ่าน |
+
+เพิ่ม calendarDialogName และชื่อ popup จริงใน Income/Expense; ขั้นเปิด Account Dialog เป็นของ commitแรก ใช้ scoped HTTPS Preview เดิม3/3 พร้อม108 PNG ที่ตรงกับ implementation สุดท้าย: Income/Expense ถึง retry/replay/conflict/reload และบัญชี/Onboarding ใช้ชื่อ defaultครบ Light/Dark ห้า viewport
+
+ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
+
+ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits

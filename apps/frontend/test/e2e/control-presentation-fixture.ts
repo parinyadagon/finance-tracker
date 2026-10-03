@@ -64,7 +64,7 @@ async function verifyNarrowCalendar(page: Page, trigger: Locator, popup: Locator
   console.info(`Calendar 320px ${name}/${theme}: popup=${Math.round(bounds.width)}, no horizontal overflow, 7 columns >=44px`);
 }
 
-export async function verifyControlPresentation(page: Page, testInfo: TestInfo, name: string, selectLabels: string[], dateLabel: string) {
+export async function verifyControlPresentation(page: Page, testInfo: TestInfo, name: string, selectLabels: string[], dateLabel: string, calendarDialogName = `เลือก${dateLabel}`) {
   const originalViewport = page.viewportSize();
   const originalTheme = await page.locator("html").getAttribute("data-theme");
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
@@ -78,7 +78,7 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
         const trigger = page.getByLabel(label, { exact: true });
         if (label === dateLabel) expect(await trigger.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("10px");
         await trigger.click();
-        const popup = label === dateLabel && name === "accounts" ? page.getByRole("dialog", { name: `เลือก${dateLabel}`, exact: true }) : page.getByRole(label === dateLabel ? "dialog" : "listbox");
+        const popup = label === dateLabel ? page.getByRole("dialog", { name: calendarDialogName, exact: true }) : page.getByRole("listbox");
         await expect(popup).toBeVisible();
         await waitForPopupAnimation(popup);
         if (name === "accounts" && label === dateLabel) {

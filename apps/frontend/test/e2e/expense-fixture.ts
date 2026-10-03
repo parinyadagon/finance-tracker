@@ -61,7 +61,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const chosenTime = `${initialTime.slice(0, 5)}:13`;
   await chooseTime(page, timeTrigger, chosenTime);
 
-  await verifyControlPresentation(page, testInfo, "expense", ["บัญชีต้นทาง", "หมวดรายจ่าย"], "วันที่ (Asia/Bangkok)");
+  await verifyControlPresentation(page, testInfo, "expense", ["บัญชีต้นทาง", "หมวดรายจ่าย"], "วันที่ (Asia/Bangkok)", "เลือกวันที่ธุรกรรม");
 
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
   const attempts: { key: string | undefined; body: string | null }[] = [];
