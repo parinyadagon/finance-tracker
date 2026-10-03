@@ -665,8 +665,86 @@ Full enabled Authยังต้องรันหลังrate-limit windowอ�
 
 ใช้ผล Full Frontend320/320, production build และ HTTPS Preview เดิมที่ตรงกับ source ซึ่งไม่มีการเปลี่ยนเพิ่มเติมหลังตรวจ รัน lint/TypeScript/Playwright discovery และตรวจ staged diff/whitespace/relative links/code fencesก่อน commit เก็บ hash และผลตรวจใน ignored local receipt Full enabled E2E ยังคง12ผ่าน/1ไม่ผ่าน/1ข้ามจาก Sign Up429; UI-09และเจ้าของตรวจรับยังค้าง อ่าน PAR-179 ในรอบ commit แล้ว Linear ยังตอบ UNAUTHORIZED จึงยังอัปเดต checklist/status หรือแนบหลักฐานไม่ได้
 
+## UI-07 / UI-09 — ตรวจรวมและแก้ปี System Status — 4 ตุลาคม 2026 (working tree)
+
+ทำบน `codex/ui-foundation-dashboard` จาก `454af58` ตรวจทุกหน้าที่ implementแล้ว ไม่เพิ่ม feature/API/DTO/database หรือเปลี่ยน state ownership แก้ production เฉพาะวันที่ “ตรวจล่าสุด” ของ System Status ซึ่งเดิม Intl localeภาษาไทยใช้ปี พ.ศ. ให้ใช้ Gregorian/Latin digits และ Asia/Bangkokตาม [PRD §10.3](prd-thai.md#103-ภาษาและรูปแบบข้อมูล) เพิ่ม2component regressions ข้ามวัน/ปีและbrowser assertionจากISO datetimeเดิม ไม่มีการเปลี่ยนhealth readsหรือworkflow
+
+### การปรับและหลักฐาน
+
+- เพิ่มpresentation helperกลางสำหรับหน้าที่โหลดแล้ว: Light/Dark,หนึ่งmain/h1, field labels, keyboard/focus, controls44pxบนmobile, navigationเพียงชุดเดียวและactive route, main paddingเหนือdockและhorizontal overflow ไม่submitและassertว่าไม่มีAPI mutationภายในhelper
+- System Statusไม่มีtheme control จึงตรวจผ่านcookie/SSRจริง ข้ามinputที่Base UI Selectซ่อนด้วยaria-hidden ไม่บังคับlabelให้native backing inputที่ไม่อยู่ในaccessibility tree เพิ่ม6browser testsถาวร: presentationห้าviewportและcontrast
+- Dashboard stress fixture rendercomponentจริงด้วยVite/React SSRและCSS/fontsจากPreview แสดง12บัญชี/ชื่อไทยและLatin60ตัวอักษร/ยอดสูงสุดและยอดติดลบ รวมยอดexact฿9,999,999,999,999.90 ข้อมูลควบคุมนี้ไม่ใช่หลักฐานmutationหรือAPI ownership
+- ปิดบังaside profileและreadonly username/emailในscreenshotsของhelpers การวัดgeometry/keyboard/API assertionsยังใช้DOMจริง ไม่แนบprivate sessions/credentials/tracesหรือAPI IDs เพิ่มdiagnostic429เฉพาะendpointและRetry-Afterโดยไม่พิมพ์payload/headersอื่น
+
+### ผลตรวจจริง
+
+| การตรวจ | ผล |
+|---|---|
+| Previewก่อนตรวจ | HTTPS smokeผ่าน TLS/Web/assets/API/readiness/routing/error envelope Configurationเดิม: Sign Up5ครั้ง/1h, Login IP20ครั้ง/15mและaccount5ครั้ง/15m |
+| Rate-limit readiness | อ่านเฉพาะaggregate count/expiryจากPreviewก่อนรัน ไม่แก้ตาราง;5signup attemptsเดิมหมดอายุตามปกติ23:56–00:03น. ยืนยันไม่มีactive attemptsก่อนFull enabled run ไม่เปลี่ยนHMAC/policy/counters |
+| Full enabled E2E | `SIGNUP_E2E_MODE=enabled corepack pnpm test:e2e --workers=1 --output=test-results/ui09-enabled-output` ได้18ผ่าน/1ไม่ผ่าน/1ข้าม (4.1นาที) Auth scenarioหมดเวลา180000msระหว่างExpenseและfinally unrouteหลังcontextปิด ไม่เพิ่มtimeout/ลดassertions จึงยังไม่ถือว่าFull suiteผ่าน |
+| Authที่ผ่านก่อนtimeout | Sign Up/Onboarding recovery/account gates, accountless Login, generic failures/duplicate validation, expectedLogin429 Retry-After889/Sign Up429 Retry-After3490, session rotation/logout/email+username Login, password change204/stale sessions401/รหัสผ่านเดิม401+ใหม่200 และIncome navigation/replay/reloadผ่าน ส่วนExpenseท้ายscenario/รายการ/isolationไม่ได้ครบในFull runนี้ |
+| Scopedส่วนที่เหลือ | ใช้sessionowner/foreignที่สร้างจากFull runเดิม เก็บเฉพาะprivate artifacts ไม่มีSign Up/Loginเพิ่ม Expense helperเดิมผ่าน21.5s และrecent history/reload/account ownership+Expense isolationเดิมผ่าน10.6s รวม2/2 (33.4s) ทั้งสองทิศทางไม่ปะปนและคำขอforeign referencesไม่เปลี่ยนsnapshot ไม่ถือscopedผลนี้แทนFull suite |
+| UI presentationก่อนแก้ปี | private scoped runnerผ่าน61/61 (2.5นาที):10หน้าคูณ5viewport, contrast/System/reduced motion,Dialog2แบบ, reflow equivalent5หน้า,draftยาว2แบบและcontrolled stress รวม170PNG |
+| Viewports / themes | 320×568,390×844,768×1024,1024×768,1440×900 Light/Dark ครบLogin/Sign Up/Onboarding/Dashboard/บัญชี/Income/Expense/รายการ/Settings/System Status ใช้sessionเดิม;การprepareของOnboardingเป็นinitial flowเดิม ส่วนpresentation helperไม่สร้างAPI mutationเพิ่ม |
+| Dialog / Calendar | บัญชีและpasswordทั้งสองธีม/ห้าviewport:bounds,header/footerคงที่,body scroll,keyboard/focus return/backdrop;Calendarซ้อนaccountDialog,Escapeปิดชั้นในก่อนชั้นนอกและคืนfocus ที่320pxครบ7คอลัมน์44px/popup312px ไม่มีoverflow |
+| Contrast | 15คู่ต่อธีมจากcomputed tokensด้วยCanvas sRGB/luminanceตาม [W3C](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) ข้อความรองLightบนbackground4.5804:1;input boundaryLightบนcard3.4627:1;ข้อความprimaryDarkบนpressed4.8728:1;inputDarkบนcard4.8085:1 ทุกคู่ผ่านthresholdที่กำหนด ไม่ใช่การรับรองcontrastทุกองค์ประกอบ/กราฟของMVP |
+| Long content / exact money | Actual Dashboard12บัญชี,RecentTransactionsชื่อ80/หมวด50/หมายเหตุ500และยอดสูงสุดผ่านLight/Darkห้าviewport;Income/Expense draftยอด999,999,999,999.99/หมายเหตุ500ตัวอักษรยังครบโดยไม่submit |
+| Empty/loading/error/pending/conflict | ใช้component/Server Page regressionsจริงสำหรับsafe reads,validation/pending locks,account guards/conflict/draft,password unknown outcome/session reset ไม่อ้างbrowser interceptionของserver readsเป็นหลักฐาน หน้าempty historyมีหลักฐานPreviewเดิมUI-06และcomponent regression |
+| Focusedก่อนแก้ปี | date controls/accounts/password form/public routesผ่าน63/63ใน4files,91.52s;ผลตรวจหลังแก้ปีและchecksสุดท้ายบันทึกต่อด้านล่าง |
+| Zoom / native accessibility | reflow equivalent720×450CSS px/deviceScaleFactor2ผ่าน5หน้า/สองธีม ไม่ใช่browser-menu zoom200%จริง ซึ่งยังไม่ได้รัน เช่นเดียวกับNVDA/VoiceOver/Safari/iPad/virtual keyboardและsafe areaบนอุปกรณ์จริง |
+
+รอบแรกhelperใหม่ได้37ผ่าน/16ไม่ผ่าน:รวมnative backing inputsของSelect,หาtheme controlที่ไม่มีบนSystem Statusและตรวจคู่สีmuted/primaryที่UIไม่ได้ใช้จริง แก้helperให้ตรงกับaccessibility tree/SSR/พื้นheroจริง รอบถัดมา54ผ่าน/6ไม่ผ่านจากการนับTab cycleที่หน้าSystem Statusมีปุ่มเดียวและมีbody/chrome stop เพิ่มการเดินครบcycleโดยคงfocus assertions รอบสุดท้าย61/61ผ่าน ไม่มีการแก้สี/layoutหรือเพิ่มtimeoutเพื่อผ่านcasesเหล่านี้
+
+### การส่งมอบและข้อค้าง
+
+ส่งเป็นworking-tree changes ยังไม่stage/commit/push/PR/merge/deploy รักษาTDG.md/hashเดิม และใช้ignored evidenceที่ไม่มีprivate auth artifacts Full Authยังไม่ผ่านเพราะscenario180s timeout แม้scopedส่วนที่เหลือผ่าน ไม่ปิดparentหรือแทนowner acceptance;browser zoomจริง/native checksยังไม่ได้รัน
+
+LinearตอบUNAUTHORIZEDตั้งแต่เริ่มอ่านPAR-181 จึงยังเปลี่ยนchecklist/statusหรือแนบหลักฐานไม่ได้ เก็บlocal receiptกับรายการchecksที่มีหลักฐานเพื่ออัปเดตหลังreconnect และต้องอ่านกลับPAR-179/181/172ก่อนรักษาmetadata/dependenciesและติ๊กเฉพาะข้อที่ครบ
+
+### ตรวจ build สุดท้ายหลังแก้ปี
+
+- Full Frontendผ่าน322/322ใน57files (268.66s) รวม2date regressionsใหม่; focused System Statusผ่าน3/3ใน1file (2.95s) และfocused controls/accounts/password/Auth routes63/63ข้างต้น
+- `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit --incremental false`, `corepack pnpm build` ผ่าน Playwright discovery20tests/2filesเป็นการค้นพบcases ไม่ใช่ผลFull E2E
+- `bash infra/app.sh preview` rebuildผ่านหลังproduction fix แล้วsmoke HTTPSผ่าน เปรียบเทียบAUTH environmentทุกkeyรวมHMAC/policiesก่อนและหลังตรงกัน ไม่แก้ไฟล์env/resetข้อมูล/counters รันbrowserเมื่อlifecycleเสร็จแล้ว
+- System Statusบนbuildใหม่ผ่าน11/11 (18.4s) รวมGregorian yearจากISO datetime, read failures/safe error, retry, theme SSR/CSPและpresentationห้าviewport/สองธีม; scoped System/reduced motion/reflow statusผ่าน2/2 (3.5s) ใช้ภาพชุดใหม่แทนภาพSystem Statusที่ยังเป็นพ.ศ.ในbaseline61cases ส่วนหน้าที่ไม่เปลี่ยนใช้หลักฐานbaselineตรงกับsourceเดิม
+- อ่านภาพSettings Light320px,Account Dialog Dark320pxและIncome draftDark320px:labels/focus/scroll/footerสอดคล้องกับDOM checks รูปIncomeแบบfull-pageยาวมากเพราะบัญชีทดสอบหลายรายการ จึงใช้ภาพcontrols/Calendarประกอบ ไม่ถือว่าภาพที่ถูกย่อแทนการตรวจข้อความทุกบรรทัด
+- อ่านPAR-179/181/172ซ้ำแล้วLinearยังUNAUTHORIZED จึงไม่เปลี่ยนstatus/checklistหรือกล่าวอ้างว่าอ่านกลับหลังอัปเดตสำเร็จ ไม่มีstaged changes/commitใหม่ เก็บshareable evidenceและpending Linear receiptในignored `apps/frontend/test-results/ui09-evidence/` แยกจากprivate sessions/tracesและraw Full E2E logs
+
+### สิ่งที่เจ้าของต้องทดลองใช้
+
+- อ่านลำดับข้อมูล/ขนาดSmallและลองเส้นทางLogin→Onboarding→บัญชี→Income/Expense→รายการ→Settingsทั้งสองธีม
+- ลองDialogเต็มจอ/กลางจอ,การเลื่อนฟอร์มและCalendarซ้อน รวมปิด/เปิดdraftเดิมและdiscard confirmation;passwordปิดแล้วล้างค่าและแจ้งผลไม่แน่ชัดตามเดิม
+- ตรวจzoom200%จริงและอุปกรณ์ที่ใช้งาน รวมtouch/keyboard/safe area แล้วบันทึกผลก่อนติ๊กเกณฑ์ที่ยังค้าง ไม่มีการติ๊กowner acceptanceแทนเจ้าของ
+
+Full enabled suiteยังต้องปิดfailure180sของAuth scenarioก่อนอ้างว่าชุดรวมผ่าน แม้Auth assertionsก่อนExpenseและscopedส่วนที่เหลือผ่านแล้ว ไม่ปรับtimeoutหรือใช้scopedผลแทนFull suite
+
+### แก้ review finding: contrast test ใช้ origin จริง — 4 ตุลาคม 2026
+
+แก้เฉพาะ contrast test ใน [System Status E2E](../../apps/frontend/test/e2e/system-status.spec.ts): เดิม cookie `finance_theme` ผูกกับ Preview แบบตายตัว ทำให้เมื่อใช้ `E2E_BASE_URL` เป็น Dev อาจวัดธีมเดิมสองรอบ ปัจจุบันเปิด `/system-status` ก่อน อ่าน origin จาก `page.url()` แล้วตั้ง cookie ของแต่ละธีมบน origin นั้น reload และยืนยัน `html[data-theme]` ว่าเป็น Light/Dark ตามรอบก่อนวัด contrast รักษาคู่สี/threshold/assertions เดิม ไม่เพิ่ม timeout และไม่เปลี่ยน production UI/API
+
+| การตรวจ | ผล |
+|---|---|
+| `corepack pnpm lint` | ผ่าน |
+| `corepack pnpm exec tsc --noEmit --incremental false` | ผ่าน |
+| `corepack pnpm exec playwright test --list` | ค้นพบ 20 tests ใน 2 files ไม่ใช่ผล Full E2E |
+| HTTPS Preview | `E2E_BASE_URL=https://preview.finance-tracker.localhost corepack pnpm test:e2e system-status.spec.ts --grep 'ตรวจ contrast' --workers=1 --output=test-results/contrast-origin-preview` ผ่าน 1/1 (2.0s) ตรวจทั้ง Light/Dark และทุกคู่สีเดิม |
+| HTTPS Dev | คำสั่งเดียวกันโดยใช้ `E2E_BASE_URL=https://dev.finance-tracker.localhost` และ output `test-results/contrast-origin-dev` ผ่าน 1/1 (4.2s) ตรวจทั้ง Light/Dark และทุกคู่สีเดิม |
+
+คำสั่งในตารางใช้รูปแบบ environment assignment ของ shell; รอบนี้ตั้ง `$env:E2E_BASE_URL` ใน PowerShell เฉพาะ process ก่อนเรียกแต่ละคำสั่ง ไม่แก้ configuration/services/data/rate-limit counters ไม่รัน Auth suite เพิ่ม และผล scoped contrast นี้ไม่แทนข้อค้าง Full Auth/zoom/native accessibility/owner acceptance ข้างต้น
+
+ส่งเป็น working-tree changes บน `codex/ui-foundation-dashboard` จาก `454af58` รักษา changes เดิมและ `TDG.md` untracked/hashเดิม ยังไม่ stage/commit/push/เปิด PR รอบนี้ไม่เปลี่ยน Linear
+
 ### ส่งมอบการแก้ปี System Status — 4 ตุลาคม 2026
 
 ปรับวันที่ “ตรวจล่าสุด” ให้ใช้ Gregorian calendar และ Latin digits ตาม PRD §10.3 โดยคงภาษาไทยและ Asia/Bangkok รวม component regressions ข้ามวัน/ปีและ E2E assertion ที่เทียบปีจาก ISO datetime เดิม ไม่มีการเปลี่ยน health reads, API หรือ workflow ส่งเป็น commit เฉพาะ defect นี้แยกจาก UI-09 presentation helpers และผลตรวจรวม
 
 ผลตรวจ source ล่าสุดก่อนแบ่ง commits: focused System Status 3/3 และ Full Frontend 322/322, lint/TypeScript/production build ผ่าน; HTTPS Preview หลัง rebuild ผ่าน System Status 11/11 รวม Gregorian assertion ผลตรวจ snapshot ของแต่ละ commit และ hashes บันทึกใน ignored local receipt โดย Full Auth 180s timeout, browser zoom/native accessibility และ owner acceptance ยังคงค้าง ไม่อ้างว่า merge เท่ากับผลตรวจเหล่านี้ผ่าน
+
+### ส่งมอบ commits และ PR ตามคำสั่งเจ้าของ — 4 ตุลาคม 2026
+
+เจ้าของมอบหมายให้ commit, เปิด PR, rebase และ merge รอบนี้ ข้อความ working-tree/ยังไม่ commit ในผลตรวจข้างต้นเป็นประวัติก่อนการส่งมอบ ปัจจุบันแยก defect วันที่เป็น `dee3a52` (`fix(web): use Gregorian years in system status`) และชุด UI-09 presentation/contrast/privacy/diagnostics เป็นอีก logical commit พร้อม README/index/ผลตรวจ โดยไม่รวม TDG.md, screenshots, archives, private sessions หรือ temporary runners
+
+ตรวจ snapshot ของ index แยกจาก working tree: ชุดวันที่ผ่าน Full Frontend 322/322 (57 files, 143.27s), lint, production build, TypeScript และ Playwright discovery รวม relative links/code fences; ปรับเพียง newline ท้าย validation ก่อน commit ไม่เปลี่ยน code ที่ตรวจแล้ว Snapshot ใหม่ต้อง build เพื่อสร้าง Next global route types ก่อน TypeScript และต้องติดตั้ง dependencies ภายใน snapshot ด้วย frozen lockfile เพราะ Turbopack ไม่รับ junction ที่ชี้ออกจาก root ข้อผิดพลาดของ harness สองกรณีนี้ไม่ใช่ production defect และไม่ได้แก้ next.config.ts เพื่อข้าม checks
+
+ผลตรวจ snapshot ของชุด UI-09, hashes, PR/CI/rebase/merge receipts บันทึกใน ignored `apps/frontend/test-results/commit-ui09/` และ Linear ตามสถานะที่ตรวจยืนยันได้ ข้อค้าง Full Auth 180s, browser zoom/native accessibility และ owner acceptance ยังแยกจากการอนุญาต merge; หาก CI ใหม่ผ่านให้เพิ่มหลักฐานตาม SHA/URL ที่ตรวจจริง ไม่เปลี่ยนประวัติผล Preview เดิม

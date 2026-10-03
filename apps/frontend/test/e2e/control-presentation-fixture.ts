@@ -51,7 +51,8 @@ async function verifyNarrowCalendar(page: Page, trigger: Locator, popup: Locator
       expect(focusStyle.width).toBeGreaterThanOrEqual(2);
       expect(focusStyle.style).toBe("solid"); expect(focusStyle.offset + focusStyle.width).toBeLessThanOrEqual(0);
       const keyboardValue = (await focused.getAttribute("data-day"))!;
-      await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-320x568-calendar-focus.png`), fullPage: false });
+      await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-320x568-calendar-focus.png`), fullPage: false,
+        mask: [page.locator("aside p"), page.locator("input[readonly]")] });
       await page.keyboard.press("Enter");
       await expect(trigger).toContainText(dateText(keyboardValue));
     } else {
@@ -97,7 +98,8 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
           // Wait for the popup's opening scale animation to finish before measuring.
           await expect.poll(async () => (await dayOrOption.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
-        await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-${viewport.width}x${viewport.height}-${label === dateLabel ? "calendar" : selectLabels.indexOf(label)}.png`), fullPage: false });
+        await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-${viewport.width}x${viewport.height}-${label === dateLabel ? "calendar" : selectLabels.indexOf(label)}.png`), fullPage: false,
+          mask: [page.locator("aside p"), page.locator("input[readonly]")] });
         if (label === dateLabel && viewport.width === 320) await verifyNarrowCalendar(page, trigger, popup, testInfo, name, theme);
         if (label !== dateLabel) {
           const last = popup.getByRole("option").last();
@@ -119,7 +121,8 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
         await input.focus(); await expect(input).toBeFocused();
         await expect(input).toHaveValue(value);
         if (viewport.width < 768) expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-${viewport.width}x${viewport.height}-time-input.png`), fullPage: false });
+        await page.screenshot({ path: testInfo.outputPath(`${name}-${theme}-${viewport.width}x${viewport.height}-time-input.png`), fullPage: false,
+          mask: [page.locator("aside p"), page.locator("input[readonly]")] });
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     }

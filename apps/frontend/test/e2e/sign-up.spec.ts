@@ -148,6 +148,13 @@ test.describe("enabled public Sign Up", () => {
     page,
   }, testInfo) => {
     test.setTimeout(180_000);
+    page.on("response", response => {
+      const path = new URL(response.url()).pathname;
+      if (response.status() === 429 && path.startsWith("/api/auth/")) {
+        // Diagnostics contain no payload, cookies or credentials.
+        console.info(`Auth rate limit: ${path}; Retry-After=${response.headers()["retry-after"] ?? "missing"}`);
+      }
+    });
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
     let foreignExpense: {

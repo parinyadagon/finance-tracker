@@ -1,6 +1,28 @@
 import { expect, test } from "@playwright/test";
+import { authViewports } from "./auth-presentation-fixture";
+import { measureSemanticContrast, verifyUIPresentation } from "./ui-presentation-fixture";
 
 const expectedDatabaseStatus = process.env.EXPECTED_DATABASE_STATUS ?? "available";
+
+for (const viewport of authViewports) {
+  test(`ตรวจ presentation สถานะระบบสองธีมที่ ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+    await page.goto("/system-status");
+    await verifyUIPresentation(page, info, "status", [viewport]);
+  });
+}
+
+test("ตรวจ contrast ของ semantic tokens ทั้งสองธีม", async ({ page, context }) => {
+  await page.goto("/system-status");
+  const origin = new URL(page.url()).origin;
+  for (const theme of ["light", "dark"] as const) {
+    await context.addCookies([{ name: "finance_theme", value: theme, url: origin, secure: true, sameSite: "Strict" }]);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const pair of await measureSemanticContrast(page)) {
+      expect(pair.ratio, `${theme}: ${pair.foreground}/${pair.background}`).toBeGreaterThanOrEqual(pair.minimum);
+    }
+  }
+});
 
 test("แสดงสถานะ API และ PostgreSQL และตรวจซ้ำได้", async ({ page }) => {
   await page.goto("/system-status");
