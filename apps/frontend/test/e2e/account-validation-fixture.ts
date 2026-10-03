@@ -1,4 +1,4 @@
-import { chooseDate, dateText } from "./controls";
+import { chooseAccountType, chooseDate, dateText } from "./controls";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
@@ -33,7 +33,7 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
     await page.goto("/settings/accounts");
     await page.getByRole("button", { name: "แก้ไข ธนาคารทดสอบ", exact: true }).click();
     await page.getByLabel("ชื่อบัญชี").fill("ธนาคารแก้ไขแล้ว");
-    await page.getByRole("button", { name: "เงินสด", exact: true }).click();
+    await chooseAccountType(page, "เงินสด");
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("2,000.25");
     await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), "2026-09-25");
     const responsePromise = page.waitForResponse((response) =>
@@ -131,9 +131,10 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
   });
   await test.step("rejects duplicate and invalid account mutations without losing draft or changing stored fields", async () => {
     const before = await readAccounts(page);
+    if (await page.locator('[data-slot="dialog-content"]').isVisible()) await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
     await page.getByLabel("ชื่อบัญชี").fill("  บัญชีทดสอบ  ");
-    await page.getByRole("button", { name: "ธนาคาร", exact: true }).click();
+    await chooseAccountType(page, "ธนาคาร");
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("99.99");
     await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), "2026-09-25");
     const responsePromise = page.waitForResponse((response) =>
@@ -160,9 +161,10 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
   });
   await test.step("checks persisted state after a lost create response and retries only a confirmed unsent intent", async () => {
     const before = await readAccounts(page);
+    if (await page.locator('[data-slot="dialog-content"]').isVisible()) await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
     await page.getByLabel("ชื่อบัญชี").fill("บัญชี response สูญหาย");
-    await page.getByRole("button", { name: "ธนาคาร", exact: true }).click();
+    await chooseAccountType(page, "ธนาคาร");
     await page.getByLabel("ยอดตั้งต้น (บาท)").fill("0.00");
     let committed: AccountSummaryResponse | undefined;
     let attempts = 0;
@@ -185,7 +187,8 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
       await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("บัญชี response สูญหาย");
       await expect(page.getByRole("button", { name: "เพิ่มบัญชี", exact: true })).toBeDisabled();
       await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "บัญชี response สูญหาย", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "เพิ่มบัญชี", exact: true })).toBeEnabled();
+      await expect(page.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" }).getByRole("status")).toHaveText("รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง");
       const after = await readAccounts(page);
       expect(after).toHaveLength(before.length + 1);
       expect(after.filter((item) => item.name === "บัญชี response สูญหาย")).toEqual([committed]);
@@ -195,9 +198,10 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
       await page.unroute("**/api/accounts");
     }
 
+    if (await page.locator('[data-slot="dialog-content"]').isVisible()) await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
     await page.getByLabel("ชื่อบัญชี").fill("บัญชีลองใหม่หลังตรวจ");
-    await page.getByRole("button", { name: "กระเป๋าเงิน", exact: true }).click();
+    await chooseAccountType(page, "กระเป๋าเงิน");
     await page.route("**/api/accounts", async (route) => {
       if (route.request().method() === "POST") await route.abort("failed");
       else await route.continue();
@@ -214,7 +218,8 @@ export async function verifyAccountEdits(page: Page, context: BrowserContext) {
       expect((await refreshFailure).status()).toBe(503);
       await expect(page.getByRole("button", { name: "เพิ่มบัญชี", exact: true })).toBeDisabled();
       await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click();
-      await expect(page.getByText("รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "เพิ่มบัญชี", exact: true })).toBeEnabled();
+      await expect(page.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" }).getByRole("status")).toHaveText("รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง");
       expect((await readAccounts(page)).filter((item) => item.name === "บัญชีลองใหม่หลังตรวจ")).toEqual([]);
       await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("บัญชีลองใหม่หลังตรวจ");
     } finally {

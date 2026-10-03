@@ -11,6 +11,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const accountName = `บัญชีรายจ่าย ${suffix}`;
   const note = `รายจ่ายตรวจรับ ${suffix}`;
   await page.goto("/settings/accounts");
+  await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
   await page.getByLabel("ชื่อบัญชี").fill(accountName);
   await page.getByRole("button", { name: "เงินสด", exact: true }).click();
   await page.getByLabel("ยอดตั้งต้น (บาท)").fill("1,150.75");

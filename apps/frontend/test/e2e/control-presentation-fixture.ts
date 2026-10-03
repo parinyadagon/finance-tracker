@@ -70,15 +70,23 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     for (const theme of ["light", "dark"] as const) {
+      if (name === "accounts") await page.getByRole("button", { name: "ปิด", exact: true }).click();
       await page.getByRole("button", { name: theme === "light" ? "ใช้ธีมสว่าง" : "ใช้ธีมมืด", exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      if (name === "accounts") await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
       for (const label of [...selectLabels, dateLabel]) {
         const trigger = page.getByLabel(label, { exact: true });
         if (label === dateLabel) expect(await trigger.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("10px");
         await trigger.click();
-        const popup = page.getByRole(label === dateLabel ? "dialog" : "listbox");
+        const popup = label === dateLabel && name === "accounts" ? page.getByRole("dialog", { name: `เลือก${dateLabel}`, exact: true }) : page.getByRole(label === dateLabel ? "dialog" : "listbox");
         await expect(popup).toBeVisible();
         await waitForPopupAnimation(popup);
+        if (name === "accounts" && label === dateLabel) {
+          expect(await popup.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+          })).toBe(true);
+        }
         const bounds = (await popup.boundingBox())!;
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
@@ -100,6 +108,7 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
         }
         await page.keyboard.press("Escape");
         await expect(trigger).toBeFocused();
+        if (name === "accounts") await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
       }
       if (name === "income" || name === "expense") {
         const input = page.getByLabel("เวลา (Asia/Bangkok)", { exact: true });
@@ -116,5 +125,7 @@ export async function verifyControlPresentation(page: Page, testInfo: TestInfo, 
     }
   }
   if (originalViewport) await page.setViewportSize(originalViewport);
+  if (name === "accounts") await page.getByRole("button", { name: "ปิด", exact: true }).click();
   await page.getByRole("button", { name: originalTheme === "dark" ? "ใช้ธีมมืด" : "ใช้ธีมสว่าง", exact: true }).click();
+  if (name === "accounts") await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
 }

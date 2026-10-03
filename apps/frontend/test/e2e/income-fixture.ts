@@ -10,6 +10,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const note = `รายรับ response สูญหาย ${suffix}`;
   const beforeAccounts = await page.evaluate(async () => await (await fetch("/api/accounts", { cache: "no-store" })).json() as AccountSummaryResponse[]);
   await page.goto("/settings/accounts");
+  await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
   await page.getByLabel("ชื่อบัญชี").fill(accountName);
   await page.getByRole("button", { name: "เงินสด", exact: true }).click();
   await page.getByLabel("ยอดตั้งต้น (บาท)").fill("-100.00");
@@ -146,6 +147,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const acceptanceAccountName = `บัญชีตรวจรับ ${suffix}`;
   const acceptanceNote = `ตัวอย่างตรวจรับ ${suffix}`;
   await page.goto("/settings/accounts");
+  await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
   await page.getByLabel("ชื่อบัญชี").fill(acceptanceAccountName);
   await page.getByRole("button", { name: "เงินสด", exact: true }).click();
   await page.getByLabel("ยอดตั้งต้น (บาท)").fill("1,000.00");

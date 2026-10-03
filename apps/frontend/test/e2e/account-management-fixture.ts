@@ -1,5 +1,6 @@
+import { verifyFormDialogPresentation } from "./form-dialog-presentation-fixture";
 import { verifyControlPresentation } from "./control-presentation-fixture";
-import { chooseDate, dateText } from "./controls";
+import { chooseAccountType, chooseDate, dateText } from "./controls";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 const accounts = [
@@ -20,8 +21,9 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
     await expect(page).toHaveURL(/\/settings\/accounts$/);
 
     for (const account of accounts) {
+      await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
       await page.getByLabel("ชื่อบัญชี").fill(account.name);
-      await page.getByRole("button", { name: account.typeLabel, exact: true }).click();
+      await chooseAccountType(page, account.typeLabel);
       await page.getByLabel("ยอดตั้งต้น (บาท)").fill(account.inputBalance);
       await chooseDate(page, page.getByLabel("วันที่เริ่มติดตาม", { exact: true }), trackingStartDate);
       const responsePromise = page.waitForResponse((response) =>
@@ -38,7 +40,7 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
         balanceMinor: account.minor, trackingStartDate, version: 1,
       });
       await expect(card(account.name)).toBeVisible();
-      await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("");
+      await expect(page.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" })).not.toBeVisible();
     }
   });
 
@@ -53,6 +55,7 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
   });
 
   await test.step("supports keyboard activation, labels and validation focus", async () => {
+    await page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true }).click();
     const submit = page.getByRole("button", { name: "เพิ่มบัญชี", exact: true });
     const name = page.getByLabel("ชื่อบัญชี");
     const cash = page.getByRole("button", { name: "เงินสด", exact: true });
@@ -100,8 +103,7 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
       { width: 1440, height: 900 },
     ]) {
       await page.setViewportSize(viewport);
-      await expect(page.getByRole("heading", { name: "จัดการบัญชีการเงิน" })).toBeVisible();
-      for (const account of accounts) await expect(card(account.name)).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" })).toBeVisible();
       for (const label of ["ชื่อบัญชี", "ยอดตั้งต้น (บาท)", "วันที่เริ่มติดตาม"]) {
         const input = page.getByLabel(label, { exact: true });
         await expect(input).toBeVisible();
@@ -120,25 +122,34 @@ export async function verifyAccountManagement(page: Page, testInfo: TestInfo) {
 
   await test.step("focuses the name field after switching account forms", async () => {
     const addNew = page.getByRole("button", { name: "เพิ่มบัญชีใหม่", exact: true });
-    await addNew.focus();
-    await page.keyboard.press("Space");
-    await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
-    await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("");
-
-    await page.getByRole("button", { name: "แก้ไข ธนาคารทดสอบ", exact: true }).focus();
-    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "ปิด", exact: true }).click();
+    await expect(addNew).toBeFocused();
+    await addNew.press("Space");
+    await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("บัญชีตรวจคีย์บอร์ด");
+    await expect(page.locator("#accounts-balance-error")).toBeVisible();
+    await page.getByRole("button", { name: "ปิด", exact: true }).click();
+    await page.getByRole("button", { name: "แก้ไข ธนาคารทดสอบ", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expect(page.getByRole("button", { name: "กรอกต่อ", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "กรอกต่อ", exact: true }).click();
+    await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("บัญชีตรวจคีย์บอร์ด");
+    await page.getByRole("button", { name: "ปิด", exact: true }).click();
+    await page.getByRole("button", { name: "แก้ไข ธนาคารทดสอบ", exact: true }).click();
+    await page.getByRole("button", { name: "ทิ้งข้อมูล", exact: true }).click();
     await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
     await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("ธนาคารทดสอบ");
     await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toHaveValue("1250.75");
     await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toContainText(dateText(trackingStartDate));
-    await addNew.focus();
-    await page.keyboard.press("Space");
+    await page.getByRole("button", { name: "ปิด", exact: true }).click();
+    await addNew.press("Space");
     await expect(page.getByLabel("ชื่อบัญชี")).toBeFocused();
     await expect(page.getByLabel("ชื่อบัญชี")).toHaveValue("");
   });
 
+  await verifyFormDialogPresentation(page, testInfo, "accounts", "เพิ่มบัญชีใหม่", "ชื่อบัญชี");
   await verifyControlPresentation(page, testInfo, "accounts", [], "วันที่เริ่มติดตาม");
   if (originalViewport) await page.setViewportSize(originalViewport);
+  await page.getByRole("button", { name: "ปิด", exact: true }).click();
   await page.getByRole("link", { name: "หน้าแรก", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 }

@@ -1,21 +1,17 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useController, useForm } from "react-hook-form";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AccountSummaryResponse, CreateAccountRequest, UpdateAccountRequest } from "@/lib/api/generated/ledger";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
+import { AccountDraftConfirmation, AccountFormDialog, type AccountFailure } from "./account-form-dialog";
 import { formatLocalDate, formatMinorBaht, minorToBahtInput } from "./adapters";
 import { createAccount, readBrowserAccounts, updateAccount } from "./api";
 import { accountFormSchema, type AccountFormInput, type AccountFormValues } from "./schema";
@@ -31,7 +27,7 @@ const fieldMessages: Record<string, Record<string, string>> = {
   trackingStartDate: { invalid: "วันที่เริ่มติดตามไม่ถูกต้อง", locked: "แก้วันที่เริ่มติดตามไม่ได้หลังบัญชีมีธุรกรรม" },
 };
 
-type Failure = { message: string; requestId?: string; uncertain?: boolean };
+
 
 function blankValues(today: string): AccountFormInput {
   return { name: "", type: "" as AccountFormInput["type"], openingBalance: "0.00", trackingStartDate: today };
@@ -61,37 +57,61 @@ export function AccountsPageContent({
 }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [editing, setEditing] = useState<AccountSummaryResponse>();
-  const usedAccount = Boolean(editing?.hasBeenUsed);
+  const [open, setOpen] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [nextSelection, setNextSelection] = useState<{ account?: AccountSummaryResponse; trigger: HTMLButtonElement }>();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const mutationInFlight = useRef(false);
   const [conflict, setConflict] = useState<AccountSummaryResponse>();
-  const [failure, setFailure] = useState<Failure>();
+  const [failure, setFailure] = useState<AccountFailure>();
   const [notice, setNotice] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ field: keyof AccountFormInput }>();
-  const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting } } =
+  const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting, isDirty } } =
     useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today), shouldFocusError: false });
+  const { field: { ref: typeInputRef, ...typeField } } = useController({ control, name: "type" });
+  const { field: dateField } = useController({ control, name: "trackingStartDate" });
   const nameInputRef = useRef<HTMLInputElement>(null);
   const nameRegistration = register("name");
   const selectionLocked = isSubmitting || refreshing;
 
   useEffect(() => {
-    if (!isSubmitting && focusTarget) setFocus(focusTarget.field);
-  }, [isSubmitting, focusTarget, setFocus]);
+    if (open && !isSubmitting && focusTarget) setFocus(focusTarget.field);
+  }, [open, isSubmitting, focusTarget, setFocus]);
 
   function selectAccount(account?: AccountSummaryResponse) {
     if (selectionLocked) return;
     if (account && conflict?.id === account.id) {
       setAccounts((current) => current.map((item) => item.id === account.id ? account : item));
     }
+    setHasDraft(true);
     setEditing(account);
     setConflict(undefined);
     setFailure(undefined);
     setNotice(undefined);
     setFocusTarget(undefined);
     reset(account ? accountValues(account) : blankValues(today));
-    nameInputRef.current?.focus();
+    setFocusTarget({ field: "name" });
+  }
+
+
+  function requestAccount(account: AccountSummaryResponse | undefined, trigger: HTMLButtonElement) {
+    if (selectionLocked || mutationInFlight.current) return;
+    if (hasDraft && editing?.id === account?.id) {
+      triggerRef.current = trigger;
+      setOpen(true);
+      return;
+    }
+    // A lost save response must be checked before any new mutation intent.
+    if (failure?.uncertain) { triggerRef.current = trigger; setOpen(true); return; }
+    if (hasDraft && isDirty) { setNextSelection({ account, trigger }); return; }
+    triggerRef.current = trigger;
+    selectAccount(account);
+    setOpen(true);
   }
 
   async function refreshAccounts() {
+    if (selectionLocked || mutationInFlight.current) return;
     setRefreshing(true);
     setFailure(undefined);
     try {
@@ -111,6 +131,8 @@ export function AccountsPageContent({
   }
 
   async function onSubmit(values: AccountFormValues) {
+    if (mutationInFlight.current || refreshing || failure?.uncertain || conflict) return;
+    mutationInFlight.current = true;
     setFocusTarget(undefined);
     setFailure(undefined);
     setConflict(undefined);
@@ -122,6 +144,8 @@ export function AccountsPageContent({
       setAccounts((current) => editing
         ? current.map((account) => account.id === saved.id ? saved : account)
         : [...current, saved]);
+      setOpen(false);
+      setHasDraft(false);
       setEditing(undefined);
       reset(blankValues(today));
       setNotice(editing ? "บันทึกการแก้ไขแล้ว" : "บัญชีเพิ่มแล้ว");
@@ -151,14 +175,16 @@ export function AccountsPageContent({
         requestId: presented.requestId,
         uncertain,
       });
+    } finally {
+      mutationInFlight.current = false;
     }
   }
 
-  const submitHandler = handleSubmit(onSubmit, (invalid) => {
+  const submitHandler = (event: FormEvent<HTMLFormElement>) => handleSubmit(onSubmit, (invalid) => {
     for (const field of ["name", "type", "openingBalance", "trackingStartDate"] as const) {
       if (invalid[field]) { setFocusTarget({ field }); return; }
     }
-  });
+  })(event);
 
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -170,9 +196,15 @@ export function AccountsPageContent({
         <Button type="button" variant="outline" disabled={refreshing || isSubmitting} onClick={() => void refreshAccounts()}>
           {refreshing ? "กำลังโหลด" : "ตรวจรายการล่าสุด"}
         </Button>
-        <Button type="button" variant="outline" disabled={selectionLocked} onClick={() => selectAccount()}>เพิ่มบัญชีใหม่</Button>
+        <Button type="button" variant="outline" disabled={selectionLocked} onClick={(event) => requestAccount(undefined, event.currentTarget)}>เพิ่มบัญชีใหม่</Button>
       </div>
-      {notice && <p role="status" className="text-sm">{notice}</p>}
+      {!open && failure && <Alert variant="destructive">
+        <AlertTitle>บันทึกบัญชีไม่สำเร็จ</AlertTitle>
+        <AlertDescription><p>{failure.message}</p>{failure.requestId && <p>รหัสอ้างอิง: {failure.requestId}</p>}
+          {failure.uncertain && <Button type="button" variant="outline" disabled={selectionLocked} onClick={() => void refreshAccounts()}>ตรวจสถานะบัญชี</Button>}
+        </AlertDescription>
+      </Alert>}
+      {!open && notice && <p role="status" className="text-sm">{notice}</p>}
       {accounts.length === 0 ? <p>ยังไม่มีบัญชีการเงินที่ใช้งาน</p> : (
         <section aria-labelledby="accounts-list-title">
           <h2 id="accounts-list-title" className="mb-3 text-base font-semibold">บัญชีที่ใช้งาน</h2>
@@ -188,76 +220,26 @@ export function AccountsPageContent({
                   <p>ยอดตั้งต้น: <span className="tabular-nums">{formatMinorBaht(account.openingBalanceMinor)}</span></p>
                   <p>วันที่เริ่มติดตาม: {formatLocalDate(account.trackingStartDate)}</p>
                   {BigInt(account.balanceMinor) < BigInt(0) && <p>ยอดติดลบ</p>}
-                  <Button type="button" variant="outline" className="mt-2 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={selectionLocked} onClick={() => selectAccount(account)}>แก้ไข {account.name}</Button>
+                  <Button type="button" variant="outline" className="mt-2 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={selectionLocked} onClick={(event) => requestAccount(account, event.currentTarget)}>แก้ไข {account.name}</Button>
                 </CardContent>
               </Card>
             ))}
           </div>
         </section>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle><h2>{editing ? `แก้ไข ${editing.name}` : "เพิ่มบัญชีการเงิน"}</h2></CardTitle>
-          <CardDescription>ยอดตั้งต้นใช้คำนวณยอดคงเหลือ แต่ไม่ถือเป็นรายรับ</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submitHandler} noValidate>
-            <FieldGroup>
-              <Field data-invalid={Boolean(errors.name)} data-disabled={isSubmitting}>
-                <FieldLabel htmlFor="accounts-name">ชื่อบัญชี</FieldLabel>
-                <Input id="accounts-name" autoComplete="off" disabled={isSubmitting} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "accounts-name-error" : undefined} {...nameRegistration} ref={(element) => { nameRegistration.ref(element); nameInputRef.current = element; }} />
-                <FieldError id="accounts-name-error" errors={[errors.name]} />
-              </Field>
-              <Controller name="type" control={control} render={({ field }) => (
-                <Field data-invalid={Boolean(errors.type)} data-disabled={isSubmitting}>
-                  <FieldTitle id="accounts-type-label">ประเภทบัญชี</FieldTitle>
-                  <ToggleGroup disabled={isSubmitting} aria-labelledby="accounts-type-label" aria-describedby={errors.type ? "accounts-type-error" : undefined} aria-invalid={Boolean(errors.type)} value={field.value ? [field.value] : []} onValueChange={(values) => field.onChange(values[0] ?? "")} variant="outline" className="flex-wrap">
-                    <ToggleGroupItem ref={field.ref} value="cash">เงินสด</ToggleGroupItem>
-                    <ToggleGroupItem value="bank">ธนาคาร</ToggleGroupItem>
-                    <ToggleGroupItem value="e_wallet">กระเป๋าเงิน</ToggleGroupItem>
-                  </ToggleGroup>
-                  <FieldError id="accounts-type-error" errors={[errors.type]} />
-                </Field>
-              )} />
-              <Field data-invalid={Boolean(errors.openingBalance)} data-disabled={isSubmitting || usedAccount}>
-                <FieldLabel htmlFor="accounts-balance">ยอดตั้งต้น (บาท)</FieldLabel>
-                <Input id="accounts-balance" type="text" inputMode="decimal" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.openingBalance)} aria-describedby="accounts-balance-help accounts-balance-error" {...register("openingBalance")} />
-                <FieldDescription id="accounts-balance-help">กรอกยอดบวก ศูนย์ หรือยอดติดลบได้; หลังมีธุรกรรมแล้วจะแก้ยอดตั้งต้นไม่ได้</FieldDescription>
-                <FieldError id="accounts-balance-error" errors={[errors.openingBalance]} />
-              </Field>
-              <Field data-invalid={Boolean(errors.trackingStartDate)} data-disabled={isSubmitting || usedAccount}>
-                <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
-                <Controller name="trackingStartDate" control={control} render={({ field }) => <DatePicker id="accounts-date" label="วันที่เริ่มติดตาม" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error"  {...field} />} />
-                <FieldDescription id="accounts-date-help">{usedAccount ? "บัญชีนี้เคยมีธุรกรรมแล้ว จึงแก้ยอดตั้งต้นและวันที่เริ่มติดตามไม่ได้" : "หลังมีธุรกรรมแล้วจะแก้วันที่เริ่มติดตามไม่ได้"}</FieldDescription>
-                <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
-              </Field>
-              {failure && (
-                <Alert variant="destructive">
-                  <AlertTitle>บันทึกบัญชีไม่สำเร็จ</AlertTitle>
-                  <AlertDescription>
-                    <p>{failure.message}</p>
-                    {failure.requestId && <p>รหัสอ้างอิง: {failure.requestId}</p>}
-                    {(failure.uncertain || (editing && !conflict)) && <Button type="button" variant="outline" className="mt-3" onClick={() => void refreshAccounts()}>ตรวจสถานะบัญชี</Button>}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {conflict && (
-                <Alert>
-                  <AlertTitle>ข้อมูลบัญชีล่าสุด</AlertTitle>
-                  <AlertDescription>
-                    <p>{conflict.name} · {typeNames[conflict.type]} · {formatMinorBaht(conflict.openingBalanceMinor)} · {formatLocalDate(conflict.trackingStartDate)}</p>
-                    <Button type="button" variant="outline" className="mt-3" disabled={selectionLocked} onClick={() => selectAccount(conflict)}>โหลดข้อมูลล่าสุด</Button>
-                  </AlertDescription>
-                </Alert>
-              )}
-              <Button type="submit" disabled={isSubmitting || refreshing || failure?.uncertain || Boolean(conflict)}>
-                {isSubmitting && <Spinner aria-label="กำลังบันทึก" />}
-                {editing ? "บันทึกการแก้ไข" : "เพิ่มบัญชี"}
-              </Button>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
+      <AccountFormDialog open={open} onOpenChange={setOpen} editing={editing} conflict={conflict} failure={failure} notice={notice}
+        errors={errors} isSubmitting={isSubmitting} refreshing={refreshing}
+        nameBinding={{ ...nameRegistration, ref: (element) => { nameRegistration.ref(element); nameInputRef.current = element; } }}
+        balanceBinding={register("openingBalance")} typeBinding={typeField} typeInputRef={typeInputRef} dateBinding={dateField}
+        initialFocus={nameInputRef} finalFocus={triggerRef} onSubmit={submitHandler}
+        onRefresh={() => void refreshAccounts()} onLoadConflict={() => { if (conflict) selectAccount(conflict); }} />
+      <AccountDraftConfirmation open={Boolean(nextSelection)} onCancel={() => { setNextSelection(undefined); setOpen(true); }} onDiscard={() => {
+        if (!nextSelection) return;
+        triggerRef.current = nextSelection.trigger;
+        selectAccount(nextSelection.account);
+        setNextSelection(undefined);
+        setOpen(true);
+      }} />
     </section>
   );
 }

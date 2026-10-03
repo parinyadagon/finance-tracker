@@ -28,6 +28,8 @@ describe("AccountsPageContent", () => {
       name: "เงินสดใหม่", type: first.type, openingBalanceMinor: first.openingBalanceMinor,
       trackingStartDate: first.trackingStartDate, version: first.version,
     }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
     expect(screen.getByLabelText("ยอดตั้งต้น (บาท)")).toBeEnabled();
     expect(screen.getByLabelText("วันที่เริ่มติดตาม")).toBeEnabled();
   });
@@ -37,7 +39,7 @@ describe("AccountsPageContent", () => {
     const save = vi.fn(() => new Promise<typeof second>((resolve) => { resolveSave = resolve; }));
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={save} update={save} />);
-    if (operation === "update") await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    await user.click(screen.getByRole("button", { name: operation === "update" ? "แก้ไข เงินสด" : "เพิ่มบัญชีใหม่" }));
 
     const name = screen.getByLabelText("ชื่อบัญชี");
     const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
@@ -59,7 +61,7 @@ describe("AccountsPageContent", () => {
     await user.type(name, "ชื่อระหว่างรอ");
     await user.type(balance, "9");
     await user.click(date);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "เลือกวันที่เริ่มติดตาม" })).not.toBeInTheDocument();
     await user.click(wallet);
     await user.click(submit);
     expect(name).toHaveValue("ธนาคารใหม่");
@@ -74,22 +76,24 @@ describe("AccountsPageContent", () => {
     await act(async () => resolveSave(saved));
     expect(await screen.findByRole("heading", { name: "ธนาคารใหม่" })).toBeVisible();
     expect(screen.getAllByText("฿1,250.75")).toHaveLength(2);
-    await waitFor(() => {
-      for (const control of [name, balance, date, bank, cash, wallet, submit]) expect(control).toBeEnabled();
-    });
-    expect(name).toHaveValue("");
-    expect(balance).toHaveValue("0.00");
-    expect(date).toHaveTextContent(dateDisplay.format(parseDateValue("2026-09-26")!));
-    expect(bank).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("");
+    expect(screen.getByLabelText("ยอดตั้งต้น (บาท)")).toHaveValue("0.00");
+    expect(screen.getByLabelText("วันที่เริ่มติดตาม")).toHaveTextContent(dateDisplay.format(parseDateValue("2026-09-26")!));
+    expect(screen.getByRole("button", { name: "ธนาคาร" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows accounts and creates an additional account with exact minor units", async () => {
     const create = vi.fn().mockResolvedValue(second);
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
     expect(screen.getAllByText("−฿1,250.75")).toHaveLength(2);
     expect(screen.getByText(/24\/09\/2026/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "  ธนาคาร  ");
     await user.click(screen.getByRole("button", { name: "ธนาคาร" }));
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
@@ -103,6 +107,7 @@ describe("AccountsPageContent", () => {
     const create = vi.fn();
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" create={create} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     const name = screen.getByLabelText("ชื่อบัญชี");
     const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
@@ -137,6 +142,7 @@ describe("AccountsPageContent", () => {
   it("focuses the first type option when type validation fails", async () => {
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสด");
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
@@ -149,6 +155,7 @@ describe("AccountsPageContent", () => {
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" />);
 
     await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("");
@@ -189,8 +196,8 @@ describe("AccountsPageContent", () => {
     await user.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
     await waitFor(() => expect(update).toHaveBeenCalledOnce());
 
-    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeDisabled();
+    expect(screen.getByText("เพิ่มบัญชีใหม่", { selector: "button" })).toBeDisabled();
+    expect(screen.getByText("แก้ไข ธนาคาร", { selector: "button" })).toBeDisabled();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
     const controls = [name, screen.getByLabelText("ยอดตั้งต้น (บาท)"), screen.getByLabelText("วันที่เริ่มติดตาม"), screen.getByRole("button", { name: "เงินสด" })];
     for (const control of controls) expect(control).toBeDisabled();
@@ -198,7 +205,7 @@ describe("AccountsPageContent", () => {
     await act(async () => rejectSave(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest)));
     expect(await screen.findByText(/ข้อมูลถูกแก้จากอุปกรณ์อื่น/)).toBeVisible();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
-    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeEnabled();
+    expect(screen.getByText("แก้ไข ธนาคาร", { selector: "button" })).toBeEnabled();
     for (const control of controls) expect(control).toBeEnabled();
     expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
   });
@@ -213,16 +220,18 @@ describe("AccountsPageContent", () => {
     const name = screen.getByLabelText("ชื่อบัญชี");
     await user.clear(name);
     await user.type(name, "ชื่อที่ฉันแก้");
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
     await user.click(screen.getByRole("button", { name: "ตรวจรายการล่าสุด" }));
     await waitFor(() => expect(read).toHaveBeenCalledOnce());
 
-    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeDisabled();
+    expect(screen.getByText("เพิ่มบัญชีใหม่", { selector: "button" })).toBeDisabled();
+    expect(screen.getByText("แก้ไข ธนาคาร", { selector: "button" })).toBeDisabled();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
 
     await act(async () => resolveRead([first, second]));
-    expect(screen.getByRole("button", { name: "แก้ไข ธนาคาร" })).toBeEnabled();
-    expect(name).toHaveValue("ชื่อที่ฉันแก้");
+    expect(screen.getByText("แก้ไข ธนาคาร", { selector: "button" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("ชื่อที่ฉันแก้");
   });
 
   it("updates an account using its observed version and displays the saved result", async () => {
@@ -250,6 +259,7 @@ describe("AccountsPageContent", () => {
     const create = vi.fn(() => new Promise<typeof second>((_resolve, reject) => { rejectSave = reject; }));
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     const name = screen.getByLabelText("ชื่อบัญชี");
     const balance = screen.getByLabelText("ยอดตั้งต้น (บาท)");
@@ -288,6 +298,7 @@ describe("AccountsPageContent", () => {
     const create = vi.fn().mockRejectedValue(APIError.http(422, "VALIDATION_ERROR", { name: ["duplicate"] }));
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสดใหม่");
     await user.click(screen.getByRole("button", { name: "เงินสด" }));
@@ -304,6 +315,7 @@ describe("AccountsPageContent", () => {
     const read = vi.fn().mockResolvedValue([first, second]);
     const user = userEvent.setup();
     render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" create={create} read={read} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
 
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "ธนาคาร");
     await user.click(screen.getByRole("button", { name: "ธนาคาร" }));
@@ -319,8 +331,80 @@ describe("AccountsPageContent", () => {
     expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "ตรวจสถานะบัญชี" }));
     expect(read).toHaveBeenCalledOnce();
-    expect(screen.getByText("บัญชีที่ใช้งาน")).toBeVisible();
+    expect(screen.getByText("บัญชีที่ใช้งาน")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง");
+    expect(screen.getByRole("status")).toBeVisible();
     expect(create).toHaveBeenCalledOnce();
   });
+  it("preserves draft and validation when closing and reopening the same operation", async () => {
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" />);
+    const trigger = screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" });
+    await user.click(trigger);
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "draft บัญชี");
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
+    expect(await screen.findByText("กรุณาเลือกประเภทบัญชี")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("draft บัญชี");
+    expect(screen.getByText("กรุณาเลือกประเภทบัญชี")).toBeVisible();
+  });
+
+  it("requires explicit discard to replace a dirty draft, with Continue initially focused", async () => {
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[first, second]} today="2026-09-26" />);
+    await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
+    await user.clear(screen.getByLabelText("ชื่อบัญชี"));
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "งานที่ยังไม่บันทึก");
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
+    await user.click(screen.getByRole("button", { name: "แก้ไข ธนาคาร" }));
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleName("ทิ้งข้อมูลที่กรอกไว้?");
+    await waitFor(() => expect(screen.getByRole("button", { name: "กรอกต่อ" })).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "กรอกต่อ" }));
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("งานที่ยังไม่บันทึก");
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
+    await user.click(screen.getByRole("button", { name: "ทิ้งข้อมูล" }));
+    expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
+    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toHaveFocus();
+  });
+
+  it("keeps the dialog open for Escape and close actions during a pending save", async () => {
+    let resolve!: (account: typeof first) => void;
+    const create = vi.fn(() => new Promise<typeof first>((done) => { resolve = done; }));
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" create={create} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสด");
+    await user.click(screen.getByRole("button", { name: "เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชี" }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "ปิดหน้าต่าง" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ปิด" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" })).toBeVisible();
+    await act(async () => resolve(first));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" })).toHaveFocus();
+  });
+
+  it("closes the Calendar before the containing account dialog on Escape", async () => {
+    const user = userEvent.setup();
+    render(<AccountsPageContent initialAccounts={[]} today="2026-09-26" />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีใหม่" }));
+    const date = screen.getByLabelText("วันที่เริ่มติดตาม");
+    await user.click(date);
+    expect(screen.getByRole("dialog", { name: "เลือกวันที่เริ่มติดตาม" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "เลือกวันที่เริ่มติดตาม" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "เพิ่มบัญชีการเงิน" })).toBeVisible();
+    expect(date).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
 });
