@@ -11,6 +11,9 @@ test("แสดงสถานะ API และ PostgreSQL และตรวจ
     expectedDatabaseStatus === "available" ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน",
   );
   await expect(page.getByText(/ตรวจล่าสุด:/)).toBeVisible();
+  const timestamp = page.locator("time");
+  const gregorianYear = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date((await timestamp.getAttribute("datetime"))!));
+  await expect(timestamp).toContainText(gregorianYear);
   await expect(page.locator("code")).toHaveCount(
     expectedDatabaseStatus === "available" ? 0 : 1,
   );
