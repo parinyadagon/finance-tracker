@@ -587,3 +587,33 @@ Hash และผล checks ของรอบส่งมอบบันทึ�
 ตรวจ snapshot ของ index แยกจาก working tree: focused tests ผ่าน28/28 (4files,20.77s), lint, production build, TypeScript และ Playwright discovery10tests/2filesผ่าน ตรวจrelative links127จุด/code fencesและstaged whitespaceผ่าน ใช้หลักฐานFull Frontend294/294, PostgreSQL1/1 และHTTPS Preview3/3ของimplementationเดิม ไม่รันFull Authซ้ำ
 
 การเตรียม snapshot ครั้งแรกใช้ junction ของ dependencies จึง build ไม่ผ่านเพราะ Turbopack ไม่อนุญาต symlink ออกนอก filesystem root และ tsc ก่อนbuildยังไม่มี LayoutProps ที่ Next.js สร้าง จากนั้น export index ใหม่และติดตั้งตาม frozen lockfileแบบoffline ผ่าน แล้วbuild/tsc/discoveryผ่านโดยไม่แก้ source/configuration; artifactsทั้งหมดอยู่นอก repository
+
+## แก้ review finding — Calendar helpers ข้ามเดือน — 3 ตุลาคม 2026 (working tree)
+
+Review พบว่า component/E2E helpers ใช้วันแรกใน grid เป็นเดือนที่แสดง ซึ่งอาจเป็น outside day เช่น grid ตุลาคม2026เริ่ม27กันยายน เมื่อเลือก30กันยายน helperจึงสลับเดือนวนและติด timeout แก้เฉพาะ test infrastructure ให้หา civil date ที่ตรงกับชื่อเดือนใน `aria-label` ของ grid แล้วเปรียบเทียบ UTC year/month ผ่าน `test/calendar-navigation.ts` ร่วมกัน จำกัด locator อยู่ภายใน Calendar popup/grid และ E2E รอ caption เปลี่ยนหลังคลิก navigation ไม่เปลี่ยน DatePicker, ค่าเริ่มต้น, timezone/business rules หรือ API/DTO/database และไม่เพิ่ม timeout/ลด assertions
+
+เพิ่ม regression ถาวร6ข้อใน `components/ui/date-controls.test.tsx`: ตุลาคม→กันยายนและย้อนกลับ, มกราคม→ธันวาคมและย้อนกลับ, มีนาคม→29กุมภาพันธ์2024 และปุ่มวันที่ที่อยู่ภายนอก popup ตรวจค่าที่เลือก วินาทีเดิม การปิด popup และ focus return กรณีข้ามหลายปีใน browser อยู่ใน private scoped runner เพื่อไม่เพิ่มเวลาให้ Auth scenario เดิม
+
+| การตรวจ | ผล |
+|---|---|
+| Red reproduction | helperเดิมไม่ผ่านกรณี3ตุลาคม→30กันยายน ที่ timeoutเดิม5000ms (1ไม่ผ่าน/21ข้าม); ไม่มีปุ่ม distractor ใน reproduction นี้ |
+| Date controls หลังแก้ | ผ่าน22/22 ใน1file,29.39s รวม6regressionsใหม่ |
+| Focused รอบสุดท้าย | date controls และ account component tests ซึ่งใช้ `selectDate` ผ่าน43/43 ใน2files,69.94s ด้วย `corepack pnpm exec vitest run components/ui/date-controls.test.tsx features/accounts/accounts-page-content.test.tsx --maxWorkers=1 --reporter=dot` |
+| HTTPS Preview รอบสุดท้าย | scoped runnerผ่าน2/2 (2.5นาที) ด้วยsessionเดิม: บัญชี/Income/Expense และ Onboarding ทั้งLight/Dark; เลือกข้ามเดือนสองทิศทาง ข้ามปี และ leap day ก่อนตรวจ presentation matrixเดิม |
+| Presentation / screenshots | 68PNG ครบ320×568,390×844,768×1024,1024×768,1440×900 ทั้งสองธีม ในทั้งสี่ฟอร์ม; ที่320px popup312px ไม่มี horizontal overflow ครบ7คอลัมน์ขนาดอย่างน้อย44px รวม keyboard/Escape/focus return ของ fixtureเดิม |
+| Draft / mutations | คืนวันที่เดิม30กันยายนหลังตรวจและรักษาเวลา/วินาทีของIncome/Expense ไม่กดบันทึกข้อมูล; runnerบัญชี/ธุรกรรมนับ API writesได้0 ไม่มีSign Upใหม่หรือresetข้อมูล/counters |
+| Lint / TypeScript / discovery | `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit`, `corepack pnpm exec playwright test --list` ผ่าน; discovery10tests/2filesเป็นการค้นพบtests ไม่ใช่ผลFull E2E |
+| Full Frontend / build / Full Auth | ไม่รันซ้ำในรอบtest-helperนี้ ไม่มี production source/dependency/configเปลี่ยนจากUI-06; ผล294/294และbuildของUI-06ข้างต้นเป็นหลักฐานก่อนแก้helper ไม่กล่าวอ้างว่าFull suite300ข้อผ่าน Full Authเดิมยัง8ผ่าน/1ไม่ผ่าน/1ข้ามจากSign Up429 |
+| Browser zoom / native devices / owner acceptance | ยังไม่ได้รัน browser-menu zoom200%, NVDA/VoiceOver หรืออุปกรณ์จริง; เจ้าของยังรอตรวจรับผลรวม |
+
+ส่งเป็น working-tree changes ไม่ stage/commit/push/PR รักษา changes ของUI-06และ `TDG.md` เดิม หลักฐาน68PNGและreceipts/reportที่แชร์ได้แยกอยู่ใน ignored `apps/frontend/test-results/calendar-month-evidence/` ไม่รวมprivate runners/session/cookies/credentials/traces
+
+รอบนี้ยังอัปเดตหรือแนบหลักฐานในLinearไม่ได้: อ่านPAR-172และPAR-178แล้วconnectorตอบ `UNAUTHORIZED` / `Reauthentication required` จึงไม่เปลี่ยนchecklist/status/metadata/dependencies และไม่กล่าวอ้างว่าอ่านกลับหลังอัปเดตสำเร็จ ต้องเชื่อมLinearใหม่ก่อนส่งหลักฐานชุดนี้; parentยังรอเจ้าของตรวจรับตามเดิม
+
+## ส่งมอบ Calendar helpers เป็น local commit — 3 ตุลาคม 2026
+
+ส่งต่อจาก UI-06 ใน commit แยก: helperร่วมของ component/E2E เปรียบเทียบ displayed month, popup/grid scoping และ6regressions พร้อม README/validation ข้อความ working-tree ในรายงานก่อนหน้าเป็นประวัติตามเวลาที่ตรวจ ปัจจุบันส่งเป็น local commits เท่านั้น ไม่ push/PR/merge/deploy และไม่รวม TDG.md/screenshots/private artifacts
+
+ตรวจ snapshot ของ index: focused43/43ใน2files (71.49s), lint, TypeScript และ Playwright discovery10tests/2filesผ่าน ตรวจrelative links128จุด/code fences/staged whitespaceและไฟล์ทั้ง6ตรงกับsnapshot ใช้production buildที่ผ่านในUI-06 commitก่อนหน้าเพราะไม่มีproduction source/dependency/configเปลี่ยนในชุดhelper และใช้scoped Preview2/2กับ68PNGเดิมที่ตรงกับโค้ด ไม่รันFull FrontendหรือFull Authซ้ำในรอบcommitนี้ ไม่ถือdiscoveryเป็นผลE2E
+
+บันทึกทั้งสองcommit hashes/checksในignored local receiptเพื่ออัปเดตLinearหลังเชื่อมต่อใหม่ อ่านPAR-172/178/179/181ในรอบcommitแล้วconnectorยังตอบUNAUTHORIZED จึงไม่เปลี่ยนchecklist/status/metadata/dependencies ParentยังรอUI-07/UI-09และเจ้าของตรวจรับตามหลักฐานอ่านกลับครั้งก่อน
