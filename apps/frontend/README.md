@@ -156,6 +156,8 @@ Playwright ใช้ browser context ที่ยอมรับ local CA เฉ
 
 UI-04 เพิ่ม `verifyEstablishedAccountOwnership(firstPage, secondPage)` สำหรับผู้ใช้ที่มีบัญชีแล้วใน browser contexts แยกกัน ตรวจ Dashboard/รายการบัญชีกับ API รวม reload แบบ multiset ของชื่อและยอดเพื่อรองรับชื่อซ้ำข้ามผู้ใช้ ส่ง PATCH ข้ามผู้ใช้ทั้งสองทิศทางต้องได้ safe `404 NOT_FOUND` และ snapshot ของทั้งสองคนต้องไม่เปลี่ยน Helper ถูกเรียกท้าย Auth scenario เดิม และตรวจแยกด้วย session ทดสอบเดิมบน HTTPS Preview ได้โดยไม่ผ่าน Sign Up; scoped checks ไม่แทนผล Full Auth suite ดู [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
+Calendar helpers ของ component tests และ E2E ใช้ [calendar-navigation.ts](test/calendar-navigation.ts) ร่วมกัน: หา civil date ที่ตรงกับเดือนของ grid caption แล้วเทียบปี/เดือนแบบ UTC ไม่ใช้ outside day ในช่องแรก ค้นปุ่มภายใน popup/grid ที่เปิดอยู่ และ E2E รอ caption เปลี่ยนก่อนเลื่อนต่อ มี regression ข้ามเดือนทั้งสองทิศทาง ข้ามปี วันอธิกสุรทิน และปุ่มวันที่นอก Calendar โดยไม่เพิ่ม timeout หรือเปลี่ยน DatePicker/API ดูผล focused tests และ scoped Preview ใน validation เดิม
+
 [income-fixture.ts](test/e2e/income-fixture.ts) ใช้ session เดิมท้าย Auth scenario ตรวจ lost response หลัง real commit → client-side navigation ไปหน้ารายการ → กลับมาได้ draft/key เดิม → dismiss คำเตือน refresh → replay transaction ID เดิมโดยมี mutation เดียว พร้อม balance/usage flag/reload ดูผลรันจริงและข้อจำกัดใน [Local Development](../../infra/README.md#ผลตรวจการแก้-income-navigation-retry--29-กันยายน-2026)
 
 ## shadcn/ui และโครงสร้าง

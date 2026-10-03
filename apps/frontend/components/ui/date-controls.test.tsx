@@ -45,6 +45,25 @@ describe("calendar-only date and time controls", () => {
     await selectDate(user, screen.getByLabelText("วันที่ (Asia/Bangkok)"), "2024-03-01");
     expect(screen.getByLabelText("draft")).toHaveTextContent("2024-03-01T10:20:31");
   });
+  it.each([
+    ["2026-10-03", "2026-09-30"], ["2026-09-30", "2026-10-03"],
+    ["2027-01-03", "2026-12-31"], ["2026-12-31", "2027-01-03"],
+    ["2024-03-03", "2024-02-29"],
+  ])("selects across calendar month boundaries: %s → %s", async (initial, target) => {
+    const user = userEvent.setup();
+    render(<DateForm initial={`${initial}T10:20:31`} />);
+    const trigger = screen.getByLabelText("วันที่ (Asia/Bangkok)");
+    await selectDate(user, trigger, target);
+    expect(screen.getByLabelText("draft")).toHaveTextContent(`${target}T10:20:31`);
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("ignores date buttons outside the open Calendar when navigating", async () => {
+    const user = userEvent.setup();
+    render(<><button data-day="1900-01-01">unrelated date</button><DateForm initial="2026-09-30T10:20:31" /></>);
+    await selectDate(user, screen.getByLabelText("วันที่ (Asia/Bangkok)"), "2026-10-03");
+    expect(screen.getByLabelText("draft")).toHaveTextContent("2026-10-03T10:20:31");
+  });
   it("supports calendar keyboard movement and Escape focus return", async () => {
     const user = userEvent.setup(); render(<DateForm />);
     const trigger = screen.getByLabelText("วันที่ (Asia/Bangkok)");

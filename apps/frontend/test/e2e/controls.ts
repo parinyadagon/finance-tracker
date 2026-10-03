@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { dateDisplay, monthDisplay, parseDateValue } from "@/components/ui/date-value";
+import { calendarMonthStep } from "@/test/calendar-navigation";
 
 export async function chooseOption(page: Page, trigger: Locator, value: string | { index: number }) {
   await trigger.click();
@@ -14,12 +15,20 @@ export async function chooseOption(page: Page, trigger: Locator, value: string |
 export async function chooseDate(page: Page, trigger: Locator, value: string) {
   await trigger.click();
   const date = parseDateValue(value)!;
-  for (let count = 0; !await page.getByRole("grid", { name: monthDisplay.format(date), exact: true }).isVisible(); count++) {
+  const caption = monthDisplay.format(date);
+  const popup = page.locator('[data-slot="popover-content"]').filter({ has: page.getByRole("grid") });
+  await expect(popup).toBeVisible();
+  for (let count = 0; !await popup.getByRole("grid", { name: caption, exact: true }).isVisible(); count++) {
     if (count > 120) throw new Error("Calendar month not reached");
-    const displayed = parseDateValue((await page.locator("[data-day]").first().getAttribute("data-day"))!)!;
-    await page.getByRole("button", { name: date > displayed ? "เดือนถัดไป" : "เดือนก่อน", exact: true }).click();
+    const grid = popup.getByRole("grid");
+    const displayedCaption = await grid.getAttribute("aria-label");
+    const days = await grid.locator("[data-day]").evaluateAll(elements => elements.map(element => element.getAttribute("data-day")));
+    const step = calendarMonthStep(displayedCaption, days, value);
+    if (!step) break;
+    await popup.getByRole("button", { name: step, exact: true }).click();
+    await expect(grid).not.toHaveAttribute("aria-label", displayedCaption!);
   }
-  await page.getByRole("button", { name: dateDisplay.format(date), exact: true }).click();
+  await popup.getByRole("grid", { name: caption, exact: true }).getByRole("button", { name: dateDisplay.format(date), exact: true }).click();
   await expect(trigger).toContainText(dateDisplay.format(date));
 }
 
