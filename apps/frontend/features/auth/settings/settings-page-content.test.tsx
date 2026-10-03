@@ -45,6 +45,7 @@ describe("SettingsPageContent", () => {
     expect(screen.queryByLabelText(/ยืนยันรหัสผ่าน/)).not.toBeInTheDocument();
     expect(screen.queryByText(/กู้|รีเซ็ต/)).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
     const password = screen.getByLabelText("รหัสผ่านใหม่");
     await user.type(password, " password12 ");
     await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
@@ -52,7 +53,8 @@ describe("SettingsPageContent", () => {
     expect(receivedBodies).toEqual([{ password: " password12 " }]);
     expect(navigate).toHaveBeenLastCalledWith("/login");
 
-    await user.type(password, " password12 ");
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
+    await user.type(screen.getByLabelText("รหัสผ่านใหม่"), " password12 ");
     await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
     expect(bootstrapCount).toBe(2);
   });
@@ -67,6 +69,7 @@ describe("SettingsPageContent", () => {
       </AuthenticatedUserProvider>,
     );
 
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
     const password = screen.getByLabelText("รหัสผ่านใหม่");
     await user.type(password, "ก".repeat(11));
     await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));

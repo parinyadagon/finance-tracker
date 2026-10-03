@@ -1,21 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
+import { ChangePasswordDialog, PasswordChangeFailure } from "./change-password-dialog";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
@@ -35,25 +26,47 @@ export function ChangePasswordForm({
   submit?: (values: ChangePasswordFormValues) => Promise<void>;
   navigate?: (path: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [focusError, setFocusError] = useState<object>();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const mutationInFlight = useRef(false);
   const [failure, setFailure] = useState<{ requestId?: string }>();
   const {
     register,
     handleSubmit,
     resetField,
     setError,
+    clearErrors,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordFormInput, unknown, ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordFormSchema),
     defaultValues: { password: "" },
+    shouldFocusError: false,
+    reValidateMode: "onSubmit",
   });
 
+  const registration = register("password");
+  useEffect(() => { if (open && !isSubmitting && focusError) setFocus("password"); }, [open, isSubmitting, focusError, setFocus]);
+
+  function changeOpen(next: boolean) {
+    if (isSubmitting || mutationInFlight.current) return;
+    if (!next) resetField("password", { defaultValue: "", keepError: true });
+    setFocusError(undefined);
+    setOpen(next);
+  }
+
   const onSubmit = async (values: ChangePasswordFormValues) => {
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setFocusError(undefined);
     setFailure(undefined);
     try {
       await submit(values);
       clearBrowserSessionState();
       resetField("password", { defaultValue: "" });
+      setOpen(false);
       navigate("/login");
     } catch (error) {
       if (
@@ -65,59 +78,22 @@ export function ChangePasswordForm({
           type: "server",
           message: "รหัสผ่านต้องมีความยาว 12–128 ตัวอักษร",
         });
-        setFocus("password");
+        setFocusError({});
         return;
       }
       const presented = presentAPIError(error);
       setFailure({ requestId: presented.requestId });
+    } finally {
+      mutationInFlight.current = false;
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FieldGroup>
-        <Field data-invalid={Boolean(errors.password)}>
-          <FieldLabel htmlFor="settings-new-password">รหัสผ่านใหม่</FieldLabel>
-          <Input
-            id="settings-new-password"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={
-              errors.password
-                ? "settings-new-password-help settings-new-password-error"
-                : "settings-new-password-help"
-            }
-            {...register("password")}
-          />
-          <FieldDescription id="settings-new-password-help">
-            ใช้ Unicode และช่องว่างได้ ความยาว 12–128 ตัวอักษร
-          </FieldDescription>
-          <FieldError
-            id="settings-new-password-error"
-            errors={[errors.password]}
-          />
-        </Field>
-
-        {failure && (
-          <Alert variant="destructive">
-            <AlertTitle>ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้</AlertTitle>
-            <AlertDescription>
-              <p>
-                กรุณาตรวจสอบการเชื่อมต่อ แล้วเข้าสู่ระบบใหม่ก่อนลองอีกครั้ง
-              </p>
-              {failure.requestId && (
-                <p>รหัสอ้างอิง: {failure.requestId}</p>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting && <Spinner aria-label="กำลังเปลี่ยนรหัสผ่าน" />}
-          {isSubmitting ? "กำลังเปลี่ยนรหัสผ่าน" : "เปลี่ยนรหัสผ่าน"}
-        </Button>
-      </FieldGroup>
-    </form>
-  );
+  return <>
+    <Button ref={triggerRef} type="button" variant="outline" onClick={() => changeOpen(true)}>เปลี่ยนรหัสผ่าน</Button>
+    {!open && failure && <PasswordChangeFailure failure={failure} />}
+    <ChangePasswordDialog open={open} onOpenChange={changeOpen} pending={isSubmitting} error={errors.password} failure={failure}
+      initialFocus={inputRef} finalFocus={triggerRef}
+      passwordBinding={{ ...registration, ref: (element) => { registration.ref(element); inputRef.current = element; }, onChange: (event) => { clearErrors("password"); void registration.onChange(event); } }}
+      onSubmit={(event) => void handleSubmit(onSubmit, () => setFocusError({}))(event)} />
+  </>;
 }
