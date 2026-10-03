@@ -44,7 +44,8 @@ export async function verifyFormDialogPresentation(page: Page, testInfo: TestInf
       await expect(page.getByLabel(fieldLabel, { exact: true })).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect(dialog.getByRole("button", { name: "ปิดหน้าต่าง", exact: true })).toBeFocused();
-      await page.screenshot({ path: testInfo.outputPath(`dialog-${name}-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: false });
+      await page.screenshot({ path: testInfo.outputPath(`dialog-${name}-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: false,
+        mask: [page.locator("aside p"), page.locator("input[readonly]")] });
       await page.keyboard.press("Escape");
       await expect(dialog).not.toBeVisible();
       await expect(trigger).toBeFocused();

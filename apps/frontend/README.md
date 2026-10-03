@@ -34,6 +34,14 @@ Login/Sign Up ใช้ Auth Shell, Small controls และ Light/Dark tokens �
 
 [onboarding-recovery-fixture.ts](test/e2e/onboarding-recovery-fixture.ts) ใช้ผู้ใช้ใหม่ใน Auth scenario เดิม: ส่งคำขอสร้างบัญชีไปAPIจริงแล้วตัดเฉพาะresponse ตรวจว่าdraftยังอยู่และปุ่มretryอ่านบัญชีที่สร้างสำเร็จแล้วก่อนเปิดDashboard มีบัญชีเพียงหนึ่งและmutationเพียงครั้งเดียว ไม่เพิ่มSign Upเพื่อทดสอบกรณีนี้ ผลFull/scoped browserและข้อจำกัด429อยู่ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
+## การตรวจรวม UI (UI-09)
+
+[ui-presentation-fixture.ts](test/e2e/ui-presentation-fixture.ts) ตรวจหน้าที่โหลดแล้วโดยไม่ submit: Light/Dark, heading/labels, keyboard/focus, touch targets, navigation/dock clearance และ overflow พร้อมปิดบังข้อมูลโปรไฟล์ในภาพ สำหรับ System Status ที่ไม่มี theme control ใช้ theme cookie และ reload ผ่าน SSR จริง; ข้าม native inputs ที่ Base UI ซ่อนจาก accessibility tree
+
+System Status มี browser regression ถาวรห้า viewport และ contrast ของ15คู่ semantic tokens ต่อธีม ส่วน [dashboard-presentation-fixture.ts](test/e2e/dashboard-presentation-fixture.ts) render Dashboard จริงกับ CSS/fonts จาก Preview และข้อมูลสมมติ12บัญชี เพื่อทดสอบชื่อยาว/ยอด exact/ยอดติดลบโดยไม่แก้ข้อมูล Preview วันที่ “ตรวจล่าสุด” ของ System Status ใช้ภาษาไทย ปี ค.ศ. และ Asia/Bangkok ตาม PRD พร้อม regression ที่ข้ามวัน/ปี
+
+ผล Full/scoped E2E และ matrixทุกหน้าอยู่ใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md) การตรวจ tokens/Chromium emulation ไม่แทน WCAG certification, native assistive technology, browser zoomจริงหรือเจ้าของตรวจรับ รายงานยังเก็บ Full Auth timeoutตามจริง
+
 ## Select และวันที่ผ่านปฏิทิน
 
 Input ข้อความ/จำนวนเงิน/รหัสผ่านและ Textarea ยังคงใช้ shadcn primitives เดิม บัญชีและหมวด Income/Expense ใช้ [OptionSelect](components/ui/option-select.tsx) ที่ประกอบจาก Select ของ registry `@shadcn` (Base UI); placeholder เลือกเพื่อล้างค่าได้ Popup ใช้รายการที่เลื่อนภายในและรักษาลำดับบัญชีล่าสุด/หมวดใช้บ่อย รวมตัวเลือกที่ตรึงไว้ใน pending intent
