@@ -21,14 +21,19 @@
 
 ```mermaid
 flowchart TD
-    Settings[User ที่ Login แล้วเปิด Settings] --> ChangeForm[กรอก password ใหม่]
+    Settings[User ที่ Login แล้วเปิด Settings] --> OpenDialog[กดเปลี่ยนรหัสผ่าน เปิด Dialog]
+    OpenDialog --> ChangeForm[กรอก password ใหม่ใน Dialog]
+    ChangeForm -- ปิด X / Escape เมื่อไม่ pending --> ClearDraft[ล้าง password กลับ Settings]
+    ClearDraft --> Settings
     ChangeForm --> ChangeValid{ข้อมูลถูกต้องหรือไม่}
     ChangeValid -- ไม่ถูกต้อง --> FormError[แสดง field error โดยไม่ล้างค่าที่จำเป็น]
     FormError --> ChangeForm
-    ChangeValid -- ถูกต้อง --> ChangeAtomic[เปลี่ยน password และยกเลิกทุก session แบบ atomic]
+    ChangeValid -- ถูกต้อง --> Pending[ล็อก fields และการปิด Dialog]
+    Pending --> ChangeAtomic[เปลี่ยน password และยกเลิกทุก session แบบ atomic]
     ChangeAtomic --> Result{ผลลัพธ์}
     Result -- COMMIT สำเร็จ --> LoginAgain[ล้าง cookie แล้วกลับ Login ใหม่]
-    Result -- Error --> Failure[Write failure ให้ ROLLBACK / Network ยังไม่ทราบผล]
+    Result -- Error --> Failure[คง Dialog เปิด แจ้ง safe error / Network ยังไม่ทราบผล]
+    Failure --> ChangeForm
     Result -- Session ใช้ไม่ได้ --> LoginAgain
 ```
 
@@ -41,7 +46,7 @@ sequenceDiagram
     participant A as Go API
     participant D as PostgreSQL
 
-    U->>W: ส่ง new password จาก authenticated session
+    U->>W: เปิด Dialog จาก Settings และส่ง new password
     W->>A: Change-password request
     A->>A: Authenticate session และ validate 12–128 ตัวอักษร
     A->>D: BEGIN
@@ -56,6 +61,14 @@ sequenceDiagram
         A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
     end
 ```
+
+## พฤติกรรม Dialog ที่ implement แล้ว
+
+- Settings แสดงคำอธิบายและปุ่มเปิด Dialog; Container ของฟอร์มยัง mounted เมื่อปิด
+- ปิดด้วย X, Escape หรือปุ่มปิดล้าง password และคืน focus ไปปุ่มเปิด; คลิก backdrop ไม่ปิด เมื่อเริ่มกรอกใหม่ล้าง field errors
+- ระหว่าง submit ล็อก fields และการปิด; failure คง Dialog พร้อม draft ส่วนคำเตือนผลไม่แน่ชัดคงอยู่ทั้งบน Settings เมื่อปิดและเมื่อเปิดอีกครั้ง
+- สำเร็จแจ้ง browser session reset ก่อนกลับ Login ตาม flow เดิม; ไม่เพิ่ม API, recovery หรือ password persistence
+- รูปแบบ responsive และผลตรวจจริงดู [UI validation](../../ui-foundation-validation.md)
 
 ## Error และ Security Paths
 
@@ -77,3 +90,6 @@ sequenceDiagram
 - [ ] Change password สำเร็จยกเลิก session เดิมทุกตัวและบังคับ Login ใหม่
 - [ ] ไม่มีหน้า endpoint, token table หรือ CLI สำหรับ password reset/recovery
 - [ ] Rollback ไม่ผ่านเส้นทาง Success; network error ไม่ยืนยันว่า server ไม่ได้ commit
+
+- [ ] ปิด Dialog แล้ว password ว่าง เมื่อเปิดใหม่; unknown-outcome warning ยังอยู่ และพิมพ์ใหม่ล้าง field error
+- [ ] ขณะ submit ปิดหรือส่งซ้ำไม่ได้; keyboard/focus trap และ focus return ทำงานทั้ง Mobile/Desktop

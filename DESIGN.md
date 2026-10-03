@@ -217,13 +217,13 @@ Desktop grid กราฟ/บัญชีอ้างอิง `1.45fr` กั�
 - [ ] Light/Dark ผ่านการตรวจ contrast, keyboard, accessible names และข้อมูลข้อความ/ตารางของกราฟ
 - [ ] Form routing, Container/Presentational boundaries และ retry/conflict lifetime ไม่เปลี่ยนจากการปรับภาพ
 
-### Dialog สำหรับบัญชี
+### Dialog สำหรับบัญชีและรหัสผ่าน
 
-เพิ่ม/แก้บัญชีใช้ shadcn Dialog (Base UI); การเพิ่มรายการ Income/Expense ยังใช้ dedicated route ตามเดิม ตั้งแต่ 768px อยู่กลางจอ กว้างสูงสุดบัญชี 512px และสูงไม่เกิน viewport ลบขอบ 32px ต่ำกว่า 768px เต็มจอด้วย dynamic viewport height Header/footer คงที่ body เลื่อนภายในและรองรับ safe area; overlay อยู่เหนือ bottom navigation
+เพิ่ม/แก้บัญชีและเปลี่ยนรหัสผ่านใช้ shadcn Dialog (Base UI); การเพิ่มรายการ Income/Expense ยังใช้ dedicated route ตามเดิม ตั้งแต่ 768px อยู่กลางจอ กว้างสูงสุดบัญชี 512px/รหัสผ่าน 448px และสูงไม่เกิน viewport ลบขอบ 32px ต่ำกว่า 768px เต็มจอด้วย dynamic viewport height Header/footer คงที่ body เลื่อนภายในและรองรับ safe area; overlay อยู่เหนือ bottom navigation
 
 ปิดผ่าน X, Escape หรือปุ่มปิดเมื่อไม่ pending; backdrop ไม่ปิดและคืน focus ไป trigger เดิม บัญชีเก็บ draft/errors/conflict ใน memory ของ Container เมื่อเปิดงานเดิมกลับมา หากเปลี่ยนไปสร้างหรือแก้บัญชีอื่นขณะ draft เปลี่ยนแล้วใช้ Alert Dialog “ทิ้งข้อมูลที่กรอกไว้?” เริ่ม focus ที่ “กรอกต่อ” ระหว่าง mutation ล็อกการปิด/ส่งซ้ำ และ unknown outcome ต้องตรวจรายการก่อน mutation ใหม่ สำเร็จปิดฟอร์มและแจ้งผลบนรายการ
 
-Calendar ในบัญชีใช้ Base UI Popover ซ้อน Dialog, Escape ปิด Calendar ก่อนคืน focus ไป date trigger โดย Dialog ยังเปิดอยู่ รูปแบบใช้ Small, semantic Light/Dark tokens, field radius 10px และปุ่มไม่มี hover animation
+รหัสผ่านปิดแล้วล้างค่า เปิดใหม่ว่าง และล้าง field error เมื่อเริ่มพิมพ์ใหม่ คำเตือนผลไม่แน่ชัดคงอยู่บน Settings/เมื่อเปิดใหม่ Container ยัง mounted; สำเร็จ reset session แล้วกลับ Login Calendar ในบัญชีใช้ Base UI Popover ซ้อน Dialog, Escape ปิด Calendar ก่อนคืน focus ไป date trigger โดย Dialog ยังเปิดอยู่ รูปแบบใช้ Small, semantic Light/Dark tokens, field radius 10px และปุ่มไม่มี hover animation
 
 ## แหล่งอ้างอิง
 

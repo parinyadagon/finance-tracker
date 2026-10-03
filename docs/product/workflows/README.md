@@ -34,7 +34,7 @@
 |---:|---|---|---|
 | 01 | [Overall Application Journey](01-overall-application-journey/README.md) | Flowchart | [เปิด HTML](01-overall-application-journey/diagram.html) |
 | 02 | [Registration, Authentication และ Session](02-authentication-session/README.md) | Flowchart + Sequence | [User Flow](02-authentication-session/diagram.html) · [Registration](02-authentication-session/registration-session-creation-sequence.html) · [Login Rate-limit](02-authentication-session/login-rate-limit-sequence.html) · [Login Session](02-authentication-session/login-session-creation-sequence.html) · [Session Lifecycle](02-authentication-session/session-lifecycle-sequence.html) |
-| 03 | [Password Change](03-password-change/README.md) | Flowchart + Sequence | [User Flow](03-password-change/diagram.html) · [Change Password](03-password-change/change-password-sequence.html) |
+| 03 | [Password Change](03-password-change/README.md) | Settings Dialog flow + Atomic Sequence | [User Flow](03-password-change/diagram.html) · [Change Password](03-password-change/change-password-sequence.html) |
 | 04 | [Onboarding](04-onboarding/README.md) | Flowchart | [เปิด HTML](04-onboarding/diagram.html) |
 | 05 | [Account Lifecycle](05-account-lifecycle/README.md) | State + Edit/Archive/Delete/Unarchive flows | [Lifecycle](05-account-lifecycle/diagram.html) · [Decision Flow](05-account-lifecycle/account-decision-flow.html) |
 | 06 | [Category Lifecycle](06-category-lifecycle/README.md) | State + Create/Edit/Archive/Delete/Unarchive flows | [Lifecycle](06-category-lifecycle/diagram.html) · [Decision Flow](06-category-lifecycle/category-decision-flow.html) |

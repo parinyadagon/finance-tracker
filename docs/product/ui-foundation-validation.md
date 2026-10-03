@@ -377,3 +377,76 @@ Account Dialog/shared Dialog/Alert Dialog, draft/discard/pending/conflict/status
 ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
 
 ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits
+
+## Dialog บัญชีและเปลี่ยนรหัสผ่าน — 3 ตุลาคม 2026 (หลักฐานก่อน local commits)
+
+### Implementation และขอบเขต
+
+ทำบน `codex/ui-foundation-dashboard` จาก `28cd45d2447600ab063b033344a7ff5505fda61c` เพิ่ม Dialog/Alert Dialog จาก registry `@shadcn` ด้วย CLI (Base UI เดิม) และตอบไม่ overwrite Button ไม่มี dependency/lockfile/API/DTO/database/routes change
+
+เพิ่ม `DialogContent variant="form"` และ `closeDisabled`: ต่ำกว่า 768px เต็มจอด้วย `dvh` ตั้งแต่ 768px centered (บัญชีสูงสุด512px / รหัสผ่าน 448px) จำกัดความสูงตาม viewport Header/footer คงที่ body เลื่อน รองรับ safe-area padding, Title/Description/focus trap และ overlay เหนือ dock ปุ่มยังใช้ Small และไม่มี hover animation Calendar เดิมซ้อน Dialog โดย Escape ปิด Calendar ก่อน แล้วคืน focus ไป date trigger
+
+Accounts Container ยังคง RHF, bindings, draft/editing/version, reads, submit, API errors และ conflict; Account Form Dialog เป็น Presentational ฟอร์มสี่ fields ปิดผ่าน X/Escape/ปุ่มปิดแล้วเก็บ draft/errors/conflict ใน memory เปิดงานเดิมต่อได้ หากเปลี่ยนงานที่ draft เปลี่ยนแล้วใช้ Alert Dialog ยืนยัน เริ่ม focus “กรอกต่อ” ไม่กู้หลังออกจากหน้าหรือ reload Pending ล็อก fields/close/submit; unknown outcome คงสถานะและบังคับ status read ก่อน mutation ใหม่ Success อัปเดตรายการจาก API response ปิด Dialog และแจ้งผลบนรายการ
+
+Change Password Container ยัง mounted เมื่อปิด ส่วน Dialog เป็น Presentational ปิดแล้วล้าง password เปิดใหม่ว่าง Field errors ล้างเมื่อเริ่มพิมพ์ ส่วนคำเตือนผลไม่แน่ชัดคงอยู่ทั้งบน Settings และเมื่อเปิดใหม่ Pending ล็อก field/close/submit Failure คงฟอร์ม Success reset browser session state ก่อนกลับ Login ตาม flow เดิม Backdrop ไม่ปิดทั้งสองฟอร์ม และคืน focus ไป trigger ที่เปิด
+
+อัปเดต Frontend README, DESIGN, Style Guide, Password Change workflow/Mermaid/HTML และ Account Lifecycle UI notes โดยไม่เปลี่ยน database transaction boundaries หรือเพิ่ม lifecycle features ที่ยังไม่มี implementation
+
+### ผลตรวจจริง
+
+| การตรวจ | ผลและหลักฐาน |
+|---|---|
+| Focused Accounts/Settings/Password | ผ่าน 31/31 ใน 3 files: `corepack pnpm exec vitest run features/accounts/accounts-page-content.test.tsx features/auth/settings/change-password-form.test.tsx features/auth/settings/settings-page-content.test.tsx` ครอบคลุม draft/errors เมื่อปิด/เปิด, ยืนยันทิ้งข้อมูล, pending locks, validation focus, conflict/status read, Calendar Escape สองชั้น, password clearing/unknown warning และ reset-before-navigation |
+| Full Frontend | ผ่าน 266/266 ใน 52 files รอบสุดท้ายหลังแก้ข้อความ status read (219.65s) ด้วย `corepack pnpm exec vitest run --maxWorkers=1 --reporter=dot` รวมบัญชี/Income/Expense regression ไม่เพิ่ม timeout หรือลด assertions |
+| lint / TypeScript / build | `corepack pnpm lint`, `corepack pnpm exec tsc --noEmit`, `corepack pnpm build` ผ่าน Production routes เดิมครบ; source ไม่มี generated DTO change |
+| HTTPS Preview / TLS smoke | `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` ผ่าน TLS/Web/assets/API/DB/routing/error envelope ใช้ database/counters เดิม |
+| Dialog/Calendar browser regression | ผ่าน 1/1 (29.3s) บน Preview ล่าสุด: Accounts/Password Light/Dark ที่320×568,390×844,768×1024,1024×768,1440×900; viewport bounds/no horizontal overflow, centered widths/fullscreen, body scroll โดย header/footer ไม่ขยับ, Tab/Shift+Tab focus trap, backdrop, X/Escape/close/focus return และ Mobile field/close targets≥44px |
+| Calendar ซ้อน Dialog | ผ่านทั้งสองธีม/ห้า viewport: popup อยู่เหนือ form (ตรวจ elementFromPoint), เลือกวัน/เปลี่ยนเดือน/Home/End/Enter, Escape คืน focus และ outer Dialog ยังเปิดอยู่; ที่320px popup312px ครบ7คอลัมน์≥44px focus outline อยู่ด้านใน |
+| Account guards/draft | Scoped browser ใช้ synthetic session เดิม: ปิด/เปิด draft พร้อม errors, cancel/discard confirmation, initial Continue focus และ used-account balance/date locks ผ่าน; component success focus return/validation/conflict/unknown-outcome ผ่าน |
+| Real account API steps | `account-management-fixture`/`account-validation-fixture` ภายใน Full Auth รอบหลังผ่านก่อนถึง Sign Up rate-limit step: create/edit exact payloads, reload/balance/version, stale-device409/current snapshot, duplicate/invalid guards, lost-responseหลังreal commitและ status read, read failureแล้ว retryเฉพาะread, confirmed-unsent retry ไม่อ้างว่า Full Auth ทั้งscenarioผ่าน |
+| Password failure / success | Dialog case ล่าสุดผ่าน 1/1 รวม status read ที่แสดงใน Dialog; Password real API ผ่าน 1/1 (3.5s) ก่อนแก้เฉพาะข้อความบัญชี ไม่มี code รหัสผ่านเปลี่ยนภายหลัง: failureจำลอง network boundaryโดยไม่ส่งmutation, warningคงบนSettings/เปิดใหม่และpasswordว่าง; real API204 ล้างprimary cookie กลับ Login, sessionsสองชุดเดิมได้401/กลับLogin และ loginด้วยpasswordใหม่ได้ ใช้ผู้ใช้syntheticที่Full Authรอบแรกสร้างไว้ ไม่มี Sign Up เพิ่มในscoped runner |
+| Full E2E ล่าสุด | 8ผ่าน/1ไม่ผ่าน/1ข้าม: Sign Up allowanceได้429แทน201ที่ `sign-up.spec.ts:420` หลังaccount flowsและLogin/session checks; ยังไม่ถือว่าทั้งsuiteผ่าน ไม่ resetข้อมูล/counters/เปลี่ยนallowance |
+| Status/theme/CSP | System Status5/5ผ่านใน Full E2E รวม server theme cookie/System switching/CSP nonce และ response headers |
+| Screenshots / visual inspection | 34 PNG จาก Preview ล่าสุด: Dialogบัญชี 10/รหัสผ่าน 10, Calendar 12 (รวม320pxfocus 2), discard confirmation 1 และ status-read notice 1 ตรวจภาพCalendarDark320px/PasswordLight390px/AccountLight1440pxด้วยสายตาเห็น Calendarเหนือform, fields/footer และมุมโค้งตามขนาด |
+| ยังไม่ได้รัน/ยังรอ | Safari/iPad/อุปกรณ์จริง, virtual keyboardจริง, OS safe-areaจริง และ browser-menu zoom200% ยังไม่ได้รัน; viewport emulation/`dvh`/safe-areaCSSไม่แทนผลบนอุปกรณ์จริง เจ้าของตรวจรับยังรอ |
+
+### รอบที่ไม่ผ่านก่อนผลสุดท้าย
+
+- Browser harness รอบแรก/สอง query ปุ่มหรือ alert กว้างเกินไปขณะ Dialog กำลัง unmount และ Next route announcer มี role alert เพิ่ม แก้ให้รอ popup unmount/เลือก scope ที่เกี่ยวข้อง ผลในตารางเป็นรอบหลังแก้ fixtures
+- Full Auth รอบแรก 8ผ่าน/1ไม่ผ่าน/1ข้าม เพราะ fixture คลิก typeเดิมจน toggleออก เมื่อเปิด create draftที่รักษาไว้ เปลี่ยน `chooseAccountType` ให้เลือกเฉพาะเมื่อยังไม่selected รอบหลัง account API stepsผ่าน แล้วติด Sign Up 429ตามจริง
+- Full Frontend รอบแรกผ่าน266/266; รอบที่รันพร้อม build/Preview rebuild มี Income timeout5s และpointer-interaction failureถัดมา ผ่านทั้งชุดเมื่อแยกรัน (266/266) รอบสุดท้ายใช้ 1 worker โดยไม่เปลี่ยน timeout/assertions; ระหว่างตรวจข้อความ status read เกิด timeout/cascade ซ้ำขณะ rebuild แล้วผ่านเมื่อรันแยก
+
+### การส่งมอบและหลักฐาน
+
+ส่งเป็น working-tree changes ยังไม่ stage/commit/push/PR/production deployment; HEAD ยัง `28cd45d` และ TDG.md ยัง untracked hashเดิม `0614E00F18C6636C5579B7257017DCAE5B6FAF97C603CA1D6B6A05FA6D066D2D`
+
+หลักฐาน scoped: `apps/frontend/test-results/dialogs-20261003-output/`; Full E2Eล่าสุด: `apps/frontend/test-results/dialogs-full-auth-final-output/`; รายงาน/receipt/33PNGที่แบ่งปันได้อยู่ `apps/frontend/test-results/dialogs-evidence/` Private harnesses, traces, cookies/session และ credentialsเป็นignored local artifactsและไม่อยู่ในevidence archive
+
+อัปเดต Linear เฉพาะ PAR-172/173/176/180/181 พร้อมติ๊กเฉพาะผลที่ตรวจผ่าน คงmetadata/status/parent/dependenciesและข้อเดิมที่ยังรอ ไม่ปิดparentก่อนเจ้าของตรวจรับ
+
+### ตรวจรอบสุดท้ายหลังทำให้ status read มองเห็นใน Dialog
+
+ข้อความ “รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง” แสดงภายใน Account Dialog เมื่อยังเปิด และแสดงบนหน้ารายการเมื่อปิด ให้ผู้ใช้เห็นผลของการตรวจสถานะก่อน retry เพิ่ม assertion ใน account component/E2E fixtures และตรวจ Preview โดยจำลอง POST ไม่ถึง API แล้วอ่านรายการจาก API จริง: คง draft, ข้อความ status มองเห็น และ submit กลับมา enabled ผ่าน พร้อมภาพ `dialog-account-status-read.png`
+
+Full Frontend รอบสุดท้ายผ่าน 266/266 ใน 52 files (219.65s, 1 worker) ไม่มี build/browser jobs รันพร้อม; lint/TypeScript/build ผ่านหลังแก้ source นี้ และ Preview ล่าสุดผ่าน Dialog/Calendar case 1/1 (29.3s) ตรวจ Markdown links/code fences และ SVG XML ของเอกสารที่แก้แล้ว ไม่มี broken target
+
+แนบรายงาน final และภาพ status read เพิ่มใน PAR-172; archive เดิมมี 33 PNG ส่วนภาพเพิ่มเติมเป็นภาพที่34 ไม่รวม scripts/traces/cookies/credentials อัปเดต PAR-172/173/176/180/181 โดยอ่านกลับยืนยัน metadata/status/parent/dependencies และ checklist เดิมทั้งหมด ยกเว้น password acceptance checkbox ที่มีหลักฐานผ่านใหม่ Parent ยัง In Progress/รอเจ้าของตรวจรับ
+
+
+## ส่งมอบ local commit ส่วนที่ 2: Password Dialog — 3 ตุลาคม 2026
+
+| การตรวจ snapshot | ผลจริง |
+|---|---|
+| `corepack pnpm install --frozen-lockfile` | ผ่าน (exit 0, 53.15s) |
+| `corepack pnpm exec vitest run --maxWorkers=1 --reporter=dot` | ผ่าน (exit 0, 216.04s) |
+| `corepack pnpm lint` | ผ่าน (exit 0, 15.61s) |
+| `corepack pnpm build` | ผ่าน (exit 0, 22.93s) |
+| `corepack pnpm exec tsc --noEmit` | ผ่าน (exit 0, 8.66s) |
+| `corepack pnpm exec playwright test --list` | ผ่าน (exit 0, 2.18s) |
+| Full Frontend tests | 266/266 ผ่าน |
+
+Password Dialog/Container/tests/workflow ส่งมอบต่อจากบัญชี: ปิดแล้วล้าง password, unknown warning คงอยู่, pending locks และ reset-before-navigation ใช้หลักฐาน Password Preview/real API เดิมและ Dialog/screenshots 34 PNG เพราะ production implementation ไม่เปลี่ยนเพิ่ม Transaction Calendar named locator ส่งในส่วนที่3
+
+ตรวจ snapshot ของ index แยกจาก changes ที่ยังไม่ staged ด้วย dependencies จาก frozen lockfile ตรวจ source หลัง checks และตรวจเอกสาร/relative links/staged diff/diff check ก่อน commit Hash บันทึกหลังสร้าง commit ใน ignored local receipt และ Linear จึงไม่ใส่ self-referencing hash ในเอกสารของ commit เอง
+
+ส่งเป็น local commit บน `codex/ui-foundation-dashboard` ไม่ push/PR/merge/production deployment ไม่มี TDG.md/screenshots/archives/private runners/session/cookies/credentials ใน commit Full Auth E2E ไม่รันซ้ำ ผลก่อนหน้ายัง8ผ่าน/1ไม่ผ่าน/1ข้าม (Sign Up429); ไม่ resetข้อมูล/counters Native devices/browser zoom200%/เจ้าของตรวจรับยังรอ ข้อความ working-tree ในรายงานเดิมเป็นประวัติหลักฐานก่อน local commits
