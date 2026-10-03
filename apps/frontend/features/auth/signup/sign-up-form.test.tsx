@@ -94,6 +94,52 @@ describe("SignUpForm", () => {
     expect(navigate).toHaveBeenCalledWith("/onboarding");
   });
 
+  it("focuses a duplicate email and preserves all fields without navigating", async () => {
+    const submit = vi.fn().mockRejectedValue(APIError.http(422, "VALIDATION_ERROR", { email: ["duplicate"] }));
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<SignUpForm submit={submit} navigate={navigate} />);
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชี" }));
+    expect(await screen.findByText("อีเมลนี้ถูกใช้แล้ว")).toBeVisible();
+    expect(screen.getByLabelText("อีเมล")).toHaveFocus();
+    expect(screen.getByLabelText("ชื่อผู้ใช้")).toHaveValue("Alice");
+    expect(screen.getByLabelText("อีเมล")).toHaveValue("alice@example.com");
+    expect(screen.getByLabelText("รหัสผ่าน", { exact: true })).toHaveValue("password1234");
+    expect(screen.getByLabelText("ยืนยันรหัสผ่าน")).toHaveValue("password1234");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "SIGNUP_DISABLED", "ขณะนี้ปิดรับสมัครบัญชีใหม่"],
+    [429, "RATE_LIMITED", "มีการลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่"],
+  ])("presents %s safely without automatic retry or clearing the draft", async (status, code, message) => {
+    const submit = vi.fn().mockRejectedValue(APIError.http(status, code, {}, "ui07-safe"));
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<SignUpForm submit={submit} navigate={navigate} />);
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชี" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("alert")).toHaveTextContent("รหัสอ้างอิง: ui07-safe");
+    expect(screen.getByLabelText("อีเมล")).toHaveValue("alice@example.com");
+    expect(submit).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("focuses mismatching password confirmation before making a request", async () => {
+    const submit = vi.fn();
+    const user = userEvent.setup();
+    render(<SignUpForm submit={submit} navigate={vi.fn()} />);
+    await fillValidForm(user);
+    await user.clear(screen.getByLabelText("ยืนยันรหัสผ่าน"));
+    await user.type(screen.getByLabelText("ยืนยันรหัสผ่าน"), "different-password");
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชี" }));
+    expect(screen.getByLabelText("ยืนยันรหัสผ่าน")).toHaveFocus();
+    expect(screen.getByLabelText("ยืนยันรหัสผ่าน")).toHaveAttribute("aria-invalid", "true");
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("focuses the first invalid field and prevents double submission", async () => {
     const user = userEvent.setup();
     let resolve!: () => void;

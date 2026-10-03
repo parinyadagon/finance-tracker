@@ -19,7 +19,7 @@
 | [AGENTS.md ที่ root](../AGENTS.md) | กติกาสำหรับ coding agents ทั้ง repository |
 | [DESIGN.md ที่ root](../DESIGN.md) | คู่มือ UX/UI สำหรับนักพัฒนาและ coding agents รวมค่าดีไซน์หลัก ตัวอย่าง components และลิงก์ไป UI Style Guide |
 
-[UI Foundation validation](product/ui-foundation-validation.md) บันทึก implementation และผลตรวจของ UI-01–UI-03 รวม Small controls, Dialog บัญชี/รหัสผ่าน, ownership ของบัญชี และรายการธุรกรรมล่าสุด UI-06 โดยแยกจากขอบเขต Dashboard เต็ม/กราฟและ Transaction list เต็มที่ยังไม่พัฒนา
+[UI Foundation validation](product/ui-foundation-validation.md) บันทึก implementation และผลตรวจของ UI-01–UI-03 รวม Small controls, Dialog บัญชี/รหัสผ่าน, ownership ของบัญชี, รายการธุรกรรมล่าสุด UI-06 และ Auth/Onboarding UI-07 โดยแยกจากขอบเขต Dashboard เต็ม/กราฟและ Transaction list เต็มที่ยังไม่พัฒนา
 
 ## ลำดับการอ่านที่แนะนำ
 
