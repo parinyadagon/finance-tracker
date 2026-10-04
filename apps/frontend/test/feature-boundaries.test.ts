@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint();
 const boundaryRules = new Set(["no-restricted-imports", "finance-boundaries/client-runtime", "finance-boundaries/dynamic-imports", "no-restricted-globals", "no-restricted-syntax"]);
@@ -11,6 +11,11 @@ async function violations(filePath: string, code: string) {
 }
 
 describe("Frontend architecture boundaries through the real ESLint config", () => {
+  beforeAll(async () => {
+    // Load plugins/configuration as suite setup, outside the first case's budget.
+    await eslint.calculateConfigForFile("app/probe.tsx");
+  });
+
   it.each([
     ["app/probe.tsx", 'import { readAccounts } from "@/features/accounts/api/server";'],
     ["features/onboarding/probe.ts", 'export { accountFormSchema } from "@/features/accounts/schema";'],
