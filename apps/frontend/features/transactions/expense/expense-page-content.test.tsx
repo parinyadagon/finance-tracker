@@ -56,7 +56,8 @@ it("shows the remembered account, frequent categories and money keyboard focus o
   expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveTextContent("ธนาคาร");
   const user = userEvent.setup();
   await user.click(screen.getByLabelText("หมวดรายจ่าย"));
-  expect(screen.getAllByRole("option").filter((option) => ["อาหาร", "เดินทาง"].includes(option.textContent!)).map((option) => option.textContent)).toEqual(["เดินทาง", "อาหาร"]);
+  const options = await screen.findAllByRole("option");
+  expect(options.filter((option) => ["อาหาร", "เดินทาง"].includes(option.textContent!)).map((option) => option.textContent)).toEqual(["เดินทาง", "อาหาร"]);
   await user.keyboard("{Escape}");
   expect(screen.getByLabelText("หมวดรายจ่าย")).toHaveTextContent("เลือกหมวดรายจ่าย");
   const amount = screen.getByLabelText("จำนวนเงิน (บาท)");

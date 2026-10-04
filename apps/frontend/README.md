@@ -161,6 +161,8 @@ Next.js เป็นเจ้าของ CSP, `Referrer-Policy` และ `priv
 
 ## ตรวจโค้ด
 
+ESLint บังคับ public feature entrypoints ตาม runtime, shared-layer boundaries และ aliases เมื่อข้าม directory รวม literal dynamic imports; Views ใช้ API/schema/RHF types แบบ type-only และรับข้อมูล/bindings ผ่าน props Client directive rule ตรวจ server dependencies โดยตรงร่วมกับ Next.js production build สำหรับ module graph รายละเอียดและข้อจำกัดอยู่ใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md#โครงสร้างที่มี-implementation-หลัง-par-182) และผลตรวจอยู่ใน [รายงาน PAR-182](../../docs/product/frontend-refactor-validation.md)
+
 เรียก checks ทั้งโปรเจกต์จาก repository root:
 
 ```bash
@@ -208,10 +210,11 @@ Calendar helpers ของ component tests และ E2E ใช้ [calendar-nav
 | [components/theme/](components/theme/) และ [providers/](providers/) | Theme control/context, authenticated identity context และ browser-cookie persistence |
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/form, Logout action และ route-state classification |
-| [features/onboarding/](features/onboarding/) | Account gate, Ledger API adapters, ฟอร์ม Onboarding, money/date validation และ Dashboard เริ่มต้น |
-| [features/accounts/](features/accounts/) | หน้าดู/เพิ่ม/แก้บัญชีการเงิน, browser API, money/Local Date/Instant adapters และการจัดการ version conflict |
-| [features/transactions/](features/transactions/) | Income form, schema/API adapters, intent/retry state, ยอดบัญชีและรายการล่าสุดขั้นต่ำ |
+| [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/Containers/Views, Logout action และ route-state classification |
+| [features/onboarding/](features/onboarding/) | Account gate, preparation/API, Onboarding Container/Form View และ money/date validation |
+| [features/accounts/](features/accounts/) | หน้าดู/เพิ่ม/แก้บัญชีการเงิน Container/View, browser/server API, money/Local Date/Instant adapters และ version conflict |
+| [features/reporting/](features/reporting/) | Dashboard เริ่มต้นและ public server entrypoint โดยอ่าน Accounts ใน route; ไม่มี Reports เต็ม |
+| [features/transactions/](features/transactions/) | Income/Expense Containers/Views, API/model/helpers, intent/retry state, navigation และ recent list ขั้นต่ำ |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |

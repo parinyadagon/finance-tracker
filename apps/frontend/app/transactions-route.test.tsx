@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import TransactionsPage from "./(app)/transactions/page";
+import TransactionsPage from "@/app/(app)/transactions/page";
 
 const { redirect, refresh, readRecentTransactions } = vi.hoisted(() => ({
   redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }),
