@@ -15,6 +15,7 @@ import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
 import { verifyRecentTransactions } from "./recent-transactions-fixture";
 import { verifyTransactionList } from "./transaction-list-fixture";
+import { verifyTransactionListFullStack } from "./transaction-list-validation-fixture";
 import { verifyRecentTransactionStressPresentation } from "./recent-transactions-presentation-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstablishedAccountOwnership } from "./account-validation-fixture";
@@ -32,6 +33,8 @@ const suffix = Date.now().toString(36);
 const password = "password1234";
 const changedPassword = "changed-password-1234";
 let transactionListSession: { baseURL: string; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> } | undefined;
+let foreignListSession: typeof transactionListSession;
+let foreignExpenseReferences: Awaited<ReturnType<typeof prepareForeignExpense>> | undefined;
 
 async function waitForAuthForm(page: Page, labels: string[], buttonName: string) {
   const authRequests: Request[] = [];
@@ -497,27 +500,33 @@ test.describe("enabled public Sign Up", () => {
     const changedPasswordLogin = await login(page, email, changedPassword);
     expect(changedPasswordLogin.status()).toBe(200);
     await expect(page).toHaveURL(/\/$/);
-    await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
-      await verifyIncome(page, testInfo);
-    });
-    await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
-      await verifyExpense(page, testInfo);
-    });
+    transactionListSession = { baseURL: targetOrigin, storageState: await page.context().storageState() };
     expect(foreignExpense).toBeDefined();
-    const foreignContext = await browser.newContext({
-      baseURL: targetOrigin, ignoreHTTPSErrors: true,
-      storageState: foreignExpense!.storageState,
-    });
+    foreignListSession = { baseURL: targetOrigin, storageState: foreignExpense!.storageState };
+    foreignExpenseReferences = foreignExpense!.references;
+  });
+
+  test("verifies Income, Expense and ownership regression using the existing two sessions", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined(); expect(foreignExpenseReferences).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    const foreignContext = await browser.newContext({ ...foreignListSession!, ignoreHTTPSErrors: true });
     try {
-      const foreignPage = await foreignContext.newPage();
+      const page = await context.newPage(); const foreignPage = await foreignContext.newPage();
+      await page.goto("/");
+      await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
+        await verifyIncome(page, testInfo);
+      });
+      await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
+        await verifyExpense(page, testInfo);
+      });
       await foreignPage.goto("/transactions/new?type=expense");
       await expect(foreignPage.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
       await verifyEstablishedAccountOwnership(page, foreignPage);
-      await verifyExpenseIsolation(page, foreignPage, foreignExpense!.references);
-    } finally {
-      await foreignContext.close();
-    }
-    transactionListSession = { baseURL: new URL(page.url()).origin, storageState: await page.context().storageState() };
+      await verifyExpenseIsolation(page, foreignPage, foreignExpenseReferences!);
+      transactionListSession = { baseURL: new URL(page.url()).origin, storageState: await context.storageState() };
+      foreignListSession = { baseURL: new URL(foreignPage.url()).origin, storageState: await foreignContext.storageState() };
+    } finally { await context.close(); await foreignContext.close(); }
   });
 
   test("verifies recent history regression and responsive presentation using the existing session", async ({ browser }, testInfo) => {
@@ -540,6 +549,18 @@ test.describe("enabled public Sign Up", () => {
       await page.goto("/transactions");
       await verifyTransactionList(page, testInfo);
     } finally { await context.close(); }
+  });
+  test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {
+    test.skip(process.env.FT12_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    const foreignContext = await browser.newContext({ ...foreignListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage(); const foreignPage = await foreignContext.newPage();
+      await page.goto("/transactions"); await foreignPage.goto("/transactions");
+      await verifyTransactionListFullStack(page, foreignPage);
+    } finally { await context.close(); await foreignContext.close(); }
   });
 });
 

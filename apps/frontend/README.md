@@ -40,7 +40,7 @@ Recent API/component คงขอบเขตล่าสุดไม่เก�
 - Session reset ล้าง list/options และ ignore late results ก่อน full-document auth navigation; ไม่ persist responses หรือ query drafts ใน browser storage และคง Income/ExpenseIntentProviders ใต้ layout เดิม
 - Error แสดง safe Thai copy/request ID เมื่อมี พร้อม retry หรือ controls สำหรับแก้ invalid query เมื่อโหลดสำเร็จหลัง interaction โฟกัสหัวข้อผลการค้นหา; error โฟกัส summary
 
-คำค้นอยู่ใน URL/history ตาม FT-12B ไม่บันทึก raw query ใน application logs และ [next.config.ts](next.config.ts) ปิด incoming request logs ของ `/transactions` และ `/api/transactions` ใน Dev ตาม Next.js logging API ไม่รวม Edit/Delete/Undo หรือ Transfer/Adjustment create Browser checks ใช้ [transaction-list-fixture.ts](test/e2e/transaction-list-fixture.ts) พร้อม session เดิมจาก Auth suite ผล TDG/checks และสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-12B validation](../../docs/product/ft-12b-validation.md) การตรวจรับรวมและเจ้าของยืนยันอยู่ FT-12C
+คำค้นอยู่ใน URL/history ตาม FT-12B ไม่บันทึก raw query ใน application logs และ [next.config.ts](next.config.ts) ปิด incoming request logs ของ `/transactions` และ `/api/transactions` ใน Dev ตาม Next.js logging API ไม่รวม Edit/Delete/Undo หรือ Transfer/Adjustment create Browser checks ใช้ [transaction-list-fixture.ts](test/e2e/transaction-list-fixture.ts) พร้อม session เดิมจาก Auth suite ผล TDG/checks และสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-12B validation](../../docs/product/ft-12b-validation.md) การตรวจรับรวมและเจ้าของยืนยันอยู่ [FT-12C validation](../../docs/product/ft-12-validation.md)
 
 ## Auth และ Onboarding (UI-07)
 
