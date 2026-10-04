@@ -47,6 +47,7 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
     if (initial?.page && initial.options) return { kind: "ready", page: initial.page, options: initial.options };
     return { kind: "loading" };
   });
+  const previousKind = useRef(state.kind);
   if (initial && loadedInitial !== initial) {
     setLoadedInitial(initial);
     setAttempt(0);
@@ -73,8 +74,9 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
 
   useEffect(() => {
     if (state.kind === "error") failureRef.current?.focus();
-    else if (state.kind === "ready" && (!initial || attempt > 0)) resultRef.current?.focus();
-  }, [state.kind, initial, attempt]);
+    else if (state.kind === "ready" && (previousKind.current !== "ready" || attempt > 0)) resultRef.current?.focus();
+    previousKind.current = state.kind;
+  }, [state.kind, attempt]);
 
   function retry() {
     if (!parsed.valid) return;
