@@ -23,6 +23,8 @@
 
 [Frontend Refactor validation](product/frontend-refactor-validation.md) บันทึก baseline, ผล checks และข้อจำกัดของ PAR-182 โดยแยกการส่งมอบโค้ดออกจาก owner acceptance
 
+[Transaction list Backend/API validation](product/ft-12a-validation.md) บันทึก TDG, query/ownership/snapshot tests, migration 7 และ query-plan evidence ของ FT-12A; UI/URL state และตรวจรับรวมยังอยู่ FT-12B/FT-12C
+
 ## ลำดับการอ่านที่แนะนำ
 
 1. เริ่มจาก [PRD ภาษาไทย](product/prd-thai.md)

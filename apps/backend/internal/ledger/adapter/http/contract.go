@@ -1,5 +1,41 @@
 package ledgerhttp
 
+// TransactionListParameters documents the GET query fields. Dates are Bangkok
+// calendar dates; omitted page fields use defaults, explicit zero is invalid.
+type TransactionListParameters struct {
+	Search     string `json:"search,omitempty"`
+	From       string `json:"from,omitempty"`
+	To         string `json:"to,omitempty"`
+	Type       string `json:"type,omitempty"`
+	AccountID  string `json:"accountId,omitempty"`
+	CategoryID string `json:"categoryId,omitempty"`
+	Sort       string `json:"sort,omitempty"`
+	Page       int32  `json:"page,omitempty"`
+	PageSize   int32  `json:"pageSize,omitempty"`
+}
+
+// TransactionPageResponse keeps counts exact beyond JavaScript's safe integers.
+type TransactionPageResponse struct {
+	Items       []TransactionSummaryResponse `json:"items"`
+	Total       string                       `json:"total"`
+	Page        int32                        `json:"page"`
+	PageSize    int32                        `json:"pageSize"`
+	HasNextPage bool                         `json:"hasNextPage"`
+}
+
+// TransactionFilterOptionResponse is selectable for history, including archives.
+type TransactionFilterOptionResponse struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Archived bool   `json:"archived"`
+}
+
+type TransactionFilterOptionsResponse struct {
+	Accounts   []TransactionFilterOptionResponse `json:"accounts"`
+	Categories []TransactionFilterOptionResponse `json:"categories"`
+}
+
 // TransactionFormPreferencesResponse contains active, owner-scoped selection hints.
 type TransactionFormPreferencesResponse struct {
 	LastAccountID *string  `json:"lastAccountId" tstype:"string | null,required"`

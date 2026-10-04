@@ -2,7 +2,7 @@
 
 เอกสารนี้ออกแบบ logical และ physical data model เป้าหมายของ Finance Tracker จาก Aggregate และ business rules ที่ยืนยันแล้ว โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของพฤติกรรมผลิตภัณฑ์ และ [Backend Architecture](../architecture/backend-architecture.md) เป็น source ของ Bounded Context, Aggregate และ transaction boundaries
 
-ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema, version 4 ของ `accounts`/`categories`, version 5 ของ `transactions` และ version 6 ของ `idempotency_records` ที่ implement แล้ว Budget tables ยังเป็น design baseline ส่วนการมี Transaction schema/Income Domain foundation ใน FT-10A ไม่ได้หมายความว่ามี create use case/API/UI หรือ atomic idempotency/account-lock protocol แล้ว
+ปัจจุบัน [SQL migrations](../../apps/backend/migrations/) versions 1–3 เป็น source of truth ของ Auth physical schema, version 4 ของ `accounts`/`categories`, version 5 ของ `transactions`, version 6 ของ `idempotency_records` และ version 7 ของ Transaction list indexes ที่ implement แล้ว Budget tables ยังเป็น design baseline ส่วนการมี Transaction schema/Income Domain foundation ใน FT-10A ไม่ได้หมายความว่ามี create use case/API/UI หรือ atomic idempotency/account-lock protocol แล้ว
 
 FT-10B–C เพิ่ม create Income use case/atomic idempotency/account locks, HTTP API และ read views ที่ใช้ schema เดิมแล้ว; ขอบเขต implementation ปัจจุบันอยู่ใน [Backend README](../../apps/backend/README.md#income-http-และ-read-views-ขั้นต่ำ-ft-10c) ส่วน Income UI อยู่ FT-10D
 
@@ -405,7 +405,9 @@ Reconciliation ต้องทำตามลำดับ `BEGIN READ COMMITTED 
 
 | Query path | Index baseline |
 |---|---|
-| Transaction list และ as-of/report range | `(user_id, occurred_at DESC, id) WHERE deleted_at IS NULL` |
+| Transaction list และ as-of/report range | `(user_id, occurred_at DESC, id DESC) WHERE deleted_at IS NULL` (migration 7) |
+| Transaction list amount sort | `(user_id, amount_minor DESC, occurred_at DESC, id DESC) WHERE deleted_at IS NULL` (migration 7) |
+| Transaction list type + timeline | `(user_id, type, occurred_at DESC, id DESC) WHERE deleted_at IS NULL` (migration 7) |
 | Balance ต่อ Source Account | `(user_id, source_account_id, occurred_at DESC) WHERE deleted_at IS NULL` |
 | Balance ต่อ Destination Account | `(user_id, destination_account_id, occurred_at DESC) WHERE deleted_at IS NULL` |
 | Expense by Category/Budget/Report | `(user_id, category_id, occurred_at DESC) WHERE deleted_at IS NULL` |
@@ -416,7 +418,7 @@ Reconciliation ต้องทำตามลำดับ `BEGIN READ COMMITTED 
 | Transaction Undo cleanup | `(undo_expires_at) WHERE deleted_at IS NOT NULL` |
 | Idempotency cleanup | `(expires_at)` |
 
-Note search เริ่มด้วย scoped `ILIKE` query และ pagination ตาม PRD ก่อน ยังไม่เพิ่ม `pg_trgm` หรือ full-text index จน query-plan/performance test แสดงความจำเป็น
+Note search ใน FT-12A ใช้ scoped literal substring ด้วย `strpos(lower(note), lower(search))` พร้อม pagination เพื่อให้ `%`, `_` และ `\` ไม่เป็น wildcard ยังไม่เพิ่ม `pg_trgm` หรือ full-text index Query-plan evidence สำหรับ amount/type sort บน fixture 10,000 รายการและผล upgrade 6 → 7 อยู่ใน [FT-12A validation](../product/ft-12a-validation.md); migration 7 เปลี่ยนเฉพาะ indexes ไม่เปลี่ยน data shape/grants
 
 ## Derived Queries
 
