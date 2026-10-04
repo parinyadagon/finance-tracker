@@ -4,6 +4,8 @@
 
 ผลล่าสุดของ Expense Backend/API และ generated contracts อยู่ใน [FT-11A validation](../docs/product/ft-11a-validation.md) และหัวข้อ [ผลตรวจ FT-11A](#ft-11a-expense-backendapi-และ-generated-contracts--30-กันยายน-2026) ด้านล่าง
 
+ผล Transaction list Backend/API ของ FT-12A รวม TDG, PostgreSQL snapshots, migration 7, generated contracts และ query-plan evidence อยู่ใน [FT-12A validation](../docs/product/ft-12a-validation.md) โดยแยกจาก UI/HTTPS/browser และ owner acceptance ของ FT-12B/C
+
 ## ไฟล์ infrastructure
 
 | ไฟล์ | หน้าที่ |

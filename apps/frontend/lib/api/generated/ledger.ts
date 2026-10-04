@@ -5,6 +5,44 @@
 // source: contract.go
 
 /**
+ * TransactionListParameters documents the GET query fields. Dates are Bangkok
+ * calendar dates; omitted page fields use defaults, explicit zero is invalid.
+ */
+export interface TransactionListParameters {
+  search?: string;
+  from?: string;
+  to?: string;
+  type?: string;
+  accountId?: string;
+  categoryId?: string;
+  sort?: string;
+  page?: number /* int32 */;
+  pageSize?: number /* int32 */;
+}
+/**
+ * TransactionPageResponse keeps counts exact beyond JavaScript's safe integers.
+ */
+export interface TransactionPageResponse {
+  items: TransactionSummaryResponse[];
+  total: string;
+  page: number /* int32 */;
+  pageSize: number /* int32 */;
+  hasNextPage: boolean;
+}
+/**
+ * TransactionFilterOptionResponse is selectable for history, including archives.
+ */
+export interface TransactionFilterOptionResponse {
+  id: string;
+  name: string;
+  type: string;
+  archived: boolean;
+}
+export interface TransactionFilterOptionsResponse {
+  accounts: TransactionFilterOptionResponse[];
+  categories: TransactionFilterOptionResponse[];
+}
+/**
  * TransactionFormPreferencesResponse contains active, owner-scoped selection hints.
  */
 export interface TransactionFormPreferencesResponse {

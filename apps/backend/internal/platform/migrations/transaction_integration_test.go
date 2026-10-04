@@ -240,8 +240,8 @@ func TestIncomeMigrationsUpgradeVersionFourWithoutChangingLedgerData(t *testing.
 		t.Fatal(err)
 	}
 	runner := platformmigrations.New(db.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE"))
-	if n, err := runner.Up(context.Background()); err != nil || n != 2 {
-		t.Fatalf("upgrade = %d,%v; want 2", n, err)
+	if n, err := runner.Up(context.Background()); err != nil || n != int(embedded.LatestVersion)-4 {
+		t.Fatalf("upgrade = %d,%v; want %d", n, err, embedded.LatestVersion-4)
 	}
 	if n, err := runner.Up(context.Background()); err != nil || n != 0 {
 		t.Fatalf("repeat = %d,%v; want 0", n, err)

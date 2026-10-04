@@ -60,10 +60,14 @@ func RegisterReadViews(server *echo.Echo, views ReadViewsUseCase, sessions Curre
 		}
 		result := make([]TransactionSummaryResponse, len(transactions))
 		for i, t := range transactions {
-			result[i] = TransactionSummaryResponse{ID: t.ID, Type: t.Type, AmountMinor: strconv.FormatInt(t.AmountMinor, 10),
-				SourceAccountID: t.SourceAccountID, SourceAccountName: t.SourceAccountName, DestinationAccountID: t.DestinationAccountID, DestinationAccountName: t.DestinationAccountName,
-				CategoryID: t.CategoryID, CategoryName: t.CategoryName, Note: t.Note, OccurredAt: t.OccurredAt.UTC().Format(time.RFC3339Nano), Version: t.Version}
+			result[i] = transactionSummary(t)
 		}
 		return c.JSON(http.StatusOK, result)
 	})
+}
+
+func transactionSummary(t application.TransactionResult) TransactionSummaryResponse {
+	return TransactionSummaryResponse{ID: t.ID, Type: t.Type, AmountMinor: strconv.FormatInt(t.AmountMinor, 10),
+		SourceAccountID: t.SourceAccountID, SourceAccountName: t.SourceAccountName, DestinationAccountID: t.DestinationAccountID, DestinationAccountName: t.DestinationAccountName,
+		CategoryID: t.CategoryID, CategoryName: t.CategoryName, Note: t.Note, OccurredAt: t.OccurredAt.UTC().Format(time.RFC3339Nano), Version: t.Version}
 }

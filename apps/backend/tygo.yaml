@@ -34,5 +34,7 @@ packages:
       - "expense_test.go"
       - "transaction.go"
       - "read_views.go"
+      - "transaction_list.go"
+      - "transaction_list_test.go"
       - "form_preferences.go"
       - "form_preferences_test.go"

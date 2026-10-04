@@ -69,10 +69,14 @@ func (r *Repository) ListRecentTransactions(ctx context.Context, owner domain.Us
 	}
 	results := make([]application.TransactionResult, len(rows))
 	for i, row := range rows {
-		results[i] = application.TransactionResult{ID: row.ID, Type: row.Type, AmountMinor: row.AmountMinor,
-			SourceAccountID: row.SourceAccountID, SourceAccountName: row.SourceAccountName,
-			DestinationAccountID: row.DestinationAccountID, DestinationAccountName: row.DestinationAccountName,
-			CategoryID: row.CategoryID, CategoryName: row.CategoryName, Note: row.Note, OccurredAt: row.OccurredAt.UTC(), Version: row.Version}
+		results[i] = row.result()
 	}
 	return results, nil
+}
+
+func (row transactionRow) result() application.TransactionResult {
+	return application.TransactionResult{ID: row.ID, Type: row.Type, AmountMinor: row.AmountMinor,
+		SourceAccountID: row.SourceAccountID, SourceAccountName: row.SourceAccountName,
+		DestinationAccountID: row.DestinationAccountID, DestinationAccountName: row.DestinationAccountName,
+		CategoryID: row.CategoryID, CategoryName: row.CategoryName, Note: row.Note, OccurredAt: row.OccurredAt.UTC(), Version: row.Version}
 }

@@ -142,6 +142,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 ## Query Flow
 
 - Ledger query ports คำนวณ balance ปัจจุบันและ balance ณ เวลาที่กำหนดจาก source-of-truth transactions
+- FT-12A ใช้ Transaction list application service/read port และ PostgreSQL/HTTP adapters แยกจาก bounded recent view; list count/page/labels และ filter options ใช้ read-only `REPEATABLE READ` snapshot ต่อ request ไม่มี business row locks หรือ writes รายละเอียด query/transport และข้อจำกัด offset pagination อยู่ใน [Backend README](../../apps/backend/README.md#transaction-list-api-และ-filter-options-ft-12a)
 - Budget ใช้ Ledger query port เพื่อคำนวณยอดใช้จริง โดยไม่บันทึกยอดใช้เป็น state ซ้ำ
 - Reporting adapters ใช้ parameterized aggregate queries ใน PostgreSQL และคืน read models โดยไม่บังคับโหลด aggregates
 - Dashboard, Budget และ Reports ต้องตัด soft-deleted transactions และใช้ timezone Asia/Bangkok ตาม PRD

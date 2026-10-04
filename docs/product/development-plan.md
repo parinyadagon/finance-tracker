@@ -30,6 +30,8 @@
 
 การจัดทำแผนตรวจเอกสาร โครงสร้างโค้ด และ Git state เท่านั้น ผล build/test เดิมให้ดูแหล่งอ้างอิงข้างต้น
 
+FT-12 แยกเป็น [FT-12A / PAR-189](https://linear.app/parinyadagon/issue/PAR-189) → [FT-12B / PAR-190](https://linear.app/parinyadagon/issue/PAR-190) → [FT-12C / PAR-191](https://linear.app/parinyadagon/issue/PAR-191) ภายใต้ parent PAR-127; FT-12A เพิ่ม list/filter-options Backend APIs และ generated contracts พร้อม migration 7 แล้วตาม [Backend README](../../apps/backend/README.md) กับ [ผล validation](ft-12a-validation.md) ส่วน list UI/URL state และตรวจรับ parent ยังรอ B/C ไม่ถือว่า FT-12 เสร็จทั้งชุด
+
 ## หลักการแตกงานและตรวจรับ
 
 1. ใช้ลำดับ **Milestone → งานย่อย → checklist** โดยงานย่อยมีผลลัพธ์เดียวที่ตรวจรับได้

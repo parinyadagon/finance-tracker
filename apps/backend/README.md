@@ -6,12 +6,14 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 
 ## โครงสร้างที่มีอยู่
 
+FT-12A เพิ่ม Transaction list Backend/API สำหรับค้นหา/กรอง/เรียง/แบ่งหน้า และตัวเลือกกรองรวม archived references พร้อม generated contracts แล้ว รายละเอียดอยู่ใน [Transaction list API](#transaction-list-api-และ-filter-options-ft-12a) และ [ผล validation](../../docs/product/ft-12a-validation.md) ส่วน UI/URL state และตรวจรับรวมอยู่ FT-12B/FT-12C
+
 | ตำแหน่ง | หน้าที่ |
 |---|---|
 | [cmd/api](cmd/api/main.go) | Composition root: อ่าน configuration, ประกอบ dependencies และจัดการ HTTP server กับการปิด process |
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
-| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions` และ version 6 เพิ่ม `idempotency_records` |
+| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions`, version 6 เพิ่ม `idempotency_records` และ version 7 ปรับ indexes สำหรับ Transaction list |
 | [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
@@ -46,7 +48,7 @@ Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) �
 - `POST /api/transactions/income` รับ `destinationAccountId`, `categoryId`, `amountMinor` เป็น digit-only decimal string ในช่วง VAL-02, optional `note` และ `occurredAt` เป็น RFC3339 instant พร้อม `Idempotency-Key` ตาม VAL-06; success และ replay ตอบ `201 {"id":"…","version":1}` โดย replay ไม่ตรวจ business references ซ้ำ
 - Key เดิม payload ต่างตอบ `409 IDEMPOTENCY_CONFLICT`; validation ตอบ `422 VALIDATION_ERROR` พร้อม fieldErrors เฉพาะ public fields การอ้างบัญชี/หมวดที่ไม่มี archived หรือเป็นของผู้อื่นตอบ validation รูปแบบเดียวกันโดยไม่เปิดเผย owner; malformed/unknown-field/trailing/non-object JSON ตอบ `400 BAD_REQUEST` และ body เกิน 16 KiB ตอบ `413 REQUEST_TOO_LARGE`
 - `GET /api/categories/income` คืน array ของ active income categories เฉพาะ session owner มี `id`, `name`, `color`, `icon`, `version`; หมวด expense และ archived ไม่อยู่ในตัวเลือก
-- `GET /api/transactions/recent` คืน non-deleted Transactions ของ owner ไม่เกิน 20 รายการ เรียง `occurred_at DESC, id DESC`; มี Transaction ID/version, decimal-string amount, source/destination account IDs/names, category ID/name, nullable note และ UTC RFC3339 instant Archived reference labels ยังอ่านได้; search/filter/sort/pagination อยู่ FT-12 และ Dashboard รายเดือนเต็มอยู่ FT-20
+- `GET /api/transactions/recent` คืน non-deleted Transactions ของ owner ไม่เกิน 20 รายการ เรียง `occurred_at DESC, id DESC`; มี Transaction ID/version, decimal-string amount, source/destination account IDs/names, category ID/name, nullable note และ UTC RFC3339 instant Archived reference labels ยังอ่านได้; list API เต็มอยู่ FT-12A ด้านล่าง ส่วน UI อยู่ FT-12B และ Dashboard รายเดือนเต็มอยู่ FT-20
 - Account list/update/409 snapshot คืน `hasBeenUsed` จาก `first_used_at` เพื่อให้ UI ล็อก Opening Balance/Tracking Start Date ได้ และ `balanceMinor` จาก Opening Balance กับ non-deleted Transactions ตามสูตร PRD ถึงเวลา PostgreSQL statement ปัจจุบัน โดยตรวจ tracking date ตาม Asia/Bangkok ใน statement snapshot เดียว ไม่มี mutable balance และไม่เปลี่ยน Opening Balance เป็น Income
 - Income ตรวจยอดสะสมทุก instant หลัง insert ภายใน transaction เดียวขณะถือ Account lock ก่อนเขียน usage markers/replay result โดยใช้ PostgreSQL `numeric`, รวมรายการเวลาเดียวกันเป็นผลเดียว และรวมเวลาล่วงหน้าที่รับได้ด้วย; หากยอดใดเกิน signed `int64` จะตอบ `422 VALIDATION_ERROR` พร้อม `fieldErrors.amountMinor: ["invalid"]` และ rollback Transaction, usage markers กับ idempotency claim ทั้งหมด ยอดติดลบภายในขอบเขตยัง valid และ query failure คืน safe server error
 - Account update/409 อ่าน snapshot ใน transaction หลัง Account lock; query failure rollback การแก้บัญชีด้วย ยอดรวมใช้ PostgreSQL `numeric` ระหว่าง sum ก่อนแปลงผลเป็น signed `int64`; ข้อมูลที่ถูกเขียนนอก Income/Expense use cases แล้วมียอดเกินขอบเขตยังคืน safe server error โดยไม่ wrap หรือ truncate ค่า
@@ -103,6 +105,8 @@ Routes ทั้งหมดใช้ session lookup เดิม; POST ใช�
 | `POST /api/transactions/expense` | สร้าง Expense/replay ด้วย Idempotency-Key แล้วตอบ `201` พร้อม ID/version; payload conflict ตอบ `409 IDEMPOTENCY_CONFLICT` |
 | `GET /api/categories/expense` | คืน active expense categories ของ session owner สำหรับ FT-11B |
 | `GET /api/transactions/recent` | คืนรายการล่าสุดไม่เกิน 20 รายการของ session owner พร้อม labels/amount/time/version; ไม่รวม soft-deleted |
+| `GET /api/transactions` | ค้นหา/กรอง/เรียง/แบ่งหน้า non-deleted Transactions ของ session owner พร้อม total และ labels |
+| `GET /api/transactions/filter-options` | คืนบัญชีและหมวดของ session owner รวม archived สำหรับตัวกรองประวัติ |
 
 Ledger routes ใช้ session ที่ตรวจ PostgreSQL ทุกครั้ง; POST/PATCH ใช้ CSRF, Origin และ Fetch Metadata guard เดิม Mutation จำกัด body 16 KiB และปฏิเสธ unknown fields, trailing JSON และ payload ที่ไม่ใช่ object เดียว Response ไม่คืน `userId`; `openingBalanceMinor`/`balanceMinor` เป็น decimal strings, `trackingStartDate` เป็น `YYYY-MM-DD` และมี `version` การแก้บัญชีล็อก target row และตรวจ version/`first_used_at` ใน transaction เดียว; บัญชีที่เคยถูกใช้แก้ยอดตั้งต้นหรือวันที่เริ่มติดตามไม่ได้ (`422 VALIDATION_ERROR`), ส่วนบัญชีของผู้อื่นหรือ archived ได้ safe `404`
 
@@ -110,7 +114,7 @@ Ledger routes ใช้ session ที่ตรวจ PostgreSQL ทุกคร
 
 Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
-Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 6 หรือ Auth/Ledger/Platform idempotency columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
+Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 7 หรือ Auth/Ledger/Platform idempotency columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
 | Environment | การใช้งาน |
 |---|---|
@@ -171,6 +175,35 @@ JSON logs บันทึก request ID, route ที่รู้จัก, HTTP
 - [Backend Architecture](../../docs/architecture/backend-architecture.md): แนวทางสถาปัตยกรรมและขอบเขต modules สำหรับการพัฒนาต่อ
 - [PRD](../../docs/product/prd-thai.md) และ [Domain Glossary](../../docs/product/domain-glossary.md): requirements, business rules และคำศัพท์กลาง
 - [Documentation Index](../../docs/README.md): สารบัญเอกสารของโครงการ
+
+## Transaction list API และ filter options (FT-12A)
+
+[Application service/read port](internal/ledger/application/transaction_list.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transaction_list.go) และ [HTTP adapter](internal/ledger/adapter/http/transaction_list.go) ประกอบใน `cmd/api` โดยไม่ขยาย recent API เดิม ทั้งสอง GET ใช้ session lookup เดิม ไม่มี query/body สำหรับเลือก owner และตอบ `Cache-Control: no-store` พร้อม request ID
+
+`GET /api/transactions` รับ query fields ต่อไปนี้ ใช้ร่วมกันได้:
+
+| Field | ความหมายและขอบเขต |
+|---|---|
+| `search` | Substring ใน note แบบ literal ไม่แยกตัวพิมพ์เล็กใหญ่, normalize Unicode NFC โดยไม่ trim; ไม่เกิน 500 Unicode code points, ห้าม invalid UTF-8/NUL; `%`, `_` และ `\` เป็นอักขระปกติ |
+| `from`, `to` | Optional `YYYY-MM-DD` ปี 0001–9999 ตาม Asia/Bangkok; รวมทั้งวันต้นและวันท้ายด้วยช่วง `[from midnight, day after to midnight)`; `to` ต้องไม่ก่อน `from`; ระบุด้านเดียวได้ |
+| `type` | `income`, `expense`, `transfer`, `adjustment`; ว่าง/ไม่ระบุหมายถึงทุกประเภท |
+| `accountId` | Optional canonical UUID; ตรงกับต้นทาง **หรือ** ปลายทาง จึงรองรับ Transfer/Adjustment; uppercase UUID normalize เป็น lowercase |
+| `categoryId` | Optional canonical UUID; ตรงกับ category ของรายการ |
+| `sort` | `newest` (default), `oldest`, `amount-desc`, `amount-asc`; ว่างใช้ default |
+| `page` | Positive decimal integer 1–2147483647, default 1 |
+| `pageSize` | Positive decimal integer 1–100, default 20 |
+
+Empty string fields หมายถึงไม่กรอง/default แต่ `page`/`pageSize` ที่ส่งเป็นค่าว่างหรือ 0 ไม่ valid; unknown/repeated fields และ malformed URL encoding ตอบ `422 VALIDATION_ERROR` โดย unknown/malformed query ใช้ `fieldErrors.query` ไม่ echo raw keys/values การอ้าง UUID ที่มีรูปแบบถูกต้องแต่ไม่พบหรือเป็นของผู้อื่นให้ผลลัพธ์ว่างเหมือนกัน ไม่เปิดเผย owner; ตัวเลือกกรองคืนเฉพาะข้อมูลของ session owner
+
+Response คือ `{ items, total, page, pageSize, hasNextPage }`; `total` เป็น decimal string เพื่อคงจำนวนที่เกิน JavaScript safe integer ส่วน `page`/`pageSize` เป็น numbers และ `hasNextPage` เป็น boolean `items` ใช้ [TransactionSummaryResponse](internal/ledger/adapter/http/contract.go) เดิมรวม ID/version, amount decimal string, UTC RFC3339Nano instant, nullable account/category labels และ note หน้าว่างยังคืน `items: []` กับ total ที่ถูกต้อง; เกินหน้าสุดท้ายไม่ย้อนหน้าโดย API
+
+ลำดับที่ครบทุก tie คือ `occurred_at DESC, id DESC` สำหรับ newest และกลับทั้งคู่สำหรับ oldest; amount-desc ใช้ `amount_minor DESC, occurred_at DESC, id DESC` และ amount-asc กลับทั้งสามคอลัมน์ จำนวนเงินใช้ magnitude ที่เก็บใน schema เดิม; Adjustment แยกทิศทางบวก/ลบด้วย destination/source account ส่วน Transfer คงทั้งต้นทางและปลายทางใน representation
+
+List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ page/labels เห็น snapshot เดียวกัน ไม่มี `FOR UPDATE`, usage marker, version หรือ idempotency writes; query/commit failure ไม่คืน partial results แต่ละ request อ่าน snapshot ใหม่ ดังนั้น offset pages ข้าม requests อาจเลื่อนเมื่อมีการเพิ่ม/แก้/ลบรายการระหว่างนั้น ไม่อ้าง snapshot ต่อเนื่องข้ามหน้า List ตัด `deleted_at IS NOT NULL` แม้อยู่ใน Undo window และยัง join labels ของ archived references
+
+`GET /api/transactions/filter-options` ไม่รับ query fields คืน `{ accounts: [{id,name,type,archived}], categories: [{id,name,type,archived}] }` รวม active/archived ของ owner เรียง `name_normalized, id` และคืน arrays ว่างเมื่อไม่มีข้อมูล อ่านทั้งสองชุดใน read-only snapshot เดียว การใช้ archived options ในประวัติไม่เปลี่ยนกฎ active-only ของฟอร์มสร้างรายการ
+
+[Migration 7](migrations/00007_transaction_list_indexes.sql) ปรับ timeline index ให้มี `id DESC` และเพิ่ม amount/type indexes จาก query-plan evidence โดยไม่เปลี่ยน business columns/constraints หรือ runtime grants Readiness ต้องผ่าน migration 7 ก่อนใช้ revision นี้ Generated contracts สร้างจาก Go DTO ผ่านคำสั่งเดิม; list UI/URL state, edit/delete/Undo, Transfer/Adjustment create และ production deployment ยังอยู่นอก FT-12A
 
 ## Form preferences สำหรับ Income/Expense (FT-11B)
 
