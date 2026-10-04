@@ -51,7 +51,7 @@ export function TransactionListView({ values, onChange, state, pending, canRetry
       {invalid && <FieldError id={`txn-${field}-error`}>กรุณาตรวจสอบ{label}</FieldError>}
     </Field>;
   }
-  const referenceChoices = (items?: TransactionFilterOptionResponse[]) => [["", "ทั้งหมด"], ...(items ?? []).map((item) => [item.id, `${item.name}${item.archived ? " (เก็บถาวร)" : ""}`])];
+  const referenceChoices = (items?: TransactionFilterOptionResponse[], includeType = false) => [["", "ทั้งหมด"], ...(items ?? []).map((item) => [item.id, `${item.name}${includeType ? ` — ${labels[item.type]}` : ""}${item.archived ? " (เก็บถาวร)" : ""}`])];
 
   return <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -76,7 +76,7 @@ export function TransactionListView({ values, onChange, state, pending, canRetry
             </Field>)}
             {select("type", "ประเภท", types)}
             {select("accountId", "บัญชี", referenceChoices(options?.accounts))}
-            {select("categoryId", "หมวดหมู่", referenceChoices(options?.categories))}
+            {select("categoryId", "หมวดหมู่", referenceChoices(options?.categories, true))}
             {select("sort", "เรียงลำดับ", sorts)}
             {select("pageSize", "รายการต่อหน้า", [["20", "20"], ["50", "50"], ["100", "100"]])}
           </FieldGroup>

@@ -53,3 +53,16 @@ Browser รอบแรกไม่ผ่านเพราะ Income fixture �
 `recent-transactions-fixture.ts` ย้ายการตรวจ recent20 ไปฟอร์ม Income เดิม เพราะ `/transactions` ใช้ full list แล้ว ไม่เปลี่ยน recent API/component หรือ providers ของ Income/Expense การตรวจ initial Server Page failures ใช้ route tests; browser intercept ไม่ครอบคลุม server fetch
 
 Owner acceptance, archived/soft-deleted fixtures และ isolation สองผู้ใช้บน full list API/UI ร่วมกันยังอยู่ FT-12C; unit/FT-12A integration evidence ไม่แทนการตรวจรวมดังกล่าว ยังไม่ได้รัน Safari/อุปกรณ์จริง, Linux/race/GitHub Actions, PR review หรือ production deployment ยังไม่ merge/ปิด parent FT-12
+
+## แก้ review finding: หมวดชื่อเดียวกันต่างประเภท
+
+4 ตุลาคม 2026 — ปรับ labels ของตัวกรองหมวดเป็น `ชื่อ — รายรับ` หรือ `ชื่อ — รายจ่าย` และต่อท้าย `(เก็บถาวร)` เมื่อ archived ตาม CAT-07/CAT-12 ใน PRD ใช้ `type` จาก filter-options เดิม คง IDs/ลำดับ/options ทุกประเภทไว้และไม่เปลี่ยน type/category query semantics หรือตัวเลือกบัญชี ไม่มี API/generated contract/database changes
+
+- TDG Red: regression test ที่มี `อื่น ๆ` สองประเภทล้มเหลวจริง เพราะ label เดิมไม่มีประเภท (1 fail / 2 tests ข้ามด้วย name filter); Green หลังเพิ่มประเภทผ่าน test เดิม
+- เพิ่ม Container regression: เลือก `อื่น ๆ — รายจ่าย` จาก label แล้วตรวจ `categoryId` ฝั่ง expense และ `type=expense` ใน URL กับ arguments ที่ส่งให้ API reader รวม selected value หลังโหลด; View ตรวจ IDs/ลำดับ, archived suffix และ account label เดิม
+- Focused View/Container tests รอบสุดท้ายผ่าน **9 tests / 2 files**, ไม่มี fail/skip; `corepack pnpm test` ผ่าน **370 tests / 64 files**, ไม่มี fail/skip
+- `corepack pnpm lint` และ `corepack pnpm exec tsc --noEmit` ผ่าน; TypeScript รอบแรกพบ test option `exact` ที่ Testing Library ไม่รองรับ จึงลบ option นี้แล้วตรวจ focused tests และ TypeScript ผ่าน
+- ตรวจ diff/Markdown/relative links ของเอกสารนี้ด้วย manual checks และ `git diff --check` ผ่าน Logs อยู่ใน ignored `infra/.state/par190-category-{red,green,focused,tests,lint,types}.log`
+- Helper digest ยังไม่ตรง TDG skill จึงไม่ execute; coverage provider ยังไม่มีตาม `TDG.md` เดิม ไม่แก้/stageไฟล์นี้ ใช้ atomic Conventional fix commit ตามแผนที่เจ้าของอนุมัติ
+
+รอบแก้ review นี้ตรวจเฉพาะ Frontend tests/lint/types และเอกสาร ไม่ได้รัน production build, HTTPS Preview rebuild/smoke/browser หรือ PostgreSQL integration ซ้ำ ผลเดิมข้างต้นเป็นหลักฐานของ revision ก่อนแก้ label; owner/full-stack acceptance ยังคงอยู่ FT-12C และยังไม่ push/merge
