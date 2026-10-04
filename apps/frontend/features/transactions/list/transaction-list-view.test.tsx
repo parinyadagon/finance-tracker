@@ -3,10 +3,21 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TransactionListView } from "./transaction-list-view";
 import { parseTransactionQuery } from "./query";
-import { listOptions, listPage } from "./fixtures.test-support";
+import { categoryId, expenseCategoryId, listOptions, listPage, sameNameCategoryOptions } from "./fixtures.test-support";
 
 const callbacks = { onApply: vi.fn(), onReset: vi.fn(), onRetry: vi.fn(), onPage: vi.fn(), onChange: vi.fn(), resultRef: null, failureRef: null };
 describe("Transaction list presentation", () => {
+  it("distinguishes same-name categories by type while preserving IDs, order, archived suffix and account labels", () => {
+    render(<TransactionListView {...callbacks} values={parseTransactionQuery(new URLSearchParams()).values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: sameNameCategoryOptions, page: listPage("ชื่อซ้ำ") }} />);
+    const categories = within(screen.getByLabelText("หมวดหมู่")).getAllByRole("option");
+    expect(categories.map((option) => option.textContent)).toEqual([
+      "ทั้งหมด", "อื่น ๆ — รายรับ", "อื่น ๆ — รายจ่าย", "อาหาร — รายจ่าย (เก็บถาวร)",
+    ]);
+    expect(categories[1]).toHaveValue(categoryId);
+    expect(categories[2]).toHaveValue(expenseCategoryId);
+    expect(screen.getByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
+  });
   it("shows archived labels and source/destination direction for both adjustment signs", () => {
     const plus = { ...listPage("ตรวจนับเพิ่ม").items[0], id: "plus", type: "adjustment", categoryId: null, categoryName: null, amountMinor: "100" };
     const minus = { ...plus, id: "minus", note: "ตรวจนับลด", sourceAccountId: plus.destinationAccountId, sourceAccountName: plus.destinationAccountName, destinationAccountId: null, destinationAccountName: null, amountMinor: "200" };

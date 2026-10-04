@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TransactionListContent } from "./transaction-list-content";
-import { accountId, categoryId, listOptions, listPage } from "./fixtures.test-support";
+import { accountId, categoryId, expenseCategoryId, listOptions, listPage, sameNameCategoryOptions } from "./fixtures.test-support";
 import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 
@@ -20,6 +20,29 @@ function navigate(query: string) {
 beforeEach(() => { window.history.replaceState(null, "", "/transactions?pageSize=1"); });
 
 describe("Transaction list URL Container", () => {
+  it("sends the expense category ID from a same-name option to both URL and API query", async () => {
+    const page = listPage("เลือกหมวดรายจ่าย");
+    page.items[0] = { ...page.items[0], type: "expense", sourceAccountId: accountId, sourceAccountName: "เงินสดเดิม",
+      destinationAccountId: null, destinationAccountName: null, categoryId: expenseCategoryId, categoryName: "อื่น ๆ" };
+    const readPage = vi.fn().mockResolvedValue(page);
+    const readOptions = vi.fn().mockResolvedValue(sameNameCategoryOptions);
+    const user = userEvent.setup();
+    render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: sameNameCategoryOptions }} readPage={readPage} readOptions={readOptions} navigate={navigate} />);
+    await user.selectOptions(screen.getByLabelText("ประเภท"), "expense");
+    // Type and category remain independent filters; both category types stay available.
+    expect(screen.getByRole("option", { name: "อื่น ๆ — รายรับ" })).toHaveValue(categoryId);
+    await user.selectOptions(screen.getByLabelText("หมวดหมู่"), screen.getByRole("option", { name: "อื่น ๆ — รายจ่าย" }));
+    await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
+    expect(await screen.findByText("เลือกหมวดรายจ่าย")).toBeVisible();
+    expect(readPage).toHaveBeenCalledOnce();
+    const sent = new URLSearchParams(readPage.mock.calls[0][0]);
+    const url = new URLSearchParams(window.location.search);
+    for (const query of [sent, url]) {
+      expect(query.get("categoryId")).toBe(expenseCategoryId);
+      expect(query.get("type")).toBe("expense");
+    }
+    expect(screen.getByLabelText("หมวดหมู่")).toHaveValue(expenseCategoryId);
+  });
   it("shows the initial read and navigates filters and pages using a single URL query", async () => {
     const readPage = vi.fn(async (query: string) => listPage("หน้าที่โหลด", Number(new URLSearchParams(query).get("page") ?? 1)));
     const readOptions = vi.fn().mockResolvedValue(listOptions);
