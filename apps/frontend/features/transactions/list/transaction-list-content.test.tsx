@@ -21,6 +21,17 @@ function navigate(query: string) {
 beforeEach(() => { window.history.replaceState(null, "", "/transactions?pageSize=1"); });
 
 describe("Transaction list URL Container", () => {
+  it("focuses results when a matching RSC snapshot completes a loading history read", () => {
+    const readPage = vi.fn((_query: string, _signal?: AbortSignal) => {
+      void _query; void _signal;
+      return new Promise<ReturnType<typeof listPage>>(() => {});
+    });
+    const { rerender } = render(<TransactionListContent initial={{ query: "another" }} readPage={readPage} readOptions={async () => listOptions} />);
+    expect(screen.getByText("กำลังโหลดรายการ…")).toBeVisible();
+    rerender(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("server ใหม่"), options: listOptions }} readPage={readPage} />);
+    expect(screen.getByRole("heading", { name: "ผลการค้นหา" })).toHaveFocus();
+    expect(readPage.mock.calls[0][1]?.aborted).toBe(true);
+  });
   it("updates a same-URL server snapshot without losing the draft or open filter", async () => {
     const user = userEvent.setup();
     const readPage = vi.fn();
