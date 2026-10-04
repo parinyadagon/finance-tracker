@@ -56,6 +56,10 @@ Containers เชื่อม React Hook Form ผ่าน Controller/useControl
 
 ฟอร์มรายรับ/รายจ่ายใหม่เริ่มด้วยวันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) และ reset หลังบันทึกสำเร็จด้วย clock ปัจจุบัน ส่วนบัญชี/Onboarding เริ่มด้วยวันที่วันนี้จาก server; การเปิด picker/กลับมามี intent draft ไม่ทับค่าเดิม ดูผลตรวจชุดปัจจุบันใน [validation](../../docs/product/ui-foundation-validation.md#shadcn-datetime-picker--2-ตุลาคม-2026-working-tree)
 
+## Onboarding Container/View
+
+[OnboardingPageContent](features/onboarding/onboarding-page-content.tsx) ถือ preparation promise, RHF/schema, error mapping/focus และ unknown-outcome recovery; [OnboardingFormView](features/onboarding/onboarding-form-view.tsx) รับ bindings/errors/status/callbacks และคง markup เดิม Preparation สำเร็จจึงแสดงฟอร์ม และการ retry ที่ผล mutation ยังไม่แน่ชัดยังอ่านสถานะบัญชีก่อนส่งอีกครั้งตาม workflow เดิม
+
 ## Accounts public API และ Dashboard
 
 Accounts browser/server adapters อยู่ใน `features/accounts/api/` โดย Onboarding ใช้ `readBrowserAccounts` และ account form schema/types ผ่าน [Accounts client entrypoint](features/accounts/client.ts) ส่วน routes/layouts ใช้ `readAccounts` ผ่าน [Accounts server entrypoint](features/accounts/server.ts) โดยตรง Dashboard ที่รับ accounts/month ผ่าน props อยู่ใน `features/reporting/dashboard/` และเปิดผ่าน [Reporting server entrypoint](features/reporting/server.ts) Onboarding ถือ account gate และ first-account workflow ต่อไป

@@ -8,6 +8,20 @@ import { APIError } from "@/lib/api/error";
 import { OnboardingPageContent } from "./onboarding-page-content";
 
 describe("OnboardingPageContent", () => {
+  it("keeps focus on the first invalid name when the date is also empty", async () => {
+    const submit = vi.fn();
+    const user = userEvent.setup();
+    render(<OnboardingPageContent prepare={vi.fn().mockResolvedValue(undefined)} submit={submit} today="2026-09-24" />);
+    const name = await screen.findByLabelText("ชื่อบัญชี");
+    await user.click(screen.getByRole("button", { name: "เงินสด" }));
+    await user.click(screen.getByRole("button", { name: "ล้างวันที่เริ่มติดตาม" }));
+    await user.click(screen.getByRole("button", { name: "สร้างบัญชีแรก" }));
+    await waitFor(() => expect(screen.getByLabelText("วันที่เริ่มติดตาม")).toHaveAttribute("aria-invalid", "true"));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(name).toHaveFocus();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("unlocks and focuses the calendar trigger after a delayed date field rejection", async () => {
     let reject!: (error: unknown) => void;
     const submit = vi.fn(() => new Promise((_resolve, fail) => { reject = fail; }));

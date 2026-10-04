@@ -33,6 +33,12 @@
 
 ตรวจ working tree เทียบ `b12cb2f`: Accounts/Onboarding/Reporting และ route gates/Accounts/Dashboard/Auth routes ผ่าน 85/85 tests ใน 12 files; lint, production build และ TypeScript หลัง build ผ่านทั้งหมด Relative links ที่ได้รับผล 116 links ผ่าน Review/commit receipt อยู่ใน Linear; HTTPS รวมอยู่ใน PAR-188
 
+## PAR-185 — Onboarding
+
+คง preparation/RHF/schema/submit/error mapping/focus/recovery ใน OnboardingPageContent และเพิ่ม OnboardingFormView ที่รับ fields/errors/status/callbacks; markup/labels/styles และ full-document navigation เดิม Controlled fields ใช้ useController ใน Container โดย form owner/defaultValues เดิมไม่เปลี่ยน
+
+รอบแรก Onboarding และ route gates ผ่าน 41/41 tests/checks แต่ review พบว่าลำดับ RHF registration ทำให้ focus ชื่อถูกวันที่ทับเมื่อทั้งสองผิดพร้อมกัน Regression test ยืนยัน failure ก่อนแก้ จากนั้นคืนลำดับ register ของ name/openingBalance ก่อน controlled fields และตรวจ revision ใหม่เทียบ `dc80bc5`: ผ่าน 42/42 tests ใน 5 files รวม case ใหม่; lint/build/TypeScript หลัง build ผ่านทั้งหมด ครอบคลุม StrictMode preparation, validation/focus, uncertain draft/status-read failure และอ่านบัญชีก่อน retry Relative links ที่ได้รับผล 107 links ผ่าน Review/commit receipt อยู่ใน Linear; HTTPS รวมอยู่ใน PAR-188
+
 ## หลักฐานและสถานะตรวจรับ
 
 Logs/receipts ของแต่ละ revision อยู่ใน ignored `apps/frontend/test-results/fe-refactor/` ไม่ commit screenshots, traces, sessions หรือ credentials และไม่ใช้ผลเก่าแทน revision ใหม่ งานเดิม `TDG.md` อยู่นอกขอบเขตและไม่ stage
