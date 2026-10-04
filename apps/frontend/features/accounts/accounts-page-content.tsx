@@ -13,7 +13,7 @@ import { presentAPIError } from "@/lib/api/error-presenter";
 
 import { AccountDraftConfirmation, AccountFormDialog, type AccountFailure } from "./account-form-dialog";
 import { formatLocalDate, formatMinorBaht, minorToBahtInput } from "./adapters";
-import { createAccount, readBrowserAccounts, updateAccount } from "./api";
+import { createAccount, readBrowserAccounts, updateAccount } from "@/features/accounts/api/browser";
 import { accountFormSchema, type AccountFormInput, type AccountFormValues } from "./schema";
 
 const typeNames: Record<string, string> = { cash: "เงินสด", bank: "ธนาคาร", e_wallet: "กระเป๋าเงิน" };

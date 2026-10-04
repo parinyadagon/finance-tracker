@@ -27,6 +27,12 @@
 
 ตรวจ working tree เทียบ baseline `1bc8b88`: focused tests `features/transactions app/income-route.test.tsx app/transactions-route.test.tsx lib/api/browser.test.ts` ผ่าน 98/98 ใน 20 files; lint, production build และ TypeScript หลัง build ผ่านทั้งหมด ตรวจ relative links ที่ได้รับผล 186 links ผ่าน Subagent review และ commit receipt บันทึกใน Linear หลังตรวจเสร็จ ส่วน HTTPS ตรวจใน PAR-188
 
+## PAR-184 — Accounts API/Dashboard
+
+รวม Accounts adapters ใน `api/`, เปิด browser API/schema/types ผ่าน client entrypoint และให้ routes/layouts อ่าน Accounts ผ่าน server entrypoint โดยตรง Dashboard/tests ย้ายไป Reporting พร้อม server entrypoint โดยคง presentation เดิม เพิ่ม Dashboard route regressions สำหรับ account read ต่อ render, safe failures/401 และ unexpected errors
+
+ตรวจ working tree เทียบ `b12cb2f`: Accounts/Onboarding/Reporting และ route gates/Accounts/Dashboard/Auth routes ผ่าน 85/85 tests ใน 12 files; lint, production build และ TypeScript หลัง build ผ่านทั้งหมด Relative links ที่ได้รับผล 116 links ผ่าน Review/commit receipt อยู่ใน Linear; HTTPS รวมอยู่ใน PAR-188
+
 ## หลักฐานและสถานะตรวจรับ
 
 Logs/receipts ของแต่ละ revision อยู่ใน ignored `apps/frontend/test-results/fe-refactor/` ไม่ commit screenshots, traces, sessions หรือ credentials และไม่ใช้ผลเก่าแทน revision ใหม่ งานเดิม `TDG.md` อยู่นอกขอบเขตและไม่ stage

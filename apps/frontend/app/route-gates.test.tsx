@@ -17,8 +17,8 @@ vi.mock("@/features/auth/server", async () => ({
   readCurrentSession,
   classifyProtectedSessionFailure: (await vi.importActual<typeof import("@/features/auth/route-boundary")>("@/features/auth/route-boundary")).classifyProtectedSessionFailure,
 }));
+vi.mock("@/features/accounts/server", () => ({ readAccounts }));
 vi.mock("@/features/onboarding/server", async () => ({
-  readAccounts,
   accountGateDestination: (await vi.importActual<typeof import("@/features/onboarding/account-gate")>("@/features/onboarding/account-gate")).accountGateDestination,
 }));
 vi.mock("@/features/auth/client", () => ({ LogoutButton: () => null }));

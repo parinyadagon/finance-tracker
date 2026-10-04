@@ -56,6 +56,10 @@ Containers เชื่อม React Hook Form ผ่าน Controller/useControl
 
 ฟอร์มรายรับ/รายจ่ายใหม่เริ่มด้วยวันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) และ reset หลังบันทึกสำเร็จด้วย clock ปัจจุบัน ส่วนบัญชี/Onboarding เริ่มด้วยวันที่วันนี้จาก server; การเปิด picker/กลับมามี intent draft ไม่ทับค่าเดิม ดูผลตรวจชุดปัจจุบันใน [validation](../../docs/product/ui-foundation-validation.md#shadcn-datetime-picker--2-ตุลาคม-2026-working-tree)
 
+## Accounts public API และ Dashboard
+
+Accounts browser/server adapters อยู่ใน `features/accounts/api/` โดย Onboarding ใช้ `readBrowserAccounts` และ account form schema/types ผ่าน [Accounts client entrypoint](features/accounts/client.ts) ส่วน routes/layouts ใช้ `readAccounts` ผ่าน [Accounts server entrypoint](features/accounts/server.ts) โดยตรง Dashboard ที่รับ accounts/month ผ่าน props อยู่ใน `features/reporting/dashboard/` และเปิดผ่าน [Reporting server entrypoint](features/reporting/server.ts) Onboarding ถือ account gate และ first-account workflow ต่อไป
+
 ## โครงสร้าง Transactions
 
 Transactions แยก `income/` และ `expense/` สำหรับ Container/View/schema/provider พร้อม tests ข้างโค้ด, `recent/` สำหรับรายการและ formatting, `api/` สำหรับ browser/server adapters และ contract guards, `model/` สำหรับ intent protocol, preferences, failure classification และ amount/date helpers ที่ใช้ร่วมกัน, `components/` สำหรับ navigation ใช้ [server entrypoint](features/transactions/server.ts) ใน routes/layouts และคง providers ใต้ authenticated layout ผล baseline และ checks ของการย้ายอยู่ใน [Frontend Refactor validation](../../docs/product/frontend-refactor-validation.md)

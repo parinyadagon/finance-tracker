@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createBrowserTransport } from "@/lib/api/browser";
 import { server } from "@/test/mocks/server";
 
-import { createAccount, updateAccount } from "./api";
+import { createAccount, updateAccount } from "./browser";
 
 const account = { id: "11111111-1111-4111-8111-111111111111", name: "ธนาคาร", type: "bank", openingBalanceMinor: "125075", balanceMinor: "125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
 
