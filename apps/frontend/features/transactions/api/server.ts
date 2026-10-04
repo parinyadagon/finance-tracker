@@ -1,10 +1,17 @@
 import "server-only";
 import { isAccountList } from "@/lib/api/account";
 import { requestServerJSON, type ServerTransport } from "@/lib/api/server";
-import { isFormPreferences, isIncomeCategoryList, isRecentTransactionList } from "./contract";
+import { isFormPreferences, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = Pick<ServerTransport, "requestJSON">;
 const defaultTransport: Transport = { requestJSON: requestServerJSON };
+
+export function readTransactionPage(query: string, transport: Transport = defaultTransport) {
+  return transport.requestJSON(`/api/transactions${query ? `?${query}` : ""}`, { validate: isTransactionPage });
+}
+export function readTransactionFilterOptions(transport: Transport = defaultTransport) {
+  return transport.requestJSON("/api/transactions/filter-options", { validate: isTransactionFilterOptions });
+}
 
 export function readRecentTransactions(transport: Transport = defaultTransport) {
   return transport.requestJSON("/api/transactions/recent", { validate: isRecentTransactionList });

@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+Transaction list UI/URL state, TDG และผลตรวจของ PAR-190 อยู่ใน [FT-12B validation](product/ft-12b-validation.md); การตรวจรับรวมยังอยู่ FT-12C
+
 เอกสารของโปรเจกต์แบ่งเป็น 4 หมวดหลัก เพื่อให้ค้นหาและดูแลได้ง่าย
 
 | หมวด | เนื้อหา |

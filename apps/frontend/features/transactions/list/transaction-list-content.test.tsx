@@ -1,0 +1,128 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useSyncExternalStore } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TransactionListContent } from "./transaction-list-content";
+import { accountId, categoryId, listOptions, listPage } from "./fixtures.test-support";
+import { APIError } from "@/lib/api/error";
+import { clearBrowserSessionState } from "@/lib/api/browser";
+
+// Next's documented history integration is represented at this boundary; real
+// App Router Back/Forward and reload are checked by the browser fixture.
+vi.mock("next/navigation", () => ({ useSearchParams: () => {
+  const query = useSyncExternalStore((notify) => { window.addEventListener("popstate", notify); return () => window.removeEventListener("popstate", notify); }, () => window.location.search);
+  return new URLSearchParams(query);
+} }));
+function navigate(query: string) {
+  window.history.pushState(null, "", `/transactions${query ? `?${query}` : ""}`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+beforeEach(() => { window.history.replaceState(null, "", "/transactions?pageSize=1"); });
+
+describe("Transaction list URL Container", () => {
+  it("shows the initial read and navigates filters and pages using a single URL query", async () => {
+    const readPage = vi.fn(async (query: string) => listPage("หน้าที่โหลด", Number(new URLSearchParams(query).get("page") ?? 1)));
+    const readOptions = vi.fn().mockResolvedValue(listOptions);
+    const user = userEvent.setup();
+    render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: listOptions }} readPage={readPage} readOptions={readOptions} navigate={navigate} />);
+    expect(screen.getByText("เริ่มต้น")).toBeVisible();
+    expect(readPage).not.toHaveBeenCalled();
+    expect(screen.getByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "หน้าถัดไป" }));
+    await screen.findByText("หน้าที่โหลด");
+    expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
+    await user.type(screen.getByLabelText("ค้นหาในหมายเหตุ"), "ค่าอาหาร %");
+    await user.selectOptions(screen.getByLabelText("ประเภท"), "expense");
+    await user.selectOptions(screen.getByLabelText("บัญชี"), accountId);
+    await user.selectOptions(screen.getByLabelText("หมวดหมู่"), categoryId);
+    await user.selectOptions(screen.getByLabelText("เรียงลำดับ"), "amount-desc");
+    await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
+    await waitFor(() => expect(readPage).toHaveBeenCalledTimes(2));
+    const sent = new URLSearchParams(readPage.mock.calls[1][0]);
+    expect(sent.get("search")).toBe("ค่าอาหาร %");
+    expect(sent.get("page")).toBeNull();
+    expect(sent.get("type")).toBe("expense");
+    expect(sent.get("sort")).toBe("amount-desc");
+    expect(sent.get("accountId")).toBe(accountId);
+    expect(sent.get("categoryId")).toBe(categoryId);
+    act(() => navigate("pageSize=1&page=2&search=เก่า"));
+    await waitFor(() => expect(screen.getByLabelText("ค้นหาในหมายเหตุ")).toHaveValue("เก่า"));
+    expect(readPage).toHaveBeenLastCalledWith("page=2&pageSize=1&search=%E0%B9%80%E0%B8%81%E0%B9%88%E0%B8%B2", expect.any(AbortSignal));
+  });
+  it("hides old rows during navigation and ignores a late response even if the reader ignores abort", async () => {
+    let finishOld!: (page: ReturnType<typeof listPage>) => void;
+    let finishNew!: (page: ReturnType<typeof listPage>) => void;
+    const readPage = vi.fn((query: string, _signal?: AbortSignal) => new Promise<ReturnType<typeof listPage>>((resolve) => {
+      void _signal;
+      if (new URLSearchParams(query).get("search") === "เก่า") finishOld = resolve;
+      else finishNew = resolve;
+    }));
+    render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: listOptions }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    act(() => navigate("pageSize=1&search=เก่า"));
+    expect(screen.queryByText("เริ่มต้น")).not.toBeInTheDocument();
+    expect(screen.getByText("กำลังโหลดรายการ…")).toBeVisible();
+    const oldSignal = readPage.mock.calls[0][1];
+    act(() => navigate("pageSize=1&search=ใหม่"));
+    expect(oldSignal?.aborted).toBe(true);
+    await act(async () => finishNew(listPage("ข้อมูลใหม่")));
+    expect(screen.getByText("ข้อมูลใหม่")).toBeVisible();
+    await act(async () => finishOld(listPage("ข้อมูลเก่า")));
+    expect(screen.queryByText("ข้อมูลเก่า")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("ค้นหาในหมายเหตุ")).toHaveValue("ใหม่");
+    act(() => navigate("pageSize=1"));
+    expect(readPage).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText("เริ่มต้น")).not.toBeInTheDocument();
+  });
+  it("retains URL and safe request ID on failure, retries the same query and rejects mismatched pages", async () => {
+    const query = "pageSize=1&search=เดิม";
+    window.history.replaceState(null, "", `/transactions?${query}`);
+    const user = userEvent.setup();
+    const readPage = vi.fn().mockRejectedValueOnce(APIError.http(422, "VALIDATION_ERROR", { search: ["private raw detail"] }, "safe-list"))
+      .mockResolvedValueOnce(listPage("ผิดหน้า", 2)).mockResolvedValueOnce(listPage("ลองใหม่สำเร็จ"));
+    render(<TransactionListContent initial={{ query: "different" }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    expect(await screen.findByText(/Request ID: safe-list/)).toBeVisible();
+    expect(screen.queryByText("private raw detail")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("ค้นหาในหมายเหตุ")).toHaveValue("เดิม");
+    const before = window.location.search;
+    await user.click(screen.getByRole("button", { name: "ลองอีกครั้ง" }));
+    await screen.findByRole("button", { name: "ลองอีกครั้ง" });
+    expect(screen.queryByText("ผิดหน้า")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(await screen.findByText("ลองใหม่สำเร็จ")).toBeVisible();
+    expect(window.location.search).toBe(before);
+    expect(new Set(readPage.mock.calls.map(([query]) => query)).size).toBe(1);
+  });
+  it("clears rows and filter options on session reset and cannot restore them from a late read or history", async () => {
+    let finish!: (page: ReturnType<typeof listPage>) => void;
+    const readPage = vi.fn(() => new Promise<ReturnType<typeof listPage>>((resolve) => { finish = resolve; }));
+    render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("ข้อมูลส่วนตัว"), options: listOptions }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    expect(screen.getByText("ข้อมูลส่วนตัว")).toBeVisible();
+    act(() => navigate("pageSize=1&search=รอ"));
+    act(() => clearBrowserSessionState());
+    expect(screen.queryByLabelText("บัญชี")).not.toBeInTheDocument();
+    await act(async () => finish(listPage("ข้อมูลหลังหมดเซสชัน")));
+    act(() => navigate("pageSize=1"));
+    expect(screen.queryByText("ข้อมูลหลังหมดเซสชัน")).not.toBeInTheDocument();
+    expect(screen.queryByText("ข้อมูลส่วนตัว")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("เซสชันสิ้นสุดแล้ว");
+    expect(readPage).toHaveBeenCalledOnce();
+  });
+  it("lets an invalid URL be corrected without a read, and gives an empty page a safe first-page action", async () => {
+    window.history.replaceState(null, "", "/transactions?page=0&pageSize=1&search=เดิม");
+    const readPage = vi.fn().mockResolvedValue(listPage("แก้ query แล้ว"));
+    const user = userEvent.setup();
+    const { unmount } = render(<TransactionListContent initial={{ query: "different" }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    expect(screen.getByText(/ตัวกรองใน URL ไม่ถูกต้อง/)).toBeVisible();
+    expect(readPage).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
+    expect(await screen.findByText("แก้ query แล้ว")).toBeVisible();
+    expect(new URLSearchParams(window.location.search).get("page")).toBeNull();
+    unmount();
+    window.history.replaceState(null, "", "/transactions?page=3&pageSize=1");
+    render(<TransactionListContent initial={{ query: "page=3&pageSize=1", page: { ...listPage("empty", 3), items: [], hasNextPage: false }, options: listOptions }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    expect(screen.getByText("หน้านี้ไม่มีรายการ")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "กลับหน้าแรก" }));
+    expect(await screen.findByText("แก้ query แล้ว")).toBeVisible();
+    expect(new URLSearchParams(window.location.search).get("page")).toBeNull();
+  });
+});

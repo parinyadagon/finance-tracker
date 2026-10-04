@@ -80,7 +80,7 @@ export async function verifyRecentTransactionPresentation(page: Page, transactio
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expectRecentHistory(page, transactions);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-        const action = page.getByRole("main").getByRole("link", { name: "เพิ่มรายการ", exact: true });
+        const action = page.getByRole("main").getByRole("button", { name: "บันทึกรายรับ", exact: true });
         await action.focus();
         await page.keyboard.press("Shift+Tab");
         await page.keyboard.press("Tab");
@@ -115,17 +115,19 @@ export async function verifyRecentTransactionPresentation(page: Page, transactio
 }
 
 export async function verifyRecentTransactions(page: Page, info: TestInfo) {
-  await page.goto("/transactions");
-  await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
+  // Recent history remains on the create screen; /transactions now owns the
+  // paginated FT-12 list and is validated by transaction-list-fixture.ts.
+  await page.goto("/transactions/new");
+  await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
   const snapshot = await readRecentHistory(page);
   await expectRecentHistory(page, snapshot);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
   expect(await readRecentHistory(page)).toEqual(snapshot);
   await verifyRecentTransactionPresentation(page, snapshot, info);
-  const action = page.getByRole("main").getByRole("link", { name: "เพิ่มรายการ", exact: true });
+  const action = page.getByRole("navigation", { name: "เมนูหลัก", exact: true }).getByRole("link", { name: "รายการ", exact: true });
   await action.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/transactions\/new$/);
-  await expect(page.getByRole("heading", { name: "เพิ่มรายรับ", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(page.getByRole("heading", { name: "รายการธุรกรรม", exact: true })).toBeVisible();
 }
