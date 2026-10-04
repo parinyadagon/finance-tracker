@@ -56,6 +56,10 @@ Containers เชื่อม React Hook Form ผ่าน Controller/useControl
 
 ฟอร์มรายรับ/รายจ่ายใหม่เริ่มด้วยวันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) และ reset หลังบันทึกสำเร็จด้วย clock ปัจจุบัน ส่วนบัญชี/Onboarding เริ่มด้วยวันที่วันนี้จาก server; การเปิด picker/กลับมามี intent draft ไม่ทับค่าเดิม ดูผลตรวจชุดปัจจุบันใน [validation](../../docs/product/ui-foundation-validation.md#shadcn-datetime-picker--2-ตุลาคม-2026-working-tree)
 
+## Auth Containers/Views
+
+LoginForm/SignUpForm ถือ RHF, validation, mutation/errors/retry และ session reset/full-document navigation แล้วส่ง bindings ไป LoginFormView/SignUpFormView; LogoutButton ถือ in-flight guard และ mutation แล้วใช้ LogoutView แสดงสถานะ SettingsPageContent อ่าน current user และประกอบ ChangePasswordForm ให้ SettingsView ผ่าน slot ส่วน ChangePasswordView แสดง trigger/failure และประกอบ ChangePasswordDialog เดิม โดย refs, password binding, close/reopen/reset และ unknown-outcome state ยังอยู่ใน ChangePasswordForm
+
 ## Onboarding Container/View
 
 [OnboardingPageContent](features/onboarding/onboarding-page-content.tsx) ถือ preparation promise, RHF/schema, error mapping/focus และ unknown-outcome recovery; [OnboardingFormView](features/onboarding/onboarding-form-view.tsx) รับ bindings/errors/status/callbacks และคง markup เดิม Preparation สำเร็จจึงแสดงฟอร์ม และการ retry ที่ผล mutation ยังไม่แน่ชัดยังอ่านสถานะบัญชีก่อนส่งอีกครั้งตาม workflow เดิม

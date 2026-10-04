@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
-import { Button } from "@/components/ui/button";
-import { ChangePasswordDialog, PasswordChangeFailure } from "./change-password-dialog";
+import { ChangePasswordView } from "./change-password-view";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
@@ -88,12 +87,8 @@ export function ChangePasswordForm({
     }
   };
 
-  return <>
-    <Button ref={triggerRef} type="button" variant="outline" onClick={() => changeOpen(true)}>เปลี่ยนรหัสผ่าน</Button>
-    {!open && failure && <PasswordChangeFailure failure={failure} />}
-    <ChangePasswordDialog open={open} onOpenChange={changeOpen} pending={isSubmitting} error={errors.password} failure={failure}
-      initialFocus={inputRef} finalFocus={triggerRef}
-      passwordBinding={{ ...registration, ref: (element) => { registration.ref(element); inputRef.current = element; }, onChange: (event) => { clearErrors("password"); void registration.onChange(event); } }}
-      onSubmit={(event) => void handleSubmit(onSubmit, () => setFocusError({}))(event)} />
-  </>;
+  return <ChangePasswordView onOpen={() => changeOpen(true)} open={open} onOpenChange={changeOpen} pending={isSubmitting} error={errors.password} failure={failure}
+    initialFocus={inputRef} finalFocus={triggerRef}
+    passwordBinding={{ ...registration, ref: (element) => { registration.ref(element); inputRef.current = element; }, onChange: (event) => { clearErrors("password"); void registration.onChange(event); } }}
+    onSubmit={(event) => void handleSubmit(onSubmit, () => setFocusError({}))(event)} />;
 }

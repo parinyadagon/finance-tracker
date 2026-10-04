@@ -52,3 +52,5 @@ export const signUpFormSchema = z
   });
 
 export type SignUpFormValues = z.infer<typeof signUpFormSchema>;
+
+export type SignUpFormInput = z.input<typeof signUpFormSchema>;

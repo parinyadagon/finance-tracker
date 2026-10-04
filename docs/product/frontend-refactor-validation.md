@@ -39,6 +39,12 @@
 
 รอบแรก Onboarding และ route gates ผ่าน 41/41 tests/checks แต่ review พบว่าลำดับ RHF registration ทำให้ focus ชื่อถูกวันที่ทับเมื่อทั้งสองผิดพร้อมกัน Regression test ยืนยัน failure ก่อนแก้ จากนั้นคืนลำดับ register ของ name/openingBalance ก่อน controlled fields และตรวจ revision ใหม่เทียบ `dc80bc5`: ผ่าน 42/42 tests ใน 5 files รวม case ใหม่; lint/build/TypeScript หลัง build ผ่านทั้งหมด ครอบคลุม StrictMode preparation, validation/focus, uncertain draft/status-read failure และอ่านบัญชีก่อน retry Relative links ที่ได้รับผล 107 links ผ่าน Review/commit receipt อยู่ใน Linear; HTTPS รวมอยู่ใน PAR-188
 
+## PAR-186 — Auth
+
+แยก Login/Sign Up Form Views, LogoutView, SettingsView และ ChangePasswordView สำหรับ trigger/failure/Dialog composition โดยคง RHF/validation/mutation/session reset/navigation และ refs/password binding/recovery ใน Containers โฟลเดอร์และ public component names เดิมไม่เปลี่ยน เปิด input types จาก schema ให้ Views ใช้แบบ type-only
+
+รอบแรก tests ผ่าน 103/103 แต่ lint ไม่ผ่าน react-hooks/refs เมื่อรวม dialog refs กับสถานะใน object เดียว แก้ส่ง props แต่ละตัวและตรวจ revision ใหม่เทียบ `468d8c9`: Auth/routes/browser session transport ผ่าน 103/103 tests ใน 20 files; lint/build/TypeScript หลัง build ผ่านทั้งหมด Relative links ที่ได้รับผล 107 links ผ่าน Review/commit receipt อยู่ใน Linear; HTTPS รวมอยู่ใน PAR-188
+
 ## หลักฐานและสถานะตรวจรับ
 
 Logs/receipts ของแต่ละ revision อยู่ใน ignored `apps/frontend/test-results/fe-refactor/` ไม่ commit screenshots, traces, sessions หรือ credentials และไม่ใช้ผลเก่าแทน revision ใหม่ งานเดิม `TDG.md` อยู่นอกขอบเขตและไม่ stage
