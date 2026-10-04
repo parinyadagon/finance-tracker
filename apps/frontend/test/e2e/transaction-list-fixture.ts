@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { TransactionPageResponse } from "@/lib/api/generated/ledger";
-import { chooseDate } from "./controls";
+import { chooseDateRange, chooseOption } from "./controls";
 import { postExpense, readExpenseState } from "./expense-validation-fixture";
 
 // Reuse the Auth scenario's existing identity; do not add Sign Up attempts.
@@ -39,9 +39,8 @@ export async function verifyTransactionList(page: Page, info: TestInfo) {
   await expect(page).toHaveURL(secondURL);
   await expect(rows.first()).toContainText(`${marker}-2`);
   // The date controls share the existing civil-date Calendar and its keyboard behavior.
-  await chooseDate(page, page.getByLabel("วันที่เริ่มต้น", { exact: true }), today);
-  await chooseDate(page, page.getByLabel("วันที่สิ้นสุด", { exact: true }), today);
-  await page.getByLabel("เรียงลำดับ", { exact: true }).selectOption("amount-desc");
+  await chooseDateRange(page, page.getByLabel("ช่วงวันที่", { exact: true }), { from: today, to: today });
+  await chooseOption(page, page.getByLabel("เรียงลำดับ", { exact: true }), "amount-desc");
   await page.getByRole("button", { name: "ค้นหาและกรอง", exact: true }).click();
   await expect(rows.first()).toContainText(`${marker}-3`);
   expect(new URL(page.url()).searchParams.get("page")).toBeNull();
@@ -86,6 +85,16 @@ export async function verifyTransactionList(page: Page, info: TestInfo) {
         const style = await search.evaluate(element => { const css = getComputedStyle(element); return { outlineWidth: parseFloat(css.outlineWidth), outlineStyle: css.outlineStyle }; });
         expect(style.outlineWidth).toBeGreaterThanOrEqual(2);
         expect(style.outlineStyle).toBe("solid");
+        const range = page.getByLabel("ช่วงวันที่", { exact: true });
+        await range.click();
+        const calendar = page.getByRole("dialog", { name: "เลือกช่วงวันที่", exact: true });
+        const box = (await calendar.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        const grids = calendar.getByRole("grid");
+        await expect(grids).toHaveCount(viewport.width < 768 ? 1 : 2);
+        for (const grid of await grids.all()) expect((await grid.boundingBox())!.width / 7).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 36);
+        await page.screenshot({ path: info.outputPath(`ft12b-range-${theme}-${viewport.width}x${viewport.height}.png`) });
+        await page.keyboard.press("Escape"); await expect(range).toBeFocused();
         if (viewport.width < 768) {
           expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           await page.getByRole("button", { name: "หน้าถัดไป", exact: true }).scrollIntoViewIfNeeded();

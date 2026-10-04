@@ -5,6 +5,7 @@ import type { CurrentSessionResponse } from "@/lib/api/generated/auth";
 import { readAccounts } from "./account-validation-fixture";
 import { FT12FixtureScope, openFT12Database, type FixtureRow } from "./transaction-list-database-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
+import { chooseDateRange, chooseOption } from "./controls";
 
 async function read<T>(page: Page, path: string): Promise<T> {
   return page.evaluate(async path => {
@@ -112,21 +113,37 @@ export async function verifyTransactionListFullStack(page: Page, foreignPage: Pa
       const transfer = await read<TransactionPageResponse>(page, `/api/transactions?search=${marker}&type=transfer&accountId=${scope!.accounts[1]}`);
       expect(transfer.items.map(item => item.type)).toEqual(["transfer"]);
       expect(transfer.items[0].destinationAccountId).toBe(scope!.accounts[1]);
-      await expect(page.getByRole("option", { name: `${sameName} — รายรับ`, exact: true })).toHaveAttribute("value", scope!.categories[0]);
-      await expect(page.getByRole("option", { name: `${sameName} — รายจ่าย`, exact: true })).toHaveAttribute("value", scope!.categories[1]);
+      await page.getByLabel("หมวดหมู่", { exact: true }).click();
+      await expect(page.getByRole("option", { name: `${sameName} — รายรับ`, exact: true })).toHaveAttribute("data-value", scope!.categories[0]);
+      await expect(page.getByRole("option", { name: `${sameName} — รายจ่าย`, exact: true })).toHaveAttribute("data-value", scope!.categories[1]);
+      await page.keyboard.press("Escape");
+      for (const range of [{ from: "2026-09-28", to: "" }, { from: "", to: "2026-09-28" }, { from: "2026-09-28", to: "2026-09-28" }]) {
+        const draftURL = page.url();
+        await chooseDateRange(page, page.getByLabel("ช่วงวันที่", { exact: true }), range);
+        expect(page.url()).toBe(draftURL);
+        await page.getByRole("button", { name: "ค้นหาและกรอง", exact: true }).click();
+        const expected = ownRows.filter(row => row.id !== deleted.id && (!range.from || row.id !== outsideBefore.id) && (!range.to || row.id !== outsideAfter.id));
+        await expect(rows).toHaveCount(expected.length);
+        const query = new URL(page.url()).searchParams;
+        expect(query.get("from")).toBe(range.from || null); expect(query.get("to")).toBe(range.to || null);
+        const response = await read<TransactionPageResponse>(page, `/api/transactions?${query}`);
+        expect(response.items.map(item => item.id)).toEqual(sorted(expected, "newest").map(row => row.id));
+      }
       const firstURL = page.url();
-      await page.getByLabel("ประเภท", { exact: true }).selectOption("expense");
-      await page.getByLabel("บัญชี", { exact: true }).selectOption(scope!.accounts[0]);
-      await page.getByLabel("หมวดหมู่", { exact: true }).selectOption(scope!.categories[1]);
+      await chooseOption(page, page.getByLabel("ประเภท", { exact: true }), "expense");
+      await chooseOption(page, page.getByLabel("บัญชี", { exact: true }), scope!.accounts[0]);
+      await chooseOption(page, page.getByLabel("หมวดหมู่", { exact: true }), scope!.categories[1]);
       await page.getByRole("button", { name: "ค้นหาและกรอง", exact: true }).click();
       await expect(rows).toHaveCount(2);
       const filteredURL = page.url();
       await page.reload(); await expect(rows).toHaveCount(2);
       await page.goBack(); await expect(page).toHaveURL(firstURL); await expect(rows).toHaveCount(inside.length);
+      await expect(page.getByRole("heading", { name: "ผลการค้นหา", exact: true })).toBeFocused();
       await page.goForward(); await expect(page).toHaveURL(filteredURL); await expect(rows).toHaveCount(2);
+      await expect(page.getByRole("heading", { name: "ผลการค้นหา", exact: true })).toBeFocused();
       await page.getByLabel("ค้นหาในหมายเหตุ").fill(`${marker} Cafe\u0301 literal%_\\`);
-      await page.getByLabel("ประเภท", { exact: true }).selectOption("income");
-      await page.getByLabel("หมวดหมู่", { exact: true }).selectOption(scope!.categories[0]);
+      await chooseOption(page, page.getByLabel("ประเภท", { exact: true }), "income");
+      await chooseOption(page, page.getByLabel("หมวดหมู่", { exact: true }), scope!.categories[0]);
       await page.getByRole("button", { name: "ค้นหาและกรอง", exact: true }).click();
       await expect(rows).toHaveCount(1); await expect(rows.first()).toContainText("Café literal%_\\");
       expect(new URL(page.url()).searchParams.get("page")).toBeNull();

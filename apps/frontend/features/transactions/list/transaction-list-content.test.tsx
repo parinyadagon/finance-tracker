@@ -6,6 +6,7 @@ import { TransactionListContent } from "./transaction-list-content";
 import { accountId, categoryId, expenseCategoryId, listOptions, listPage, sameNameCategoryOptions } from "./fixtures.test-support";
 import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
+import { selectValue } from "@/test/controls";
 
 // Next's documented history integration is represented at this boundary; real
 // App Router Back/Forward and reload are checked by the browser fixture.
@@ -20,6 +21,31 @@ function navigate(query: string) {
 beforeEach(() => { window.history.replaceState(null, "", "/transactions?pageSize=1"); });
 
 describe("Transaction list URL Container", () => {
+  it("keeps the range draft local until Apply, supports independent bounds and commits both dates together", async () => {
+    const query = "from=2026-09-28&page=2&pageSize=1&to=2026-09-30";
+    window.history.replaceState(null, "", `/transactions?${query}`);
+    const readPage = vi.fn().mockResolvedValue(listPage("ช่วงใหม่"));
+    const user = userEvent.setup();
+    render(<TransactionListContent initial={{ query, page: listPage("เริ่มต้น", 2), options: listOptions }} readPage={readPage} readOptions={async () => listOptions} navigate={navigate} />);
+    const trigger = screen.getByRole("button", { name: "ช่วงวันที่" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "ล้างวันสิ้นสุด" }));
+    expect(trigger).toHaveTextContent("ตั้งแต่ 28 กันยายน 2026");
+    await user.click(screen.getByRole("button", { name: "ล้างวันเริ่มต้น" }));
+    expect(trigger).toHaveTextContent("เลือกช่วงวันที่");
+    await user.click(screen.getByRole("button", { name: "28 กันยายน 2026" }));
+    await user.click(screen.getByRole("button", { name: "30 กันยายน 2026" }));
+    await user.click(screen.getByRole("button", { name: "เสร็จสิ้น" }));
+    expect(trigger).toHaveTextContent("28 กันยายน 2026 – 30 กันยายน 2026");
+    expect(window.location.search).toBe(`?${query}`);
+    expect(readPage).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
+    expect(await screen.findByText("ช่วงใหม่")).toBeVisible();
+    const sent = new URLSearchParams(readPage.mock.calls[0][0]);
+    expect(sent.get("from")).toBe("2026-09-28"); expect(sent.get("to")).toBe("2026-09-30");
+    expect(sent.get("page")).toBeNull();
+    expect(window.location.search).toBe("?from=2026-09-28&pageSize=1&to=2026-09-30");
+  }, 15_000);
   it("sends the expense category ID from a same-name option to both URL and API query", async () => {
     const page = listPage("เลือกหมวดรายจ่าย");
     page.items[0] = { ...page.items[0], type: "expense", sourceAccountId: accountId, sourceAccountName: "เงินสดเดิม",
@@ -28,10 +54,11 @@ describe("Transaction list URL Container", () => {
     const readOptions = vi.fn().mockResolvedValue(sameNameCategoryOptions);
     const user = userEvent.setup();
     render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: sameNameCategoryOptions }} readPage={readPage} readOptions={readOptions} navigate={navigate} />);
-    await user.selectOptions(screen.getByLabelText("ประเภท"), "expense");
+    await selectValue(user, screen.getByLabelText("ประเภท"), "expense");
     // Type and category remain independent filters; both category types stay available.
-    expect(screen.getByRole("option", { name: "อื่น ๆ — รายรับ" })).toHaveValue(categoryId);
-    await user.selectOptions(screen.getByLabelText("หมวดหมู่"), screen.getByRole("option", { name: "อื่น ๆ — รายจ่าย" }));
+    await user.click(screen.getByLabelText("หมวดหมู่"));
+    expect(screen.getByRole("option", { name: "อื่น ๆ — รายรับ" })).toHaveAttribute("data-value", categoryId);
+    await user.click(screen.getByRole("option", { name: "อื่น ๆ — รายจ่าย" }));
     await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
     expect(await screen.findByText("เลือกหมวดรายจ่าย")).toBeVisible();
     expect(readPage).toHaveBeenCalledOnce();
@@ -41,7 +68,7 @@ describe("Transaction list URL Container", () => {
       expect(query.get("categoryId")).toBe(expenseCategoryId);
       expect(query.get("type")).toBe("expense");
     }
-    expect(screen.getByLabelText("หมวดหมู่")).toHaveValue(expenseCategoryId);
+    expect(screen.getByLabelText("หมวดหมู่")).toHaveTextContent("อื่น ๆ — รายจ่าย");
   });
   it("shows the initial read and navigates filters and pages using a single URL query", async () => {
     const readPage = vi.fn(async (query: string) => listPage("หน้าที่โหลด", Number(new URLSearchParams(query).get("page") ?? 1)));
@@ -50,15 +77,17 @@ describe("Transaction list URL Container", () => {
     render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: listOptions }} readPage={readPage} readOptions={readOptions} navigate={navigate} />);
     expect(screen.getByText("เริ่มต้น")).toBeVisible();
     expect(readPage).not.toHaveBeenCalled();
-    expect(screen.getByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("บัญชี"));
+    expect(await screen.findByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "หน้าถัดไป" }));
     await screen.findByText("หน้าที่โหลด");
     expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
     await user.type(screen.getByLabelText("ค้นหาในหมายเหตุ"), "ค่าอาหาร %");
-    await user.selectOptions(screen.getByLabelText("ประเภท"), "expense");
-    await user.selectOptions(screen.getByLabelText("บัญชี"), accountId);
-    await user.selectOptions(screen.getByLabelText("หมวดหมู่"), categoryId);
-    await user.selectOptions(screen.getByLabelText("เรียงลำดับ"), "amount-desc");
+    await selectValue(user, screen.getByLabelText("ประเภท"), "expense");
+    await selectValue(user, screen.getByLabelText("บัญชี"), accountId);
+    await selectValue(user, screen.getByLabelText("หมวดหมู่"), categoryId);
+    await selectValue(user, screen.getByLabelText("เรียงลำดับ"), "amount-desc");
     await user.click(screen.getByRole("button", { name: "ค้นหาและกรอง" }));
     await waitFor(() => expect(readPage).toHaveBeenCalledTimes(2));
     const sent = new URLSearchParams(readPage.mock.calls[1][0]);
@@ -71,7 +100,7 @@ describe("Transaction list URL Container", () => {
     act(() => navigate("pageSize=1&page=2&search=เก่า"));
     await waitFor(() => expect(screen.getByLabelText("ค้นหาในหมายเหตุ")).toHaveValue("เก่า"));
     expect(readPage).toHaveBeenLastCalledWith("page=2&pageSize=1&search=%E0%B9%80%E0%B8%81%E0%B9%88%E0%B8%B2", expect.any(AbortSignal));
-  });
+  }, 15_000);
   it("hides old rows during navigation and ignores a late response even if the reader ignores abort", async () => {
     let finishOld!: (page: ReturnType<typeof listPage>) => void;
     let finishNew!: (page: ReturnType<typeof listPage>) => void;

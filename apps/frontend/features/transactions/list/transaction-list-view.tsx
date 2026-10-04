@@ -5,8 +5,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { DatePicker } from "@/components/ui/date-picker";
+import { OptionSelect } from "@/components/ui/option-select";
+import { DateRangePicker, type CivilDateRange } from "@/components/ui/date-range-picker";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +23,7 @@ const labels: Record<string, string> = Object.fromEntries(types.filter(([value])
 type Props = {
   values: TransactionControlValues;
   onChange: (field: TransactionQueryField, value: string) => void;
+  onRangeChange: (value: CivilDateRange) => void;
   state: TransactionListState;
   pending: boolean;
   canRetry: boolean;
@@ -35,19 +36,22 @@ type Props = {
   onPage: (page: number) => void;
 };
 
-export function TransactionListView({ values, onChange, state, pending, canRetry, resultRef, failureRef, invalidFields, onApply, onReset, onRetry, onPage }: Props) {
+export function TransactionListView({ values, onChange, onRangeChange, state, pending, canRetry, resultRef, failureRef, invalidFields, onApply, onReset, onRetry, onPage }: Props) {
   const options = state.kind === "ready" ? state.options : undefined;
   const busy = state.kind === "loading" || pending;
   const filters = [values.search, values.from, values.to, values.type, values.accountId, values.categoryId].some(Boolean);
   function select(field: TransactionQueryField, label: string, choices: string[][]) {
     const invalid = invalidFields.includes(field);
-    const selected = values[field] || (field === "sort" ? "newest" : "");
+    const [defaultValue, placeholder] = choices[0];
+    const selected = values[field] || defaultValue;
+    const items = choices.slice(1).map(([id, name]) => ({ id, name }));
+    if (!choices.some(([value]) => value === selected)) {
+      items.unshift({ id: selected, name: field === "pageSize" && /^\d+$/.test(selected) && Number(selected) >= 1 && Number(selected) <= 100 ? selected : "ค่าที่เลือกจาก URL" });
+    }
     return <Field data-invalid={invalid}>
       <FieldLabel htmlFor={`txn-${field}`}>{label}</FieldLabel>
-      <NativeSelect id={`txn-${field}`} value={selected} onChange={(event) => onChange(field, event.target.value)} className="w-full" aria-invalid={invalid} aria-describedby={invalid ? `txn-${field}-error` : undefined}>
-        {!choices.some(([value]) => value === selected) && <NativeSelectOption value={selected}>{field === "pageSize" && /^\d+$/.test(selected) && Number(selected) >= 1 && Number(selected) <= 100 ? selected : "ค่าที่เลือกจาก URL"}</NativeSelectOption>}
-        {choices.map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-      </NativeSelect>
+      <OptionSelect id={`txn-${field}`} value={selected === defaultValue ? "" : selected} onChange={(value) => onChange(field, value || defaultValue)} onBlur={() => {}}
+        options={items} placeholder={placeholder} aria-invalid={invalid} aria-describedby={invalid ? `txn-${field}-error` : undefined} />
       {invalid && <FieldError id={`txn-${field}-error`}>กรุณาตรวจสอบ{label}</FieldError>}
     </Field>;
   }
@@ -69,11 +73,12 @@ export function TransactionListView({ values, onChange, state, pending, canRetry
               <FieldDescription id="txn-search-hint">ค้นหาข้อความได้สูงสุด 500 ตัวอักษร</FieldDescription>
               {invalidFields.includes("search") && <FieldError id="txn-search-error">กรุณาตรวจสอบคำค้น</FieldError>}
             </Field>
-            {([ ["from", "วันที่เริ่มต้น"], ["to", "วันที่สิ้นสุด"] ] as const).map(([field, label]) => <Field key={field} className="min-w-0" data-invalid={invalidFields.includes(field)}>
-              <FieldLabel htmlFor={`txn-${field}`}>{label}</FieldLabel>
-              <DatePicker id={`txn-${field}`} value={values[field]} label={label} onChange={(value) => onChange(field, value)} aria-invalid={invalidFields.includes(field)} aria-describedby={invalidFields.includes(field) ? `txn-${field}-error` : undefined} />
-              {invalidFields.includes(field) && <FieldError id={`txn-${field}-error`}>กรุณาตรวจสอบ{label}และช่วงวันที่</FieldError>}
-            </Field>)}
+            <Field className="min-w-0 sm:col-span-2" data-invalid={invalidFields.includes("from") || invalidFields.includes("to")}>
+              <FieldLabel htmlFor="txn-range">ช่วงวันที่</FieldLabel>
+              <DateRangePicker id="txn-range" value={{ from: values.from, to: values.to }} onChange={onRangeChange}
+                aria-invalid={invalidFields.includes("from") || invalidFields.includes("to")} aria-describedby={invalidFields.includes("from") || invalidFields.includes("to") ? "txn-range-error" : undefined} />
+              {(invalidFields.includes("from") || invalidFields.includes("to")) && <FieldError id="txn-range-error">กรุณาตรวจสอบวันที่เริ่มต้น/สิ้นสุดและช่วงวันที่</FieldError>}
+            </Field>
             {select("type", "ประเภท", types)}
             {select("accountId", "บัญชี", referenceChoices(options?.accounts))}
             {select("categoryId", "หมวดหมู่", referenceChoices(options?.categories, true))}
