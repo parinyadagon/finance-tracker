@@ -93,7 +93,7 @@ Preview build ใช้ working tree ต่อ `c578db7` หลังปรั�
 
 Automated Chromium ตรวจ Light/Dark/System, viewports 320×568, 390×844, 768×1024, 1024×768 และ 1440×900 พร้อม keyboard/focus/labels/overflow/dock clearance ตาม fixtures เดิม เปิดดูตัวอย่าง screenshots ด้วยตนเองของ Onboarding calendar 320px, Accounts Dialog dark 320px และ Income select dark 1440px ไม่พบ horizontal overflow ในตัวอย่างเหล่านี้ ยังไม่ได้ตรวจ Safari/WebKit, อุปกรณ์จริง, browser zoom, Linux CI/race/database integration หรือ disabled Sign Up mode ในรอบ refactor; owner acceptance ยังรอเจ้าของ
 
-### ขอบเขตการตรวจรับของเจ้าของ
+### ขอบเขตการตรวจรับของเจ้าของ ณ ส่ง local commits
 
 - [ ] ทดลอง Auth/Onboarding/Accounts/Income/Expense/recent/Settings บน HTTPS Preview
 - [ ] ยืนยัน field focus, draft/retry/conflict และ intent เมื่อเปลี่ยนหน้า
@@ -104,4 +104,10 @@ Automated Chromium ตรวจ Light/Dark/System, viewports 320×568, 390×844,
 
 Logs/receipts ของแต่ละ revision อยู่ใน ignored `apps/frontend/test-results/fe-refactor/` ไม่ commit screenshots, traces, sessions หรือ credentials และไม่ใช้ผลเก่าแทน revision ใหม่ งานเดิม `TDG.md` อยู่นอกขอบเขตและไม่ stage
 
-ตรวจ critical HTTPS fixtures แล้วตามผลและข้อจำกัดข้างต้น ยังไม่ได้รับผลตรวจจากเจ้าของ การ commit หรือ automated checks ไม่แทน owner acceptance; [PAR-182](https://linear.app/parinyadagon/issue/PAR-182) ต้องรอเจ้าของตรวจรับผลรวมก่อน Done ตาม [AGENTS.md](../../AGENTS.md) และ [FT-12 / PAR-127](https://linear.app/parinyadagon/issue/PAR-127) ยังคงรอ parent ทั้งชุด ไม่มี push, PR หรือ production deploy ในรอบนี้
+ณ ส่ง local commits ตรวจ critical HTTPS fixtures แล้วตามผลและข้อจำกัดข้างต้น ยังไม่ได้รับผลตรวจจากเจ้าของ การ commit หรือ automated checks ไม่แทน owner acceptance; [PAR-182](https://linear.app/parinyadagon/issue/PAR-182) ต้องรอเจ้าของตรวจรับผลรวมก่อน Done ตาม [AGENTS.md](../../AGENTS.md) และ [FT-12 / PAR-127](https://linear.app/parinyadagon/issue/PAR-127) ยังรอ parent ทั้งชุด ไม่มี push, PR หรือ production deploy ในรอบ local
+
+## การยืนยันของเจ้าของ — 4 ตุลาคม 2026
+
+หลังอ่านผลส่งมอบ เจ้าของยืนยันในแชตว่า “ok PR and squash and merge และจบงานได้” จึงอนุมัติสร้าง PR, squash merge และปิด PAR-188/parent PAR-182 เมื่อ GitHub checks และ review gates ครบ คำยืนยันนี้เป็น owner acceptance ของผลส่งมอบ ไม่ใช่หลักฐานเพิ่มว่าตรวจ Safari/อุปกรณ์จริง/browser zoom แล้ว ข้อจำกัดและผล local E2E ที่ timeout ข้างต้นยังคงตามจริง
+
+หลักฐาน PR, CI, merge SHA และสถานะปิดงานจะบันทึกใน Linear หลังตรวจ merged state แล้ว ไม่มี production deployment ในขอบเขตที่อนุมัติ
