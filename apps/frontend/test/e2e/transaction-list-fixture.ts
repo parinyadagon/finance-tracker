@@ -88,11 +88,15 @@ export async function verifyTransactionList(page: Page, info: TestInfo) {
         const range = page.getByLabel("ช่วงวันที่", { exact: true });
         await range.click();
         const calendar = page.getByRole("dialog", { name: "เลือกช่วงวันที่", exact: true });
-        const box = (await calendar.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         const grids = calendar.getByRole("grid");
         await expect(grids).toHaveCount(viewport.width < 768 ? 1 : 2);
-        for (const grid of await grids.all()) expect((await grid.boundingBox())!.width / 7).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 36);
+        // The enter animation scales the popup; assert its settled geometry.
+        for (const grid of await grids.all()) {
+          await expect.poll(async () => ((await grid.boundingBox())?.width ?? 0) / 7)
+            .toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 36);
+        }
+        const box = (await calendar.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         await page.screenshot({ path: info.outputPath(`ft12b-range-${theme}-${viewport.width}x${viewport.height}.png`) });
         await page.keyboard.press("Escape"); await expect(range).toBeFocused();
         if (viewport.width < 768) {

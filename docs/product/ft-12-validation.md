@@ -72,3 +72,9 @@ Browser boundary จำลอง network/503 และหน่วง real API r
 - Owner acceptance: ยังไม่ได้ยืนยัน ใช้ checklist ด้านบนกับ controls revision ล่าสุด
 
 ยังรักษา SQL opt-in/Compose/database/owner guards และ cleanup manifest เดิม; ไม่เพิ่ม Sign Up attempts, Auth timeout หรือ dependency ไม่เปลี่ยน API/generated contracts/schema/DatePicker ของ Accounts/Income/Expense Logs ของรอบนี้ใช้ prefix `shadcn-filters-` ใน ignored `infra/.state/`
+
+## PR CI: รอ geometry ของ range popup หลัง animation
+
+[PR #28](https://github.com/parinyadagon/finance-tracker/pull/28), CI run `37216643865` บน revision `51a2372`: Go/Frontend checks ผ่านทั้ง Linux และ Windows แต่ integration ไม่ผ่านที่ FT-12B geometry assertion ซึ่งอ่าน Calendar cell ได้ 43.565px ระหว่าง enter animation ก่อนขนาดสุดท้าย44px; FT-12C ยังไม่ได้รันในรอบนั้น Serial retry ยังพบ Auth429 หลัง suite เดิมทดสอบ rate limit แล้ว ไม่อ้างรอบนี้ว่า integration ผ่าน
+
+ปรับเฉพาะ browser fixture ให้ `expect.poll` รอ geometry ผ่านเกณฑ์เดิม44pxบนMobile/36pxบนDesktop แล้วตรวจ popup bounds/screenshot ไม่ลดเกณฑ์ ไม่เพิ่ม timeout หรือเปลี่ยน production UI/API/database/dependencies ใช้ CI failure เป็น Red; ตรวจ TypeScript/ESLint ของ fixture และ diff/ลิงก์ก่อน push ให้ CI ตรวจซ้ำ ผล Green/merge และการอนุมัติปิดงานจะบันทึกใน PR/Linear หลังยืนยันจริง
