@@ -2,7 +2,7 @@
 
 งาน: [PAR-191 / FT-12C](https://linear.app/parinyadagon/issue/PAR-191) · Parent: [PAR-127](https://linear.app/parinyadagon/issue/PAR-127) · วันที่: 4 ตุลาคม 2026
 
-ตรวจบน branch `codex/par-189-ft-12a-transaction-list` Runtime application source คือ `fdcc427` (FT-12A `47fe7c1`, FT-12B `08faf10` และ category-label fix `fdcc427`) Test revision คือ HEAD `28b9da4` พร้อม FT-12C working-tree changes ที่ส่งใน commit เดียวกับรายงานนี้ รอบนี้เพิ่ม test harness/CI entrypoint และเอกสาร ไม่มี production API/contract/schema changes ผลของ A/B อยู่ใน [FT-12A](ft-12a-validation.md) และ [FT-12B](ft-12b-validation.md) โดยผลเก่าไม่แทน revision ที่ตรวจรวม
+ตรวจบน branch `codex/par-189-ft-12a-transaction-list` ผล FT-12C เดิมใช้ Runtime application source `fdcc427` (FT-12A `47fe7c1`, FT-12B `08faf10` และ category-label fix `fdcc427`) พร้อม test harness/รายงานใน revision `6d166e6` ไม่มี production API/contract/schema changes ใน FT-12C เดิม ผลของ A/B อยู่ใน [FT-12A](ft-12a-validation.md) และ [FT-12B](ft-12b-validation.md) ผลหลังเปลี่ยน controls เป็น shadcn Select/Range Picker อยู่ในส่วนท้ายของรายงานนี้ โดยผลเก่าไม่แทน revision ใหม่
 
 Requirements ใช้ [PRD](prd-thai.md) TXN-11–14, TXN-25, CAT-07/CAT-12 และ archived/soft-deleted rules พร้อม [Transaction List workflow](workflows/13-transaction-list/README.md) และ [Backend contract](../../apps/backend/README.md#transaction-list-api-และ-filter-options-ft-12a) ดู boundaries ใน [Frontend Architecture](../architecture/frontend-architecture.md)
 
@@ -14,7 +14,7 @@ SQL helper ต้องมี `FT12_E2E_DATABASE_FIXTURES=1` กับ `FT12_E2E
 
 ข้อมูลใช้ UUID/marker ใหม่ รวมหมวดชื่อเดียวกันต่างประเภท, ties, ขอบเขต Bangkok day, archived account/category และ deleted row ที่ตรวจทันทีว่าไม่ปรากฏแม้ Undo window 10 วินาทียังเปิด Snapshot เปรียบเทียบ transactions/accounts/categories/idempotency records ของสอง fixture owners ก่อน/หลัง reads และ cleanup คืน ledger snapshot ก่อนสร้าง fixtures ลบเฉพาะ children/accounts/categories ของ IDs ชุดใหม่ใน `finally` ไม่ลบ Auth users, sessions หรือ rate-limit counters
 
-## ผลตรวจรอบนี้
+## ผลตรวจ FT-12C เดิม — revision 6d166e6
 
 | Check/scenario | ผลและหลักฐาน |
 |---|---|
@@ -56,3 +56,19 @@ Browser boundary จำลอง network/503 และหน่วง real API r
 - [ ] เปิด URL ซ้ำ, reload, Back/Forward และปรับช่วงวันที่ Asia/Bangkok
 - [ ] ทดลอง Mobile/Desktop, keyboard/focus และ empty state
 - [ ] ยืนยันผลรวม FT-12 และ defects ที่อาจพบก่อนปิด PAR-191/PAR-127
+
+## ตรวจซ้ำหลังเปลี่ยน shadcn Select/Range Picker
+
+รอบหลัง revision `6d166e6` ตรวจ working-tree source ที่ส่งใน commit เดียวกับส่วนรายงานนี้ เพิ่ม DateRangePicker และใช้ OptionSelect เดิมใน Transaction list รวม browser fixtures ที่เปิด popup จริง ผลเดิมด้านบนเป็นหลักฐานก่อนเปลี่ยน controls
+
+- Focused component/Container/View: ผ่าน 27 tests/3 files
+- Full `check --database`: ผ่านรอบซ้ำ รวม Frontend 391 tests/66 files, ESLint, Next.js TypeScript/production build และ Go/PostgreSQL integration; รอบแรก boundary hook timeout แล้ว focused retry ผ่านโดยไม่แก้ hook/source ตามรายละเอียดใน FT-12B report
+- Preview rebuild และ verified HTTPS smoke: ผ่านก่อน browser รวม TLS/Web/assets/routing/readiness=200; หลังปรับ synchronization/geometry assertions ของ fixtures ไม่มี production source change
+- Enabled browser suite ทั้งหมด + System Status ด้วยหนึ่ง worker: ผ่าน **23/ข้าม 1** ตาม disabled-mode case ใน **6.1 นาที**; FT-12B 19.5 วินาที และ FT-12C 48.0 วินาที ไม่มี scenario ที่ยังไม่ได้รันใน enabled mode
+- Range picker ผ่าน from-only/to-only/วันเดียวเทียบ expected IDs ของ Bangkok boundaries และ URL ไม่เปลี่ยนก่อน Apply; คง sort/ties/pagination/URL history/isolation/archived/soft-deleted/failure/retry/race/snapshot/cleanup/Logout assertions เดิม
+- Controls ผ่าน Light/Dark 320/390/768/1024/1440px รวม popup ไม่ล้นแนวนอน, หนึ่งเดือนต่ำกว่า768px/สองเดือนตั้งแต่768px, cells ≥44px บน Mobile/≥36px บน Desktop และ Escape/focus; ตรวจภาพ Light320px/Dark1440px เพิ่มด้วยตา โดย popup ใช้ scrolling ภายในเมื่อความสูงว่างไม่พอ
+- รอบที่ไม่ผ่านแยกใน [FT-12B report](ft-12b-validation.md): ledger regression timeout, geometry assertion ที่ไม่ตรง Desktop conventions และ popup interaction ก่อน URL read/focus พร้อมหลัง Back/Forward; รัน suite ทั้งหมดซ้ำหลังปรับ assertions/synchronization โดยไม่เพิ่ม Auth/FT-12C timeout หรือ Sign Up attempts ต่อ suite
+- คืน temporary rate-limit configuration จาก `infra/.env.local` แล้ว API healthy; TypeScript/ESLint ของ fixtures และ relative targets136รายการใน3เอกสาร/diff check ผ่าน
+- Owner acceptance: ยังไม่ได้ยืนยัน ใช้ checklist ด้านบนกับ controls revision ล่าสุด
+
+ยังรักษา SQL opt-in/Compose/database/owner guards และ cleanup manifest เดิม; ไม่เพิ่ม Sign Up attempts, Auth timeout หรือ dependency ไม่เปลี่ยน API/generated contracts/schema/DatePicker ของ Accounts/Income/Expense Logs ของรอบนี้ใช้ prefix `shadcn-filters-` ใน ignored `infra/.state/`

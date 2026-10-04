@@ -34,6 +34,34 @@ export async function chooseDate(page: Page, trigger: Locator, value: string) {
 
 export function dateText(value: string) { return dateDisplay.format(parseDateValue(value)!); }
 
+export async function chooseDateRange(page: Page, trigger: Locator, range: { from: string; to: string }) {
+  await trigger.click();
+  const popup = page.getByRole("dialog", { name: "เลือกช่วงวันที่", exact: true });
+  await expect(popup).toBeVisible();
+  const clear = popup.getByRole("button", { name: "ล้างช่วงวันที่", exact: true });
+  if (await clear.isEnabled()) await clear.click();
+  async function selectDay(value: string) {
+    const caption = monthDisplay.format(parseDateValue(value)!);
+    for (let count = 0; !await popup.getByRole("grid", { name: caption, exact: true }).isVisible(); count++) {
+      if (count > 120) throw new Error("Range Calendar month not reached");
+      const grid = popup.getByRole("grid").first();
+      const displayed = await grid.getAttribute("aria-label");
+      const days = await grid.locator("[data-day]").evaluateAll(elements => elements.map(element => element.getAttribute("data-day")));
+      const step = calendarMonthStep(displayed, days, value);
+      if (!step) break;
+      await popup.getByRole("button", { name: step, exact: true }).click();
+      await expect(grid).not.toHaveAttribute("aria-label", displayed!);
+    }
+    await popup.getByRole("grid", { name: caption, exact: true }).getByRole("button", { name: dateText(value), exact: true }).click();
+  }
+  if (range.from) await selectDay(range.from);
+  if (range.to && range.to !== range.from) await selectDay(range.to);
+  if (!range.from && range.to) await popup.getByRole("button", { name: "ล้างวันเริ่มต้น", exact: true }).click();
+  if (range.from && !range.to) await popup.getByRole("button", { name: "ล้างวันสิ้นสุด", exact: true }).click();
+  await popup.getByRole("button", { name: "เสร็จสิ้น", exact: true }).click();
+  await expect(trigger).toBeFocused();
+}
+
 export async function chooseTime(page: Page, input: Locator, value: string) {
   await input.fill(value);
   await expect(input).toHaveValue(value);

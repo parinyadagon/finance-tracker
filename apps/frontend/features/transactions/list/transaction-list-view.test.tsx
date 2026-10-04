@@ -4,18 +4,42 @@ import { describe, expect, it, vi } from "vitest";
 import { TransactionListView } from "./transaction-list-view";
 import { parseTransactionQuery } from "./query";
 import { categoryId, expenseCategoryId, listOptions, listPage, sameNameCategoryOptions } from "./fixtures.test-support";
+import { selectValue } from "@/test/controls";
 
-const callbacks = { onApply: vi.fn(), onReset: vi.fn(), onRetry: vi.fn(), onPage: vi.fn(), onChange: vi.fn(), resultRef: null, failureRef: null };
+const callbacks = { onApply: vi.fn(), onReset: vi.fn(), onRetry: vi.fn(), onPage: vi.fn(), onChange: vi.fn(), onRangeChange: vi.fn(), resultRef: null, failureRef: null };
 describe("Transaction list presentation", () => {
-  it("distinguishes same-name categories by type while preserving IDs, order, archived suffix and account labels", () => {
+  it("uses shadcn popup selects for all five filters and preserves contract defaults and deep page sizes", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<TransactionListView {...callbacks} onChange={onChange} values={parseTransactionQuery(new URLSearchParams("pageSize=3")).values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: listOptions, page: listPage("controls") }} />);
+    for (const label of ["ประเภท", "บัญชี", "หมวดหมู่", "เรียงลำดับ", "รายการต่อหน้า"]) {
+      expect(screen.getByRole("combobox", { name: label }).tagName).toBe("BUTTON");
+    }
+    expect(screen.getByLabelText("รายการต่อหน้า")).toHaveTextContent("3");
+    await selectValue(user, screen.getByLabelText("รายการต่อหน้า"), "50");
+    expect(onChange).toHaveBeenLastCalledWith("pageSize", "50");
+  });
+  it.each([["sort", "เรียงลำดับ", "newest"], ["pageSize", "รายการต่อหน้า", "20"]])("maps the default popup item to the contract value for %s", async (field, label, expected) => {
+    const onChange = vi.fn(); const user = userEvent.setup();
+    render(<TransactionListView {...callbacks} onChange={onChange} values={parseTransactionQuery(new URLSearchParams("sort=oldest&pageSize=3")).values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: listOptions, page: listPage("default") }} />);
+    await selectValue(user, screen.getByLabelText(label), "");
+    expect(onChange).toHaveBeenLastCalledWith(field, expected);
+  });
+  it("distinguishes same-name categories by type while preserving IDs, order, archived suffix and account labels", async () => {
     render(<TransactionListView {...callbacks} values={parseTransactionQuery(new URLSearchParams()).values} pending={false} canRetry invalidFields={[]}
       state={{ kind: "ready", options: sameNameCategoryOptions, page: listPage("ชื่อซ้ำ") }} />);
-    const categories = within(screen.getByLabelText("หมวดหมู่")).getAllByRole("option");
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("หมวดหมู่"));
+    const categories = screen.getAllByRole("option");
     expect(categories.map((option) => option.textContent)).toEqual([
       "ทั้งหมด", "อื่น ๆ — รายรับ", "อื่น ๆ — รายจ่าย", "อาหาร — รายจ่าย (เก็บถาวร)",
     ]);
-    expect(categories[1]).toHaveValue(categoryId);
-    expect(categories[2]).toHaveValue(expenseCategoryId);
+    expect(categories[1]).toHaveAttribute("data-value", categoryId);
+    expect(categories[2]).toHaveAttribute("data-value", expenseCategoryId);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByLabelText("บัญชี"));
     expect(screen.getByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
   });
   it("shows archived labels and source/destination direction for both adjustment signs", () => {

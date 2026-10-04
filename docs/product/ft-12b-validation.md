@@ -66,3 +66,33 @@ Owner acceptance, archived/soft-deleted fixtures และ isolation สอง�
 - Helper digest ยังไม่ตรง TDG skill จึงไม่ execute; coverage provider ยังไม่มีตาม `TDG.md` เดิม ไม่แก้/stageไฟล์นี้ ใช้ atomic Conventional fix commit ตามแผนที่เจ้าของอนุมัติ
 
 รอบแก้ review นี้ตรวจเฉพาะ Frontend tests/lint/types และเอกสาร ไม่ได้รัน production build, HTTPS Preview rebuild/smoke/browser หรือ PostgreSQL integration ซ้ำ ผลเดิมข้างต้นเป็นหลักฐานของ revision ก่อนแก้ label; owner/full-stack acceptance ยังคงอยู่ FT-12C และยังไม่ push/merge
+
+## ปรับ controls เป็น shadcn Select และ Date Range Picker
+
+4 ตุลาคม 2026 — รอบหลัง commit `6d166e6` ใช้ working-tree changes ที่ส่งใน commit เดียวกับส่วนรายงานนี้ เปลี่ยน dropdown ทั้งห้าตัวเป็น `OptionSelect` ที่ Income/Expense ใช้อยู่ รักษา labels/IDs/ลำดับ และ map placeholder กลับเป็น default `newest`/`20` โดยไม่สร้างค่าว่างที่ผิด contract
+
+เพิ่ม DateRangePicker จาก Calendar/Popover/Button เดิม แสดงหนึ่งเดือนต่ำกว่า 768px และสองเดือนตั้งแต่ 768px; เลือกวันเดียว/ช่วงเต็ม/วันที่ด้านเดียวได้ มีปุ่มล้างแต่ละขอบเขต/ทั้งช่วงและ “เสร็จสิ้น” ใช้ civil-date strings/UTC Calendar/ปีคริสต์ศักราชเดิม Container อัปเดต `from`/`to` พร้อมกันและคง Apply/URL/page-reset semantics ไม่เปลี่ยน Backend/contracts/database/dependencies หรือ DatePicker ของ flows เดิม
+
+| Check | ผลรอบ controls ใหม่ |
+|---|---|
+| TDG Red → Green | Red ของ Select ล้มเหลวจริงที่ native SELECT แทน popup BUTTON; Red ของ range ล้มเหลวเพราะไม่มี trigger “ช่วงวันที่”; Green และ focused tests ล่าสุดผ่าน 27 tests/3 files |
+| Range/control regressions | ผ่าน defaults/deep page size, category IDs/order/archived labels, partial bounds/clear, วันเดียว/leap day/ข้ามเดือน/ข้ามปี, invalid controlled values ไม่เขียนบน mount, draft → URL/API เมื่อ Apply และ keyboard/focus |
+| `bash infra/app.sh check --database` | ผ่านรอบซ้ำ: Go fmt/vet/unit/PostgreSQL integration/builds, generated-contract drift, Frontend 391 tests/66 files, ESLint และ Next.js production TypeScript/standalone build |
+| Preview rebuild/HTTPS smoke/full enabled browser suite | ผ่าน rebuild และ verified TLS/Web/assets/routing/readiness=200 ก่อน browser; enabled suite ทั้งหมดด้วยหนึ่ง worker ผ่าน 23/ข้าม 1 ตาม disabled-mode case ใน 6.1 นาที รวม FT-12B 19.5 วินาที, FT-12C 48.0 วินาที และ System Status 11 scenarios |
+| Browser controls และผล filter จริง | ผ่าน from-only/to-only/วันเดียวเทียบ expected IDs, URL ไม่เปลี่ยนก่อน Apply, defaults/deep page size, หมวดชื่อซ้ำ/archived labels และ URL/reload/Back–Forward; คง sort/pagination/isolation/failure/race/ledger/cleanup assertions เดิม |
+| Responsive และภาพ | ผ่าน popup ไม่ล้นแนวนอนที่ 320/390/768/1024/1440px ทั้ง Light/Dark, หนึ่ง/สองเดือนตาม breakpoint, cells ≥44px บน Mobile/≥36px บน Desktop และ Escape คืน focus; ตรวจภาพ Light 320px/Dark 1440px เพิ่มด้วยตา |
+| Markdown/relative links/diff | ตรวจ headings/tables/fences ด้วยตา, relative targets 136 รายการใน3เอกสารไม่มี broken targets และ diff check ผ่าน |
+
+Component integration cases ที่เปิดหลาย portalled controls ใช้ budget 15 วินาทีเฉพาะสอง Container cases; ไม่เปลี่ยน assertions, global timeout, timeout ของ Auth หรือจำนวน Sign Up attempts Popup assertions รอ mount ด้วย `findByRole` Testing Library ใช้ string-name matching เดิม ไม่ใช้ Playwright-only `exact` option; TypeScript รอบแรกตรวจพบและแก้ option นี้ก่อน full checks
+
+Full checks รอบแรก Go/PostgreSQL integration ผ่าน แต่ Frontend ได้ 363 ผ่าน/28 ข้าม เพราะ `beforeAll` โหลด ESLint config เกิน hook budget 10 วินาที Focused boundary retry ผ่าน 28 tests ใน 8.53 วินาทีโดยไม่เปลี่ยน source/assertions/hook timeout แล้วรัน full checks ทั้งชุดซ้ำ ไม่ถือผลรอบที่ข้ามเป็นหลักฐานผ่านทั้งหมด
+
+Browser รอบแรกได้ 19 ผ่าน/1 timeout/1 ข้าม/3 ยังไม่ได้รัน เพราะ Income/Expense regression เดิมเกิน 120 วินาทีก่อน FT-12B/C และ trace archive ไม่สมบูรณ์ จึงรัน enabled suite ทั้งหมดซ้ำโดยไม่แก้ source/assertions/timeout การเตรียม retry ครั้งแรกเรียก Windows `bash` ที่ชี้ WSL จึงหยุดก่อน browser เพราะไม่มี Go; คืน API configuration/healthy แล้วเรียก Git Bash ตาม infra README และ HTTPS smoke ก่อนรอบซ้ำ
+
+Browser รอบสองได้ 21 ผ่าน/1 ไม่ผ่าน/1 ข้าม/1 ยังไม่ได้รัน: regression เดิมผ่าน แต่ geometry assertion ใหม่กำหนด Calendar cells ≥44px บน Desktop ด้วย ทั้งที่ `globals.css` ใช้ control height 36px ตั้งแต่ 768px และ 44px บน Mobile/จอสัมผัส จึงปรับ assertion ให้ตรวจขั้นต่ำ 44px ต่ำกว่า 768px และ 36px บน Desktop โดยคง assertions ไม่ล้นจอ/จำนวนเดือน/focus และไม่เปลี่ยน production component; ตรวจ TypeScript/ESLint ของ fixtures แล้วรัน enabled suite ทั้งชุดซ้ำ
+
+Browser รอบสามได้ 22 ผ่าน/1 timeout/1 ข้าม: FT-12B และ System Status ผ่าน รวม from-only/to-only/วันเดียวใน FT-12C ก่อน timeout ที่ click option หลัง Back/Forward Trace แสดง popup หายหลังอ่าน option และ draft คำค้นย้อนเป็นค่า URL จึงเพิ่มการรอ focus ของผลการค้นหา ซึ่ง Container ส่งหลัง URL read พร้อมแล้ว ก่อนเริ่ม interaction ถัดไปหลัง Back/Forward; รักษา URL/row assertions และ timeout เดิม ไม่มี production change จากการปรับ synchronization นี้
+
+รอบสี่ผ่านทั้งหมดตามตาราง ไม่เปลี่ยน production source หลัง full checks/Preview rebuild; หลังปรับ fixtures ตรวจ TypeScript/ESLint ซ้ำก่อน browser ใช้ temporary hex rate-limit secret เฉพาะ process และคืน API configuration จาก `infra/.env.local` ใน `finally` พร้อม healthy ไม่มี services changes ระหว่าง suite ไม่มี credentials/session tokens ใน commit เก็บรอบที่ไม่ผ่านเป็น `shadcn-filters-browser-first/second/third.log` และผลผ่านเป็น `shadcn-filters-browser.log` พร้อม `shadcn-filters-api-restore.log`
+
+Helper digest ยังไม่ตรง TDG skill จึงไม่ execute และไม่มี Frontend coverage provider ตาม `TDG.md` เดิม Logs อยู่ใน ignored `infra/.state/shadcn-filters-*.log` ผลตรวจรวมหลังเปลี่ยน controls และ owner checklist อยู่ใน [FT-12C validation](ft-12-validation.md) Safari/อุปกรณ์จริง/GitHub Actions/owner acceptance ยังไม่ได้รัน ยังไม่ push/merge
