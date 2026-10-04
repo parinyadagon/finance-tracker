@@ -1,0 +1,34 @@
+# Frontend Refactor — PAR-182
+
+งานชุดนี้จัดโครงสร้างและแยก Container/Presentational ของ Frontend ที่มี implementation แล้วตาม [Frontend Architecture](../architecture/frontend-architecture.md) โดยรักษา requirements ใน [PRD](prd-thai.md), API contracts และ state owner/lifetime เดิม ไม่มี feature ใหม่หรือ Backend/database/generated DTO change
+
+## ลำดับส่งมอบ
+
+[PAR-183 — Transactions](https://linear.app/parinyadagon/issue/PAR-183) → [PAR-184 — Accounts API/Dashboard](https://linear.app/parinyadagon/issue/PAR-184) → [PAR-185 — Onboarding](https://linear.app/parinyadagon/issue/PAR-185) → [PAR-186 — Auth](https://linear.app/parinyadagon/issue/PAR-186) → [PAR-187 — Accounts](https://linear.app/parinyadagon/issue/PAR-187) → [PAR-188 — ตรวจรวม](https://linear.app/parinyadagon/issue/PAR-188)
+
+แต่ละงานผ่าน implementation → tests/checks → subagent review แบบอ่านอย่างเดียว → แก้ findings/ตรวจซ้ำ → atomic commit ก่อนเริ่มงานถัดไป Commit SHA และ review receipts บันทึกใน Linear ของแต่ละ issue
+
+## Baseline — 4 ตุลาคม 2026
+
+ตรวจจาก `main@1bc8b8864f89a016121da9cf8eb8e0ba0e036b2a` ก่อนย้าย source:
+
+| Check | ผล |
+|---|---|
+| `corepack pnpm test --maxWorkers=1 --reporter=dot` | ผ่าน 322/322 tests ใน 57 files, 299.45s |
+| `corepack pnpm lint` | ผ่าน |
+| `corepack pnpm build` | ผ่าน, 59.54s |
+| `corepack pnpm exec tsc --noEmit` | ผ่าน หลัง build |
+
+คำสั่ง Frontend รันจาก `apps/frontend` ตาม [Frontend README](../../apps/frontend/README.md) ส่วน HTTPS Preview ใช้ [คู่มือ infrastructure](../../infra/README.md) รัน checks ที่ใช้ทรัพยากรมากตามลำดับเพื่อให้ผล tests ประเมินได้
+
+## PAR-183 — Transactions
+
+ย้าย modules/tests เป็น `income/`, `expense/`, `recent/`, `api/`, `model/`, `components/`; แยก exact amount/Asia-Bangkok helpers และเปลี่ยนชื่อ shared failure classifier โดยไม่เปลี่ยน implementation ของ protocol หรือ markup Providers ยัง compose ใต้ authenticated layout และ routes ใช้ public server entrypoint เดิม
+
+ตรวจ working tree เทียบ baseline `1bc8b88`: focused tests `features/transactions app/income-route.test.tsx app/transactions-route.test.tsx lib/api/browser.test.ts` ผ่าน 98/98 ใน 20 files; lint, production build และ TypeScript หลัง build ผ่านทั้งหมด ตรวจ relative links ที่ได้รับผล 186 links ผ่าน Subagent review และ commit receipt บันทึกใน Linear หลังตรวจเสร็จ ส่วน HTTPS ตรวจใน PAR-188
+
+## หลักฐานและสถานะตรวจรับ
+
+Logs/receipts ของแต่ละ revision อยู่ใน ignored `apps/frontend/test-results/fe-refactor/` ไม่ commit screenshots, traces, sessions หรือ credentials และไม่ใช้ผลเก่าแทน revision ใหม่ งานเดิม `TDG.md` อยู่นอกขอบเขตและไม่ stage
+
+ยังไม่ได้ตรวจรวม HTTPS ของ refactor หรือรับผลตรวจจากเจ้าของ การ commit หรือ automated checks ไม่แทน owner acceptance; [PAR-182](https://linear.app/parinyadagon/issue/PAR-182) ต้องรอเจ้าของตรวจรับผลรวมก่อน Done ตาม [AGENTS.md](../../AGENTS.md) และ [FT-12 / PAR-127](https://linear.app/parinyadagon/issue/PAR-127) ยังคงรอ parent ทั้งชุด

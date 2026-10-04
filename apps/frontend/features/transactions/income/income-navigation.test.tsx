@@ -6,7 +6,7 @@ import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { IncomePageContent } from "./income-page-content";
 import { IncomeIntentProvider } from "./income-intent-provider";
-import { account, category, now, transaction } from "./fixtures.test-support";
+import { account, category, now, transaction } from "@/features/transactions/model/fixtures.test-support";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 

@@ -2,8 +2,8 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { createBrowserTransport } from "@/lib/api/browser";
 import { server } from "@/test/mocks/server";
-import { createIncome, readIncomeCategories, readRecentTransactions, readIncomeAccounts } from "./api";
-import { account, category, payload, transaction } from "./fixtures.test-support";
+import { createIncome, readIncomeCategories, readRecentTransactions, readIncomeAccounts } from "./browser";
+import { account, category, payload, transaction } from "@/features/transactions/model/fixtures.test-support";
 
 describe("Income transport", () => {
   it("uses generated Income contract with the intent key and validates the committed result", async () => {

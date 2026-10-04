@@ -2,8 +2,8 @@ import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
 import { createBrowserTransport } from "@/lib/api/browser";
 import { server } from "@/test/mocks/server";
-import { createExpense, readExpenseCategories, readFormPreferences } from "./api";
-import { account, category, now, transaction } from "./fixtures.test-support";
+import { createExpense, readExpenseCategories, readFormPreferences } from "./browser";
+import { account, category, now, transaction } from "@/features/transactions/model/fixtures.test-support";
 
 it("sends the Expense source account and original intent key through CSRF transport", async () => {
   const payload = { sourceAccountId: account.id, categoryId: category.id, amountMinor: "25025", occurredAt: now };

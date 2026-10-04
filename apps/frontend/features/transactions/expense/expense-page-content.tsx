@@ -1,50 +1,51 @@
 "use client";
 
+import { toBangkokInput } from "@/features/transactions/model/transaction-form-values";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { prepareFormOptions } from "./form-preferences";
+import { prepareFormOptions } from "@/features/transactions/model/form-preferences";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useController, useForm } from "react-hook-form";
-import { createIncome, readIncomeViews, type IncomeViews } from "./api";
-import { incomeFormSchema, toBangkokInput, type IncomeFormInput, type IncomeFormValues } from "./schema";
-import { classifyIncomeFailure } from "./income-failure";
-import { useIncomeIntent } from "./income-intent-provider";
-import { IncomeFormView } from "./income-form-view";
+import { createExpense, readExpenseViews, type ExpenseViews } from "@/features/transactions/api/browser";
+import { expenseFormSchema, type ExpenseFormInput, type ExpenseFormValues } from "./expense-schema";
+import { classifyTransactionFailure } from "@/features/transactions/model/transaction-failure";
+import { useExpenseIntent } from "./expense-intent-provider";
+import { ExpenseFormView } from "./expense-form-view";
 
 const currentTime = () => new Date();
-function blankValues(date: Date, accountId = ""): IncomeFormInput {
-  return { destinationAccountId: accountId, categoryId: "", amount: "", occurredAt: toBangkokInput(date), note: "" };
+function blankValues(date: Date, accountId = ""): ExpenseFormInput {
+  return { sourceAccountId: accountId, categoryId: "", amount: "", occurredAt: toBangkokInput(date), note: "" };
 }
-const serverFields = [["destinationAccountId", "destinationAccountId"], ["categoryId", "categoryId"], ["amountMinor", "amount"], ["occurredAt", "occurredAt"], ["note", "note"]] as const;
-const fieldMessages: Record<keyof IncomeFormInput, string> = {
-  destinationAccountId: "บัญชีปลายทางใช้ไม่ได้ กรุณาตรวจบัญชีที่ใช้งานอยู่",
-  categoryId: "หมวดรายรับใช้ไม่ได้ กรุณาตรวจหมวดที่ใช้งานอยู่",
+const serverFields = [["sourceAccountId", "sourceAccountId"], ["categoryId", "categoryId"], ["amountMinor", "amount"], ["occurredAt", "occurredAt"], ["note", "note"]] as const;
+const fieldMessages: Record<keyof ExpenseFormInput, string> = {
+  sourceAccountId: "บัญชีต้นทางใช้ไม่ได้ กรุณาตรวจบัญชีที่ใช้งานอยู่",
+  categoryId: "หมวดรายจ่ายใช้ไม่ได้ กรุณาตรวจหมวดที่ใช้งานอยู่",
   amount: "จำนวนเงินไม่ถูกต้องหรือทำให้ยอดบัญชีเกินขอบเขตที่รองรับ",
   occurredAt: "วันและเวลาไม่ถูกต้อง ต้องไม่ก่อนวันเริ่มติดตามและไม่ล่วงหน้าเกิน 5 นาที",
   note: "หมายเหตุมีอักขระที่ไม่รองรับหรือยาวเกิน 500 ตัวอักษร",
 };
 
-export function IncomePageContent({ initialViews, initialNow, clock = currentTime, create = createIncome, read = readIncomeViews }: {
-  initialViews: IncomeViews; initialNow: string; clock?: () => Date;
-  create?: typeof createIncome; read?: () => Promise<IncomeViews>;
+export function ExpensePageContent({ initialViews, initialNow, clock = currentTime, create = createExpense, read = readExpenseViews }: {
+  initialViews: ExpenseViews; initialNow: string; clock?: () => Date;
+  create?: typeof createExpense; read?: () => Promise<ExpenseViews>;
 }) {
   const router = useRouter();
   const [views, setViews] = useState(initialViews);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const { state, start, retry, takeOutcome } = useIncomeIntent();
+  const { state, start, retry, takeOutcome } = useExpenseIntent();
   const { intent } = state;
-  const [rejection, setRejection] = useState<ReturnType<typeof classifyIncomeFailure>>();
+  const [rejection, setRejection] = useState<ReturnType<typeof classifyTransactionFailure>>();
   const failure = state.failure ?? rejection;
   const [readFailure, setReadFailure] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof IncomeFormInput }>();
+  const [focusTarget, setFocusTarget] = useState<{ field: keyof ExpenseFormInput }>();
   const [notice, setNotice] = useState<string>();
   const prepared = prepareFormOptions(views);
-  const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<IncomeFormInput, unknown, IncomeFormValues>({
-    resolver: zodResolver(incomeFormSchema(views.accounts, views.categories, clock)),
+  const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({
+    resolver: zodResolver(expenseFormSchema(views.accounts, views.categories, clock)),
     defaultValues: intent?.draft ?? (state.outcome?.kind === "rejected" ? state.outcome.draft : blankValues(new Date(initialNow), prepared.lastAccountId)),
   });
-  const accountField = useController({ name: "destinationAccountId", control }).field;
+  const accountField = useController({ name: "sourceAccountId", control }).field;
   const categoryField = useController({ name: "categoryId", control }).field;
   const timeField = useController({ name: "occurredAt", control }).field;
   const locked = busy || state.pending || Boolean(intent);
@@ -71,7 +72,7 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
     finally { busyRef.current = false; setBusy(false); }
   }, [refreshViews]);
 
-  async function submit(values: IncomeFormValues) {
+  async function submit(values: ExpenseFormValues) {
     if (busyRef.current || intent) return;
     setRejection(undefined); setNotice(undefined); setFocusTarget(undefined);
     await start({ payload: values, draft: getValues(), options: { accounts: options.accounts, categories: options.categories } }, create);
@@ -84,14 +85,14 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
       const outcome = takeOutcome();
       if (!outcome) return;
       if (outcome.kind === "success") {
-        reset(blankValues(clock(), views.accounts.some((account) => account.id === outcome.payload.destinationAccountId) ? outcome.payload.destinationAccountId : "")); setRejection(undefined); setNotice("บันทึกรายรับแล้ว"); router.refresh();
+        reset(blankValues(clock(), views.accounts.some((account) => account.id === outcome.payload.sourceAccountId) ? outcome.payload.sourceAccountId : "")); setRejection(undefined); setNotice("บันทึกรายจ่ายแล้ว"); router.refresh();
         void reloadViews();
       } else {
         reset(outcome.draft);
         const { failure } = outcome;
         setRejection(failure);
         if (failure.kind === "validation") {
-          let first: keyof IncomeFormInput | undefined;
+          let first: keyof ExpenseFormInput | undefined;
           for (const [serverField, formField] of serverFields) {
             if (!failure.fieldErrors[serverField]?.length) continue;
             first ??= formField;
@@ -104,9 +105,9 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
     return () => { mounted = false; };
   }, [state.outcome, takeOutcome, clock, reset, setError, router, reloadViews, views.accounts]);
 
-  return <IncomeFormView
+  return <ExpenseFormView
     fields={{
-      destinationAccountId: accountField,
+      sourceAccountId: accountField,
       categoryId: categoryField,
       amount: register("amount"),
       occurredAt: timeField,

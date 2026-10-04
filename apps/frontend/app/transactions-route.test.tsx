@@ -11,7 +11,7 @@ const { redirect, refresh, readRecentTransactions } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ redirect, useRouter: () => ({ refresh }) }));
 vi.mock("@/features/transactions/server", async () => ({
-  RecentTransactions: (await vi.importActual<typeof import("@/features/transactions/recent-transactions")>("@/features/transactions/recent-transactions")).RecentTransactions,
+  RecentTransactions: (await vi.importActual<typeof import("@/features/transactions/recent/recent-transactions")>("@/features/transactions/recent/recent-transactions")).RecentTransactions,
   readRecentTransactions,
 }));
 vi.mock("@/features/auth/server", async () => ({

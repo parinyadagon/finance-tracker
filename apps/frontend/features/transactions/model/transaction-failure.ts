@@ -1,7 +1,7 @@
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
-export function classifyIncomeFailure(error: unknown, resolving: boolean) {
+export function classifyTransactionFailure(error: unknown, resolving: boolean) {
   const presented = presentAPIError(error);
   if (isAPIError(error) && error.kind === "http" && error.status === 422 && error.code === "VALIDATION_ERROR") {
     return { ...presented, kind: "validation" as const };

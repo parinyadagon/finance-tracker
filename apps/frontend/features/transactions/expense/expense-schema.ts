@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { AccountSummaryResponse, ExpenseCategoryResponse } from "@/lib/api/generated/ledger";
 
-import { parseIncomeAmount, toBangkokInput, parseBangkokInput } from "./schema";
+import { parseTransactionAmount, toBangkokInput, parseBangkokInput } from "@/features/transactions/model/transaction-form-values";
 
 export function expenseFormSchema(accounts: AccountSummaryResponse[], categories: ExpenseCategoryResponse[], now = () => new Date()) {
   return z.object({
     sourceAccountId: z.string().refine((id) => accounts.some((account) => account.id === id), "กรุณาเลือกบัญชีที่ใช้งาน"),
     categoryId: z.string().refine((id) => categories.some((category) => category.id === id), "กรุณาเลือกหมวดรายจ่ายที่ใช้งาน"),
     amount: z.string().transform((value, context) => {
-      const minor = parseIncomeAmount(value);
+      const minor = parseTransactionAmount(value);
       if (minor !== undefined) return minor;
       context.addIssue({ code: "custom", message: "กรอกจำนวนเงิน ฿0.01–฿999,999,999,999.99 ไม่เกิน 2 ตำแหน่ง" });
       return z.NEVER;

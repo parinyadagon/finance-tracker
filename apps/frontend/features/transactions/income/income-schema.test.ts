@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { incomeFormSchema, parseIncomeAmount, toBangkokInput } from "./schema";
-import { account, category, now, payload } from "./fixtures.test-support";
-
-describe("Income money input", () => {
-  it("converts baht into exact decimal-string minor units", () => {
-    expect(parseIncomeAmount("1,250.75")).toBe("125075");
-    expect(parseIncomeAmount("999,999,999,999.99")).toBe("99999999999999");
-  });
-  it("rejects invalid and out-of-range amounts", () => {
-    for (const amount of ["0", "-1", "+1", "1e3", "1.001", "1,25", "1000000000000", "", "NaN"]) {
-      expect(parseIncomeAmount(amount), amount).toBeUndefined();
-    }
-  });
-});
+import { incomeFormSchema } from "./income-schema";
+import { toBangkokInput } from "@/features/transactions/model/transaction-form-values";
+import { account, category, now, payload } from "@/features/transactions/model/fixtures.test-support";
 
 describe("Income form", () => {
   it("normalizes note and converts Bangkok wall time independently of browser timezone", () => {

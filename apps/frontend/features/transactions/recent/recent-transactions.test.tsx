@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import { transaction } from "./fixtures.test-support";
+import { transaction } from "@/features/transactions/model/fixtures.test-support";
 import { RecentTransactions } from "./recent-transactions";
 
 describe("RecentTransactions", () => {

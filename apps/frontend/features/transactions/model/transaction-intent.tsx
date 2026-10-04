@@ -2,9 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
-import { classifyIncomeFailure } from "./income-failure";
+import { classifyTransactionFailure } from "./transaction-failure";
 
-type Failure = ReturnType<typeof classifyIncomeFailure>;
+type Failure = ReturnType<typeof classifyTransactionFailure>;
 // Each operation gets an independent context with the same session/retry protocol.
 export function createTransactionIntent<Payload extends object, Draft extends object, Options>() {
   type Create = (payload: Payload, key: string) => Promise<unknown>;
@@ -53,7 +53,7 @@ export function createTransactionIntent<Payload extends object, Draft extends ob
         update({ pending: false, outcome: { kind: "success", payload: intent.payload } });
       } catch (error) {
         if (generation.current !== startedGeneration) return;
-        const failure = classifyIncomeFailure(error, resolving);
+        const failure = classifyTransactionFailure(error, resolving);
         if (failure.kind === "validation" || failure.kind === "rejected") {
           update({ pending: false, outcome: { kind: "rejected", draft: intent.draft, failure } });
         } else update({ pending: false, intent, failure });

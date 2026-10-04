@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import { isRecentTransactionList } from "./contract";
-import { readRecentTransactions } from "./api-server";
-import { transaction } from "./fixtures.test-support";
+import { readRecentTransactions } from "./server";
+import { transaction } from "@/features/transactions/model/fixtures.test-support";
 
 describe("recent server reader", () => {
   it("requests the owner-scoped recent endpoint with the runtime validator", async () => {

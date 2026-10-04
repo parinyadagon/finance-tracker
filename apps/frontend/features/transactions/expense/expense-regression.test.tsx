@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import { ExpensePageContent } from "./expense-page-content";
 import { ExpenseIntentProvider } from "./expense-intent-provider";
-import { account, category, now, transaction } from "./fixtures.test-support";
+import { account, category, now, transaction } from "@/features/transactions/model/fixtures.test-support";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));

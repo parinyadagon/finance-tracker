@@ -29,13 +29,13 @@
 
 | พฤติกรรม | หลักฐาน |
 |---|---|
-| Expense wire contract/CSRF/key, malformed responses และ safe field errors | [Transport tests](../../apps/frontend/features/transactions/expense-api.test.ts) |
-| Money/date/note/reference validation | [Schema tests](../../apps/frontend/features/transactions/expense-schema.test.ts) |
-| บันทึก/refresh, warning, defaults, keyboard focus | [Container tests](../../apps/frontend/features/transactions/expense-page-content.test.tsx) |
-| Navigation replay และ session reset/late response | [Navigation tests](../../apps/frontend/features/transactions/expense-navigation.test.tsx) |
-| HTTP serialized key/body เดิมและรายการเดียว | [HTTP tests](../../apps/frontend/features/transactions/expense-http.test.tsx) |
-| Server validation/draft, pending/double submit, read retry, protocol/5xx/CSRF/conflict | [Regression tests](../../apps/frontend/features/transactions/expense-regression.test.tsx) |
-| Selection hints ที่หาย/ใช้ไม่ได้ | [Preference tests](../../apps/frontend/features/transactions/form-preferences.test.ts) |
+| Expense wire contract/CSRF/key, malformed responses และ safe field errors | [Transport tests](../../apps/frontend/features/transactions/api/expense-api.test.ts) |
+| Money/date/note/reference validation | [Schema tests](../../apps/frontend/features/transactions/expense/expense-schema.test.ts) |
+| บันทึก/refresh, warning, defaults, keyboard focus | [Container tests](../../apps/frontend/features/transactions/expense/expense-page-content.test.tsx) |
+| Navigation replay และ session reset/late response | [Navigation tests](../../apps/frontend/features/transactions/expense/expense-navigation.test.tsx) |
+| HTTP serialized key/body เดิมและรายการเดียว | [HTTP tests](../../apps/frontend/features/transactions/expense/expense-http.test.tsx) |
+| Server validation/draft, pending/double submit, read retry, protocol/5xx/CSRF/conflict | [Regression tests](../../apps/frontend/features/transactions/expense/expense-regression.test.tsx) |
+| Selection hints ที่หาย/ใช้ไม่ได้ | [Preference tests](../../apps/frontend/features/transactions/model/form-preferences.test.ts) |
 | ประวัติเกิน 20 รายการ, backdated entry, isolation, archive/deletion | [PostgreSQL tests](../../apps/backend/internal/ledger/adapter/postgres/form_preferences_integration_test.go) |
 | Session owner, nullable/empty contract, type validation และ safe logging | [HTTP tests](../../apps/backend/internal/ledger/adapter/http/form_preferences_test.go) |
 | Browser/API/PostgreSQL และสี่ viewport โดยใช้ Auth session เดิม | [Expense fixture](../../apps/frontend/test/e2e/expense-fixture.ts) ใน [Auth scenario](../../apps/frontend/test/e2e/sign-up.spec.ts) |

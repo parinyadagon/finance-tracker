@@ -11,11 +11,11 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import type { IncomeViews } from "./api";
-import type { IncomeFormInput } from "./schema";
-import type { classifyIncomeFailure } from "./income-failure";
-import { AccountBalances, RecentTransactions } from "./recent-transactions";
-import { TransactionTypeNavigation } from "./transaction-type-navigation";
+import type { IncomeViews } from "@/features/transactions/api/browser";
+import type { IncomeFormInput } from "./income-schema";
+import type { classifyTransactionFailure } from "@/features/transactions/model/transaction-failure";
+import { AccountBalances, RecentTransactions } from "@/features/transactions/recent/recent-transactions";
+import { TransactionTypeNavigation } from "@/features/transactions/components/transaction-type-navigation";
 
 type IncomeFormViewProps = {
   fields: { [Field in keyof IncomeFormInput]: Field extends "amount" | "note" ? UseFormRegisterReturn<Field> : ControllerRenderProps<IncomeFormInput, Field> };
@@ -26,7 +26,7 @@ type IncomeFormViewProps = {
   pending: boolean;
   busy: boolean;
   hasIntent: boolean;
-  failure?: ReturnType<typeof classifyIncomeFailure>;
+  failure?: ReturnType<typeof classifyTransactionFailure>;
   readFailure: boolean;
   notice?: string;
   onSubmit: SubmitEventHandler<HTMLFormElement>;

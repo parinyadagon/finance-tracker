@@ -39,7 +39,7 @@ export async function verifyRecentTransactionStressPresentation(page: Page, info
   });
   let markup: string;
   try {
-    const { RecentTransactions } = await renderer.ssrLoadModule("/features/transactions/recent-transactions.tsx");
+    const { RecentTransactions } = await renderer.ssrLoadModule("/features/transactions/recent/recent-transactions.tsx");
     markup = renderToStaticMarkup(createElement(RecentTransactions, { transactions: rows }));
   } finally { await renderer.close(); }
   const html = `<!doctype html><html lang="th" class="${styles.htmlClass}"><head><meta charset="utf-8">${styles.links.map(href => `<link rel="stylesheet" href="${href}">`).join("")}</head><body class="${styles.bodyClass}"><main class="mx-auto w-full max-w-2xl p-4">${markup}</main></body></html>`;

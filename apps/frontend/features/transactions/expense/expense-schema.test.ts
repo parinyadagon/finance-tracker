@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { expenseFormSchema } from "./expense-schema";
-import { account, category, now } from "./fixtures.test-support";
+import { account, category, now } from "@/features/transactions/model/fixtures.test-support";
 
 const schema = () => expenseFormSchema([account], [category], () => new Date(now));
 const draft = { sourceAccountId: account.id, categoryId: category.id, amount: "250.25", occurredAt: "2026-09-29T10:00:00", note: "  Cafe\u0301  " };
