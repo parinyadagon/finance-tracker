@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/presentation";
+import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
 
 const labels: Record<string, string> = { income: "รายรับ", expense: "รายจ่าย", transfer: "โอนเงิน", adjustment: "ปรับยอด" };
 const viewports = [

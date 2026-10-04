@@ -21,6 +21,8 @@
 
 [UI Foundation validation](product/ui-foundation-validation.md) บันทึก implementation และผลตรวจของ UI-01–UI-03 รวม Small controls, Dialog บัญชี/รหัสผ่าน, ownership ของบัญชี, รายการธุรกรรมล่าสุด UI-06, Auth/Onboarding UI-07 และการตรวจรวม UI-09 โดยแยกจากขอบเขต Dashboard เต็ม/กราฟและ Transaction list เต็มที่ยังไม่พัฒนา
 
+[Frontend Refactor validation](product/frontend-refactor-validation.md) บันทึก baseline, ผล checks และข้อจำกัดของ PAR-182 โดยแยกการส่งมอบโค้ดออกจาก owner acceptance
+
 ## ลำดับการอ่านที่แนะนำ
 
 1. เริ่มจาก [PRD ภาษาไทย](product/prd-thai.md)

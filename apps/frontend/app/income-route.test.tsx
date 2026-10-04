@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
-import NewIncomePage from "./(app)/transactions/new/page";
+import NewIncomePage from "@/app/(app)/transactions/new/page";
 
 const { redirect, readIncomeViews } = vi.hoisted(() => ({
   redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }), readIncomeViews: vi.fn(),

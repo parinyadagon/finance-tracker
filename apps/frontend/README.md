@@ -12,7 +12,7 @@ FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` แ�
 
 นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม App Shell ใช้ floating sidebar ตั้งแต่ 768px กับ bottom dock ที่รองรับ safe area เมื่อจอแคบกว่า และ Auth Shell ใช้ tokens เดียวกัน
 
-ปุ่มหลักเปลี่ยนสี hover ทันทีโดยไม่มี animation/การยกหรือเพิ่มเงา ส่วน pressed ยังมีสีและการยุบเมื่อกด; reduced motion ปิดการเคลื่อน/ย่อขนาด เมนูเน้นเฉพาะ route ปัจจุบัน รายรับ/รายจ่ายใช้ [Tabs](components/ui/tabs.tsx) ผ่าน [TransactionTypeNavigation](features/transactions/transaction-type-navigation.tsx) กับเส้นใต้แท็บที่เลือก, tabpanel และ keyboard โดย Container เปลี่ยน URL เดิม ปุ่ม “โหลดตัวเลือกอีกครั้ง” อยู่เฉพาะ alert เมื่อไม่มีตัวเลือกหรือบันทึกถูกปฏิเสธ กรณีอ่านข้อมูลล้มเหลวใช้ retry เดิม Focus ใช้ outline 2px เว้นระยะ 2px โดยไม่เพิ่ม border/ring ซ้อน รักษา API และ draft/retry intents เดิม
+ปุ่มหลักเปลี่ยนสี hover ทันทีโดยไม่มี animation/การยกหรือเพิ่มเงา ส่วน pressed ยังมีสีและการยุบเมื่อกด; reduced motion ปิดการเคลื่อน/ย่อขนาด เมนูเน้นเฉพาะ route ปัจจุบัน รายรับ/รายจ่ายใช้ [Tabs](components/ui/tabs.tsx) ผ่าน [TransactionTypeNavigation](features/transactions/components/transaction-type-navigation.tsx) กับเส้นใต้แท็บที่เลือก, tabpanel และ keyboard โดย Container เปลี่ยน URL เดิม ปุ่ม “โหลดตัวเลือกอีกครั้ง” อยู่เฉพาะ alert เมื่อไม่มีตัวเลือกหรือบันทึกถูกปฏิเสธ กรณีอ่านข้อมูลล้มเหลวใช้ retry เดิม Focus ใช้ outline 2px เว้นระยะ 2px โดยไม่เพิ่ม border/ring ซ้อน รักษา API และ draft/retry intents เดิม
 
 Small เป็นค่าเริ่มต้นทั่วหน้าที่ implement แล้ว: controls 36px/fields 14px บน Desktop ตั้งแต่ 768px; Mobile และ `pointer: coarse` คง 44px/16px ผ่าน tokens กลาง Card padding 12px/hero 16px, หัวข้อหน้า 20px/22px, sidebar 208px และ field gap 12px ทั้ง light/dark ดูผลตรวจรอบ Small ใน validation ด้านล่าง
 
@@ -56,12 +56,32 @@ Containers เชื่อม React Hook Form ผ่าน Controller/useControl
 
 ฟอร์มรายรับ/รายจ่ายใหม่เริ่มด้วยวันและเวลาปัจจุบันตาม Asia/Bangkok จาก server (รวมวินาที) และ reset หลังบันทึกสำเร็จด้วย clock ปัจจุบัน ส่วนบัญชี/Onboarding เริ่มด้วยวันที่วันนี้จาก server; การเปิด picker/กลับมามี intent draft ไม่ทับค่าเดิม ดูผลตรวจชุดปัจจุบันใน [validation](../../docs/product/ui-foundation-validation.md#shadcn-datetime-picker--2-ตุลาคม-2026-working-tree)
 
+## Accounts Page Container/View
+
+[AccountsPageContent](features/accounts/accounts-page-content.tsx) ถือ reads/selection/RHF/mutation/conflict/dirty-draft recovery และสร้าง AccountFormDialog/AccountDraftConfirmation พร้อม bindings/refs/callbacks; [AccountsPageView](features/accounts/accounts-page-view.tsx) แสดงรายการจาก props และวาง dialog slots ในตำแหน่งเดิม การปิด/เปิด draft, status read ก่อน mutation ใหม่, pending locks และ used-account guards คงเดิม
+
+## Auth Containers/Views
+
+LoginForm/SignUpForm ถือ RHF, validation, mutation/errors/retry และ session reset/full-document navigation แล้วส่ง bindings ไป LoginFormView/SignUpFormView; LogoutButton ถือ in-flight guard และ mutation แล้วใช้ LogoutView แสดงสถานะ SettingsPageContent อ่าน current user และประกอบ ChangePasswordForm ให้ SettingsView ผ่าน slot ส่วน ChangePasswordView แสดง trigger/failure และประกอบ ChangePasswordDialog เดิม โดย refs, password binding, close/reopen/reset และ unknown-outcome state ยังอยู่ใน ChangePasswordForm
+
+## Onboarding Container/View
+
+[OnboardingPageContent](features/onboarding/onboarding-page-content.tsx) ถือ preparation promise, RHF/schema, error mapping/focus และ unknown-outcome recovery; [OnboardingFormView](features/onboarding/onboarding-form-view.tsx) รับ bindings/errors/status/callbacks และคง markup เดิม Preparation สำเร็จจึงแสดงฟอร์ม และการ retry ที่ผล mutation ยังไม่แน่ชัดยังอ่านสถานะบัญชีก่อนส่งอีกครั้งตาม workflow เดิม
+
+## Accounts public API และ Dashboard
+
+Accounts browser/server adapters อยู่ใน `features/accounts/api/` โดย Onboarding ใช้ `readBrowserAccounts` และ account form schema/types ผ่าน [Accounts client entrypoint](features/accounts/client.ts) ส่วน routes/layouts ใช้ `readAccounts` ผ่าน [Accounts server entrypoint](features/accounts/server.ts) โดยตรง Dashboard ที่รับ accounts/month ผ่าน props อยู่ใน `features/reporting/dashboard/` และเปิดผ่าน [Reporting server entrypoint](features/reporting/server.ts) Onboarding ถือ account gate และ first-account workflow ต่อไป
+
+## โครงสร้าง Transactions
+
+Transactions แยก `income/` และ `expense/` สำหรับ Container/View/schema/provider พร้อม tests ข้างโค้ด, `recent/` สำหรับรายการและ formatting, `api/` สำหรับ browser/server adapters และ contract guards, `model/` สำหรับ intent protocol, preferences, failure classification และ amount/date helpers ที่ใช้ร่วมกัน, `components/` สำหรับ navigation ใช้ [server entrypoint](features/transactions/server.ts) ใน routes/layouts และคง providers ใต้ authenticated layout ผล baseline และ checks ของการย้ายอยู่ใน [Frontend Refactor validation](../../docs/product/frontend-refactor-validation.md)
+
 ## Income form และ network retry (FT-10D)
 
-[หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server
+[หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server
 
 - Browser mutation ใช้ transport เดิม พร้อม CSRF/session และ `Idempotency-Key` ที่สร้างด้วย `crypto.randomUUID()` ต่อ intent ไม่มี automatic mutation retry
-- ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/raw draft/ตัวเลือกเดิมใน [IncomeIntentProvider](features/transactions/income-intent-provider.tsx) ใต้ authenticated layout ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
+- ระหว่าง pending หรือผล network/protocol/`5xx` ยังไม่แน่ชัด ล็อกทั้งห้าช่องและเก็บ payload/key/raw draft/ตัวเลือกเดิมใน [IncomeIntentProvider](features/transactions/income/income-intent-provider.tsx) ใต้ authenticated layout ปุ่ม “ตรวจผล / ลองอีกครั้ง” ส่งชุดเดิมโดยไม่ผ่านการสร้าง key ใหม่หรือ validate references ซ้ำ จึง replay ได้แม้บัญชี/หมวดถูก archive ระหว่างรอผล
 - “ตรวจรายการล่าสุด” อ่านข้อมูลเพื่อประกอบการตรวจเท่านั้น ไม่ใช้การจับคู่รายการเพื่อสรุปว่า intent สำเร็จ และไม่ปลดล็อก intent ที่ยังไม่ยืนยัน `409 IDEMPOTENCY_CONFLICT` คง key/draft และแสดง safe request ID; `422` map fieldErrors/focus และเปิดให้แก้ข้อมูลเป็น intent ใหม่
 - Success/replay ล้างฟอร์ม โหลดบัญชี/รายการ/ตัวเลือกจาก API และเรียก `router.refresh()`; ไม่บวก balance ฝั่ง client ยอดติดลบแสดงคำเตือน หากโหลด views ล้มเหลวหลังยืนยัน success แสดงสถานะแยกและปุ่ม retry เฉพาะ reads
 - [หน้ารายการ](app/(app)/transactions/page.tsx) แสดงล่าสุดไม่เกิน 20 รายการด้วย labels จาก API รวม archived references ไม่มี search/filter/sort/pagination ของ FT-12 FT-11B เชื่อม selection hints สำหรับบัญชีล่าสุดและหมวดใช้บ่อยแล้ว
@@ -141,6 +161,8 @@ Next.js เป็นเจ้าของ CSP, `Referrer-Policy` และ `priv
 
 ## ตรวจโค้ด
 
+ESLint บังคับ public feature entrypoints ตาม runtime, shared-layer boundaries และ aliases เมื่อข้าม directory รวม literal dynamic imports; Views ใช้ API/schema/RHF types แบบ type-only และรับข้อมูล/bindings ผ่าน props Client directive rule ตรวจ server dependencies โดยตรงร่วมกับ Next.js production build สำหรับ module graph รายละเอียดและข้อจำกัดอยู่ใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md#โครงสร้างที่มี-implementation-หลัง-par-182) และผลตรวจอยู่ใน [รายงาน PAR-182](../../docs/product/frontend-refactor-validation.md)
+
 เรียก checks ทั้งโปรเจกต์จาก repository root:
 
 ```bash
@@ -188,10 +210,11 @@ Calendar helpers ของ component tests และ E2E ใช้ [calendar-nav
 | [components/theme/](components/theme/) และ [providers/](providers/) | Theme control/context, authenticated identity context และ browser-cookie persistence |
 | [components/errors/](components/errors/) | Safe recoverable error UI ที่ไม่แสดง raw error |
 | [components/system-status/](components/system-status/) | UI interaction ของ vertical slice แรก |
-| [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/form, Logout action และ route-state classification |
-| [features/onboarding/](features/onboarding/) | Account gate, Ledger API adapters, ฟอร์ม Onboarding, money/date validation และ Dashboard เริ่มต้น |
-| [features/accounts/](features/accounts/) | หน้าดู/เพิ่ม/แก้บัญชีการเงิน, browser API, money/Local Date/Instant adapters และการจัดการ version conflict |
-| [features/transactions/](features/transactions/) | Income form, schema/API adapters, intent/retry state, ยอดบัญชีและรายการล่าสุดขั้นต่ำ |
+| [features/auth/](features/auth/) | Public server/client entrypoints, current-session/availability readers, Sign Up/Login/Change Password schema/API/Containers/Views, Logout action และ route-state classification |
+| [features/onboarding/](features/onboarding/) | Account gate, preparation/API, Onboarding Container/Form View และ money/date validation |
+| [features/accounts/](features/accounts/) | หน้าดู/เพิ่ม/แก้บัญชีการเงิน Container/View, browser/server API, money/Local Date/Instant adapters และ version conflict |
+| [features/reporting/](features/reporting/) | Dashboard เริ่มต้นและ public server entrypoint โดยอ่าน Accounts ใน route; ไม่มี Reports เต็ม |
+| [features/transactions/](features/transactions/) | Income/Expense Containers/Views, API/model/helpers, intent/retry state, navigation และ recent list ขั้นต่ำ |
 | [lib/api/](lib/api/) | Health/shared transports, typed errors, safe presenter และ generated Go contracts |
 | [lib/theme.ts](lib/theme.ts) | Theme type, cookie parsing และ serialization policy |
 | [test/](test/) | Shared Vitest setup และ MSW server |
@@ -209,11 +232,11 @@ pnpm dlx shadcn@latest add @shadcn/card
 
 ## Expense form และ selection hints (FT-11B)
 
-[หน้าเพิ่มรายการ](app/(app)/transactions/new/page.tsx) อ่าน `type=expense` จาก asynchronous searchParams แล้วเลือก [ExpensePageContent](features/transactions/expense-page-content.tsx) Container หรือ Income เดิม; [ExpenseFormView](features/transactions/expense-form-view.tsx) รับ field bindings/errors/status/callbacks ผ่าน props และไม่เรียก API มี links สลับประเภทบน dedicated route, โฟกัสจำนวนเงินเมื่อเข้า form, แป้น decimal และข้อความภาษาไทย
+[หน้าเพิ่มรายการ](app/(app)/transactions/new/page.tsx) อ่าน `type=expense` จาก asynchronous searchParams แล้วเลือก [ExpensePageContent](features/transactions/expense/expense-page-content.tsx) Container หรือ Income เดิม; [ExpenseFormView](features/transactions/expense/expense-form-view.tsx) รับ field bindings/errors/status/callbacks ผ่าน props และไม่เรียก API มี links สลับประเภทบน dedicated route, โฟกัสจำนวนเงินเมื่อเข้า form, แป้น decimal และข้อความภาษาไทย
 
 - Expense ใช้บัญชีต้นทางกับหมวดรายจ่าย; exact-money, Bangkok time และ note validation ใช้ adapters เดิม ผลสำเร็จอ่าน balance จาก server และ Warning ไม่บล็อกยอดติดลบ
-- [ExpenseIntentProvider](features/transactions/expense-intent-provider.tsx) อยู่คู่กับ IncomeIntentProvider ใต้ authenticated layout แต่แยก contexts; [shared protocol](features/transactions/transaction-intent.tsx) เก็บ key/payload/raw draft/reference labels สำหรับ pending/unknown outcome และ replay ชุดเดิมข้าม navigation ทั้งสองเคารพ session reset และ beforeunload policy เดิม ไม่มี automatic mutation retry
-- ทั้งสองประเภทอ่าน [form preferences API](../backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) พร้อม views แล้ว [prepareFormOptions](features/transactions/form-preferences.ts) ตรวจว่าบัญชีที่จำไว้ยัง active และเรียงเฉพาะหมวดใน active options ไม่เลือกหมวดให้เอง ไม่มีประวัติที่ใช้ได้แสดง placeholder การอ่าน preferences ไม่เขียน browser storage
+- [ExpenseIntentProvider](features/transactions/expense/expense-intent-provider.tsx) อยู่คู่กับ IncomeIntentProvider ใต้ authenticated layout แต่แยก contexts; [shared protocol](features/transactions/model/transaction-intent.tsx) เก็บ key/payload/raw draft/reference labels สำหรับ pending/unknown outcome และ replay ชุดเดิมข้าม navigation ทั้งสองเคารพ session reset และ beforeunload policy เดิม ไม่มี automatic mutation retry
+- ทั้งสองประเภทอ่าน [form preferences API](../backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) พร้อม views แล้ว [prepareFormOptions](features/transactions/model/form-preferences.ts) ตรวจว่าบัญชีที่จำไว้ยัง active และเรียงเฉพาะหมวดใน active options ไม่เลือกหมวดให้เอง ไม่มีประวัติที่ใช้ได้แสดง placeholder การอ่าน preferences ไม่เขียน browser storage
 - หลัง success reset fields โดยคงบัญชีที่เพิ่งใช้แล้วโหลด options ใหม่ การ reload อ่าน hints จากประวัติในฐานข้อมูลอีกครั้ง; intent ที่ยังไม่ยืนยันใช้ frozen references/draft และไม่ถูก defaults ใหม่เขียนทับ
 
 [Expense browser fixture](test/e2e/expense-fixture.ts) เรียกท้าย Auth/Income scenario ด้วย session เดิม เพื่อรักษา rate-limit test attempts ผลจริงและสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md); การตรวจรับ parent อยู่ FT-11C

@@ -9,3 +9,5 @@ export const loginFormSchema = z.object({
 });
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
+
+export type LoginFormInput = z.input<typeof loginFormSchema>;

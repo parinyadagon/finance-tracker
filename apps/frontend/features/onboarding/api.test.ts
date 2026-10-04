@@ -5,8 +5,8 @@ import { createBrowserTransport } from "@/lib/api/browser";
 import { createServerTransport } from "@/lib/api/server";
 import { server } from "@/test/mocks/server";
 
-import { completeOnboarding, prepareOnboarding, readBrowserAccounts } from "./api/browser";
-import { readAccounts } from "@/features/accounts/api/server";
+import { completeOnboarding, prepareOnboarding, readBrowserAccounts } from "@/features/onboarding/api/browser";
+import { readAccounts } from "@/features/accounts/server";
 
 const origin = "http://backend.internal";
 const account = {

@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
-import { currentBangkokMonth, Dashboard, readAccounts } from "@/features/onboarding/server";
+import { currentBangkokMonth, Dashboard } from "@/features/reporting/server";
+import { readAccounts } from "@/features/accounts/server";
 
 export default async function HomePage() {
   let accounts;

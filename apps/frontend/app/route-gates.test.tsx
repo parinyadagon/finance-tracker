@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { APIError } from "@/lib/api/error";
 
-import ProtectedLayout from "./(app)/layout";
-import OnboardingLayout from "./(onboarding)/layout";
+import ProtectedLayout from "@/app/(app)/layout";
+import OnboardingLayout from "@/app/(onboarding)/layout";
 
 const { redirect, readCurrentSession, readAccounts } = vi.hoisted(() => ({
   redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }),
@@ -17,8 +17,8 @@ vi.mock("@/features/auth/server", async () => ({
   readCurrentSession,
   classifyProtectedSessionFailure: (await vi.importActual<typeof import("@/features/auth/route-boundary")>("@/features/auth/route-boundary")).classifyProtectedSessionFailure,
 }));
+vi.mock("@/features/accounts/server", () => ({ readAccounts }));
 vi.mock("@/features/onboarding/server", async () => ({
-  readAccounts,
   accountGateDestination: (await vi.importActual<typeof import("@/features/onboarding/account-gate")>("@/features/onboarding/account-gate")).accountGateDestination,
 }));
 vi.mock("@/features/auth/client", () => ({ LogoutButton: () => null }));

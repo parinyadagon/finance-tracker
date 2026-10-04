@@ -172,12 +172,33 @@ Onboarding และ Settings เป็น application composition ตาม Bac
 
 1. `app/` import public modules ของ capabilities, providers และ UI primitives ได้
 2. Capability import `components/ui`, `lib/api`, `lib/money` และ `lib/date-time` ได้
-3. Capability หนึ่งห้าม import internal path ของอีก capability โดย Cross-capability composition อยู่ใน `app/`
+3. Capability หนึ่งห้าม import internal path ของอีก capability; composition ของ routes อยู่ใน `app/` ส่วน orchestration ที่มี consumer จริง เช่น Onboarding ใช้ Accounts ผ่าน public entrypoint ตาม runtime
 4. `components`, `providers` และ `lib` ห้าม import `features` หรือ `app`; shells รับ feature actions ผ่าน props แล้วให้ `app/` เป็นผู้ประกอบ
 5. `lib/api/generated` ห้าม import handwritten application code และ generated files ห้ามแก้ด้วยมือ
 6. แต่ละ capability แยก public entrypoints เป็น `server.ts` และ `client.ts` เพื่อไม่ให้ `server-only` module หลุดเข้า client graph และ `app/` ห้าม import capability internals โดยตรง
 7. Handwritten code ใช้ relative import เฉพาะไฟล์ใน directory เดียวกัน และใช้ alias `@/` เมื่อข้าม directory เพื่อให้ boundary rules ตรวจได้
-8. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
+8. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` และ local rules สำหรับ literal dynamic imports/Client directives โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
+
+### โครงสร้างที่มี implementation หลัง PAR-182
+
+โครงสร้าง `ledger/` ข้างต้นยังเป็น target งาน refactor นี้คง features เดิมและจัดเฉพาะ modules ที่มี consumer:
+
+~~~text
+features/
+├─ accounts/       # api/browser, api/server; client.ts และ server.ts
+├─ auth/           # login, sign-up, logout, settings; Containers/Views
+├─ onboarding/     # preparation/form/submit/recovery Container และ Form View
+├─ reporting/      # dashboard/ และ server.ts
+└─ transactions/   # income, expense, recent, api, model, components; server.ts
+~~~
+
+Routes/layouts อ่าน Accounts โดยตรงผ่าน `accounts/server` และ compose Dashboard ผ่าน `reporting/server`; Onboarding ใช้ `accounts/client` สำหรับ browser reads และ schema/types ของบัญชี โดยไม่สร้าง DTO ใหม่ Public exports เพิ่มเฉพาะ consumer จริงและไม่เปิด feature internals ทั้งหมด
+
+Containers ถือ React Hook Form, schema binding, reads, mutation, errors/focus, retry และ conflict แล้วส่ง bindings/status/callbacks ให้ Views; Accounts Page รับ dialog slots ที่ Container ประกอบด้วย dialogs เดิม การแยก controlled fields รักษาลำดับ RHF registration เพื่อไม่เปลี่ยน focus ของ invalid field แรก Income/Expense intent providers ยังอยู่ใต้ authenticated layout และ session reset ยังใช้ full-document navigation
+
+[ESLint config](../../apps/frontend/eslint.config.mjs) ตรวจ shared layers, cross-directory aliases และ public entrypoints ทั้ง static import/export กับ literal dynamic import; Auth คงขอบเขตไม่พึ่ง features อื่น Client directive rule ปฏิเสธ server entrypoints, server transport, `server-only` และ `next/headers` โดยอนุญาต type-only imports Views (`*-view.tsx` และ presenters เดิมที่ระบุใน config) ห้าม value imports ของ API/schema/RHF/session owner และ direct fetch แต่รับ schema/generated/RHF types ผ่าน type-only imports ได้
+
+กฎ lint ตรวจ dependencies ที่ระบุใน source ไม่ใช่การพิสูจน์ transitive graph หรือ computed import ทั้งหมด จึงตรวจ production build ของ Next.js ร่วมกับ behavioral tests และ read-only review; regression cases ของกฎจริงอยู่ใน [feature-boundaries.test.ts](../../apps/frontend/test/feature-boundaries.test.ts) ผลแต่ละ revision และสิ่งที่ยังไม่ได้รันอยู่ใน [รายงาน PAR-182](../product/frontend-refactor-validation.md)
 
 ## API Contract และ Transport
 
@@ -216,7 +237,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ account gate ผ่าน `GET /api/accounts` ใน protected layouts มีแล้ว |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | มี recent-view ขั้นต่ำไม่เกิน 20 รายการใน FT-10C และ consumer FT-10D; filter/sort/pagination เต็มของ FT-12 และ Report drill-down ยังไม่มี |
-| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income API/Go DTOs/generated contract มีแล้วใน FT-10C และมี consumer ฟอร์ม/retry ใน FT-10D; mutation ประเภทอื่นยังไม่มี |
+| Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income/Expense API/Go DTOs/generated contract และฟอร์ม/retry consumers มีแล้วใน FT-10/FT-11; Transfer/Reconciliation ยังไม่มี |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO และ Frontend consumer ที่เก็บ draft เมื่อเกิด `409`; resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
@@ -396,7 +417,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints, Sign Up/Login/Logout/Change Password consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation foundation ส่วน Onboarding จริงและ business child routes ยังไม่มี
+Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints/consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation; Onboarding, Accounts, Dashboard เริ่มต้น, Income/Expense และ recent list ขั้นต่ำมี consumers แล้วตาม [Frontend README](../../apps/frontend/README.md) โดย Budget/Reports และ Transaction list เต็มยังไม่มี
 
 ### Client data handling
 
@@ -512,4 +533,4 @@ Full Stack Foundation ทำ same-origin routing, server/browser health transpor
 
 ## Implementation เพิ่มเติมของ FT-11B
 
-IncomeIntentProvider และ ExpenseIntentProvider อยู่ใต้ authenticated App layout โดยใช้ [transaction intent protocol](../../apps/frontend/features/transactions/transaction-intent.tsx) ร่วมกัน แต่แยก contexts ตาม operation ไม่ย้าย state เข้า local form และไม่ขยาย lifetime เกิน session/document policy เดิม Server Page อ่าน `searchParams.type` เพื่อ compose Income หรือ Expense Container/View แล้ว initial reads โหลด owner-scoped form preferences จาก Go API; บัญชีล่าสุด/หมวดใช้บ่อย derive จาก committed history จึงไม่เพิ่ม persisted client cache รายละเอียด read policy อยู่ใน [Backend README](../../apps/backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) และผลตรวจใน [FT-11B validation](../product/ft-11b-validation.md)
+IncomeIntentProvider และ ExpenseIntentProvider อยู่ใต้ authenticated App layout โดยใช้ [transaction intent protocol](../../apps/frontend/features/transactions/model/transaction-intent.tsx) ร่วมกัน แต่แยก contexts ตาม operation ไม่ย้าย state เข้า local form และไม่ขยาย lifetime เกิน session/document policy เดิม Server Page อ่าน `searchParams.type` เพื่อ compose Income หรือ Expense Container/View แล้ว initial reads โหลด owner-scoped form preferences จาก Go API; บัญชีล่าสุด/หมวดใช้บ่อย derive จาก committed history จึงไม่เพิ่ม persisted client cache รายละเอียด read policy อยู่ใน [Backend README](../../apps/backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) และผลตรวจใน [FT-11B validation](../product/ft-11b-validation.md)

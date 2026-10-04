@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
-import LoginPage from "./(public)/login/page";
-import SignUpPage from "./(public)/sign-up/page";
+import LoginPage from "@/app/(public)/login/page";
+import SignUpPage from "@/app/(public)/sign-up/page";
 
 const { redirect, refresh, readCurrentSession, readSignUpAvailability } = vi.hoisted(() => ({
   redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }),

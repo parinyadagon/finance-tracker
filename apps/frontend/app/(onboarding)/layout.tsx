@@ -8,7 +8,8 @@ import {
   classifyProtectedSessionFailure,
   readCurrentSession,
 } from "@/features/auth/server";
-import { accountGateDestination, readAccounts } from "@/features/onboarding/server";
+import { accountGateDestination } from "@/features/onboarding/server";
+import { readAccounts } from "@/features/accounts/server";
 
 export default async function OnboardingLayout({
   children,

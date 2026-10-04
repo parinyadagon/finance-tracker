@@ -36,7 +36,7 @@ Focused Vitest ของ shells/theme/logout/route boundary/account gate รอ�
 
 ## UI-03 — Dashboard เริ่มต้น
 
-[Dashboard](../../apps/frontend/features/onboarding/dashboard.tsx) ยังคงเป็น presentation จาก props แสดงยอดรวมผ่าน Card hero ที่ 36px บน Mobile/44px ตั้งแต่ 768px ใช้ `BigInt` และ formatter เดิมโดยไม่แปลงยอดเป็น floating point บัญชีอยู่ใน accessible list เดียว มีชื่อ ประเภท ยอดชิดขวา และข้อความ/ไอคอนยอดติดลบ ชื่อและยอดหลายหลัก wrap ได้โดยไม่ตัดข้อมูล
+[Dashboard](../../apps/frontend/features/reporting/dashboard/dashboard.tsx) ยังคงเป็น presentation จาก props แสดงยอดรวมผ่าน Card hero ที่ 36px บน Mobile/44px ตั้งแต่ 768px ใช้ `BigInt` และ formatter เดิมโดยไม่แปลงยอดเป็น floating point บัญชีอยู่ใน accessible list เดียว มีชื่อ ประเภท ยอดชิดขวา และข้อความ/ไอคอนยอดติดลบ ชื่อและยอดหลายหลัก wrap ได้โดยไม่ตัดข้อมูล
 
 ชื่อเดือนระบุ `calendar: "gregory"` และ `numberingSystem: "latn"` จึงแสดงปี ค.ศ. ตาม PRD พร้อม regression ที่แก้ expectation จาก พ.ศ. Skeleton ใช้รูปทรง hero/section โดยไม่แสดงยอดศูนย์ ไม่มีการเปลี่ยน initial reads, session/account gate, error handling หรือ Income/Expense intent providers
 

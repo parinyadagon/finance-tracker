@@ -22,7 +22,7 @@ export async function verifyDashboardStressPresentation(page: Page, info: TestIn
   const renderer = await createServer({ configFile: false, plugins: [react()], appType: "custom", server: { middlewareMode: true }, resolve: { alias: { "@": resolve(process.cwd()) } } });
   let markup: string;
   try {
-    const { Dashboard } = await renderer.ssrLoadModule("/features/onboarding/dashboard.tsx");
+    const { Dashboard } = await renderer.ssrLoadModule("/features/reporting/dashboard/dashboard.tsx");
     markup = renderToStaticMarkup(createElement(Dashboard, { accounts, month: "2026-10" }));
   } finally { await renderer.close(); }
   const url = new URL("/ui09-dashboard-presentation", originalURL).href;

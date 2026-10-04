@@ -1,4 +1,4 @@
 "use client";
 
-export { LogoutButton } from "./logout/logout-button";
-export { SettingsPageContent } from "./settings/settings-page-content";
+export { LogoutButton } from "@/features/auth/logout/logout-button";
+export { SettingsPageContent } from "@/features/auth/settings/settings-page-content";

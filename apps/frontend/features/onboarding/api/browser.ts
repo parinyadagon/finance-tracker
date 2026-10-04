@@ -2,7 +2,7 @@ import type { CompleteOnboardingRequest } from "@/lib/api/generated/ledger";
 import { requestBrowserJSON, requestBrowserVoid } from "@/lib/api/browser";
 
 import { isAccountSummary } from "@/lib/api/account";
-export { readBrowserAccounts } from "@/features/accounts/api";
+export { readBrowserAccounts } from "@/features/accounts/client";
 
 type BrowserTransport = {
   requestJSON: typeof requestBrowserJSON;

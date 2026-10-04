@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import TransactionsPage from "./(app)/transactions/page";
+import TransactionsPage from "@/app/(app)/transactions/page";
 
 const { redirect, refresh, readRecentTransactions } = vi.hoisted(() => ({
   redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }),
@@ -11,7 +11,7 @@ const { redirect, refresh, readRecentTransactions } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ redirect, useRouter: () => ({ refresh }) }));
 vi.mock("@/features/transactions/server", async () => ({
-  RecentTransactions: (await vi.importActual<typeof import("@/features/transactions/recent-transactions")>("@/features/transactions/recent-transactions")).RecentTransactions,
+  RecentTransactions: (await vi.importActual<typeof import("@/features/transactions/recent/recent-transactions")>("@/features/transactions/recent/recent-transactions")).RecentTransactions,
   readRecentTransactions,
 }));
 vi.mock("@/features/auth/server", async () => ({

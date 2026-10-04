@@ -3,26 +3,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
 import { submitLogin } from "./api";
-import { loginFormSchema, type LoginFormValues } from "./schema";
+import { loginFormSchema, type LoginFormInput, type LoginFormValues } from "./schema";
+import { LoginFormView } from "./login-form-view";
 
-type LoginFormInput = z.input<typeof loginFormSchema>;
 type SubmitLogin = (values: LoginFormValues) => Promise<{
   username: string;
   email: string;
@@ -75,48 +64,6 @@ export function LoginForm({
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FieldGroup>
-        <Field data-invalid={Boolean(errors.identifier)}>
-          <FieldLabel htmlFor="login-identifier">
-            อีเมลหรือชื่อผู้ใช้
-          </FieldLabel>
-          <Input
-            id="login-identifier"
-            autoComplete="username"
-            aria-invalid={Boolean(errors.identifier)}
-            {...register("identifier")}
-          />
-          <FieldError errors={[errors.identifier]} />
-        </Field>
-        <Field data-invalid={Boolean(errors.password)}>
-          <FieldLabel htmlFor="login-password">รหัสผ่าน</FieldLabel>
-          <Input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={Boolean(errors.password)}
-            {...register("password")}
-          />
-          <FieldError errors={[errors.password]} />
-        </Field>
-
-        {failure && (
-          <Alert variant="destructive">
-            <AlertTitle>{failure.title}</AlertTitle>
-            <AlertDescription>
-              <p>{failure.message}</p>
-              {failure.requestId && <p>รหัสอ้างอิง: {failure.requestId}</p>}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <Button className="w-full" type="submit" disabled={isSubmitting}>
-          {isSubmitting && <Spinner aria-label="กำลังเข้าสู่ระบบ" />}
-          {isSubmitting ? "กำลังเข้าสู่ระบบ" : "เข้าสู่ระบบ"}
-        </Button>
-      </FieldGroup>
-    </form>
-  );
+  return <LoginFormView fields={{ identifier: register("identifier"), password: register("password") }}
+    errors={errors} isSubmitting={isSubmitting} failure={failure} onSubmit={handleSubmit(onSubmit)} />;
 }
