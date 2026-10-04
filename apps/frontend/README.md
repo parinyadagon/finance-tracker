@@ -32,6 +32,8 @@ Recent API/component คงขอบเขตล่าสุดไม่เก�
 
 [TransactionListContent](features/transactions/list/transaction-list-content.tsx) เป็น Client Container ของ control drafts, URL navigation, browser reads/error/retry และ session reset ส่วน [TransactionListView](features/transactions/list/transaction-list-view.tsx) รับ data/status/callbacks ผ่าน props ใช้ list เดียวทุก viewport, shadcn `OptionSelect` ทั้งห้าตัว และ [DateRangePicker](components/ui/date-range-picker.tsx) ที่ประกอบจาก Calendar/Popover/Button เดิม พร้อม semantic tokens
 
+Server Page ส่ง snapshot ใหม่โดยคง component identity เพื่อไม่ล้าง draft หรือ popup ที่เปิดอยู่เมื่อ RSC response มาช้าหลัง Back/Forward; Container รับ snapshot เฉพาะ URL ปัจจุบันและอัปเดตรายการโดยคง draft การเปลี่ยน URL ยังเริ่ม draft ใหม่และอ่านใหม่ ไม่ใช้ snapshot เดิมเป็น history cache
+
 - กด “ค้นหาและกรอง” เพื่อใช้คำค้น/ช่วงวันที่/ประเภท/บัญชี/หมวด/sort/pageSize ร่วมกันและกลับหน้าแรก; pagination เปลี่ยนเฉพาะ `page` Presets ต่อหน้าคือ 20/50/100 ส่วน deep link ใช้ 1–100 ได้ตาม API
 - Range picker รวมสองวันไว้ใน trigger “ช่วงวันที่” ใช้ civil-date helpers/ปีคริสต์ศักราชเดิม รองรับวันเดียว, ช่วงเต็ม, `from` หรือ `to` อย่างเดียว และล้างแต่ละขอบเขตแยกกันได้ แสดงหนึ่งเดือนต่ำกว่า 768px และสองเดือนตั้งแต่ 768px; “เสร็จสิ้น”/Escape/outside click ปิด popup โดยไม่ apply query Container อัปเดต date draft สอง field พร้อมกัน ส่วน invalid URL ยังคง validation จนผู้ใช้แก้/ล้างและกด Apply
 - URL เป็น committed query source; control draft ที่ยังไม่ส่งไม่โหลดรายการ Native `history.pushState` ที่ Next.js รองรับเชื่อม `useSearchParams` และ Back/Forward เพื่อโหลด query นั้นใหม่ Reload/refresh อ่าน Server Page ใหม่

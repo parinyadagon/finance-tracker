@@ -21,6 +21,37 @@ function navigate(query: string) {
 beforeEach(() => { window.history.replaceState(null, "", "/transactions?pageSize=1"); });
 
 describe("Transaction list URL Container", () => {
+  it("updates a same-URL server snapshot without losing the draft or open filter", async () => {
+    const user = userEvent.setup();
+    const readPage = vi.fn();
+    const { rerender } = render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เก่า"), options: listOptions }} readPage={readPage} />);
+    const input = screen.getByLabelText("ค้นหาในหมายเหตุ");
+    await user.type(input, "draft");
+    await user.click(screen.getByLabelText("ประเภท", { exact: true }));
+    expect(screen.getByRole("option", { name: "รายรับ" })).toBeVisible();
+    rerender(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("snapshot ใหม่"), options: listOptions }} readPage={readPage} />);
+    expect(await screen.findByText("snapshot ใหม่")).toBeVisible();
+    expect(input).toHaveValue("draft");
+    await user.click(screen.getByRole("option", { name: "รายรับ" }));
+    expect(screen.getByLabelText("ประเภท", { exact: true })).toHaveTextContent("รายรับ");
+    expect(window.location.search).toBe("?pageSize=1");
+    expect(readPage).not.toHaveBeenCalled();
+  });
+  it("ignores a late server snapshot for another URL and accepts a fresh matching snapshot", async () => {
+    const user = userEvent.setup();
+    const readPage = vi.fn().mockResolvedValue(listPage("browser ใหม่"));
+    const { rerender } = render(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("เริ่มต้น"), options: listOptions }} readPage={readPage} readOptions={async () => listOptions} />);
+    act(() => navigate("pageSize=1&search=new"));
+    expect(await screen.findByText("browser ใหม่")).toBeVisible();
+    const input = screen.getByLabelText("ค้นหาในหมายเหตุ");
+    await user.clear(input); await user.type(input, "draft");
+    rerender(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("server ผิด URL"), options: listOptions }} readPage={readPage} readOptions={async () => listOptions} />);
+    expect(screen.queryByText("server ผิด URL")).not.toBeInTheDocument();
+    expect(input).toHaveValue("draft");
+    rerender(<TransactionListContent initial={{ query: "pageSize=1&search=new", page: listPage("server ใหม่"), options: listOptions }} readPage={readPage} />);
+    expect(screen.getByText("server ใหม่")).toBeVisible();
+    expect(input).toHaveValue("draft");
+  });
   it("keeps the range draft local until Apply, supports independent bounds and commits both dates together", async () => {
     const query = "from=2026-09-28&page=2&pageSize=1&to=2026-09-30";
     window.history.replaceState(null, "", `/transactions?${query}`);

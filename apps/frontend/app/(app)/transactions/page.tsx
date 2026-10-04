@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
@@ -26,6 +25,6 @@ export default async function TransactionsPage({ searchParams }: {
       initial.failure = presentAPIError(error);
     }
   }
-  // A new RSC read (reload/refresh) must replace browser state even at the same URL.
-  return <TransactionListContent key={randomUUID()} initial={initial} />;
+  // The Container consumes new snapshots without remounting an active draft.
+  return <TransactionListContent initial={initial} />;
 }

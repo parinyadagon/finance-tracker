@@ -78,3 +78,9 @@ Browser boundary จำลอง network/503 และหน่วง real API r
 [PR #28](https://github.com/parinyadagon/finance-tracker/pull/28), CI run `37216643865` บน revision `51a2372`: Go/Frontend checks ผ่านทั้ง Linux และ Windows แต่ integration ไม่ผ่านที่ FT-12B geometry assertion ซึ่งอ่าน Calendar cell ได้ 43.565px ระหว่าง enter animation ก่อนขนาดสุดท้าย44px; FT-12C ยังไม่ได้รันในรอบนั้น Serial retry ยังพบ Auth429 หลัง suite เดิมทดสอบ rate limit แล้ว ไม่อ้างรอบนี้ว่า integration ผ่าน
 
 ปรับเฉพาะ browser fixture ให้ `expect.poll` รอ geometry ผ่านเกณฑ์เดิม44pxบนMobile/36pxบนDesktop แล้วตรวจ popup bounds/screenshot ไม่ลดเกณฑ์ ไม่เพิ่ม timeout หรือเปลี่ยน production UI/API/database/dependencies ใช้ CI failure เป็น Red; ตรวจ TypeScript/ESLint ของ fixture และ diff/ลิงก์ก่อน push ให้ CI ตรวจซ้ำ ผล Green/merge และการอนุมัติปิดงานจะบันทึกใน PR/Linear หลังยืนยันจริง
+
+## PR CI: รักษา draft เมื่อ RSC snapshot มาช้า — 5 ตุลาคม 2026
+
+CI run `37217480706` บน `19953fb`: Linux/Windows ผ่านและ FT-12B geometry ผ่านแล้ว แต่ FT-12C timeout หลัง reload/Back/Forward เมื่อ Server Page ส่ง RSC snapshot ใหม่ด้วย random component key ทำให้ฟอร์ม remount; trace แสดงช่องค้นหาคืนค่า URL เดิมและ popup หายระหว่างเลือกประเภท รอบนี้ integration ยังไม่ผ่าน (21 ผ่าน/1 ไม่ผ่าน/1 flaky จาก serial Auth retry/1 ข้าม)
+
+เอา random key ออก ให้ Container รับ server snapshot ใหม่เฉพาะ query ปัจจุบันโดยรักษา draft/popup; การเปลี่ยน query ยังคง reset draft และอ่านใหม่ ไม่คืน snapshot เก่าจาก history และคง session reset เดิม เพิ่ม regression tests ของ Server Page/Container: Red 2 tests ล้มเหลวก่อนแก้ จากนั้น `corepack pnpm exec vitest run app/transactions-route.test.tsx features/transactions/list/transaction-list-content.test.tsx` ผ่าน 20 tests/2 files (24 วินาที) รวมกรณี snapshot ผิด URL และ snapshot ใหม่ที่ตรง URL; TypeScript และ ESLint เฉพาะไฟล์ที่แก้ผ่าน ไม่เพิ่ม timeout หรือ Sign Up attempts ผล CI/merge ของ revision ที่แก้จะบันทึกใน PR/Linear หลังตรวจจริง
