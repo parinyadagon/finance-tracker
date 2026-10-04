@@ -39,7 +39,7 @@ describe("Transaction list URL Container", () => {
     const input = screen.getByLabelText("ค้นหาในหมายเหตุ");
     await user.type(input, "draft");
     await user.click(screen.getByLabelText("ประเภท", { exact: true }));
-    expect(screen.getByRole("option", { name: "รายรับ" })).toBeVisible();
+    expect(await screen.findByRole("option", { name: "รายรับ" })).toBeVisible();
     rerender(<TransactionListContent initial={{ query: "pageSize=1", page: listPage("snapshot ใหม่"), options: listOptions }} readPage={readPage} />);
     expect(await screen.findByText("snapshot ใหม่")).toBeVisible();
     expect(input).toHaveValue("draft");

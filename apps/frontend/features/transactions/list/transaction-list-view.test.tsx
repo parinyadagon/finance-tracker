@@ -32,7 +32,7 @@ describe("Transaction list presentation", () => {
       state={{ kind: "ready", options: sameNameCategoryOptions, page: listPage("ชื่อซ้ำ") }} />);
     const user = userEvent.setup();
     await user.click(screen.getByLabelText("หมวดหมู่"));
-    const categories = screen.getAllByRole("option");
+    const categories = await screen.findAllByRole("option");
     expect(categories.map((option) => option.textContent)).toEqual([
       "ทั้งหมด", "อื่น ๆ — รายรับ", "อื่น ๆ — รายจ่าย", "อาหาร — รายจ่าย (เก็บถาวร)",
     ]);
@@ -40,7 +40,7 @@ describe("Transaction list presentation", () => {
     expect(categories[2]).toHaveAttribute("data-value", expenseCategoryId);
     await user.keyboard("{Escape}");
     await user.click(screen.getByLabelText("บัญชี"));
-    expect(screen.getByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "เงินสดเดิม (เก็บถาวร)" })).toBeInTheDocument();
   });
   it("shows archived labels and source/destination direction for both adjustment signs", () => {
     const plus = { ...listPage("ตรวจนับเพิ่ม").items[0], id: "plus", type: "adjustment", categoryId: null, categoryName: null, amountMinor: "100" };
