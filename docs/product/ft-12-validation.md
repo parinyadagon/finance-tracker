@@ -1,0 +1,58 @@
+# FT-12 — Full-stack validation และตรวจรับเจ้าของ
+
+งาน: [PAR-191 / FT-12C](https://linear.app/parinyadagon/issue/PAR-191) · Parent: [PAR-127](https://linear.app/parinyadagon/issue/PAR-127) · วันที่: 4 ตุลาคม 2026
+
+ตรวจบน branch `codex/par-189-ft-12a-transaction-list` Runtime application source คือ `fdcc427` (FT-12A `47fe7c1`, FT-12B `08faf10` และ category-label fix `fdcc427`) Test revision คือ HEAD `28b9da4` พร้อม FT-12C working-tree changes ที่ส่งใน commit เดียวกับรายงานนี้ รอบนี้เพิ่ม test harness/CI entrypoint และเอกสาร ไม่มี production API/contract/schema changes ผลของ A/B อยู่ใน [FT-12A](ft-12a-validation.md) และ [FT-12B](ft-12b-validation.md) โดยผลเก่าไม่แทน revision ที่ตรวจรวม
+
+Requirements ใช้ [PRD](prd-thai.md) TXN-11–14, TXN-25, CAT-07/CAT-12 และ archived/soft-deleted rules พร้อม [Transaction List workflow](workflows/13-transaction-list/README.md) และ [Backend contract](../../apps/backend/README.md#transaction-list-api-และ-filter-options-ft-12a) ดู boundaries ใน [Frontend Architecture](../architecture/frontend-architecture.md)
+
+## Fixtures และการป้องกันข้อมูลเดิม
+
+[Browser fixture](../../apps/frontend/test/e2e/transaction-list-validation-fixture.ts) ใช้สอง session จาก Auth suite เดิมผ่าน storage state ใน memory ไม่เพิ่ม Sign Up attempts สร้างบัญชี fixture ใหม่สามบัญชีผ่าน API จากนั้น [database helper](../../apps/frontend/test/e2e/transaction-list-database-fixture.ts) สร้างหมวดเฉพาะ fixture และ Transfer/Adjustment ผ่าน SQL ส่วน Income/Expense ใช้ API จริง
+
+SQL helper ต้องมี `FT12_E2E_DATABASE_FIXTURES=1` กับ `FT12_E2E_COMPOSE_PROJECT` หรือ `COMPOSE_PROJECT_NAME` ที่ระบุชัดเจน ยอมรับเฉพาะ local project `finance-tracker-backend` หรือ CI project `finance-tracker-ci-<run-id>-<attempt>`, exact HTTPS Preview origin, container labels/service, database `finance_preview`, schema version 7 และ account/username ownership ของ Auth fixture ก่อนเขียน ไม่แตะ volume lifecycle หรือผู้ใช้จริง
+
+ข้อมูลใช้ UUID/marker ใหม่ รวมหมวดชื่อเดียวกันต่างประเภท, ties, ขอบเขต Bangkok day, archived account/category และ deleted row ที่ตรวจทันทีว่าไม่ปรากฏแม้ Undo window 10 วินาทียังเปิด Snapshot เปรียบเทียบ transactions/accounts/categories/idempotency records ของสอง fixture owners ก่อน/หลัง reads และ cleanup คืน ledger snapshot ก่อนสร้าง fixtures ลบเฉพาะ children/accounts/categories ของ IDs ชุดใหม่ใน `finally` ไม่ลบ Auth users, sessions หรือ rate-limit counters
+
+## ผลตรวจรอบนี้
+
+| Check/scenario | ผลและหลักฐาน |
+|---|---|
+| SQL helper guard tests | ผ่าน 3 tests: opt-in/origin/project, container/database identity และ ownership/non-fixture mutation guards |
+| `bash infra/app.sh check --database` | ผ่านรอบซ้ำ: production Bash syntax, Go formatting/vet/unit/PostgreSQL integration/API+migrator builds, generated-contract drift, Frontend 373 tests/65 files, ESLint และ Next.js production TypeScript/standalone build; migrations เป็น no-op |
+| Preview rebuild และ verified HTTPS smoke | ผ่าน build/start, schema version 7 และ verified TLS/hostname, Web/assets, liveness/readiness 200, routing/error envelope; smoke ซ้ำก่อน browser รอบล่าสุดผ่าน |
+| Enabled full browser suite + FT-12C + System Status | ผ่าน 23 tests, ข้าม 1 disabled-mode case ตาม enabled configuration; 1 worker, 6.1 นาที; System Status 11 scenarios ผ่าน |
+| ค้นหา/ตัวกรอง, sort 4 แบบ, ties และทุกหน้า | ผ่าน browser เทียบ API IDs/notes กับ expected order รวม 9 rows ในวันที่เลือก; ทุกหน้าไม่ซ้ำ/ตกหล่นบนข้อมูลคงที่ |
+| Bangkok boundary, URL/reload/Back–Forward, หมวดชื่อซ้ำและ archived labels | ผ่าน; ช่วงวันรวม 00:00:00–23:59:59.999 Bangkok และไม่รวมวันข้างเคียง; Unicode NFC และ literal `%_`/backslash search พร้อม typed category labels ตรง fixture |
+| สองผู้ใช้, foreign/missing references, deleted ใน Undo window | ผ่าน list/options ของทั้งสอง owner; foreign/random UUID ได้ public response เท่ากัน; archived flags/labels คงอยู่และ deleted row ถูกตัดก่อน Undo expiry |
+| Validation/network/503 retry, delayed response และ ledger read-only | ผ่าน real API 422/request ID, network/503 ที่ browser boundary, safe error/focus/retry/URL, หน่วง real response เก่าแล้วคืนหลัง query ใหม่; ledger snapshot ไม่เปลี่ยน |
+| ข้อมูลเปลี่ยนระหว่างหน้า, empty-page recovery และ Logout/history | ผ่าน snapshot ใหม่หลัง soft-delete เฉพาะ fixtures, หน้าว่างกลับหน้าแรกได้, reads ไม่แก้ ledger; cleanup snapshot เท่ากับก่อนสร้าง fixtures; Logout/history ไม่คืน private list/options และ API ตอบ 401 |
+| Mobile/iPad/Desktop viewport, Light/Dark, keyboard/focus และ regressions | ผ่าน Chromium 320/390/768/1024/1440px สองธีม, overflow/focus/touch controls; Auth/Accounts/Income/Expense/recent/Dashboard regressions ผ่านจาก suite เดิม |
+| เจ้าของทดลองใช้/ยืนยันผลรวม | ยังไม่ได้รัน; คง C/parent เปิด |
+
+Checks รอบแรกหยุดที่ boundary test เดิม: โหลด ESLint plugins/config ครั้งแรกใช้เกิน case budget 5 วินาที (372 ผ่าน/1 timeout) Focused retry ยืนยัน timeout เดิมก่อน assertion ย้าย config initialization เข้า `beforeAll` ใน commit `28b9da4` โดยไม่เปลี่ยน assertions หรือ case timeout แล้ว focused boundary 28 tests และ checks เต็มรอบซ้ำผ่าน Helper digest ยังไม่ตรง TDG skill จึงไม่ execute ใช้ผล Red → Green จริงสำหรับการแก้ test setup นี้
+
+Browser รอบแรก: 18 ผ่าน/1 timeout/1 ข้าม/3 ยังไม่ได้รัน Auth 180 วินาทีรวม Income/Expense และ ownership regressions แล้วหมดเวลาก่อนเริ่ม FT-12C จึงแยก ledger regressions เป็น serial scenario ใหม่บนสอง session เดิม พร้อม snapshot storage state ใน memory ไม่เพิ่ม Sign Up attempts หรือ Auth timeout รอบที่สอง 22 ผ่าน/1 ไม่ผ่าน/1 ข้าม เพราะ FT-12C error locator ตรงทั้ง list alert และ Next.js route announcer จึง scope locator ด้วยข้อความของ list error โดยคง assertions ตรวจ TypeScript/ESLint หลังแก้ผ่าน แล้ว enabled suite ทั้งหมดรอบที่สามผ่าน 23/ข้าม 1; Auth 1.9 นาที, ledger regression 1.6 นาที และ FT-12C 32.4 วินาที
+
+ระหว่างเตรียมรอบที่สาม temporary rate-limit secret ผิดรูปแบบทำให้ API ไม่เริ่มหนึ่งครั้ง คืน configuration เดิมและ healthy ก่อนเตรียมใหม่ด้วย hex 32 bytes ตาม config contract รอบที่รัน browser จริงผ่าน smoke ก่อนเริ่มและคืน API configuration เดิมพร้อม healthy ใน `finally` ไม่มี service changes ระหว่าง suite
+
+Commands จาก root ใช้ Git Bash บน Windows: `bash infra/app.sh check --database`, `bash infra/app.sh preview`, `bash infra/app.sh smoke --mode preview` จาก `apps/frontend` ใช้ `corepack pnpm test:e2e --workers=1` โดยตั้ง `SIGNUP_E2E_MODE=enabled`, `EXPECTED_DATABASE_STATUS=available`, `FT12_E2E_DATABASE_FIXTURES=1`, `FT12_E2E_COMPOSE_PROJECT=finance-tracker-backend` สำหรับ local Lifecycle/checks ต้องจบก่อนเริ่ม browser suite
+
+[CI fixture](../../infra/ci-smoke.sh) เปิด SQL opt-in เฉพาะ enabled/available browser phase และใช้ Compose project ที่ CI เป็นเจ้าของ รอบ database-unavailable และ disabled/skip modes ไม่เปิด SQL fixtures การเพิ่ม entrypoint ไม่ใช่หลักฐานว่า GitHub Actions ผ่านแล้ว
+
+Logs/screenshots/traces อยู่ใน ignored `infra/.state/` และ `apps/frontend/test-results/`; ไม่ commit credentials/session tokens หลักฐานรอบสุดท้ายคือ `par191-check.log`, `par191-preview.log`, `par191-smoke-latest.log`, `par191-browser.log` และ `par191-api-restore.log`; รอบที่ไม่ผ่านแยกเป็น `par191-check-first.log`, `par191-browser-first.log` และ `par191-browser-second.log` คืน API config จาก `infra/.env.local` แล้วตรวจ healthy หลังจบ suite ไม่เปลี่ยน services ระหว่าง browser tests
+
+ตรวจภาพจากรอบสุดท้ายด้วยตาเพิ่มที่ Light 320px และ Dark 1440px: controls/labels/result/pagination อ่านได้ และ pagination ไม่ถูก mobile dock บัง การตรวจภาพสองขนาดนี้ไม่แทน automated viewport checks หรือการทดลองบนอุปกรณ์จริง
+
+## ข้อจำกัดและ owner checklist
+
+Browser boundary จำลอง network/503 และหน่วง real API response ไม่อ้างว่า browser ทดสอบ database outage ภายใน list request; PostgreSQL snapshot/failure behavior ตรวจด้วย isolated integration tests ใน checks แต่ละ pagination request อ่าน snapshot ใหม่ จึงไม่คาดหวังลำดับ offset คงเดิมหลัง mutation
+
+ยังไม่ได้รัน Safari/อุปกรณ์จริง, Linux/race/GitHub Actions, production deployment หรือ owner acceptance; iPad หมายถึง viewport ใน Chromium ไม่มี Frontend coverage provider ตาม `TDG.md` เดิมและไม่แก้/stageไฟล์นี้ ยังไม่ push/merge หรือปิด parent
+
+หลัง automated checks ผ่าน ให้เจ้าของเปิด [HTTPS Preview Transaction list](https://preview.finance-tracker.localhost/transactions) ด้วยบัญชีของตน ไม่ใช้ credentials ของ Auth fixtures:
+
+- [ ] ทดลองค้นหา/กรองหลายเงื่อนไข เปลี่ยน sort/page และตรวจรายการกับข้อมูลของตน
+- [ ] เปิด URL ซ้ำ, reload, Back/Forward และปรับช่วงวันที่ Asia/Bangkok
+- [ ] ทดลอง Mobile/Desktop, keyboard/focus และ empty state
+- [ ] ยืนยันผลรวม FT-12 และ defects ที่อาจพบก่อนปิด PAR-191/PAR-127

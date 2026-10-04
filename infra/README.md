@@ -2,6 +2,8 @@
 
 ผล Transaction list UI/URL state ของ PAR-190 รวม local checks และ scoped HTTPS Preview อยู่ใน [FT-12B validation](../docs/product/ft-12b-validation.md); ยังไม่แทน owner acceptance ของ FT-12C
 
+ผลตรวจรวม FT-12C, SQL fixtures ที่ต้อง opt-in และ owner checklist อยู่ใน [FT-12 validation](../docs/product/ft-12-validation.md) Local browser suite ใช้ `FT12_E2E_DATABASE_FIXTURES=1` และ `FT12_E2E_COMPOSE_PROJECT=finance-tracker-backend`; helper จำกัดเฉพาะ Preview และคืนข้อมูล fixture ใน `finally` ตามรายละเอียดในรายงาน
+
 คู่มือนี้เป็นจุดรวม prerequisites, คำสั่ง Dev/Preview/checks, HTTPS, lifecycle และ troubleshooting ของ Full Stack ส่วนรายละเอียดโค้ดอยู่ใน [README ของ Backend](../apps/backend/README.md) และ [README ของ Frontend](../apps/frontend/README.md)
 
 ผลล่าสุดของ Expense Backend/API และ generated contracts อยู่ใน [FT-11A validation](../docs/product/ft-11a-validation.md) และหัวข้อ [ผลตรวจ FT-11A](#ft-11a-expense-backendapi-และ-generated-contracts--30-กันยายน-2026) ด้านล่าง
