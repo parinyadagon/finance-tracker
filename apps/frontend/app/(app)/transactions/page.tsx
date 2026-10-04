@@ -1,24 +1,31 @@
-import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
-import { PlusIcon } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { RouteUnavailable } from "@/components/errors/route-unavailable";
+import { isAPIError } from "@/lib/api/error";
+import { presentAPIError } from "@/lib/api/error-presenter";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
-import { RecentTransactions, readRecentTransactions } from "@/features/transactions/server";
+import {
+  TransactionListContent, readTransactionPage, readTransactionFilterOptions,
+  queryFromSearchParams, parseTransactionQuery, invalidTransactionQuery,
+  type TransactionListInitial,
+} from "@/features/transactions/server";
 
-export default async function TransactionsPage() {
-  let transactions;
-  try { transactions = await readRecentTransactions(); }
-  catch (error) {
-    const failure = classifyProtectedSessionFailure(error);
-    if (failure.kind === "redirect-login") redirect("/login");
-    if (failure.kind === "unavailable") return <RouteUnavailable requestId={failure.requestId} />;
-    throw error;
+export default async function TransactionsPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = queryFromSearchParams(await searchParams);
+  const parsed = parseTransactionQuery(new URLSearchParams(query));
+  const initial: TransactionListInitial = { query };
+  if (!parsed.valid) initial.failure = invalidTransactionQuery(parsed.invalidFields);
+  else {
+    try {
+      [initial.page, initial.options] = await Promise.all([readTransactionPage(parsed.query), readTransactionFilterOptions()]);
+    } catch (error) {
+      const failure = classifyProtectedSessionFailure(error);
+      if (failure.kind === "redirect-login") redirect("/login");
+      if (!isAPIError(error)) throw error;
+      initial.failure = presentAPIError(error);
+    }
   }
-  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">รายการธุรกรรม</h1>
-      <Link href="/transactions/new" className={buttonVariants()}><PlusIcon data-icon="inline-start" aria-hidden="true" />เพิ่มรายการ</Link>
-    </header>
-    <RecentTransactions transactions={transactions} />
-  </div>;
+  // A new RSC read (reload/refresh) must replace browser state even at the same URL.
+  return <TransactionListContent key={randomUUID()} initial={initial} />;
 }

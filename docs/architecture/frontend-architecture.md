@@ -44,7 +44,7 @@ Next.js Server Component
 - Browser เห็น origin เดียวและเรียก mutation ไปยัง `/api/*` โดยตรง
 - Next.js server เรียก Go API ผ่าน internal service URL ที่ไม่ส่งเข้า client bundle
 - Go API เป็น security boundary และตรวจ session, ownership, version, idempotency และ business constraints ทุกครั้ง
-- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; FT-10D เพิ่ม `/transactions/new` สำหรับ Income และ `/transactions` สำหรับรายการล่าสุดขั้นต่ำภายใต้ protected App layout ส่วน Budget/Reports และ Transaction list เต็มยังไม่มี route consumer
+- Infrastructure ปัจจุบัน route `/api/*` ไป Go และ path อื่นไป Next.js ตาม [Local Development](../../infra/README.md) พร้อมใช้ topology นี้จริงใน `/system-status`, Public Sign Up, Login, Logout, Settings/Password Change, Onboarding และหน้าจัดการ active accounts; FT-10D เพิ่ม `/transactions/new` สำหรับ Income และ `/transactions` สำหรับรายการล่าสุดขั้นต่ำภายใต้ protected App layout FT-12B ขยาย `/transactions` เป็น list เต็มพร้อม URL state แล้ว ส่วน Budget/Reports ยังไม่มี route consumer
 
 ## Rendering Model
 
@@ -236,7 +236,7 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | Platform health | `status` success และ base error envelope พร้อม `requestId` | `/system-status` และ browser refresh | Implement แล้วโดยใช้ Go endpoints เดิม |
 | Current session และ onboarding state read | authenticated user ที่แสดงได้และข้อมูลพอสำหรับเลือก Onboarding หรือ protected destination โดยอาจเป็นหนึ่งหรือหลาย reads | Public/protected route entry | Current-session API/generated DTO/server reader และ account gate ผ่าน `GET /api/accounts` ใน protected layouts มีแล้ว |
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
-| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | มี recent-view ขั้นต่ำไม่เกิน 20 รายการใน FT-10C และ consumer FT-10D; filter/sort/pagination เต็มของ FT-12 และ Report drill-down ยังไม่มี |
+| List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | FT-12A มี Go DTO/generated list query/page/filter-options และ FT-12B มี `/transactions` consumer แล้ว; recent เดิมยังไม่เกิน 20 รายการ ส่วน Report drill-down ยังไม่มี |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income/Expense API/Go DTOs/generated contract และฟอร์ม/retry consumers มีแล้วใน FT-10/FT-11; Transfer/Reconciliation ยังไม่มี |
 | Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` กับ `currentAccount` ใน generated Ledger DTO และ Frontend consumer ที่เก็บ draft เมื่อเกิด `409`; resource อื่นยังไม่มี |
 | Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
@@ -264,9 +264,9 @@ URL + session cookie
 
 - เมื่อ mutation สำเร็จและยังอยู่ route เดิม ให้ใช้ `router.refresh()` เพื่ออ่าน route ปัจจุบันใหม่
 - เมื่อ mutation สำเร็จแล้วต้องออกจาก form ให้ navigate ไป canonical destination ซึ่งโหลดข้อมูลใหม่จาก server
-- Filter, sort, page, selected month และ report range อยู่ใน URL search params การเปลี่ยน URL ทำให้ Server Component อ่านข้อมูลใหม่
+- Filter, sort, page, selected month และ report range อยู่ใน URL search params สำหรับ FT-12B initial/reload/refresh อ่านผ่าน Server Page ส่วน controls ใช้ native History API ที่ Next.js เชื่อมกับ `useSearchParams` แล้ว Client Container อ่าน Go API โดยตรง ไม่สร้าง BFF หรือ persisted cache และ Back/Forward โหลด query ปัจจุบันใหม่
 - Search params เป็น untrusted input ต้อง parse ด้วย Zod, จำกัดค่าที่อนุญาต และสร้าง canonical URL
-- URL ห้ามมี note, amount, session ID, CSRF token หรือ Undo token ส่วน opaque account/category IDs ใช้เป็น filter ได้เมื่อจำเป็น แต่ infrastructure ห้าม log raw query string ตาม privacy rules
+- URL ห้ามมี transaction note payload, amount, session ID, CSRF token หรือ Undo token FT-12B เก็บเฉพาะคำค้นหมายเหตุใน `search` ตาม requirement URL state รวม opaque account/category IDs ที่เป็น filter; query อาจมีข้อมูลส่วนตัวจึงห้าม infrastructure log raw query string
 
 State แต่ละชนิดมีเจ้าของเดียว:
 
@@ -276,6 +276,7 @@ State แต่ละชนิดมีเจ้าของเดียว:
 | Filter, sort, page, month, report range | URL | อยู่ตาม navigation/history |
 | Form values และ validation state | React Hook Form ใน feature form | จน unmount/refresh |
 | Dialog, menu และ pending interaction | Local React state | จน component unmount |
+| FT-12B control draft ที่ยังไม่กดค้นหา/กรอง | Client Container local state | จน URL เปลี่ยน/unmount; ไม่มีผลต่อรายการจนส่งไป URL |
 | Theme `light`/`dark`/`system` | Browser cookie | ข้าม session บน browser นั้น |
 | Pending Undo capability | Provider ใน authenticated app shell | จนสำเร็จ, หมดอายุ, refresh หรือปิด tab |
 | Submitted Income intent และ raw draft | IncomeIntentProvider ใน authenticated App layout | อยู่ข้าม client navigation จนยืนยันผล, เปลี่ยน session, refresh หรือปิด tab |
@@ -417,7 +418,7 @@ Charts ใช้ [shadcn Chart](https://ui.shadcn.com/docs/components/chart) บ
 - Go API ตรวจ CSRF token ร่วมกับ Origin/Fetch Metadata ตาม API policy และ [Echo CSRF middleware](https://echo.labstack.com/docs/middleware/csrf)
 - ห้ามส่ง CSRF token ใน URL, finance payload หรือ log
 
-Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints/consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation; Onboarding, Accounts, Dashboard เริ่มต้น, Income/Expense และ recent list ขั้นต่ำมี consumers แล้วตาม [Frontend README](../../apps/frontend/README.md) โดย Budget/Reports และ Transaction list เต็มยังไม่มี
+Go API implement Auth lifecycle ตั้งแต่ CSRF/session lookup ถึง Sign Up, Login, Logout และ Change Password แล้ว Frontend browser transport รวม CSRF bootstrap/cache ไว้จุดเดียว พร้อมมี Auth server/client entrypoints/consumers, protected App/Onboarding layouts, Auth/App shells และ responsive navigation; Onboarding, Accounts, Dashboard เริ่มต้น, Income/Expense, recent และ FT-12B Transaction list มี consumers แล้วตาม [Frontend README](../../apps/frontend/README.md) โดย Budget/Reports ยังไม่มี
 
 ### Client data handling
 

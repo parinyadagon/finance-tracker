@@ -1,0 +1,34 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { TransactionListView } from "./transaction-list-view";
+import { parseTransactionQuery } from "./query";
+import { listOptions, listPage } from "./fixtures.test-support";
+
+const callbacks = { onApply: vi.fn(), onReset: vi.fn(), onRetry: vi.fn(), onPage: vi.fn(), onChange: vi.fn(), resultRef: null, failureRef: null };
+describe("Transaction list presentation", () => {
+  it("shows archived labels and source/destination direction for both adjustment signs", () => {
+    const plus = { ...listPage("ตรวจนับเพิ่ม").items[0], id: "plus", type: "adjustment", categoryId: null, categoryName: null, amountMinor: "100" };
+    const minus = { ...plus, id: "minus", note: "ตรวจนับลด", sourceAccountId: plus.destinationAccountId, sourceAccountName: plus.destinationAccountName, destinationAccountId: null, destinationAccountName: null, amountMinor: "200" };
+    const transfer = { ...minus, id: "transfer", type: "transfer", destinationAccountId: "destination", destinationAccountName: "ปลายทาง", note: "โอนเงิน" };
+    render(<TransactionListView {...callbacks} values={parseTransactionQuery(new URLSearchParams()).values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: listOptions, page: { items: [plus, minus, transfer], total: "3", page: 1, pageSize: 20, hasNextPage: false } }} />);
+    expect(screen.getByText("+฿1.00")).toBeVisible();
+    expect(screen.getByText("−฿2.00")).toBeVisible();
+    expect(screen.getByText("เงินสดเดิม (เก็บถาวร) → ปลายทาง")).toBeVisible();
+    expect(screen.getByText("ตรวจนับลด")).toBeVisible();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+  it("uses labeled keyboard controls, empty actions and safe error props without a transport", async () => {
+    const values = parseTransactionQuery(new URLSearchParams("search=ไม่มี")).values;
+    render(<TransactionListView {...callbacks} values={values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: listOptions, page: { items: [], total: "0", page: 1, pageSize: 20, hasNextPage: false } }} />);
+    expect(screen.getByText("ไม่พบรายการที่ตรงกับตัวกรอง")).toBeVisible();
+    const user = userEvent.setup();
+    const apply = screen.getByRole("button", { name: "ค้นหาและกรอง" });
+    apply.focus(); await user.keyboard("{Enter}");
+    expect(callbacks.onApply).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "หน้าถัดไป" })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "ผลการค้นหา" })).getByRole("link", { name: "เพิ่มรายการ" })).toHaveAttribute("href", "/transactions/new");
+  });
+});

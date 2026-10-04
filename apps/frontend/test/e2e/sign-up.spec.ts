@@ -5,6 +5,7 @@ import {
   expect,
   request as requestFactory,
   test,
+  type BrowserContext,
   type Page,
   type Request,
 } from "@playwright/test";
@@ -13,6 +14,7 @@ import { verifyAccountManagement } from "./account-management-fixture";
 import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
 import { verifyRecentTransactions } from "./recent-transactions-fixture";
+import { verifyTransactionList } from "./transaction-list-fixture";
 import { verifyRecentTransactionStressPresentation } from "./recent-transactions-presentation-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstablishedAccountOwnership } from "./account-validation-fixture";
@@ -29,6 +31,7 @@ if (!["enabled", "disabled", "skip"].includes(signUpMode)) {
 const suffix = Date.now().toString(36);
 const password = "password1234";
 const changedPassword = "changed-password-1234";
+let transactionListSession: { baseURL: string; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> } | undefined;
 
 async function waitForAuthForm(page: Page, labels: string[], buttonName: string) {
   const authRequests: Request[] = [];
@@ -500,10 +503,6 @@ test.describe("enabled public Sign Up", () => {
     await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
       await verifyExpense(page, testInfo);
     });
-    await test.step("verifies recent history, reload and responsive accessibility with the existing session", async () => {
-      await verifyRecentTransactions(page, testInfo);
-      await verifyRecentTransactionStressPresentation(page, testInfo);
-    });
     expect(foreignExpense).toBeDefined();
     const foreignContext = await browser.newContext({
       baseURL: targetOrigin, ignoreHTTPSErrors: true,
@@ -518,6 +517,29 @@ test.describe("enabled public Sign Up", () => {
     } finally {
       await foreignContext.close();
     }
+    transactionListSession = { baseURL: new URL(page.url()).origin, storageState: await page.context().storageState() };
+  });
+
+  test("verifies recent history regression and responsive presentation using the existing session", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession, "Reuse the identity created by the preceding Auth scenario").toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await verifyRecentTransactions(page, testInfo);
+      await verifyRecentTransactionStressPresentation(page, testInfo);
+    } finally { await context.close(); }
+  });
+
+  test("verifies FT-12 list URL history, paging, retry and responsive controls", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession, "Reuse the identity created by the preceding Auth scenario").toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/transactions");
+      await verifyTransactionList(page, testInfo);
+    } finally { await context.close(); }
   });
 });
 

@@ -1,4 +1,4 @@
-import type { IncomeResponse, IncomeCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse } from "@/lib/api/generated/ledger";
+import type { IncomeResponse, IncomeCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse, TransactionPageResponse, TransactionFilterOptionsResponse } from "@/lib/api/generated/ledger";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -15,11 +15,37 @@ export function isIncomeCategoryList(value: unknown): value is IncomeCategoryRes
 }
 
 export function isRecentTransactionList(value: unknown): value is TransactionSummaryResponse[] {
-  return Array.isArray(value) && value.length <= 20 && value.every((item) => record(item) &&
+  return Array.isArray(value) && value.length <= 20 && isTransactionSummaryList(value);
+}
+
+function isTransactionSummaryList(value: unknown): value is TransactionSummaryResponse[] {
+  return Array.isArray(value) && value.every((item) => record(item) &&
     text(item.id) && ["income", "expense", "transfer", "adjustment"].includes(String(item.type)) && version(item.version) &&
     typeof item.amountMinor === "string" && /^-?\d+$/.test(item.amountMinor) &&
     typeof item.occurredAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(item.occurredAt) && Number.isFinite(Date.parse(item.occurredAt)) &&
     ["sourceAccountId", "sourceAccountName", "destinationAccountId", "destinationAccountName", "categoryId", "categoryName", "note"].every((key) => item[key] === null || typeof item[key] === "string"));
+}
+
+export function isTransactionPage(value: unknown): value is TransactionPageResponse {
+  if (!record(value) || !isTransactionSummaryList(value.items) || value.items.length > 100 ||
+    typeof value.total !== "string" || !/^\d{1,19}$/.test(value.total) ||
+    !Number.isInteger(value.page) || Number(value.page) < 1 || Number(value.page) > 2147483647 ||
+    !Number.isInteger(value.pageSize) || Number(value.pageSize) < 1 || Number(value.pageSize) > 100 ||
+    typeof value.hasNextPage !== "boolean") return false;
+  const total = BigInt(value.total);
+  const offset = BigInt(Number(value.page) - 1) * BigInt(Number(value.pageSize));
+  const remaining = total > offset ? total - offset : BigInt(0);
+  const expected = remaining > BigInt(Number(value.pageSize)) ? Number(value.pageSize) : Number(remaining);
+  return value.items.length === expected && value.hasNextPage === (offset + BigInt(value.items.length) < total) &&
+    new Set(value.items.map((item) => item.id)).size === value.items.length;
+}
+
+export function isTransactionFilterOptions(value: unknown): value is TransactionFilterOptionsResponse {
+  if (!record(value)) return false;
+  return (["accounts", "categories"] as const).every((key) => Array.isArray(value[key]) && value[key].every((item) =>
+    record(item) && text(item.id) && text(item.name) && typeof item.archived === "boolean" &&
+    (key === "accounts" ? ["cash", "bank", "e_wallet"] : ["income", "expense"]).includes(String(item.type))) &&
+    new Set(value[key].map((item: { id: string }) => item.id)).size === value[key].length);
 }
 
 export function isFormPreferences(value: unknown): value is TransactionFormPreferencesResponse {

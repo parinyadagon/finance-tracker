@@ -1,10 +1,17 @@
 import type { AccountSummaryResponse, IncomeCategoryResponse, ExpenseCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse, CreateIncomeRequest, CreateExpenseRequest } from "@/lib/api/generated/ledger";
 import { requestBrowserJSON } from "@/lib/api/browser";
 import { isAccountList } from "@/lib/api/account";
-import { isFormPreferences, isIncomeResponse, isIncomeCategoryList, isRecentTransactionList } from "./contract";
+import { isFormPreferences, isIncomeResponse, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = { requestJSON: typeof requestBrowserJSON };
 const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
+
+export function readTransactionPage(query: string, signal?: AbortSignal, transport: Transport = defaultTransport) {
+  return transport.requestJSON(`/api/transactions${query ? `?${query}` : ""}`, { method: "GET", session: "required", signal, validate: isTransactionPage });
+}
+export function readTransactionFilterOptions(signal?: AbortSignal, transport: Transport = defaultTransport) {
+  return transport.requestJSON("/api/transactions/filter-options", { method: "GET", session: "required", signal, validate: isTransactionFilterOptions });
+}
 
 export function createIncome(payload: CreateIncomeRequest, idempotencyKey: string, transport: Transport = defaultTransport) {
   return transport.requestJSON("/api/transactions/income", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isIncomeResponse });

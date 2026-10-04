@@ -141,8 +141,9 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
   await expect(page.getByLabel("วันที่เริ่มติดตาม", { exact: true })).toBeDisabled();
   await page.goto("/transactions");
-  await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText("+฿1,250.75", { exact: true })).toBeVisible();
-  await expect(page.locator('[data-slot="card"]').filter({ hasText: note }).getByText(editedName, { exact: true })).toBeVisible();
+  const historyRow = page.getByRole("region", { name: "ผลการค้นหา", exact: true }).getByRole("listitem").filter({ hasText: note });
+  await expect(historyRow.getByText("+฿1,250.75", { exact: true })).toBeVisible();
+  await expect(historyRow.getByText(editedName, { exact: true })).toBeVisible();
 
   const acceptanceAccountName = `บัญชีตรวจรับ ${suffix}`;
   const acceptanceNote = `ตัวอย่างตรวจรับ ${suffix}`;

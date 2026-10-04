@@ -6,3 +6,7 @@ export { readIncomeViews, readRecentTransactions } from "@/features/transactions
 export { ExpensePageContent } from "@/features/transactions/expense/expense-page-content";
 export { ExpenseIntentProvider } from "@/features/transactions/expense/expense-intent-provider";
 export { readExpenseViews } from "@/features/transactions/api/server";
+export { TransactionListContent } from "@/features/transactions/list/transaction-list-content";
+export { readTransactionPage, readTransactionFilterOptions } from "@/features/transactions/api/server";
+export { queryFromSearchParams, parseTransactionQuery } from "@/features/transactions/list/query";
+export { invalidTransactionQuery, type TransactionListInitial } from "@/features/transactions/list/transaction-list-state";

@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Repository-wide agent instructions live in the root AGENTS.md.
   agentRules: false,
+  // FT-12 searches are URL state and can contain private financial text.
+  logging: { incomingRequests: { ignore: [/^\/transactions(?:\/|\?|$)/, /^\/api\/transactions(?:\/|\?|$)/] } },
   output: "standalone",
   async rewrites() {
     if (process.env.NODE_ENV !== "development") {
