@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
 import type { TransactionListInitial } from "@/features/transactions/server";
@@ -23,6 +23,17 @@ vi.mock("@/features/auth/server", async () => ({
 beforeEach(() => { vi.clearAllMocks(); readTransactionPage.mockResolvedValue(listPage("ข้อมูล server")); readTransactionFilterOptions.mockResolvedValue(listOptions); });
 
 describe("Transactions list Server Page", () => {
+  it("keeps an active draft when a late RSC read updates the same route", async () => {
+    const params = { search: "URL เดิม" };
+    const { rerender } = render(await TransactionsPage({ searchParams: Promise.resolve(params) }));
+    const input = screen.getByLabelText("คำค้นจาก URL");
+    fireEvent.change(input, { target: { value: "draft ที่กำลังแก้" } });
+    readTransactionPage.mockResolvedValue(listPage("snapshot ใหม่"));
+    rerender(await TransactionsPage({ searchParams: Promise.resolve(params) }));
+    expect(screen.getByText("snapshot ใหม่")).toBeVisible();
+    expect(screen.getByLabelText("คำค้นจาก URL")).toBe(input);
+    expect(input).toHaveValue("draft ที่กำลังแก้");
+  });
   it("uses async searchParams for the initial API read and preserves the query for hydration", async () => {
     render(await TransactionsPage({ searchParams: Promise.resolve({ search: "กาแฟ %", page: "2", pageSize: "1" }) }));
     expect(readTransactionPage).toHaveBeenCalledWith("page=2&pageSize=1&search=%E0%B8%81%E0%B8%B2%E0%B9%81%E0%B8%9F+%25");

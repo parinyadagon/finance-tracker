@@ -23,13 +23,14 @@ function navigateQuery(query: string) {
 export function TransactionListContent({ initial, ...readers }: { initial: TransactionListInitial } & Readers) {
   const params = useSearchParams();
   const query = transactionQueryKey(new URLSearchParams(params.toString()));
-  const [initialQuery, setInitialQuery] = useState<string | undefined>(initial.query);
+  const [snapshot, setSnapshot] = useState<{ source: TransactionListInitial; query?: string }>({ source: initial, query: initial.query });
   const [sessionReset, setSessionReset] = useState(false);
-  // The first server snapshot is only for hydration, never a Back/Forward cache.
-  if (initialQuery !== undefined && query !== initialQuery) setInitialQuery(undefined);
+  // Consume each server read once; never reuse it as a Back/Forward cache.
+  if (snapshot.source !== initial) setSnapshot({ source: initial, query: initial.query });
+  else if (snapshot.query !== undefined && query !== snapshot.query) setSnapshot({ source: initial });
   useEffect(() => subscribeBrowserSessionReset(() => setSessionReset(true)), []);
   if (sessionReset) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
-  return <TransactionQueryContent key={query} query={query} initial={query === initialQuery ? initial : undefined} {...readers} />;
+  return <TransactionQueryContent key={query} query={query} initial={query === snapshot.query ? initial : undefined} {...readers} />;
 }
 
 function TransactionQueryContent({ query, initial, readPage = readTransactionPage, readOptions = readTransactionFilterOptions, navigate = navigateQuery }: { query: string; initial?: TransactionListInitial } & Readers) {
@@ -39,12 +40,21 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
   const [pending, startTransition] = useTransition();
   const resultRef = useRef<HTMLHeadingElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
+  const [loadedInitial, setLoadedInitial] = useState(initial);
   const [state, setState] = useState<TransactionListState>(() => {
     if (!parsed.valid) return { kind: "error", failure: invalidTransactionQuery(parsed.invalidFields) };
     if (initial?.failure) return { kind: "error", failure: initial.failure };
     if (initial?.page && initial.options) return { kind: "ready", page: initial.page, options: initial.options };
     return { kind: "loading" };
   });
+  if (initial && loadedInitial !== initial) {
+    setLoadedInitial(initial);
+    setAttempt(0);
+    if (!parsed.valid) setState({ kind: "error", failure: invalidTransactionQuery(parsed.invalidFields) });
+    else if (initial.failure) setState({ kind: "error", failure: initial.failure });
+    else if (initial.page && initial.options) setState({ kind: "ready", page: initial.page, options: initial.options });
+    else setState({ kind: "loading" });
+  }
 
   useEffect(() => {
     if (!parsed.valid || (initial && attempt === 0)) return;

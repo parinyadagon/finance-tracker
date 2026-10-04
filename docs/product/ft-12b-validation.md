@@ -96,3 +96,7 @@ Browser รอบสามได้ 22 ผ่าน/1 timeout/1 ข้าม: FT
 รอบสี่ผ่านทั้งหมดตามตาราง ไม่เปลี่ยน production source หลัง full checks/Preview rebuild; หลังปรับ fixtures ตรวจ TypeScript/ESLint ซ้ำก่อน browser ใช้ temporary hex rate-limit secret เฉพาะ process และคืน API configuration จาก `infra/.env.local` ใน `finally` พร้อม healthy ไม่มี services changes ระหว่าง suite ไม่มี credentials/session tokens ใน commit เก็บรอบที่ไม่ผ่านเป็น `shadcn-filters-browser-first/second/third.log` และผลผ่านเป็น `shadcn-filters-browser.log` พร้อม `shadcn-filters-api-restore.log`
 
 Helper digest ยังไม่ตรง TDG skill จึงไม่ execute และไม่มี Frontend coverage provider ตาม `TDG.md` เดิม Logs อยู่ใน ignored `infra/.state/shadcn-filters-*.log` ผลตรวจรวมหลังเปลี่ยน controls และ owner checklist อยู่ใน [FT-12C validation](ft-12-validation.md) Safari/อุปกรณ์จริง/GitHub Actions/owner acceptance ยังไม่ได้รัน ยังไม่ push/merge
+
+## PR follow-up: late RSC snapshot — 5 ตุลาคม 2026
+
+แก้ Server Page/Container ให้ RSC snapshot ที่มาช้าหลัง Back/Forward อัปเดตรายการโดยไม่ remount ฟอร์มและล้าง draft/popup; snapshot ต่าง URL ถูกข้าม คง URL draft reset และ session isolation เดิม Regression tests ล้มเหลวก่อนแก้ 2 tests จากนั้น focused Server Page/Container ผ่าน 20 tests/2 files พร้อม TypeScript/ESLint เฉพาะส่วนที่แก้ รายละเอียด CI ที่พบ defect และข้อจำกัดอยู่ใน [FT-12C validation](ft-12-validation.md#pr-ci-รักษา-draft-เมื่อ-rsc-snapshot-มาช้า--5-ตุลาคม-2026); ผล CI/merge revision ใหม่บันทึกใน PR/Linear หลังยืนยันจริง
