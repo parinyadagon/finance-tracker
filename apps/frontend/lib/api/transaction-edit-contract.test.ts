@@ -3,7 +3,7 @@ import type {
   TransactionConflictResponse,
   TransactionDetailResponse,
   TransactionSummaryResponse,
-} from "./generated/ledger";
+} from "@/lib/api/generated/ledger";
 
 it("uses the flattened HTTP detail shape for success and conflict", () => {
   const detail: TransactionDetailResponse = {
