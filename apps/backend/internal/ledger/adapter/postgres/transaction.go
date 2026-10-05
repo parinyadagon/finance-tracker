@@ -25,7 +25,7 @@ func (t *ledgerTransaction) AccountBalancesWithinRange(ctx context.Context, owne
 	// There is no current-time cutoff: accepted future entries must remain readable.
 	err := t.tx.GetContext(ctx, &withinRange, `WITH account AS (
   SELECT id,user_id,opening_balance_minor::numeric AS opening,tracking_start_date
-  FROM accounts WHERE user_id=$1 AND id=$2 AND archived_at IS NULL
+  FROM accounts WHERE user_id=$1 AND id=$2
 ), balances AS (
   SELECT a.opening + SUM(CASE WHEN t.destination_account_id=a.id
     THEN t.amount_minor::numeric ELSE -t.amount_minor::numeric END)
