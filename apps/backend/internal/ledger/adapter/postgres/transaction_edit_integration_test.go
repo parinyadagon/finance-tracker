@@ -2,6 +2,8 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -15,6 +17,25 @@ type editFixture struct {
 	edits *application.TransactionEditService
 	id    string
 	input application.UpdateTransactionInput
+}
+
+func TestTransactionEditRepositoryChecksArchivedAccountBalanceRange(t *testing.T) {
+	f := newEditFixture(t)
+	// The existing income is valid, but flipping it to an expense would underflow
+	// an archived account. Archived balances must be checked just like active ones.
+	if _, err := f.migrator.Exec(`UPDATE accounts SET opening_balance_minor=$2,archived_at=now() WHERE id=$1`, f.incomeFixture.input.DestinationAccountID, int64(math.MinInt64+100)); err != nil {
+		t.Fatal(err)
+	}
+	f.input.SourceAccountID = f.incomeFixture.input.DestinationAccountID
+	_, err := f.edits.UpdateTransaction(context.Background(), f.owner, f.id, f.input)
+	var validation *application.ValidationError
+	if !errors.As(err, &validation) || len(validation.FieldErrors["amountMinor"]) == 0 {
+		t.Fatalf("underflow=%v", err)
+	}
+	read, err := f.edits.ReadTransaction(context.Background(), f.owner, f.id)
+	if err != nil || read.Version != 1 || read.Type != "income" {
+		t.Fatalf("read=%#v err=%v", read, err)
+	}
 }
 
 func newEditFixture(t *testing.T) editFixture {
