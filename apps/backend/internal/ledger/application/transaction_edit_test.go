@@ -92,3 +92,50 @@ func TestTransactionEditServiceLocksUnionBeforeFreshReadAndCommit(t *testing.T) 
 		t.Fatalf("calls=%v saved=%#v result=%#v", s.calls, s.saved, result)
 	}
 }
+
+func TestTransactionEditServicePreservesAtomicityOnFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		change   func(*editStub, *UpdateTransactionInput)
+		field    string
+		conflict bool
+	}{
+		{"version", func(s *editStub, _ *UpdateTransactionInput) { s.fresh.Version = 2 }, "", true},
+		{"moved while waiting", func(s *editStub, _ *UpdateTransactionInput) { s.fresh.DestinationAccountID = editPtr(editAccount) }, "", true},
+		{"conditional write lost", func(s *editStub, _ *UpdateTransactionInput) { s.matched = false }, "", true},
+		{"type", func(_ *editStub, i *UpdateTransactionInput) { i.Type = "adjustment" }, "type", false},
+		{"old adjustment", func(s *editStub, _ *UpdateTransactionInput) { s.current.Type = "adjustment" }, "type", false},
+		{"amount", func(_ *editStub, i *UpdateTransactionInput) { i.AmountMinor = 0 }, "amountMinor", false},
+		{"wrong shape", func(_ *editStub, i *UpdateTransactionInput) { i.DestinationAccountID = incomeAccount }, "destinationAccountId", false},
+		{"bad UUID", func(_ *editStub, i *UpdateTransactionInput) { i.CategoryID = "bad" }, "categoryId", false},
+		{"bad version", func(_ *editStub, i *UpdateTransactionInput) { i.Version = 0 }, "version", false},
+		{"future", func(_ *editStub, i *UpdateTransactionInput) { i.OccurredAt = i.OccurredAt.Add(6 * time.Minute) }, "occurredAt", false},
+		{"range", func(s *editStub, _ *UpdateTransactionInput) { s.withinRange = false }, "amountMinor", false},
+		{"write failure", func(s *editStub, _ *UpdateTransactionInput) { s.fail = "update" }, "", false},
+		{"read failure", func(s *editStub, _ *UpdateTransactionInput) { s.fail = "read" }, "", false},
+		{"balance failure", func(s *editStub, _ *UpdateTransactionInput) { s.fail = "balance:" + incomeAccount }, "", false},
+		{"markers failure", func(s *editStub, _ *UpdateTransactionInput) { s.fail = "markers" }, "", false},
+		{"commit failure", func(s *editStub, _ *UpdateTransactionInput) { s.fail = "commit" }, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, i, now := newEditStub(t)
+			tc.change(s, &i)
+			result, err := NewTransactionEditService(s, s, func() time.Time { return now }).UpdateTransaction(context.Background(), incomeOwner, incomeID, i)
+			if err == nil || s.committed || result.ID != "" {
+				t.Fatalf("result=%#v err=%v committed=%v", result, err, s.committed)
+			}
+			if tc.field != "" {
+				var v *ValidationError
+				if !errors.As(err, &v) || len(v.FieldErrors[tc.field]) == 0 {
+					t.Fatalf("validation=%v", err)
+				}
+			}
+			if tc.conflict {
+				var c *TransactionConflictError
+				if !errors.As(err, &c) || c.Current.ID != incomeID {
+					t.Fatalf("conflict=%v", err)
+				}
+			}
+		})
+	}
+}
