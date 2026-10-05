@@ -25,6 +25,31 @@ it("hydrates fields/version, saves exact changes, invalidates views and restores
   expect(refresh).toHaveBeenCalledOnce();
 });
 
+it("checks a lost-response commit before retry and accepts its latest result without another PATCH", async () => {
+  const latest = { ...detail, version: 2, amountMinor: "15025" };
+  const update = vi.fn().mockRejectedValue(APIError.network());
+  const read = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue({ ...snapshot, transaction: latest });
+  const invalidate = vi.fn().mockResolvedValue(undefined);
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions?page=3" initialNow={now} update={update} read={read} invalidate={invalidate} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await screen.findByText("ยังยืนยันผลการบันทึกไม่ได้ กรุณาอ่านข้อมูลล่าสุดก่อนส่งอีกครั้ง");
+  expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("150.25");
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  await screen.findByText("อ่านข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้งก่อนบันทึก");
+  expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ" });
+  expect(update).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/transactions?page=3"));
+  expect(update).toHaveBeenCalledOnce();
+  expect(invalidate).toHaveBeenCalledOnce();
+});
+
 it("preserves a conflict draft and requires confirmation before replacing it with latest fields", async () => {
   const latest = { ...detail, version: 2, amountMinor: "20000", note: "อีกอุปกรณ์" };
   const update = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT", {}, "conflict-ref", undefined, latest));
