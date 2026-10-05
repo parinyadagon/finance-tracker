@@ -22,6 +22,7 @@ import { formatTransactionInstant, formatTransactionMoney } from "@/features/tra
 type Props = {
   snapshot?: TransactionEditSnapshot; sessionEnded: boolean; type: "income" | "expense";
   options: { accounts: { id: string; name: string }[]; categories: { id: string; name: string }[] };
+  balanceWarning?: { name: string; balanceMinor: string };
   fields: { [Key in keyof EditFormInput]: Key extends "amount" | "note" ? UseFormRegisterReturn<Key> : ControllerRenderProps<EditFormInput, Key> };
   errors: FieldErrors<EditFormInput>; busy: boolean; failure?: PresentedAPIError; failureRef: Ref<HTMLDivElement>;
   returnTo: string; onSubmit: SubmitEventHandler<HTMLFormElement>; onTypeChange: (type: "income" | "expense") => void;
@@ -31,7 +32,7 @@ type Props = {
   onRequestReplace: () => void; onCancelReplace: () => void; onConfirmReplace: () => void;
 };
 
-export function TransactionEditView({ snapshot, sessionEnded, type, options, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace, notice, reading, showReload, onReload, canUseLatest, onUseLatest, saved, onReturnSaved }: Props) {
+export function TransactionEditView({ snapshot, sessionEnded, type, options, balanceWarning, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace, notice, reading, showReload, onReload, canUseLatest, onUseLatest, saved, onReturnSaved }: Props) {
   if (sessionEnded) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
   const supported = snapshot && ["income", "expense"].includes(snapshot.transaction.type);
   return <section className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4">
@@ -68,8 +69,12 @@ export function TransactionEditView({ snapshot, sessionEnded, type, options, fie
           <ToggleGroupItem value="income">รายรับ</ToggleGroupItem><ToggleGroupItem value="expense">รายจ่าย</ToggleGroupItem>
         </ToggleGroup></Field>
         <Field data-disabled={busy} data-invalid={Boolean(errors.accountId)}><FieldLabel htmlFor="edit-account">{type === "expense" ? "บัญชีต้นทาง" : "บัญชีปลายทาง"}</FieldLabel>
-          <OptionSelect id="edit-account" {...fields.accountId} options={options.accounts} placeholder="เลือกบัญชี" disabled={busy} aria-invalid={Boolean(errors.accountId)} aria-describedby="edit-account-error" />
+          <OptionSelect id="edit-account" {...fields.accountId} options={options.accounts} placeholder="เลือกบัญชี" disabled={busy} aria-invalid={Boolean(errors.accountId)} aria-describedby={balanceWarning ? "edit-account-error edit-account-warning" : "edit-account-error"} />
           <FieldError id="edit-account-error" errors={[errors.accountId]} />
+          {balanceWarning && <Alert id="edit-account-warning">
+            <AlertTitle>คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้</AlertTitle>
+            <AlertDescription><p className="break-words">{balanceWarning.name}</p><p>ยอดคงเหลือปัจจุบัน: <span className="tabular-nums">{formatTransactionMoney(balanceWarning.balanceMinor)}</span></p></AlertDescription>
+          </Alert>}
         </Field>
         <Field data-disabled={busy} data-invalid={Boolean(errors.categoryId)}><FieldLabel htmlFor="edit-category">{type === "expense" ? "หมวดรายจ่าย" : "หมวดรายรับ"}</FieldLabel>
           <OptionSelect id="edit-category" {...fields.categoryId} options={options.categories} placeholder="เลือกหมวด" disabled={busy} aria-invalid={Boolean(errors.categoryId)} aria-describedby="edit-category-error" />

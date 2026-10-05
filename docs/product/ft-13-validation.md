@@ -2,7 +2,7 @@
 
 งาน: [PAR-194 / FT-13C](https://linear.app/parinyadagon/issue/PAR-194) · Parent: [PAR-128](https://linear.app/parinyadagon/issue/PAR-128) · วันที่: 5 ตุลาคม 2026
 
-Branch `codex/par-194-ft-13c-validation` ต่อจาก A/B ที่ `4a1c10f` รวม Backend/contracts ของ [FT-13A](ft-13a-validation.md) และ UI/recovery ของ [FT-13B](ft-13b-validation.md) Runtime application source ยังเป็น `4a1c10f`; C เพิ่ม tests และเอกสารโดยไม่เพิ่ม API, schema, dependency หรือ production deployment ใช้ [PRD](prd-thai.md), [Edit Transaction workflow](workflows/09-edit-transaction/README.md) และ [Local Development](../../infra/README.md) เป็นกฎหลัก
+Branch `codex/par-194-ft-13c-validation` ต่อจาก A/B ที่ `4a1c10f` รวม Backend/contracts ของ [FT-13A](ft-13a-validation.md) และ UI/recovery ของ [FT-13B](ft-13b-validation.md) ผล full-stack C รอบแรกใช้ runtime `4a1c10f` กับ tests/เอกสาร `c99da76`; หลัง review เพิ่ม warning ยอดติดลบใน Edit ตามส่วนท้ายรายงาน ไม่มีการเพิ่ม API, schema, dependency หรือ production deployment ใช้ [PRD](prd-thai.md), [Edit Transaction workflow](workflows/09-edit-transaction/README.md) และ [Local Development](../../infra/README.md) เป็นกฎหลัก
 
 ## Fixture และหลักฐาน TDG
 
@@ -69,3 +69,9 @@ corepack pnpm test:e2e --workers=1 --output=test-results/ft13c-browser
 - [ ] เปิดรายการเดียวกันสองหน้าต่าง แก้จาก version เดียวกัน ตรวจ conflict ว่า draft คงอยู่และต้องยืนยันก่อนใช้ข้อมูลล่าสุด
 - [ ] ทดลอง Mobile/Desktop, keyboard/focus, reload และ error recovery ตาม flow ที่ใช้งานจริง
 - [ ] ยืนยันผลรวม FT-13 และรายงาน defects ที่พบก่อนปิด PAR-194/PAR-128
+
+## แก้ review — Warning ยอดติดลบใน Edit
+
+แก้ P2 ที่หน้า Edit ไม่แสดง warning ตาม ACC-17/VAL-08: Container ใช้ยอดปัจจุบันของบัญชีที่เลือกใน `snapshot.accounts` ตรวจด้วย `BigInt` และส่งชื่อ/ยอดผ่าน props ให้ View แสดง Alert ใต้ช่องบัญชีพร้อม money formatter เดิม Warning ไม่บล็อก submit หรือเปลี่ยน validation/conflict/navigation ไม่คำนวณยอดคาดการณ์หลังแก้ หาก reference archived ไม่มีข้อมูลยอดใน snapshot จะไม่สมมติว่าเป็นศูนย์หรือเพิ่ม API
+
+TDG: baseline Go coverage รอบนี้ผ่าน **62.4%**, PostgreSQL baseline ข้ามตาม environment และ Frontend ยังไม่มี coverage provider; helper checksum ไม่ตรงจึงไม่ execute Red `bef6795` ล้มเพราะไม่มี warning และ focused Green test ผ่าน 1/1 (16 tests อื่นข้ามเพราะเลือก test name) ตรวจ warning/name/ยอด และบันทึก Income พร้อม query เดิมแล้ว ทั้งไฟล์ Container ผ่าน **17/17 tests** รวม validation/conflict/network/session recovery เดิม ผล regressions และ checks เพิ่มเติมจะบันทึกตามการตรวจจริง
