@@ -1,10 +1,31 @@
 import type { AccountSummaryResponse, IncomeCategoryResponse, ExpenseCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse, CreateIncomeRequest, CreateExpenseRequest } from "@/lib/api/generated/ledger";
 import { requestBrowserJSON } from "@/lib/api/browser";
+import type { UpdateTransactionRequest } from "@/lib/api/generated/ledger";
+import { APIError, isAPIError } from "@/lib/api/error";
+import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
 import { isAccountList } from "@/lib/api/account";
 import { isFormPreferences, isIncomeResponse, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = { requestJSON: typeof requestBrowserJSON };
 const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
+
+export async function readTransactionDetail(id: string, signal?: AbortSignal, transport: Transport = defaultTransport) {
+  if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");
+  const result = await transport.requestJSON(`/api/transactions/${id}`, { method: "GET", session: "required", signal, validate: isTransactionDetail });
+  if (result.id.toLowerCase() !== id.toLowerCase()) throw APIError.protocol(200);
+  return result;
+}
+export async function updateTransaction(id: string, payload: UpdateTransactionRequest, signal?: AbortSignal, transport: Transport = defaultTransport) {
+  if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");
+  try {
+    const result = await transport.requestJSON(`/api/transactions/${id}`, { method: "PATCH", session: "required", signal, body: payload, validate: isTransactionDetail });
+    if (result.id.toLowerCase() !== id.toLowerCase() || result.version !== payload.version + 1) throw APIError.protocol(200);
+    return result;
+  } catch (error) {
+    if (isAPIError(error) && error.kind === "http" && error.currentTransaction && error.currentTransaction.id.toLowerCase() !== id.toLowerCase()) throw APIError.protocol(409);
+    throw error;
+  }
+}
 
 export function readTransactionPage(query: string, signal?: AbortSignal, transport: Transport = defaultTransport) {
   return transport.requestJSON(`/api/transactions${query ? `?${query}` : ""}`, { method: "GET", session: "required", signal, validate: isTransactionPage });
