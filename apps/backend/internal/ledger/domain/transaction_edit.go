@@ -11,6 +11,22 @@ var (
 	ErrInvalidTransactionType     = errors.New("invalid transaction type")
 )
 
+// ReconstituteTransaction validates stored Income/Expense shape without applying
+// creation-time active-reference or clock rules to historical data.
+func ReconstituteTransaction(id TransactionID, owner UserID, kind TransactionType, amount AmountMinor,
+	source, destination AccountID, category CategoryID, note TransactionNote, occurredAt time.Time, version Version) (Transaction, error) {
+	if kind != TransactionTypeIncome && kind != TransactionTypeExpense {
+		return Transaction{}, ErrInvalidTransactionType
+	}
+	if !validID(string(id)) || !validID(string(owner)) || !validID(string(category)) || !version.Valid() ||
+		!amount.Valid() || !note.Valid() || occurredAt.IsZero() || occurredAt.Year() < 1 || occurredAt.Year() > 9999 ||
+		(kind == TransactionTypeIncome && (source != "" || !validID(string(destination)))) ||
+		(kind == TransactionTypeExpense && (destination != "" || !validID(string(source)))) {
+		return Transaction{}, errors.New("invalid transaction state")
+	}
+	return Transaction{id: id, ownerID: owner, transactionType: kind, amountMinor: amount, sourceAccountID: source, destinationAccountID: destination, categoryID: category, note: note, occurredAt: occurredAt.UTC(), version: version}, nil
+}
+
 // Edit replaces the effect while preserving identity. References are locked by
 // the caller; archives may only be retained from this transaction's old state.
 func (t Transaction) Edit(expected Version, kind TransactionType, account FinancialAccount, category Category,
