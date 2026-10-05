@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { APIError } from "@/lib/api/error";
-import { snapshot, detail } from "@/features/transactions/edit/fixtures.test-support";
-import type { TransactionEditInitial } from "@/features/transactions/edit/transaction-edit-content";
+import type { TransactionEditInitial } from "@/features/transactions/server";
 import EditPage from "@/app/(app)/transactions/[id]/edit/page";
+const detail = { id: "33333333-3333-4333-8333-333333333333", note: "เงินเดือน" };
+const snapshot = { transaction: detail };
 
 const { read, redirect } = vi.hoisted(() => ({ read: vi.fn(), redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }) }));
 vi.mock("next/navigation", () => ({ redirect }));

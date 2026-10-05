@@ -10,3 +10,6 @@ export { TransactionListContent } from "@/features/transactions/list/transaction
 export { readTransactionPage, readTransactionFilterOptions } from "@/features/transactions/api/server";
 export { queryFromSearchParams, parseTransactionQuery } from "@/features/transactions/list/query";
 export { invalidTransactionQuery, type TransactionListInitial } from "@/features/transactions/list/transaction-list-state";
+export { TransactionEditContent, type TransactionEditInitial } from "@/features/transactions/edit/transaction-edit-content";
+export { readTransactionEditViews } from "@/features/transactions/api/server";
+export { transactionReturnTo } from "@/features/transactions/edit/navigation";

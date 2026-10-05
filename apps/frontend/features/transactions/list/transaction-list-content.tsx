@@ -87,7 +87,7 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
     if (next === query) { retry(); return; }
     startTransition(() => navigate(next));
   }
-  return <TransactionListView values={values} onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
+  return <TransactionListView query={query} values={values} onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
     onRangeChange={(range) => setValues((current) => ({ ...current, ...range }))}
     state={state} pending={pending} canRetry={parsed.valid} resultRef={resultRef} failureRef={failureRef} invalidFields={state.kind === "error" ? Object.keys(state.failure.fieldErrors) : []}
     onApply={() => apply(transactionFilterQuery(values))} onReset={() => apply("")} onRetry={retry}
