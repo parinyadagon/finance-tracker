@@ -26,6 +26,63 @@ it("warns about the selected account's negative balance without blocking an Inco
   expect(update).toHaveBeenCalledOnce(); expect(update.mock.calls[0][1]).toMatchObject({ type: "income", version: 1 });
 });
 
+it("shows exact negative balances for an Expense edit without blocking submission", async () => {
+  const expense = { ...detail, type: "expense", sourceAccountId: detail.destinationAccountId, destinationAccountId: null, categoryId: expenseCategory.id };
+  const initial = { ...snapshot, transaction: expense, accounts: [{ ...snapshot.accounts[0], balanceMinor: "-9007199254740993" }] };
+  const update = vi.fn().mockResolvedValue({ ...expense, version: 2 });
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot: initial }} returnTo="/transactions?page=3" initialNow={now} update={update} invalidate={vi.fn().mockResolvedValue(undefined)} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("−฿90,071,992,547,409.93");
+  expect(screen.getByLabelText("บัญชีต้นทาง")).toHaveAttribute("aria-describedby", "edit-account-error edit-account-warning");
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/transactions?page=3"));
+  expect(update.mock.calls[0][1]).toMatchObject({ type: "expense", sourceAccountId: detail.destinationAccountId, version: 1 });
+});
+
+it("updates the warning with the selected account and hides it for positive or zero balances without changing the draft", async () => {
+  const extra = [
+    { ...snapshot.accounts[0], id: "55555555-5555-4555-8555-555555555555", name: "บัญชีติดลบอีกบัญชี", balanceMinor: "-20000" },
+    { ...snapshot.accounts[0], id: "66666666-6666-4666-8666-666666666666", name: "บัญชีบวก", balanceMinor: "100" },
+    { ...snapshot.accounts[0], id: "77777777-7777-4777-8777-777777777777", name: "บัญชีศูนย์", balanceMinor: "0" },
+  ];
+  const initial = { ...snapshot, accounts: [...snapshot.accounts, ...extra], options: { ...snapshot.options, accounts: [...snapshot.options.accounts, ...extra.map(({ id, name, type }) => ({ id, name, type, archived: false }))] } };
+  const update = vi.fn(), user = userEvent.setup();
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot: initial }} returnTo="/transactions" initialNow={now} update={update} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), extra[0].id);
+  expect(screen.getByRole("alert")).toHaveTextContent("บัญชีติดลบอีกบัญชี"); expect(screen.getByRole("alert")).toHaveTextContent("−฿200.00");
+  for (const account of extra.slice(1)) {
+    await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), account.id);
+    expect(screen.queryByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveAttribute("aria-describedby", "edit-account-error");
+    expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeEnabled();
+  }
+  await selectValue(user, screen.getByLabelText("บัญชีปลายทาง"), snapshot.accounts[0].id);
+  expect(screen.getByRole("alert")).toHaveTextContent("เงินสด"); expect(screen.getByRole("alert")).toHaveTextContent("−฿100.00");
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("150.25"); expect(update).not.toHaveBeenCalled();
+});
+
+it("refreshes the selected account's warning after a same-version reload and retains the draft and last known balance on read failure", async () => {
+  const read = vi.fn().mockResolvedValueOnce({ ...snapshot, accounts: [{ ...snapshot.accounts[0], balanceMinor: "0" }] })
+    .mockResolvedValueOnce({ ...snapshot, accounts: [{ ...snapshot.accounts[0], balanceMinor: "-250" }] })
+    .mockRejectedValueOnce(APIError.network());
+  const update = vi.fn();
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} read={read} update={update} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  fireEvent.change(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), { target: { value: "draft ของฉัน" } });
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText(/ตรวจแล้วข้อมูลยังเป็น version เดิม/);
+  expect(screen.queryByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText("−฿2.50");
+  expect(screen.getByRole("alert")).toHaveTextContent("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้");
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText("อ่านข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้งก่อนบันทึก");
+  expect(screen.getByText("−฿2.50")).toBeVisible();
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("150.25");
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("draft ของฉัน");
+  expect(screen.getByText("Version 1", { exact: true })).toBeVisible(); expect(update).not.toHaveBeenCalled();
+});
+
 it("keeps draft and allows only an explicit retry after reading the unchanged version", async () => {
   const update = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue({ ...detail, version: 2, amountMinor: "15025" });
   const read = vi.fn().mockResolvedValue(snapshot);
@@ -96,6 +153,7 @@ it.each(["read", "update"] as const)("clears data on session reset and ignores a
   await waitFor(() => expect(operation === "read" ? read : update).toHaveBeenCalledOnce());
   act(() => clearBrowserSessionState());
   expect(screen.queryByLabelText("จำนวนเงิน (บาท)")).not.toBeInTheDocument();
+  expect(screen.queryByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).not.toBeInTheDocument();
   await act(async () => resolve({ ...snapshot, ...detail, version: 2, note: "LATE PRIVATE" }));
   expect(screen.getByText(/เซสชันสิ้นสุดแล้ว/)).toBeVisible();
   expect(screen.queryByText(/LATE PRIVATE/)).not.toBeInTheDocument(); expect(replace).not.toHaveBeenCalled();
@@ -116,6 +174,7 @@ it("hydrates the original archived choices without permitting newly archived cho
   render(<TransactionEditContent id={detail.id} initial={{ snapshot: archived }} returnTo="/transactions" initialNow={now} />);
   expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveTextContent("เก็บถาวร — reference เดิม");
   expect(screen.getByLabelText("หมวดรายรับ")).toHaveTextContent("เก็บถาวร — reference เดิม");
+  expect(screen.queryByText("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้")).not.toBeInTheDocument();
   expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1250.75");
 });
 
