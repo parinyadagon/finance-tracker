@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AccountSummaryResponse, TransactionDetailResponse, TransactionFilterOptionsResponse } from "@/lib/api/generated/ledger";
+import type { AccountSummaryResponse, TransactionDetailResponse, TransactionFilterOptionsResponse, UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { minorToBahtInput } from "@/features/accounts/client";
 import { parseTransactionAmount, parseBangkokInput, toBangkokInput } from "@/features/transactions/model/transaction-form-values";
 
@@ -18,8 +18,8 @@ export function editOptions(snapshot: TransactionEditSnapshot | undefined, type:
   const accounts = snapshot.options.accounts.filter((option) => option.id === oldAccount || (!option.archived && snapshot.accounts.some((account) => account.id === option.id)));
   const categories = snapshot.options.categories.filter((option) => option.type === type && (!option.archived || option.id === original.categoryId));
   // Historical labels remain visible if reference reads change during the read.
-  if (oldAccount && !accounts.some((option) => option.id === oldAccount)) accounts.push({ id: oldAccount, name: original.sourceAccountName ?? original.destinationAccountName ?? "บัญชีเดิม", type: "cash", archived: true });
-  if (original.type === type && original.categoryId && !categories.some((option) => option.id === original.categoryId)) categories.push({ id: original.categoryId, name: original.categoryName ?? "หมวดเดิม", type, archived: true });
+  if (oldAccount && !accounts.some((option) => option.id === oldAccount)) accounts.push({ id: oldAccount, name: original.sourceAccountName ?? original.destinationAccountName ?? "บัญชีเดิม", type: "cash", archived: original.sourceAccountArchived || original.destinationAccountArchived });
+  if (original.type === type && original.categoryId && !categories.some((option) => option.id === original.categoryId)) categories.push({ id: original.categoryId, name: original.categoryName ?? "หมวดเดิม", type, archived: original.categoryArchived });
   const labels = (options: typeof accounts) => options.map((option) => ({ id: option.id, name: `${option.name}${option.archived ? " (เก็บถาวร — reference เดิม)" : ""}` }));
   return { accounts: labels(accounts), categories: labels(categories) };
 }
@@ -56,3 +56,11 @@ export function editFormSchema(snapshot?: TransactionEditSnapshot, now = () => n
 
 export type EditFormInput = z.input<ReturnType<typeof editFormSchema>>;
 export type EditFormValues = z.output<ReturnType<typeof editFormSchema>>;
+
+export function matchesEdit(values: Omit<UpdateTransactionRequest, "version">, transaction: TransactionDetailResponse) {
+  return values.type === transaction.type && values.amountMinor === transaction.amountMinor
+    && (values.sourceAccountId ?? null) === transaction.sourceAccountId
+    && (values.destinationAccountId ?? null) === transaction.destinationAccountId
+    && values.categoryId === transaction.categoryId && Date.parse(values.occurredAt) === Date.parse(transaction.occurredAt)
+    && (values.note ?? "") === (transaction.note ?? "");
+}
