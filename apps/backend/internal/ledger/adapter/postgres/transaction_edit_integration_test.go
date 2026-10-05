@@ -22,6 +22,75 @@ type editFixture struct {
 	input application.UpdateTransactionInput
 }
 
+func TestTransactionEditRepositorySharesCreateLockAndChecksCommittedBalance(t *testing.T) {
+	f := newEditFixture(t)
+	ctx := incomeContext(t)
+	accountID := f.input.SourceAccountID
+	if _, err := f.migrator.Exec(`UPDATE accounts SET opening_balance_minor=$2 WHERE id=$1`, accountID, int64(math.MaxInt64-200)); err != nil {
+		t.Fatal(err)
+	}
+	inserted, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	leader := application.NewIncomeService(&observedIncomeUOW{base: ledgerpostgres.NewRepository(f.runtime), afterInsert: func() error {
+		close(inserted)
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}}, func() time.Time { return f.now })
+	createInput := f.incomeFixture.input
+	createInput.DestinationAccountID = accountID
+	created := startIncome(ctx, leader, f.owner, "create-during-edit-012345", createInput)
+	select {
+	case <-inserted:
+	case <-ctx.Done():
+		t.Fatal("create did not reach its write")
+	}
+	input := application.UpdateTransactionInput{Type: "income", DestinationAccountID: accountID, CategoryID: createInput.CategoryID, AmountMinor: 150, OccurredAt: f.now, Version: 1}
+	edited := make(chan error, 1)
+	go func() {
+		_, err := f.edits.UpdateTransaction(ctx, f.owner, f.id, input)
+		edited <- err
+	}()
+	waitForIncomeLock(t, f.migrator, "accounts")
+	once.Do(func() { close(release) })
+	if outcome := receiveIncome(t, created); outcome.err != nil {
+		t.Fatal(outcome.err)
+	}
+	select {
+	case err := <-edited:
+		var validation *application.ValidationError
+		if !errors.As(err, &validation) || len(validation.FieldErrors["amountMinor"]) == 0 {
+			t.Fatalf("edit must see the committed create and reject overflow: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("edit did not finish")
+	}
+	read, err := f.edits.ReadTransaction(ctx, f.owner, f.id)
+	if err != nil || read.Version != 1 || read.DestinationAccountID == nil || *read.DestinationAccountID != f.incomeFixture.input.DestinationAccountID {
+		t.Fatalf("edit rollback=%#v err=%v", read, err)
+	}
+	repo := ledgerpostgres.NewRepository(f.runtime)
+	accounts, err := repo.ListActiveAccounts(ctx, domain.UserID(f.owner))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range accounts {
+		want := int64(-900)
+		if a.ID == accountID {
+			want = math.MaxInt64 - 100
+		}
+		if a.BalanceMinor != want {
+			t.Fatalf("account=%#v want=%d", a, want)
+		}
+	}
+	assertTableCount(t, f.migrator, "transactions", 2)
+	assertTableCount(t, f.migrator, "idempotency_records", 2)
+}
+
 func TestTransactionEditRepositoryRollbackAfterWriteOrCommitFailure(t *testing.T) {
 	for _, stage := range []string{"markers", "commit"} {
 		t.Run(stage, func(t *testing.T) {
