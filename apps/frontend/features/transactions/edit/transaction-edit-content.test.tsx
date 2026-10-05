@@ -13,6 +13,19 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@/features/transactions/api/revalidate", () => ({ invalidateTransactionViews: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 
+it("warns about the selected account's negative balance without blocking an Income edit or losing its return query", async () => {
+  const update = vi.fn().mockResolvedValue({ ...detail, version: 2 });
+  const returnTo = "/transactions?search=salary&type=income";
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo={returnTo} initialNow={now} update={update} invalidate={vi.fn().mockResolvedValue(undefined)} />);
+  const warning = screen.getByRole("alert");
+  expect(warning).toHaveTextContent("คำเตือน: ยอดติดลบ ยังสามารถบันทึกรายการได้");
+  expect(warning).toHaveTextContent("เงินสด"); expect(warning).toHaveTextContent("−฿100.00");
+  expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(returnTo));
+  expect(update).toHaveBeenCalledOnce(); expect(update.mock.calls[0][1]).toMatchObject({ type: "income", version: 1 });
+});
+
 it("keeps draft and allows only an explicit retry after reading the unchanged version", async () => {
   const update = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue({ ...detail, version: 2, amountMinor: "15025" });
   const read = vi.fn().mockResolvedValue(snapshot);
