@@ -55,6 +55,8 @@ Validation และ 409 ไม่ล้าง draft; conflict แสดงข�
 
 [FT-13 validation](../../docs/product/ft-13-validation.md) รวมผลตรวจ A/B/C และ checklist เจ้าของ Browser suite เพิ่ม two-context conflict, two-owner isolation, archived references, manual balance matrix และ real committed response-loss/recovery ใช้ `FT13_E2E_DATABASE_FIXTURES=1` กับ `FT13_E2E_COMPOSE_PROJECT=finance-tracker-backend` เฉพาะ local HTTPS Preview; SQL helper ตรวจ identity และคืน ledger snapshot ใน `finally` ไม่เปิด fixture flag กับ service ที่ไม่ใช่ test Preview
 
+หน้า Edit แสดง warning ใต้ช่องบัญชีเมื่อยอดปัจจุบันของบัญชีที่เลือกจาก API ติดลบ พร้อมชื่อบัญชีและยอดที่ format แบบ exact minor units ยังบันทึกได้ตาม ACC-17/VAL-08 และ warning เปลี่ยนตามการเลือกบัญชี/ข้อมูลที่ reload ไม่คำนวณยอดคาดการณ์หลังแก้หรือสมมติยอดของ archived reference ที่ไม่มีใน snapshot
+
 ## Auth และ Onboarding (UI-07)
 
 Login/Sign Up ใช้ Auth Shell, Small controls และ Light/Dark tokens เดิม เพิ่ม [public route tests](app/auth-routes.test.tsx) สำหรับ session/account gate, safe read failure และ explicit retry รวม regression ของ duplicate email, password confirmation, Sign Up ที่ปิดระหว่างกรอก, rate limit และ Onboarding prepare/status-read retry โดยรักษา form draft และ API contracts

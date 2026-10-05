@@ -147,7 +147,7 @@ it.each([APIError.http(500, "INTERNAL_ERROR"), APIError.protocol(200), APIError.
   const update = vi.fn().mockRejectedValue(error);
   render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} />);
   fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
-  await screen.findByRole("alert");
+  await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้|ข้อมูลถูกแก้จากอุปกรณ์อื่น/);
   expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" })).toBeEnabled();
   expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("เงินเดือน");

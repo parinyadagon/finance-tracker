@@ -49,6 +49,9 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   const { field: accountField } = useController({ control, name: "accountId" });
   const { field: categoryField } = useController({ control, name: "categoryId" });
   const { field: timeField } = useController({ control, name: "occurredAt" });
+  const selectedAccount = snapshot?.accounts.find((account) => account.id === accountField.value);
+  const balanceWarning = selectedAccount && BigInt(selectedAccount.balanceMinor) < BigInt(0)
+    ? { name: selectedAccount.name, balanceMinor: selectedAccount.balanceMinor } : undefined;
 
   useEffect(() => {
     const cancelPending = () => { epoch.current++; controller.current?.abort(); };
@@ -132,7 +135,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
     }
   }
 
-  return <TransactionEditView snapshot={snapshot} sessionEnded={sessionEnded} type={type} options={editOptions(snapshot, type)}
+  return <TransactionEditView snapshot={snapshot} sessionEnded={sessionEnded} type={type} options={editOptions(snapshot, type)} balanceWarning={balanceWarning}
     fields={{ type: typeField, accountId: accountField, categoryId: categoryField, occurredAt: timeField, amount: register("amount"), note: register("note") }} errors={errors}
     busy={saving || Boolean(saved)} reading={saving} blocked={Boolean(latest) || mustRead || Boolean(saved)} latest={latest?.transaction} confirmReplace={confirmReplace}
     notice={notice} showReload={!saved} onReload={() => void reload()} canUseLatest={canUseLatest && !saved}
