@@ -1,5 +1,33 @@
 package ledgerhttp
 
+// UpdateTransactionRequest replaces Income/Expense fields with an observed version.
+type UpdateTransactionRequest struct {
+	Type                 string `json:"type"`
+	SourceAccountID      string `json:"sourceAccountId,omitempty"`
+	DestinationAccountID string `json:"destinationAccountId,omitempty"`
+	CategoryID           string `json:"categoryId"`
+	AmountMinor          string `json:"amountMinor"`
+	Note                 string `json:"note,omitempty"`
+	OccurredAt           string `json:"occurredAt"`
+	Version              int32  `json:"version"`
+}
+
+type TransactionDetailResponse struct {
+	TransactionSummaryResponse
+	SourceAccountArchived      bool `json:"sourceAccountArchived"`
+	DestinationAccountArchived bool `json:"destinationAccountArchived"`
+	CategoryArchived           bool `json:"categoryArchived"`
+}
+
+type TransactionConflictResponse struct {
+	Code               string                    `json:"code"`
+	Message            string                    `json:"message"`
+	FieldErrors        map[string][]string       `json:"fieldErrors"`
+	RequestID          string                    `json:"requestId"`
+	CurrentVersion     int32                     `json:"currentVersion"`
+	CurrentTransaction TransactionDetailResponse `json:"currentTransaction"`
+}
+
 // TransactionListParameters documents the GET query fields. Dates are Bangkok
 // calendar dates; omitted page fields use defaults, explicit zero is invalid.
 type TransactionListParameters struct {

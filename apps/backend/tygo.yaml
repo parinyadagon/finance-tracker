@@ -38,3 +38,5 @@ packages:
       - "transaction_list_test.go"
       - "form_preferences.go"
       - "form_preferences_test.go"
+      - "transaction_edit.go"
+      - "transaction_edit_test.go"
