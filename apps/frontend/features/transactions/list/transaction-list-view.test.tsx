@@ -8,6 +8,14 @@ import { selectValue } from "@/test/controls";
 
 const callbacks = { onApply: vi.fn(), onReset: vi.fn(), onRetry: vi.fn(), onPage: vi.fn(), onChange: vi.fn(), onRangeChange: vi.fn(), resultRef: null, failureRef: null };
 describe("Transaction list presentation", () => {
+  it("links only Income/Expense to edit with the committed list query", () => {
+    const item = listPage("edit").items[0];
+    render(<TransactionListView {...callbacks} query="search=coffee&page=2" values={parseTransactionQuery(new URLSearchParams()).values} pending={false} canRetry invalidFields={[]}
+      state={{ kind: "ready", options: listOptions, page: { ...listPage("edit"), items: [{ ...item, type: "income" }, { ...item, id: "expense", type: "expense" }, { ...item, id: "transfer", type: "transfer" }, { ...item, id: "adjustment", type: "adjustment" }] } }} />);
+    const links = screen.getAllByRole("link", { name: /แก้ไขรายการ/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", `/transactions/${item.id}/edit?returnTo=%2Ftransactions%3Fsearch%3Dcoffee%26page%3D2`);
+  });
   it("uses shadcn popup selects for all five filters and preserves contract defaults and deep page sizes", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
