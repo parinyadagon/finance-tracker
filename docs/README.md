@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-13 validation](product/ft-13-validation.md) รวม Backend/UI, full-stack matrix, guarded SQL fixtures และ checklist เจ้าของของ PAR-194; ผลอัตโนมัติแยกจาก owner acceptance
+
 [FT-13B validation](product/ft-13b-validation.md) บันทึกหน้าแก้ Income/Expense, draft/conflict/network recovery และผล Frontend/browser checks; การตรวจรับรวมยังอยู่ FT-13C
 
 [FT-13A validation](product/ft-13a-validation.md) บันทึก TDG, API/contracts, locking/conflict, PostgreSQL และผล checks ของการแก้ Income/Expense; UI และการตรวจรับรวมยังอยู่ FT-13B/FT-13C

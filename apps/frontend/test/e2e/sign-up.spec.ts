@@ -16,6 +16,7 @@ import { verifyExpense } from "./expense-fixture";
 import { verifyRecentTransactions } from "./recent-transactions-fixture";
 import { verifyTransactionList } from "./transaction-list-fixture";
 import { verifyTransactionEdit } from "./transaction-edit-fixture";
+import { verifyTransactionEditFullStack } from "./transaction-edit-validation-fixture";
 import { verifyTransactionListFullStack } from "./transaction-list-validation-fixture";
 import { verifyRecentTransactionStressPresentation } from "./recent-transactions-presentation-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
@@ -559,6 +560,17 @@ test.describe("enabled public Sign Up", () => {
       const page = await context.newPage(); await page.goto("/transactions");
       await verifyTransactionEdit(page, testInfo);
     } finally { await context.close(); }
+  });
+  test("verifies FT-13 full-stack edits, concurrent contexts, ownership and committed response recovery", async ({ browser }, info) => {
+    test.skip(process.env.FT13_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined();
+    const contexts = await Promise.all([browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true }), browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true }), browser.newContext({ ...foreignListSession!, ignoreHTTPSErrors: true })]);
+    try {
+      const [page, peer, foreignPage] = await Promise.all(contexts.map(context => context.newPage()));
+      await Promise.all([page.goto("/transactions"), peer.goto("/transactions"), foreignPage.goto("/transactions")]);
+      await verifyTransactionEditFullStack(page, peer, foreignPage, info);
+    } finally { await Promise.all(contexts.map(context => context.close())); }
   });
   test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {
     test.skip(process.env.FT12_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
