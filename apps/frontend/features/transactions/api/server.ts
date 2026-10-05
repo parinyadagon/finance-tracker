@@ -1,10 +1,24 @@
 import "server-only";
 import { isAccountList } from "@/lib/api/account";
+import { APIError } from "@/lib/api/error";
+import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
+import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { requestServerJSON, type ServerTransport } from "@/lib/api/server";
 import { isFormPreferences, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = Pick<ServerTransport, "requestJSON">;
 const defaultTransport: Transport = { requestJSON: requestServerJSON };
+
+export async function readTransactionEditViews(id: string, transport: Transport = defaultTransport): Promise<TransactionEditSnapshot> {
+  if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");
+  const transaction = await transport.requestJSON(`/api/transactions/${id}`, { validate: isTransactionDetail });
+  if (transaction.id.toLowerCase() !== id.toLowerCase()) throw APIError.protocol(200);
+  if (!["income", "expense"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
+  const [accounts, options] = await Promise.all([
+    transport.requestJSON("/api/accounts", { validate: isAccountList }), readTransactionFilterOptions(transport),
+  ]);
+  return { transaction, accounts, options };
+}
 
 export function readTransactionPage(query: string, transport: Transport = defaultTransport) {
   return transport.requestJSON(`/api/transactions${query ? `?${query}` : ""}`, { validate: isTransactionPage });
