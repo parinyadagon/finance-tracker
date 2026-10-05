@@ -1,6 +1,7 @@
 import type { ErrorResponse } from "@/lib/api/generated/platform";
-import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import type { AccountSummaryResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { isAccountSummary } from "./account";
+import { isTransactionDetail, safeTransactionDetail } from "./transaction";
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -17,8 +18,9 @@ export class APIError extends Error {
     fieldErrors: FieldErrors = {},
     requestId?: string,
     currentAccount?: AccountSummaryResponse,
+    currentTransaction?: TransactionDetailResponse,
   ) {
-    return new HTTPAPIError(status, code, fieldErrors, requestId, currentAccount);
+    return new HTTPAPIError(status, code, fieldErrors, requestId, currentAccount, currentTransaction);
   }
 
   static network() {
@@ -39,6 +41,7 @@ export class HTTPAPIError extends APIError {
     readonly fieldErrors: FieldErrors = {},
     readonly requestId?: string,
     readonly currentAccount?: AccountSummaryResponse,
+    readonly currentTransaction?: TransactionDetailResponse,
   ) {
     super("http");
   }
@@ -137,5 +140,9 @@ export async function readAPIError(
         hasBeenUsed: payload.currentAccount.hasBeenUsed,
       }
       : undefined,
+    response.status === 409 && payload.code === "RESOURCE_CONFLICT" &&
+      "currentVersion" in payload && "currentTransaction" in payload &&
+      isTransactionDetail(payload.currentTransaction) && payload.currentVersion === payload.currentTransaction.version
+      ? safeTransactionDetail(payload.currentTransaction) : undefined,
   );
 }
