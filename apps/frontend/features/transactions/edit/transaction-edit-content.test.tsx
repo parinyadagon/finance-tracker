@@ -96,6 +96,40 @@ it("keeps an active form draft when a same-id server snapshot arrives later", ()
   expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("draft"); expect(screen.getByText("Version 1")).toBeVisible();
 });
 
+it("hydrates the original archived choices without permitting newly archived choices", () => {
+  const archived = { ...snapshot, accounts: [], transaction: { ...detail, destinationAccountArchived: true, categoryArchived: true }, options: {
+    accounts: snapshot.options.accounts.map(option => ({ ...option, archived: true })), categories: snapshot.options.categories.map(option => ({ ...option, archived: true })),
+  } };
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot: archived }} returnTo="/transactions" initialNow={now} />);
+  expect(screen.getByLabelText("บัญชีปลายทาง")).toHaveTextContent("เก็บถาวร — reference เดิม");
+  expect(screen.getByLabelText("หมวดรายรับ")).toHaveTextContent("เก็บถาวร — reference เดิม");
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("1250.75");
+});
+
+it("requires confirmation instead of offering a return that would discard a newer draft", async () => {
+  const update = vi.fn().mockRejectedValue(APIError.network());
+  const read = vi.fn().mockResolvedValue({ ...snapshot, transaction: { ...detail, version: 2, amountMinor: "15025" } });
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} read={read} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
+  fireEvent.change(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), { target: { value: "newer draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText(/ข้อมูลล่าสุดจากระบบ · Version 2/);
+  expect(screen.queryByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ" })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("newer draft");
+  expect(screen.getByRole("button", { name: "ใช้ข้อมูลล่าสุดในฟอร์ม" })).toBeEnabled();
+});
+
+it("rejects a reload for a different transaction without exposing its fields", async () => {
+  const read = vi.fn().mockResolvedValue({ ...snapshot, transaction: { ...detail, id: "55555555-5555-4555-8555-555555555555", note: "FOREIGN PRIVATE" } });
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} read={read} />);
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText(/อ่านข้อมูลล่าสุดไม่ได้/);
+  expect(screen.queryByText("FOREIGN PRIVATE")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("เงินเดือน");
+});
+
 it.each([APIError.http(500, "INTERNAL_ERROR"), APIError.protocol(200), APIError.http(409, "RESOURCE_CONFLICT")])("requires a safe read after an uncertain or incomplete conflict response", async (error) => {
   const update = vi.fn().mockRejectedValue(error);
   render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} />);

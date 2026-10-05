@@ -24,7 +24,7 @@ Dashboard เริ่มต้นปรับยอดเงินรวมเ�
 
 เพิ่ม component/server-reader/Server Page regressions สำหรับประเภททั้งหมด, nullable references, empty state, read failure/401, explicit retry, ข้อความยาว และจำนวนเงินหลายหลัก Browser helpers [recent-transactions-fixture.ts](test/e2e/recent-transactions-fixture.ts) ตรวจ API snapshot/ลำดับ/reload/keyboard/dock และ Light/Dark ห้า viewport รวม 320px ด้วย session เดิม ส่วน [presentation fixture](test/e2e/recent-transactions-presentation-fixture.ts) render component จริงกับ CSS/fonts จาก Preview เพื่อทดสอบชื่อบัญชี80/หมวด50/หมายเหตุ500ตัวอักษรและยอดสูงสุด ไม่ mock server reads หรือเพิ่ม production route ข้อมูล fixture ไม่ใช่หลักฐานการ archive หรือ mutation บน Preview; archived joins ตรวจด้วย PostgreSQL isolated-schema test เดิม ดูผลจริงและข้อจำกัดใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
-Recent API/component คงขอบเขตล่าสุดไม่เกิน20รายการ; `/transactions` ใช้ FT-12 list แยกจาก recent แล้ว ดูรายละเอียดด้านล่าง Edit/Delete/Undo ยังไม่มี UI Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
+Recent API/component คงขอบเขตล่าสุดไม่เกิน20รายการ; `/transactions` ใช้ FT-12 list แยกจาก recent แล้ว ดูรายละเอียดด้านล่าง Income/Expense edit มี UI ใน FT-13B แล้ว ส่วน Delete/Undo ยังไม่มี UI Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
 
 ## Transaction list และ URL state (FT-12B)
 
@@ -44,6 +44,14 @@ Server Page ส่ง snapshot ใหม่โดยคง component identity �
 - Error แสดง safe Thai copy/request ID เมื่อมี พร้อม retry หรือ controls สำหรับแก้ invalid query เมื่อโหลดสำเร็จหลัง interaction โฟกัสหัวข้อผลการค้นหา; error โฟกัส summary
 
 คำค้นอยู่ใน URL/history ตาม FT-12B ไม่บันทึก raw query ใน application logs และ [next.config.ts](next.config.ts) ปิด incoming request logs ของ `/transactions` และ `/api/transactions` ใน Dev ตาม Next.js logging API ไม่รวม Edit/Delete/Undo หรือ Transfer/Adjustment create Browser checks ใช้ [transaction-list-fixture.ts](test/e2e/transaction-list-fixture.ts) พร้อม session เดิมจาก Auth suite ผล TDG/checks และสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-12B validation](../../docs/product/ft-12b-validation.md) การตรวจรับรวมและเจ้าของยืนยันอยู่ [FT-12C validation](../../docs/product/ft-12-validation.md)
+
+## Edit Income/Expense และ conflict recovery (FT-13B)
+
+หน้า `/transactions/[id]/edit` ใช้ [Server Page](app/(app)/transactions/[id]/edit/page.tsx) อ่านรายละเอียด/version และ references ผ่าน transactions feature แล้วส่งให้ [Client Container](features/transactions/edit/transaction-edit-content.tsx) ซึ่งดูแลฟอร์ม/schema, submit, conflict และ read/retry ส่วน [View](features/transactions/edit/transaction-edit-view.tsx) รับ fields/status/callbacks ผ่าน props ใช้ controls และ exact money/Bangkok date adapters เดิม Transaction list มีลิงก์แก้เฉพาะ Income/Expense พร้อม query เดิม ใช้ generated detail/update/conflict contracts ของ [FT-13A](../backend/README.md#edit-incomeexpense-backendapi-ft-13a)
+
+Validation และ 409 ไม่ล้าง draft; conflict แสดงข้อมูลล่าสุดทุก field และการแทนค่าฟอร์มต้องยืนยัน Network/protocol/5xx บล็อกการส่งใหม่จนอ่านสถานะล่าสุดได้ ถ้า version ยังเดิม retry ได้โดยผู้ใช้ ถ้า latest ตรงกับ command และ draft ผู้ใช้กลับรายการได้โดยไม่ PATCH ซ้ำ หาก mutation สำเร็จแล้วแต่ invalidation ล้มเหลว retry เฉพาะการโหลด/กลับรายการ Session reset ล้างข้อมูลและ ignore late responses
+
+หลัง success ใช้ [Server Function](features/transactions/api/revalidate.ts) invalidate list, create/recent, accounts และ Dashboard ที่มี implementation แล้ว จากนั้น client navigation กลับ query เดิมและ refresh เพื่อรักษา Income/Expense intent providers ไม่เปลี่ยน lifetime หรือใช้ full-document navigation ไม่รวม Transfer/Adjustment edit, Delete/Undo, Budget และ Reports ผล tests/browser, TDG และข้อจำกัดอยู่ใน [FT-13B validation](../../docs/product/ft-13b-validation.md) ส่วนการตรวจรับรวมอยู่ FT-13C
 
 ## Auth และ Onboarding (UI-07)
 

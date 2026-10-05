@@ -87,7 +87,7 @@ export function TransactionEditView({ snapshot, sessionEnded, type, options, fie
           <Textarea id="edit-note" {...fields.note} disabled={busy} aria-invalid={Boolean(errors.note)} aria-describedby="edit-note-help edit-note-error" />
           <FieldDescription id="edit-note-help">ไม่เกิน 500 ตัวอักษร</FieldDescription><FieldError id="edit-note-error" errors={[errors.note]} />
         </Field>
-        <Button type="submit" disabled={busy || blocked}>{busy && <Spinner aria-label="กำลังบันทึก" />}บันทึกการแก้ไข</Button>
+        <Button type="submit" disabled={busy || blocked}>{reading && <Spinner aria-label="กำลังดำเนินการ" />}บันทึกการแก้ไข</Button>
       </FieldGroup></form></CardContent>
     </Card>}
   </section>;
