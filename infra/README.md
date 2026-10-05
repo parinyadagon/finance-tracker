@@ -1,5 +1,7 @@
 # Local Development
 
+ผลตรวจ Edit Income/Expense รวม A/B/C และ checklist เจ้าของอยู่ใน [FT-13 validation](../docs/product/ft-13-validation.md) SQL fixtures ของ C ใช้ `FT13_E2E_DATABASE_FIXTURES=1` และ `FT13_E2E_COMPOSE_PROJECT=finance-tracker-backend` บน local HTTPS Preview เท่านั้น โดยคืน ledger snapshot ใน `finally`; command และผลจริงอยู่ในรายงาน ไม่เปิด flag นี้กับ production
+
 ผล Transaction list UI/URL state ของ PAR-190 รวม local checks และ scoped HTTPS Preview อยู่ใน [FT-12B validation](../docs/product/ft-12b-validation.md); ยังไม่แทน owner acceptance ของ FT-12C
 
 ผลตรวจรวม FT-12C, SQL fixtures ที่ต้อง opt-in และ owner checklist อยู่ใน [FT-12 validation](../docs/product/ft-12-validation.md) Local browser suite ใช้ `FT12_E2E_DATABASE_FIXTURES=1` และ `FT12_E2E_COMPOSE_PROJECT=finance-tracker-backend`; helper จำกัดเฉพาะ Preview และคืนข้อมูล fixture ใน `finally` ตามรายละเอียดในรายงาน

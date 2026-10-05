@@ -53,6 +53,8 @@ Validation และ 409 ไม่ล้าง draft; conflict แสดงข�
 
 หลัง success ใช้ [Server Function](features/transactions/api/revalidate.ts) invalidate list, create/recent, accounts และ Dashboard ที่มี implementation แล้ว จากนั้น client navigation กลับ query เดิมและ refresh เพื่อรักษา Income/Expense intent providers ไม่เปลี่ยน lifetime หรือใช้ full-document navigation ไม่รวม Transfer/Adjustment edit, Delete/Undo, Budget และ Reports ผล tests/browser, TDG และข้อจำกัดอยู่ใน [FT-13B validation](../../docs/product/ft-13b-validation.md) ส่วนการตรวจรับรวมอยู่ FT-13C
 
+[FT-13 validation](../../docs/product/ft-13-validation.md) รวมผลตรวจ A/B/C และ checklist เจ้าของ Browser suite เพิ่ม two-context conflict, two-owner isolation, archived references, manual balance matrix และ real committed response-loss/recovery ใช้ `FT13_E2E_DATABASE_FIXTURES=1` กับ `FT13_E2E_COMPOSE_PROJECT=finance-tracker-backend` เฉพาะ local HTTPS Preview; SQL helper ตรวจ identity และคืน ledger snapshot ใน `finally` ไม่เปิด fixture flag กับ service ที่ไม่ใช่ test Preview
+
 ## Auth และ Onboarding (UI-07)
 
 Login/Sign Up ใช้ Auth Shell, Small controls และ Light/Dark tokens เดิม เพิ่ม [public route tests](app/auth-routes.test.tsx) สำหรับ session/account gate, safe read failure และ explicit retry รวม regression ของ duplicate email, password confirmation, Sign Up ที่ปิดระหว่างกรอก, rate limit และ Onboarding prepare/status-read retry โดยรักษา form draft และ API contracts
