@@ -3,6 +3,7 @@ import { requestBrowserJSON } from "@/lib/api/browser";
 import type { UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { APIError, isAPIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
+import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { isAccountList } from "@/lib/api/account";
 import { isFormPreferences, isIncomeResponse, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
@@ -14,6 +15,15 @@ export async function readTransactionDetail(id: string, signal?: AbortSignal, tr
   const result = await transport.requestJSON(`/api/transactions/${id}`, { method: "GET", session: "required", signal, validate: isTransactionDetail });
   if (result.id.toLowerCase() !== id.toLowerCase()) throw APIError.protocol(200);
   return result;
+}
+export async function readTransactionEditViews(id: string, signal?: AbortSignal, transport: Transport = defaultTransport): Promise<TransactionEditSnapshot> {
+  const transaction = await readTransactionDetail(id, signal, transport);
+  if (!["income", "expense"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
+  const [accounts, options] = await Promise.all([
+    transport.requestJSON("/api/accounts", { method: "GET", session: "required", signal, validate: isAccountList }),
+    readTransactionFilterOptions(signal, transport),
+  ]);
+  return { transaction, accounts, options };
 }
 export async function updateTransaction(id: string, payload: UpdateTransactionRequest, signal?: AbortSignal, transport: Transport = defaultTransport) {
   if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");

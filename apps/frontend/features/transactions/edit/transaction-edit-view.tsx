@@ -26,15 +26,20 @@ type Props = {
   errors: FieldErrors<EditFormInput>; busy: boolean; failure?: PresentedAPIError; failureRef: Ref<HTMLDivElement>;
   returnTo: string; onSubmit: SubmitEventHandler<HTMLFormElement>; onTypeChange: (type: "income" | "expense") => void;
   blocked: boolean; latest?: TransactionDetailResponse; confirmReplace: boolean;
+  notice?: string; reading: boolean; showReload: boolean; onReload: () => void;
+  canUseLatest: boolean; onUseLatest: () => void; saved: boolean; onReturnSaved: () => void;
   onRequestReplace: () => void; onCancelReplace: () => void; onConfirmReplace: () => void;
 };
 
-export function TransactionEditView({ snapshot, sessionEnded, type, options, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace }: Props) {
+export function TransactionEditView({ snapshot, sessionEnded, type, options, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace, notice, reading, showReload, onReload, canUseLatest, onUseLatest, saved, onReturnSaved }: Props) {
   if (sessionEnded) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
   const supported = snapshot && ["income", "expense"].includes(snapshot.transaction.type);
   return <section className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">แก้ไขธุรกรรม</h1><Link href={returnTo} className={buttonVariants({ variant: "outline" })}>กลับรายการ</Link></header>
     {failure && <Alert ref={failureRef} tabIndex={-1} variant="destructive"><AlertTitle>ตรวจข้อมูลการแก้ไข</AlertTitle><AlertDescription><p>{failure.message}</p>{failure.requestId && <p className="break-all">รหัสอ้างอิง: {failure.requestId}</p>}</AlertDescription></Alert>}
+    {notice && <p role="status">{notice}</p>}
+    {showReload && <Button variant="outline" disabled={reading} onClick={onReload}>{reading && <Spinner />}ตรวจผล / โหลดข้อมูลล่าสุด</Button>}
+    {saved && <Button disabled={reading} onClick={onReturnSaved}>ลองกลับรายการอีกครั้ง</Button>}
     {snapshot && !supported && <Alert><AlertTitle>รายการนี้ยังแก้ไขไม่ได้</AlertTitle><AlertDescription>หน้านี้รองรับเฉพาะรายรับและรายจ่าย</AlertDescription></Alert>}
     {latest && <Card>
       <CardHeader><CardTitle>ข้อมูลล่าสุดจากระบบ · Version {latest.version}</CardTitle><CardDescription>เปรียบเทียบกับค่าที่กรอกด้านล่างก่อนตัดสินใจ</CardDescription></CardHeader>
@@ -48,6 +53,7 @@ export function TransactionEditView({ snapshot, sessionEnded, type, options, fie
           <dt>หมายเหตุล่าสุด</dt><dd className="whitespace-pre-wrap break-words">{latest.note ?? "ไม่มีหมายเหตุ"}</dd>
         </dl>
         {["income", "expense"].includes(latest.type) && <Button variant="outline" disabled={busy} onClick={onRequestReplace}>ใช้ข้อมูลล่าสุดในฟอร์ม</Button>}
+        {canUseLatest && <><p role="status">ข้อมูลล่าสุดตรงกับค่าที่ส่งและค่าที่กรอก สามารถกลับรายการโดยไม่บันทึกซ้ำ</p><Button disabled={reading} onClick={onUseLatest}>ใช้ผลล่าสุดและกลับรายการ</Button></>}
       </CardContent>
     </Card>}
     <AlertDialog open={confirmReplace} onOpenChange={(open) => { if (!open) onCancelReplace(); }}>
