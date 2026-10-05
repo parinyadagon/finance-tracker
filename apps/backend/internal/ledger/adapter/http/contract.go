@@ -13,7 +13,7 @@ type UpdateTransactionRequest struct {
 }
 
 type TransactionDetailResponse struct {
-	TransactionSummaryResponse
+	TransactionSummaryResponse `tstype:",extends"`
 	SourceAccountArchived      bool `json:"sourceAccountArchived"`
 	DestinationAccountArchived bool `json:"destinationAccountArchived"`
 	CategoryArchived           bool `json:"categoryArchived"`

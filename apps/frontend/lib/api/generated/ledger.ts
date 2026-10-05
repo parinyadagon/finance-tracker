@@ -17,8 +17,7 @@ export interface UpdateTransactionRequest {
   occurredAt: string;
   version: number /* int32 */;
 }
-export interface TransactionDetailResponse {
-  TransactionSummaryResponse: TransactionSummaryResponse;
+export interface TransactionDetailResponse extends TransactionSummaryResponse {
   sourceAccountArchived: boolean;
   destinationAccountArchived: boolean;
   categoryArchived: boolean;
