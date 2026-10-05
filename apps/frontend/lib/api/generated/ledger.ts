@@ -5,6 +5,33 @@
 // source: contract.go
 
 /**
+ * UpdateTransactionRequest replaces Income/Expense fields with an observed version.
+ */
+export interface UpdateTransactionRequest {
+  type: string;
+  sourceAccountId?: string;
+  destinationAccountId?: string;
+  categoryId: string;
+  amountMinor: string;
+  note?: string;
+  occurredAt: string;
+  version: number /* int32 */;
+}
+export interface TransactionDetailResponse {
+  TransactionSummaryResponse: TransactionSummaryResponse;
+  sourceAccountArchived: boolean;
+  destinationAccountArchived: boolean;
+  categoryArchived: boolean;
+}
+export interface TransactionConflictResponse {
+  code: string;
+  message: string;
+  fieldErrors: { [key: string]: string[]};
+  requestId: string;
+  currentVersion: number /* int32 */;
+  currentTransaction: TransactionDetailResponse;
+}
+/**
  * TransactionListParameters documents the GET query fields. Dates are Bangkok
  * calendar dates; omitted page fields use defaults, explicit zero is invalid.
  */
