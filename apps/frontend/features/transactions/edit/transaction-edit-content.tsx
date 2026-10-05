@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { PresentedAPIError } from "@/lib/api/error-presenter";
 import { presentAPIError } from "@/lib/api/error-presenter";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
+import { isAPIError } from "@/lib/api/error";
 import { updateTransaction } from "@/features/transactions/api/browser";
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
 import { editFormSchema, editOptions, editValues, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
@@ -25,6 +26,9 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   const [snapshot, setSnapshot] = useState(initial.snapshot);
   const [failure, setFailure] = useState(initial.failure);
   const [saving, setSaving] = useState(false);
+  const [latest, setLatest] = useState<TransactionEditSnapshot>();
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [mustRead, setMustRead] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const epoch = useRef(0), locked = useRef(false), controller = useRef<AbortController | undefined>(undefined);
   const failureRef = useRef<HTMLDivElement>(null);
@@ -42,14 +46,14 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   useEffect(() => {
     const unsubscribe = subscribeBrowserSessionReset(() => {
       epoch.current++; controller.current?.abort(); locked.current = true;
-      reset(empty); setSnapshot(undefined); setFailure(undefined); setSaving(false); setSessionEnded(true);
+      reset(empty); setSnapshot(undefined); setLatest(undefined); setConfirmReplace(false); setMustRead(false); setFailure(undefined); setSaving(false); setSessionEnded(true);
     });
     return () => { epoch.current++; controller.current?.abort(); unsubscribe(); };
   }, [reset]);
   useEffect(() => { if (failure) failureRef.current?.focus(); }, [failure]);
 
   async function submit(values: EditFormValues) {
-    if (!snapshot || locked.current) return;
+    if (!snapshot || locked.current || latest || mustRead) return;
     locked.current = true; setSaving(true); setFailure(undefined);
     const generation = epoch.current;
     controller.current = new AbortController();
@@ -60,7 +64,13 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
       if (generation !== epoch.current) return;
       router.replace(transactionReturnTo(returnTo)); router.refresh();
     } catch (error) {
-      if (generation === epoch.current) setFailure(presentAPIError(error));
+      if (generation !== epoch.current) return;
+      if (isAPIError(error) && error.kind === "http" && error.status === 409 && error.code === "RESOURCE_CONFLICT") {
+        const current = error.currentTransaction;
+        if (current && current.id === id) setLatest({ ...snapshot, transaction: current });
+        else setMustRead(true);
+        setFailure({ ...presentAPIError(error), message: "ข้อมูลถูกแก้จากอุปกรณ์อื่น กรุณาตรวจข้อมูลล่าสุดก่อนตัดสินใจใหม่" });
+      } else setFailure(presentAPIError(error));
     } finally {
       if (generation === epoch.current) { locked.current = false; setSaving(false); }
     }
@@ -68,7 +78,13 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
 
   return <TransactionEditView snapshot={snapshot} sessionEnded={sessionEnded} type={type} options={editOptions(snapshot, type)}
     fields={{ type: typeField, accountId: accountField, categoryId: categoryField, occurredAt: timeField, amount: register("amount"), note: register("note") }} errors={errors}
-    busy={saving} failure={failure} failureRef={failureRef} returnTo={transactionReturnTo(returnTo)}
+    busy={saving} blocked={Boolean(latest) || mustRead} latest={latest?.transaction} confirmReplace={confirmReplace}
+    onRequestReplace={() => { if (!locked.current && latest) setConfirmReplace(true); }} onCancelReplace={() => setConfirmReplace(false)}
+    onConfirmReplace={() => {
+      if (!latest || locked.current || !["income", "expense"].includes(latest.transaction.type)) return;
+      reset(editValues(latest.transaction)); setSnapshot(latest); setLatest(undefined); setMustRead(false); setFailure(undefined); setConfirmReplace(false); setFocus("amount");
+    }}
+    failure={failure} failureRef={failureRef} returnTo={transactionReturnTo(returnTo)}
     onSubmit={(event) => void handleSubmit(submit, (invalid) => { const field = fieldOrder.find((key) => invalid[key]); if (field) setFocus(field); })(event)}
     onTypeChange={(next) => { if (locked.current || next === type) return; setValue("type", next, { shouldDirty: true }); setValue("categoryId", "", { shouldDirty: true }); }} />;
 }

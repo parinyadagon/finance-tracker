@@ -15,6 +15,9 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/spinner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import type { TransactionDetailResponse } from "@/lib/api/generated/ledger";
+import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
 
 type Props = {
   snapshot?: TransactionEditSnapshot; sessionEnded: boolean; type: "income" | "expense";
@@ -22,15 +25,36 @@ type Props = {
   fields: { [Key in keyof EditFormInput]: Key extends "amount" | "note" ? UseFormRegisterReturn<Key> : ControllerRenderProps<EditFormInput, Key> };
   errors: FieldErrors<EditFormInput>; busy: boolean; failure?: PresentedAPIError; failureRef: Ref<HTMLDivElement>;
   returnTo: string; onSubmit: SubmitEventHandler<HTMLFormElement>; onTypeChange: (type: "income" | "expense") => void;
+  blocked: boolean; latest?: TransactionDetailResponse; confirmReplace: boolean;
+  onRequestReplace: () => void; onCancelReplace: () => void; onConfirmReplace: () => void;
 };
 
-export function TransactionEditView({ snapshot, sessionEnded, type, options, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange }: Props) {
+export function TransactionEditView({ snapshot, sessionEnded, type, options, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace }: Props) {
   if (sessionEnded) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
   const supported = snapshot && ["income", "expense"].includes(snapshot.transaction.type);
   return <section className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">แก้ไขธุรกรรม</h1><Link href={returnTo} className={buttonVariants({ variant: "outline" })}>กลับรายการ</Link></header>
     {failure && <Alert ref={failureRef} tabIndex={-1} variant="destructive"><AlertTitle>ตรวจข้อมูลการแก้ไข</AlertTitle><AlertDescription><p>{failure.message}</p>{failure.requestId && <p className="break-all">รหัสอ้างอิง: {failure.requestId}</p>}</AlertDescription></Alert>}
     {snapshot && !supported && <Alert><AlertTitle>รายการนี้ยังแก้ไขไม่ได้</AlertTitle><AlertDescription>หน้านี้รองรับเฉพาะรายรับและรายจ่าย</AlertDescription></Alert>}
+    {latest && <Card>
+      <CardHeader><CardTitle>ข้อมูลล่าสุดจากระบบ · Version {latest.version}</CardTitle><CardDescription>เปรียบเทียบกับค่าที่กรอกด้านล่างก่อนตัดสินใจ</CardDescription></CardHeader>
+      <CardContent className="flex min-w-0 flex-col gap-3">
+        <dl className="grid min-w-0 gap-1 text-sm">
+          <dt>ประเภทล่าสุด</dt><dd>{latest.type === "income" ? "รายรับ" : latest.type === "expense" ? "รายจ่าย" : "รายการนี้ยังแก้ไขไม่ได้"}</dd>
+          <dt>จำนวนเงินล่าสุด</dt><dd className="tabular-nums">{formatTransactionMoney(latest.amountMinor)}</dd>
+          <dt>บัญชีล่าสุด</dt><dd className="break-words">{latest.sourceAccountName ?? latest.destinationAccountName}{latest.sourceAccountArchived || latest.destinationAccountArchived ? " (เก็บถาวร)" : ""}</dd>
+          <dt>หมวดล่าสุด</dt><dd className="break-words">{latest.categoryName ?? "ไม่มีหมวด"}{latest.categoryArchived ? " (เก็บถาวร)" : ""}</dd>
+          <dt>วันเวลาล่าสุด</dt><dd>{formatTransactionInstant(latest.occurredAt)} (Asia/Bangkok)</dd>
+          <dt>หมายเหตุล่าสุด</dt><dd className="whitespace-pre-wrap break-words">{latest.note ?? "ไม่มีหมายเหตุ"}</dd>
+        </dl>
+        {["income", "expense"].includes(latest.type) && <Button variant="outline" disabled={busy} onClick={onRequestReplace}>ใช้ข้อมูลล่าสุดในฟอร์ม</Button>}
+      </CardContent>
+    </Card>}
+    <AlertDialog open={confirmReplace} onOpenChange={(open) => { if (!open) onCancelReplace(); }}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>แทนค่าฟอร์มด้วยข้อมูลล่าสุด?</AlertDialogTitle><AlertDialogDescription>ค่าที่กรอกไว้จะถูกแทนที่ ยังไม่มีการส่งคำสั่งบันทึกใหม่</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel onClick={onCancelReplace}>เก็บค่าที่กรอก</AlertDialogCancel><AlertDialogAction onClick={onConfirmReplace}>ยืนยันแทนค่าฟอร์ม</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     {supported && <Card>
       <CardHeader><CardTitle>ข้อมูลธุรกรรม</CardTitle><CardDescription>Version {snapshot.transaction.version}</CardDescription></CardHeader>
       <CardContent><form noValidate onSubmit={onSubmit}><FieldGroup>
@@ -57,7 +81,7 @@ export function TransactionEditView({ snapshot, sessionEnded, type, options, fie
           <Textarea id="edit-note" {...fields.note} disabled={busy} aria-invalid={Boolean(errors.note)} aria-describedby="edit-note-help edit-note-error" />
           <FieldDescription id="edit-note-help">ไม่เกิน 500 ตัวอักษร</FieldDescription><FieldError id="edit-note-error" errors={[errors.note]} />
         </Field>
-        <Button type="submit" disabled={busy}>{busy && <Spinner aria-label="กำลังบันทึก" />}บันทึกการแก้ไข</Button>
+        <Button type="submit" disabled={busy || blocked}>{busy && <Spinner aria-label="กำลังบันทึก" />}บันทึกการแก้ไข</Button>
       </FieldGroup></form></CardContent>
     </Card>}
   </section>;
