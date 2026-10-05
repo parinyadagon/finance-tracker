@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +29,67 @@ type editHTTPStub struct {
 	result    application.TransactionDetailResult
 	err       error
 	calls     int
+}
+
+func TestTransactionEditHTTPProtectsErrorsBodiesAndSession(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		err    error
+		status int
+		code   string
+	}{
+		{"conflict", &application.TransactionConflictError{Current: application.TransactionDetailResult{TransactionResult: application.TransactionResult{ID: "id", Type: "income", Version: 2}}}, 409, "RESOURCE_CONFLICT"},
+		{"not found", application.ErrTransactionNotFound, 404, "NOT_FOUND"},
+		{"validation", &application.ValidationError{FieldErrors: map[string][]string{"version": {"invalid"}, "sourceAccountId": {"invalid"}, "userId": {"SECRET_OWNER"}}}, 422, "VALIDATION_ERROR"},
+		{"internal", errors.New("SECRET_DRIVER"), 500, "INTERNAL_ERROR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &editHTTPStub{err: tc.err}
+			var logs bytes.Buffer
+			r := httptest.NewRecorder()
+			editServer(s, &logs).ServeHTTP(r, authorizedRequest(http.MethodPatch, editPath, editBody))
+			var body map[string]any
+			if err := json.Unmarshal(r.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if r.Code != tc.status || body["code"] != tc.code || body["requestId"] == "" || r.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("response=%d %s", r.Code, r.Body.String())
+			}
+			if tc.code == "RESOURCE_CONFLICT" {
+				if body["currentVersion"] != float64(2) || body["currentTransaction"].(map[string]any)["id"] != "id" {
+					t.Fatalf("conflict=%v", body)
+				}
+			}
+			for _, secret := range []string{"SECRET_OWNER", "SECRET_DRIVER", "SECRET_NOTE"} {
+				if strings.Contains(logs.String()+r.Body.String(), secret) {
+					t.Fatalf("leaked=%s", secret)
+				}
+			}
+		})
+	}
+	for _, body := range []string{`null`, `[]`, `{}`, `{`, editBody + ` {}`, strings.Replace(editBody, `"version":1`, `"version":0`, 1), strings.Replace(editBody, `"amountMinor":"99999999999999"`, `"amountMinor":"-1"`, 1), strings.Replace(editBody, `"note":"SECRET_NOTE"`, `"userId":"owner"`, 1), strings.Repeat("x", 16385)} {
+		s := &editHTTPStub{}
+		var logs bytes.Buffer
+		r := httptest.NewRecorder()
+		editServer(s, &logs).ServeHTTP(r, authorizedRequest(http.MethodPatch, editPath, body))
+		if r.Code < 400 || s.calls != 0 {
+			t.Fatalf("body=%s status=%d calls=%d", body, r.Code, s.calls)
+		}
+		if len(body) > 16384 && r.Code != 413 {
+			t.Fatal("body limit not enforced")
+		}
+	}
+	for _, change := range []func(*http.Request){func(r *http.Request) { r.Header.Del("Cookie") }, func(r *http.Request) { r.Header.Del("X-CSRF-Token") }, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") }, func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }, func(r *http.Request) { r.URL.Path = "/api/transactions/not-a-uuid" }} {
+		s := &editHTTPStub{}
+		var logs bytes.Buffer
+		r := httptest.NewRecorder()
+		req := authorizedRequest(http.MethodPatch, editPath, editBody)
+		change(req)
+		editServer(s, &logs).ServeHTTP(r, req)
+		if r.Code < 400 || s.calls != 0 {
+			t.Fatalf("unprotected=%d calls=%d", r.Code, s.calls)
+		}
+	}
 }
 
 func (s *editHTTPStub) ReadTransaction(_ context.Context, owner, id string) (application.TransactionDetailResult, error) {

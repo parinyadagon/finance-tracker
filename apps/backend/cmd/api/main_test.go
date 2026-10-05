@@ -161,6 +161,8 @@ func TestAPIHandlerRegistersOnboardingAndAccountRoutes(t *testing.T) {
 		"POST /api/transactions/income": false,
 		"GET /api/categories/income":    false,
 		"GET /api/transactions/recent":  false,
+		"GET /api/transactions/:id":     false,
+		"PATCH /api/transactions/:id":   false,
 		"POST /api/onboarding/prepare":  false,
 		"POST /api/onboarding/complete": false,
 		"GET /api/accounts":             false,
