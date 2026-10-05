@@ -15,6 +15,7 @@ import { verifyIncome } from "./income-fixture";
 import { verifyExpense } from "./expense-fixture";
 import { verifyRecentTransactions } from "./recent-transactions-fixture";
 import { verifyTransactionList } from "./transaction-list-fixture";
+import { verifyTransactionEdit } from "./transaction-edit-fixture";
 import { verifyTransactionListFullStack } from "./transaction-list-validation-fixture";
 import { verifyRecentTransactionStressPresentation } from "./recent-transactions-presentation-fixture";
 import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validation-fixture";
@@ -548,6 +549,15 @@ test.describe("enabled public Sign Up", () => {
       const page = await context.newPage();
       await page.goto("/transactions");
       await verifyTransactionList(page, testInfo);
+    } finally { await context.close(); }
+  });
+  test("verifies FT-13 edit draft recovery, keyboard and responsive presentation", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage(); await page.goto("/transactions");
+      await verifyTransactionEdit(page, testInfo);
     } finally { await context.close(); }
   });
   test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {

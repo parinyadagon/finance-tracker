@@ -355,3 +355,14 @@ Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปก�
 - หลังแก้ import รัน Frontend lint, TypeScript และ production build แยกผ่าน พร้อม standalone output; `corepack pnpm test --maxWorkers=1` ผ่าน 396/396 tests ใน 67 files โดยไม่เปลี่ยน config/timeout ผลนี้ไม่ใช่ default `check --database` ผ่านครบ
 
 ยังไม่ได้ตรวจ HTTPS Preview/browser E2E ของหน้าแก้ไข, Linux/race/GitHub Actions หรือเจ้าของตรวจรับ UI และการตรวจรับรวมอยู่ FT-13B/FT-13C ไม่ปิด parent FT-13 หรือ deploy production จากผลรอบนี้
+
+### ผลตรวจ FT-13B — 5 ตุลาคม 2026
+
+พัฒนา [PAR-193](https://linear.app/parinyadagon/issue/PAR-193) บน `codex/par-193-ft-13b-edit-transactions` ต่อจาก A เพิ่ม dedicated edit route, list entry, Container/View, versioned save, conflict/draft confirmation และ read-before-retry รายละเอียด TDG, cases และข้อจำกัดอยู่ใน [FT-13B validation](../docs/product/ft-13b-validation.md)
+
+- Frontend suite แบบ worker เดียวผ่าน **441/441 tests ใน 72 files**; หลังเพิ่ม regressions อีกสาม cases focused schema/component/adapters/invalidation ผ่าน **39/39** แยกต่างหาก Lint ไม่มี errors/warnings, TypeScript และ local production/standalone build ผ่าน
+- `bash infra/app.sh preview` และ `bash infra/app.sh smoke --mode preview` ผ่าน Docker build/start/migration/grants/readiness และ verified HTTPS/asset/routing กับ Go API/PostgreSQL จริง
+- Scoped Auth scenario ผ่าน; edit browser รอบแรกหยุดเพราะ fixture คาด query order ก่อน sort ส่วน retry แรกหยุดเพราะ Node resolver ไม่รู้จัก `.localhost` แก้ test query และใช้ request-target helper เดิมแล้ว scoped edit ผ่าน **1 scenario ใน 12.1 วินาที** รอบสุดท้าย ใช้ session เดิมผ่าน temporary harness ซึ่งนำออกหลังตรวจ ไม่มี Sign Up/Login เพิ่มสำหรับ retry
+- Chromium Light/Dark ที่320×568,390×844,768×1024,1440×900 ผ่าน overflow, amount touch target/focus, Calendar bounds/Escape/focus return และ save/bottom-dock clearance พร้อม success/list/version, conflict draft/confirmation และ response หายหลัง commit ซึ่งอ่าน latest แล้วกลับ list โดย PATCH เพียงครั้งเดียว Artifacts อยู่ใน Frontend `test-results/ft13b-final/` ซึ่ง Git ignore
+
+ยังไม่ได้รัน default `check --database` ของ B, full browser suites, Linux/CI/race, Safari/อุปกรณ์จริง หรือ owner acceptance ของ FT-13C/parent รอบนี้ไม่มี production deployment

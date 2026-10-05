@@ -64,3 +64,11 @@ export function matchesEdit(values: Omit<UpdateTransactionRequest, "version">, t
     && values.categoryId === transaction.categoryId && Date.parse(values.occurredAt) === Date.parse(transaction.occurredAt)
     && (values.note ?? "") === (transaction.note ?? "");
 }
+
+export function matchesDraft(draft: Partial<EditFormInput>, base: TransactionDetailResponse, latest: TransactionDetailResponse) {
+  if (!draft.type || !draft.accountId || !draft.categoryId || !draft.amount || !draft.occurredAt) return false;
+  const instant = parseBangkokInput(draft.occurredAt);
+  return matchesEdit({ type: draft.type, ...(draft.type === "income" ? { destinationAccountId: draft.accountId } : { sourceAccountId: draft.accountId }),
+    categoryId: draft.categoryId, amountMinor: parseTransactionAmount(draft.amount) ?? "", note: draft.note?.trim().normalize("NFC"),
+    occurredAt: draft.occurredAt === toBangkokInput(new Date(base.occurredAt)) ? base.occurredAt : instant ?? "" }, latest);
+}

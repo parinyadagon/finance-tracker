@@ -11,7 +11,7 @@ import { APIError, isAPIError } from "@/lib/api/error";
 import type { TransactionDetailResponse, UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { readTransactionEditViews, updateTransaction } from "@/features/transactions/api/browser";
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
-import { editFormSchema, editOptions, editValues, matchesEdit, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
+import { editFormSchema, editOptions, editValues, matchesDraft, matchesEdit, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
 import { transactionReturnTo } from "./navigation";
 import { TransactionEditView } from "./transaction-edit-view";
 
@@ -33,30 +33,30 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   const [sessionEnded, setSessionEnded] = useState(false);
   const [saved, setSaved] = useState<TransactionDetailResponse>();
   const [notice, setNotice] = useState<string>();
-  const candidate = useRef<UpdateTransactionRequest | undefined>(undefined);
+  const [candidate, setCandidate] = useState<UpdateTransactionRequest>();
   const epoch = useRef(0), locked = useRef(false), controller = useRef<AbortController | undefined>(undefined);
   const failureRef = useRef<HTMLDivElement>(null);
-  const started = useRef(Date.now());
+  const [clock] = useState(() => { const started = Date.now(); return () => new Date(Date.parse(initialNow) + Date.now() - started); });
   const { register, control, handleSubmit, reset, setValue, setFocus, setError, formState: { errors } } = useForm<EditFormInput, unknown, EditFormValues>({
-    resolver: zodResolver(editFormSchema(snapshot, () => new Date(Date.parse(initialNow) + Date.now() - started.current))),
+    resolver: zodResolver(editFormSchema(snapshot, clock)),
     defaultValues: initial.snapshot ? editValues(initial.snapshot.transaction) : empty, shouldFocusError: false,
   });
   const type = useWatch({ control, name: "type" });
   const draft = useWatch({ control });
-  const parsedDraft = snapshot ? editFormSchema(snapshot, () => new Date(Date.parse(initialNow) + Date.now() - started.current)).safeParse(draft) : undefined;
-  const canUseLatest = Boolean(candidate.current && latest && parsedDraft?.success && latest.transaction.version > candidate.current.version
-    && matchesEdit(candidate.current, latest.transaction) && matchesEdit(parsedDraft.data, latest.transaction));
+  const canUseLatest = Boolean(candidate && latest && snapshot && latest.transaction.version > candidate.version
+    && matchesEdit(candidate, latest.transaction) && matchesDraft(draft, snapshot.transaction, latest.transaction));
   const { field: typeField } = useController({ control, name: "type" });
   const { field: accountField } = useController({ control, name: "accountId" });
   const { field: categoryField } = useController({ control, name: "categoryId" });
   const { field: timeField } = useController({ control, name: "occurredAt" });
 
   useEffect(() => {
+    const cancelPending = () => { epoch.current++; controller.current?.abort(); };
     const unsubscribe = subscribeBrowserSessionReset(() => {
-      epoch.current++; controller.current?.abort(); locked.current = true;
-      candidate.current = undefined; reset(empty); setSnapshot(undefined); setLatest(undefined); setConfirmReplace(false); setMustRead(false); setFailure(undefined); setSaving(false); setSaved(undefined); setNotice(undefined); setSessionEnded(true);
+      cancelPending(); locked.current = true;
+      setCandidate(undefined); reset(empty); setSnapshot(undefined); setLatest(undefined); setConfirmReplace(false); setMustRead(false); setFailure(undefined); setSaving(false); setSaved(undefined); setNotice(undefined); setSessionEnded(true);
     });
-    return () => { epoch.current++; controller.current?.abort(); unsubscribe(); };
+    return () => { cancelPending(); unsubscribe(); };
   }, [reset]);
   useEffect(() => { if (failure) failureRef.current?.focus(); }, [failure]);
 
@@ -101,8 +101,9 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
     const generation = epoch.current;
     controller.current = new AbortController();
     try {
-      candidate.current = { ...values, version: snapshot.transaction.version };
-      const result = await update(id, candidate.current, controller.current.signal);
+      const command = { ...values, version: snapshot.transaction.version };
+      setCandidate(command);
+      const result = await update(id, command, controller.current.signal);
       if (generation !== epoch.current) return;
       setSaved(result);
       try { await finish(generation); }
@@ -139,7 +140,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
     onRequestReplace={() => { if (!locked.current && latest) setConfirmReplace(true); }} onCancelReplace={() => setConfirmReplace(false)}
     onConfirmReplace={() => {
       if (!latest || locked.current || !["income", "expense"].includes(latest.transaction.type)) return;
-      candidate.current = undefined; reset(editValues(latest.transaction)); setSnapshot(latest); setLatest(undefined); setMustRead(false); setFailure(undefined); setConfirmReplace(false); setNotice(undefined); setFocus("amount");
+      setCandidate(undefined); reset(editValues(latest.transaction)); setSnapshot(latest); setLatest(undefined); setMustRead(false); setFailure(undefined); setConfirmReplace(false); setNotice(undefined); setFocus("amount");
     }}
     failure={failure} failureRef={failureRef} returnTo={transactionReturnTo(returnTo)}
     onSubmit={(event) => void handleSubmit(submit, (invalid) => { const field = fieldOrder.find((key) => invalid[key]); if (field) setFocus(field); })(event)}

@@ -4,6 +4,8 @@ import { createBrowserTransport } from "@/lib/api/browser";
 import { server } from "@/test/mocks/server";
 import { transaction } from "@/features/transactions/model/fixtures.test-support";
 import { readTransactionDetail, updateTransaction } from "./browser";
+import { readTransactionEditViews } from "./server";
+import { isTransactionDetail } from "@/lib/api/transaction";
 
 const detail = { ...transaction, sourceAccountArchived: false, destinationAccountArchived: true, categoryArchived: true };
 
@@ -30,4 +32,28 @@ it("reads detail and PATCHes exact money without a creation key, retaining a saf
     expect(JSON.stringify(error)).not.toContain("SECRET");
   }
   expect(writes).toBe(1);
+});
+
+it.each([{ version: 0 }, { amountMinor: 125075 }, { categoryId: null }, { categoryArchived: undefined }, { occurredAt: "invalid" }])("rejects a malformed detail contract: %j", (change) => {
+  expect(isTransactionDetail({ ...detail, ...change })).toBe(false);
+});
+it("rejects invalid/foreign detail IDs before showing or loading reference data", async () => {
+  const requestJSON = vi.fn().mockResolvedValue({ ...detail, id: "55555555-5555-4555-8555-555555555555" });
+  await expect(readTransactionDetail("bad/id", undefined, { requestJSON })).rejects.toMatchObject({ status: 404 });
+  expect(requestJSON).not.toHaveBeenCalled();
+  await expect(readTransactionEditViews(detail.id, { requestJSON })).rejects.toMatchObject({ kind: "protocol" });
+  expect(requestJSON).toHaveBeenCalledOnce();
+});
+it("does not accept a successful PATCH with a wrong ID or version", async () => {
+  const payload = { type: "income", destinationAccountId: transaction.destinationAccountId!, categoryId: transaction.categoryId!, amountMinor: "100", occurredAt: transaction.occurredAt, version: 1 };
+  const requestJSON = vi.fn().mockResolvedValue(detail);
+  await expect(updateTransaction(detail.id, payload, undefined, { requestJSON })).rejects.toMatchObject({ kind: "protocol" });
+  requestJSON.mockResolvedValue({ ...detail, version: 2, id: "55555555-5555-4555-8555-555555555555" });
+  await expect(updateTransaction(detail.id, payload, undefined, { requestJSON })).rejects.toMatchObject({ kind: "protocol" });
+});
+it("passes server validators for detail and reference reads and preserves old archived labels", async () => {
+  const requestJSON = vi.fn().mockResolvedValueOnce(detail).mockResolvedValueOnce([]).mockResolvedValueOnce({ accounts: [], categories: [] });
+  await expect(readTransactionEditViews(detail.id, { requestJSON })).resolves.toEqual({ transaction: detail, accounts: [], options: { accounts: [], categories: [] } });
+  expect(requestJSON.mock.calls.map(([path]) => path)).toEqual([`/api/transactions/${detail.id}`, "/api/accounts", "/api/transactions/filter-options"]);
+  expect(requestJSON.mock.calls[0][1].validate).toBe(isTransactionDetail);
 });
