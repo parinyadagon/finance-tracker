@@ -345,3 +345,13 @@ FT-10E พร้อมให้เจ้าของตรวจรับ ยั
 - เปิดดู Expense screenshots ทั้ง 390×844, 768×1024, 1024×768, 1440×900 แบบ manual ไม่พบ horizontal overflow Artifacts อยู่ใน Frontend `test-results/ft-11c-enabled/` และ `test-results/ft-11c-disabled/` ซึ่ง Git ignore ตรวจ Markdown/relative links/diff และรักษา `TDG.md` เดิมไว้นอกงาน
 
 Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปกรณ์จริงและเจ้าของตรวจรับยังไม่ได้ทำ ณ รอบ local วันที่ 30 กันยายน ไม่ปิด FT-11C/parent FT-11 จากผลอัตโนมัติ และไม่มี production deployment ในรอบนี้ เจ้าของตรวจรับผลรวมและอนุมัติสร้าง PR พร้อม squash merge วันที่ 1 ตุลาคม 2026 ตาม [FT-11C validation](../docs/product/ft-11-validation.md#การตรวจรับของเจ้าของ--1-ตุลาคม-2026); ผล CI/merge ของรอบส่งมอบบันทึกใน PAR-171 แยกจากผล local ข้างต้น
+
+### ผลตรวจ FT-13A — 5 ตุลาคม 2026
+
+พัฒนา [PAR-192](https://linear.app/parinyadagon/issue/PAR-192) บน `codex/par-192-ft-13a-edit-transactions` ด้วย TDG เพิ่ม detail/edit Income/Expense Backend/API, ordered locks/version conflict, atomic failure handling และ generated contracts รายละเอียด Red → Green และหลักฐานราย scenario อยู่ใน [FT-13A validation](../docs/product/ft-13a-validation.md)
+
+- Backend formatting/vet/unit/PostgreSQL integration/API+migrator builds และ generated contract drift ผ่านใน `bash infra/app.sh check --database` บน Windows/Git Bash; focused create/edit account-lock regression ผ่านเพิ่มเติมบน PostgreSQL จริง ไม่มี schema migration ใหม่ แต่ migrator ต้อง apply runtime column-level UPDATE grants ตาม [Backend README](../apps/backend/README.md#edit-incomeexpense-backendapi-ft-13a)
+- คำสั่งรวมยังไม่ผ่านครบ: รอบแรก boundary setup hook timeout; รอบสอง Frontend 396/396 ผ่านแต่ lint พบ import ของ contract test ใหม่ ซึ่งแก้แล้ว; รอบสาม Frontend 395/396 ผ่านและ Expense navigation test เดิม timeout ทั้งสอง test files เดิมผ่านเมื่อรันแยกโดยไม่เปลี่ยน timeout
+- หลังแก้ import รัน Frontend lint, TypeScript และ production build แยกผ่าน พร้อม standalone output; `corepack pnpm test --maxWorkers=1` ผ่าน 396/396 tests ใน 67 files โดยไม่เปลี่ยน config/timeout ผลนี้ไม่ใช่ default `check --database` ผ่านครบ
+
+ยังไม่ได้ตรวจ HTTPS Preview/browser E2E ของหน้าแก้ไข, Linux/race/GitHub Actions หรือเจ้าของตรวจรับ UI และการตรวจรับรวมอยู่ FT-13B/FT-13C ไม่ปิด parent FT-13 หรือ deploy production จากผลรอบนี้

@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-13A validation](product/ft-13a-validation.md) บันทึก TDG, API/contracts, locking/conflict, PostgreSQL และผล checks ของการแก้ Income/Expense; UI และการตรวจรับรวมยังอยู่ FT-13B/FT-13C
+
 Transaction list UI/URL state, TDG และผลตรวจของ PAR-190 อยู่ใน [FT-12B validation](product/ft-12b-validation.md); การตรวจรับรวมยังอยู่ FT-12C
 
 ผลตรวจ Full-stack และ checklist เจ้าของของ PAR-191 อยู่ใน [FT-12 validation](product/ft-12-validation.md)
