@@ -74,4 +74,15 @@ corepack pnpm test:e2e --workers=1 --output=test-results/ft13c-browser
 
 แก้ P2 ที่หน้า Edit ไม่แสดง warning ตาม ACC-17/VAL-08: Container ใช้ยอดปัจจุบันของบัญชีที่เลือกใน `snapshot.accounts` ตรวจด้วย `BigInt` และส่งชื่อ/ยอดผ่าน props ให้ View แสดง Alert ใต้ช่องบัญชีพร้อม money formatter เดิม Warning ไม่บล็อก submit หรือเปลี่ยน validation/conflict/navigation ไม่คำนวณยอดคาดการณ์หลังแก้ หาก reference archived ไม่มีข้อมูลยอดใน snapshot จะไม่สมมติว่าเป็นศูนย์หรือเพิ่ม API
 
-TDG: baseline Go coverage รอบนี้ผ่าน **62.4%**, PostgreSQL baseline ข้ามตาม environment และ Frontend ยังไม่มี coverage provider; helper checksum ไม่ตรงจึงไม่ execute Red `bef6795` ล้มเพราะไม่มี warning และ focused Green test ผ่าน 1/1 (16 tests อื่นข้ามเพราะเลือก test name) ตรวจ warning/name/ยอด และบันทึก Income พร้อม query เดิมแล้ว ทั้งไฟล์ Container ผ่าน **17/17 tests** รวม validation/conflict/network/session recovery เดิม ผล regressions และ checks เพิ่มเติมจะบันทึกตามการตรวจจริง
+TDG: baseline Go coverage รอบนี้ผ่าน **62.4%**, PostgreSQL baseline ข้ามตาม environment และ Frontend ยังไม่มี coverage provider; helper checksum ไม่ตรงจึงไม่ execute Red `bef6795` ล้มเพราะไม่มี warning → Green `5786984` เพิ่ม Container/View และ focused test ผ่าน 1/1 (16 tests อื่นข้ามเพราะเลือก test name) ทั้งไฟล์ Container รอบแรกผ่าน **17/17 tests** รวม validation/conflict/network/session recovery เดิม แล้วเพิ่ม Green regressions โดยไม่สร้าง Red เทียม
+
+| Check/scenario หลังแก้ warning | ผลจริง |
+|---|---|
+| Income/Expense | Warning มีชื่อบัญชี/ยอด, ใช้ exact `BigInt` แม้ยอดเกิน safe integer ของ `Number`; submit สำเร็จและกลับ query เดิมได้ |
+| เปลี่ยนบัญชี/ยอดศูนย์ | Warning เปลี่ยนชื่อ/ยอดตามบัญชีติดลบที่เลือก และหายสำหรับบัญชีบวก/ศูนย์ แม้บัญชีอื่นติดลบ; draft คงอยู่และไม่ส่ง mutation |
+| Reload/failure | Same-version reload เปลี่ยน warning ตามยอดจาก API โดยไม่ reset amount/note/version; read failure คง draft/ยอดล่าสุดที่รู้; session reset ล้าง warning และ archived reference ที่ไม่มี balance ไม่ถูกสมมติเป็นศูนย์ |
+| Relevant Vitest regressions | ผ่าน **96/96 tests ใน 15 files** (67.68 วินาที) รวม Edit Container **20 tests**, schema/API/invalidation/route/list และ create Income/Expense |
+| TypeScript / ESLint / build | `corepack pnpm exec tsc --noEmit`, `corepack pnpm lint` และ `corepack pnpm build` ผ่าน; production standalone มี edit route |
+| Preview / HTTPS smoke หลังแก้ | `bash infra/app.sh preview` ผ่าน Docker production build/standalone และ healthy API/Web/PostgreSQL; `bash infra/app.sh smoke --mode preview` ผ่าน verified TLS/Web asset/health/readiness/routing/error envelope Preview ใช้ UI warning ของ runtime `5786984` แล้ว |
+
+Logs รอบแก้ review อยู่ใน `apps/frontend/test-results/ft13-warning-*.log` ซึ่ง Git ignore ไม่ได้รัน full `check --database` หรือ full browser matrix ใหม่สำหรับ UI patch นี้ ผลข้ามชั้นของ C ด้านบนเป็นผลก่อน warning patch และไม่อ้างว่าแทน browser verification ของ runtime ใหม่ ยังรอเจ้าของตรวจรับ C/parent และรักษา `TDG.md` เดิมนอก commits
