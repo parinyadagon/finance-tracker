@@ -310,3 +310,44 @@ func TestUnsafeRequestAcceptsOnlySameOriginMatchingCSRF(t *testing.T) {
 		})
 	}
 }
+
+func TestRouteLoggingPreservesKnownTemplatesAndFallback(t *testing.T) {
+	for _, test := range []struct {
+		name, path, route string
+		status            int
+	}{
+		{"health", "/api/health/live", "/api/health/live", http.StatusOK},
+		{"account template", "/api/accounts/SECRET_ACCOUNT", "/api/accounts/:id", http.StatusNoContent},
+		{"transaction list", "/api/transactions", "/api/transactions", http.StatusNoContent},
+		{"unregistered path", "/api/SECRET_UNKNOWN", "unmatched", http.StatusNotFound},
+		{"unallowlisted registered route", "/private/SECRET_PRIVATE", "unmatched", http.StatusNoContent},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			server := New(health.New(nil, nil, time.Second), slog.New(slog.NewJSONHandler(&logs, nil)), developmentSecurity)
+			for _, route := range []string{"/api/accounts/:id", "/api/transactions", "/private/:id"} {
+				server.GET(route, func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
+			}
+			request := httptest.NewRequest(http.MethodGet, test.path+"?token=SECRET_QUERY", nil)
+			request.Header.Set("Authorization", "Bearer SECRET_AUTHORIZATION")
+			request.Header.Set("Cookie", "finance_session=SECRET_COOKIE")
+			request.Header.Set("X-Request-ID", "SECRET_CLIENT_REQUEST_ID")
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, request)
+			var event map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &event); err != nil {
+				t.Fatalf("want exactly one JSON request log: %v", err)
+			}
+			requestID := response.Header().Get("X-Request-ID")
+			duration, hasDuration := event["durationMs"].(float64)
+			if response.Code != test.status || len(event) != 7 || event["msg"] != "http_request" || event["level"] != "INFO" || event["time"] == nil ||
+				event["route"] != test.route || event["status"] != float64(test.status) || event["requestId"] != requestID ||
+				requestID == "" || requestID == request.Header.Get("X-Request-ID") || !hasDuration || duration < 0 {
+				t.Fatalf("route logging changed: response=%d log=%#v", response.Code, event)
+			}
+			if strings.Contains(logs.String(), "SECRET_") {
+				t.Fatal("private request data leaked into log")
+			}
+		})
+	}
+}
