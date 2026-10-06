@@ -23,6 +23,7 @@ import { prepareForeignExpense, verifyExpenseIsolation } from "./expense-validat
 import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstablishedAccountOwnership } from "./account-validation-fixture";
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
+import { verifyBackendRefactor, verifyPersistedSessionExpiry } from "./backend-refactor-validation-fixture";
 
 test.describe.configure({ mode: "serial" });
 
@@ -275,6 +276,7 @@ test.describe("enabled public Sign Up", () => {
     expect(session?.expires ?? 0).toBeGreaterThan(
       Date.now() / 1000 + 29 * 86400,
     );
+    if (process.env.FT13_E2E_DATABASE_FIXTURES === "1") await verifyPersistedSessionExpiry(page);
 
     const rotation = await page.evaluate(async ({ identifier, password }) => {
       const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
@@ -297,6 +299,7 @@ test.describe("enabled public Sign Up", () => {
     );
     expect(rotatedSession?.value).toBeTruthy();
     expect(rotatedSession?.value).not.toBe(session?.value);
+    if (process.env.FT13_E2E_DATABASE_FIXTURES === "1") await verifyPersistedSessionExpiry(page);
     const staleSessionContext = await requestFactory.newContext({
       baseURL: requestTarget.baseURL,
       ignoreHTTPSErrors: true,
@@ -572,6 +575,18 @@ test.describe("enabled public Sign Up", () => {
       await verifyTransactionEditFullStack(page, peer, foreignPage, info);
     } finally { await Promise.all(contexts.map(context => context.close())); }
   });
+  test("verifies Backend refactor decoding, persisted cookie expiry and safe route logs", async ({ browser }, info) => {
+    test.skip(process.env.FT13_E2E_DATABASE_FIXTURES !== "1", "Backend validation requires explicit local Preview inspection opt-in");
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    const anonymous = await browser.newContext({ baseURL: transactionListSession!.baseURL, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage(); const anonymousPage = await anonymous.newPage();
+      await page.goto("/transactions"); await anonymousPage.goto("/login");
+      await verifyBackendRefactor(page, anonymousPage, info);
+    } finally { await context.close(); await anonymous.close(); }
+  });
   test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {
     test.skip(process.env.FT12_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
     test.setTimeout(120_000);
@@ -622,6 +637,16 @@ test.describe("disabled public Sign Up", () => {
       return { status: response.status, code: (await response.json()).code };
     }, { username: `disabled_${suffix}`, email: `disabled-${suffix}@example.com`, password });
     expect(rejection).toEqual({ status: 403, code: "SIGNUP_DISABLED" });
+    for (const body of ["null", "{}" + " ".repeat(16 * 1024)]) {
+      const guarded = await page.evaluate(async body => {
+        const { token } = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json();
+        const response = await fetch("/api/auth/sign-up", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": token }, body,
+        });
+        return { status: response.status, code: (await response.json()).code };
+      }, body);
+      expect(guarded).toEqual({ status: 403, code: "SIGNUP_DISABLED" });
+    }
     await page.getByRole("link", { name: "ไปหน้าเข้าสู่ระบบ" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/login$/);

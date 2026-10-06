@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[Backend refactor validation](product/backend-refactor-validation.md) รวมผลตรวจ BE-R01–R04, PostgreSQL/contracts/UI และ checklist เจ้าของของ PAR-200/PAR-195; ผลอัตโนมัติไม่แทน owner acceptance
+
 [FT-13 validation](product/ft-13-validation.md) รวม Backend/UI, full-stack matrix, guarded SQL fixtures และ checklist เจ้าของของ PAR-194; ผลอัตโนมัติแยกจาก owner acceptance
 
 [FT-13B validation](product/ft-13b-validation.md) บันทึกหน้าแก้ Income/Expense, draft/conflict/network recovery และผล Frontend/browser checks; การตรวจรับรวมยังอยู่ FT-13C

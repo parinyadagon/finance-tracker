@@ -215,6 +215,8 @@ Read/write paths แยกเชิงความรับผิดชอบไ
 
 ## Testing Boundaries
 
+ผลตรวจ implementation ของ Ledger/Auth หลัง BE-R01–R04 และขอบเขตที่ยืนยันด้วย PostgreSQL/browser อยู่ใน [Backend refactor validation](../product/backend-refactor-validation.md) โดยแยกผลอัตโนมัติจาก owner acceptance
+
 - Domain unit tests ครอบคลุม Money, transaction invariants, balance formula, Reconciliation และ budget status โดยไม่ใช้ database
 - Application tests ครอบคลุม orchestration, ownership, conflict, idempotency และ rollback ผ่าน test doubles ของ ports
 - PostgreSQL integration tests ครอบคลุม SQLx queries, constraints, transaction boundaries, account locking, Reporting cross-context queries และ aggregate queries
