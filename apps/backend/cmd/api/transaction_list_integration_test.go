@@ -25,7 +25,7 @@ func TestTransactionListCompositionUsesRealSessionsAndReadOnlyPersistence(t *tes
 	insertOnboardingHTTPSession(t, migrator, owner, "list-session-a")
 	insertOnboardingHTTPSession(t, migrator, other, "list-session-b")
 	repo := ledgerpostgres.NewRepository(runtime)
-	ledger := application.NewService(repo, repo)
+	ledger := application.NewOnboardingService(repo)
 	ctx := context.Background()
 	account, err := ledger.CreateFirstAccount(ctx, owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", TrackingStartDate: "2026-09-28"})
 	if err != nil {

@@ -14,8 +14,9 @@ func TestAccountEditRepositoryPersistsVersionAndBalance(t *testing.T) {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "account_edit")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	created, err := service.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	created, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0, TrackingStartDate: "2026-09-21",
 	})
 	if err != nil {
@@ -52,8 +53,9 @@ func TestAccountEditRepositoryRejectsStaleAndCrossOwner(t *testing.T) {
 	ownerA := insertLedgerUser(t, migrator, "edit_owner_a")
 	ownerB := insertLedgerUser(t, migrator, "edit_owner_b")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	created, err := service.CreateFirstAccount(context.Background(), ownerA, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	created, err := serviceOnboarding.CreateFirstAccount(context.Background(), ownerA, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0, TrackingStartDate: "2026-09-21",
 	})
 	if err != nil {
@@ -88,8 +90,9 @@ func TestAccountEditRepositoryLocksUsedOpeningFields(t *testing.T) {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "edit_used")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	created, err := service.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	created, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -10, TrackingStartDate: "2026-09-21",
 	})
 	if err != nil {
@@ -124,8 +127,9 @@ func TestAccountEditRepositorySerializesConcurrentUpdates(t *testing.T) {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "edit_concurrent")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	created, err := service.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	created, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0, TrackingStartDate: "2026-09-21",
 	})
 	if err != nil {
@@ -174,8 +178,9 @@ func TestAccountEditRepositoryRejectsDuplicateAndInvalidWithoutVersionChange(t *
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "edit_validation")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	first, err := service.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	first, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0, TrackingStartDate: "2026-09-21",
 	})
 	if err != nil {

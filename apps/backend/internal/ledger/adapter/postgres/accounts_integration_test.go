@@ -18,7 +18,8 @@ func TestAdditionalAccountRepositoryContract(t *testing.T) {
 	ownerA := insertLedgerUser(t, migrator, "additional_a")
 	ownerB := insertLedgerUser(t, migrator, "additional_b")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
 	first := application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0,
 		TrackingStartDate: "2026-09-22",
@@ -29,7 +30,7 @@ func TestAdditionalAccountRepositoryContract(t *testing.T) {
 	assertTableCount(t, migrator, "accounts", 0)
 	assertTableCount(t, migrator, "categories", 0)
 	for _, owner := range []string{ownerA, ownerB} {
-		if _, err := service.CreateFirstAccount(context.Background(), owner, first); err != nil {
+		if _, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, first); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -106,8 +107,9 @@ func TestAdditionalAccountFailureLeavesExistingData(t *testing.T) {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "additional_failure")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
-	if _, err := service.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
+	if _, err := serviceOnboarding.CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{
 		Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 0,
 		TrackingStartDate: "2026-09-22",
 	}); err != nil {

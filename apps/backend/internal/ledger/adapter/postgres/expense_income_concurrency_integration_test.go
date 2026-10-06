@@ -52,7 +52,7 @@ func TestIncomeAndExpenseShareAccountLockWithIndependentKeyScopes(t *testing.T) 
 	assertTableCount(t, f.migrator, "transactions", 2)
 	assertTableCount(t, f.migrator, "idempotency_records", 2)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	accounts, err := application.NewService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
+	accounts, err := application.NewAccountService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
 	if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != -850 {
 		t.Fatalf("accounts=%#v error=%v", accounts, err)
 	}

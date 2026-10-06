@@ -92,14 +92,14 @@ func normalizeTransactionListInput(input TransactionListInput) (TransactionListQ
 		invalid("type")
 	}
 	if q.AccountID != "" {
-		if id, ok := canonicalTransactionUUID(q.AccountID); ok {
+		if id, ok := canonicalUUID(q.AccountID); ok {
 			q.AccountID = id
 		} else {
 			invalid("accountId")
 		}
 	}
 	if q.CategoryID != "" {
-		if id, ok := canonicalTransactionUUID(q.CategoryID); ok {
+		if id, ok := canonicalUUID(q.CategoryID); ok {
 			q.CategoryID = id
 		} else {
 			invalid("categoryId")

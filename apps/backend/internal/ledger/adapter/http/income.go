@@ -21,7 +21,7 @@ func RegisterIncome(server *echo.Echo, income IncomeUseCase, sessions CurrentSes
 			return err
 		}
 		var request CreateIncomeRequest
-		if err := decodeAccountBody(c, &request); err != nil {
+		if err := decodeJSONBody(c, &request); err != nil {
 			return err
 		}
 		amount, occurred, key, err := parseTransactionFields(c, request.AmountMinor, request.OccurredAt)

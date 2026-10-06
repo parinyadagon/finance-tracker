@@ -11,7 +11,7 @@ import (
 
 func TestAccountListPreservesLedgerDerivedBalance(t *testing.T) {
 	reader := &accountReaderStub{accounts: []AccountResult{{ID: "account-1", OpeningBalanceMinor: 100000, BalanceMinor: 150000}}}
-	accounts, err := NewService(nil, reader).ListActiveAccounts(context.Background(), "owner-1")
+	accounts, err := NewAccountService(nil, reader).ListActiveAccounts(context.Background(), "owner-1")
 	if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != 150000 {
 		t.Fatalf("accounts=%#v err=%v", accounts, err)
 	}
@@ -66,7 +66,7 @@ func TestUsedAccountUpdateAndConflictKeepDerivedBalance(t *testing.T) {
 	used := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
 	account, _ := domain.ReconstituteFinancialAccount("account-1", "owner-1", name, domain.AccountTypeCash, 100000, date, &used, nil, 1)
 	tx := &transactionStub{lockedAccount: account, readResult: AccountResult{ID: "account-1", Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 100000, BalanceMinor: 150000, TrackingStartDate: "2026-09-21", Version: 1, HasBeenUsed: true}}
-	service := NewService(&unitOfWorkStub{tx: tx}, nil)
+	service := NewAccountService(&unitOfWorkStub{tx: tx}, nil)
 	input := UpdateAccountInput{CreateAccountInput: CreateAccountInput{Name: "Savings", AccountType: "bank", OpeningBalanceMinor: 100000, TrackingStartDate: "2026-09-21"}, Version: 1}
 	result, err := service.UpdateAccount(context.Background(), "owner-1", "account-1", input)
 	if err != nil || result.BalanceMinor != 150000 || !result.HasBeenUsed {

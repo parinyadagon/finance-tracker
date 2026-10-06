@@ -87,6 +87,8 @@ Inbound Adapter ──> Application ──> Domain
 - ห้ามสร้าง dependency cycle ระหว่าง modules
 - ไม่สร้าง generic repository ต่อทุก table; ใช้ port ตาม capability ที่ application use case ต้องการจริง
 
+Ledger implementation ปัจจุบันแยก `OnboardingService` และ `AccountService` ภายใน package `application` เดียว โดยใช้ `AccountUnitOfWork`/`AccountTransaction` และ `AccountReader` ตาม capability; HTTP composition แยก `RegisterOnboarding`/`RegisterAccounts` ส่วน PostgreSQL ใช้ concrete Repository และ transaction implementation ร่วมกับ Income/Expense การแยกนี้คง consistency boundaries, owner advisory lock และ transaction sequence เดิม ดูไฟล์และ wiring ที่ [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) โฟลเดอร์ `application/port/` ใน target blueprint ด้านล่างเป็นเป้าหมายของระบบเต็ม ไม่ใช่ข้อกำหนดให้แยก Go package ใน refactor นี้
+
 ## Data Ownership และการสื่อสารระหว่าง Module
 
 - ทุก business module เขียนเฉพาะ table ที่ตนเป็นเจ้าของ แม้ทุก module ใช้ PostgreSQL เดียวกัน ส่วน Platform เขียน technical state ผ่าน ports ที่ application use case เรียกใช้

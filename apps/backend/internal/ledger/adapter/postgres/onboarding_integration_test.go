@@ -24,7 +24,7 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 	t.Run("prepare categories idempotently under concurrency", func(t *testing.T) {
 		migrator, runtime := isolatedLedgerDatabase(t)
 		userID := insertLedgerUser(t, migrator, "prepare")
-		service := application.NewService(ledgerpostgres.NewRepository(runtime), nil)
+		service := application.NewOnboardingService(ledgerpostgres.NewRepository(runtime))
 
 		const workers = 8
 		start := make(chan struct{})
@@ -79,7 +79,7 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 	t.Run("complete onboarding once under concurrency", func(t *testing.T) {
 		migrator, runtime := isolatedLedgerDatabase(t)
 		userID := insertLedgerUser(t, migrator, "complete")
-		service := application.NewService(ledgerpostgres.NewRepository(runtime), ledgerpostgres.NewRepository(runtime))
+		service := application.NewOnboardingService(ledgerpostgres.NewRepository(runtime))
 		input := application.CreateFirstAccountInput{
 			Name:                "  Cafe\u0301  ",
 			AccountType:         "bank",
@@ -135,9 +135,10 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		userID := insertLedgerUser(t, migrator, "zero_balance")
 		otherUserID := insertLedgerUser(t, migrator, "zero_balance_other")
 		repository := ledgerpostgres.NewRepository(runtime)
-		service := application.NewService(repository, repository)
+		service := application.NewAccountService(repository, repository)
+		serviceOnboarding := application.NewOnboardingService(repository)
 
-		created, err := service.CreateFirstAccount(context.Background(), userID, application.CreateFirstAccountInput{
+		created, err := serviceOnboarding.CreateFirstAccount(context.Background(), userID, application.CreateFirstAccountInput{
 			Name:                "Cash",
 			AccountType:         "cash",
 			OpeningBalanceMinor: 0,
@@ -152,7 +153,7 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 			t.Fatalf("created account = %#v", created)
 		}
 
-		if _, err := service.CreateFirstAccount(context.Background(), otherUserID, application.CreateFirstAccountInput{
+		if _, err := serviceOnboarding.CreateFirstAccount(context.Background(), otherUserID, application.CreateFirstAccountInput{
 			Name:                "Other user's cash",
 			AccountType:         "cash",
 			OpeningBalanceMinor: 500,
@@ -183,7 +184,7 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		if _, err := migrator.Exec(`REVOKE INSERT ON TABLE accounts FROM ` + role); err != nil {
 			t.Fatal(err)
 		}
-		service := application.NewService(ledgerpostgres.NewRepository(runtime), nil)
+		service := application.NewOnboardingService(ledgerpostgres.NewRepository(runtime))
 		if _, err := service.CreateFirstAccount(context.Background(), userID, application.CreateFirstAccountInput{
 			Name:                "Cash",
 			AccountType:         "cash",
@@ -201,9 +202,10 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		firstUserID := insertLedgerUser(t, migrator, "reader_a")
 		secondUserID := insertLedgerUser(t, migrator, "reader_b")
 		repository := ledgerpostgres.NewRepository(runtime)
-		service := application.NewService(repository, repository)
+		service := application.NewAccountService(repository, repository)
+		serviceOnboarding := application.NewOnboardingService(repository)
 
-		created, err := service.CreateFirstAccount(context.Background(), firstUserID, application.CreateFirstAccountInput{
+		created, err := serviceOnboarding.CreateFirstAccount(context.Background(), firstUserID, application.CreateFirstAccountInput{
 			Name:                "Primary",
 			AccountType:         "cash",
 			OpeningBalanceMinor: -500,
@@ -212,7 +214,7 @@ func TestOnboardingRepositoryContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := service.CreateFirstAccount(context.Background(), secondUserID, application.CreateFirstAccountInput{
+		if _, err := serviceOnboarding.CreateFirstAccount(context.Background(), secondUserID, application.CreateFirstAccountInput{
 			Name:                "Other user",
 			AccountType:         "bank",
 			OpeningBalanceMinor: 999,
@@ -255,9 +257,10 @@ func TestOnboardingKeepsAccountsAndCategoriesWithinOwner(t *testing.T) {
 	ownerA := insertLedgerUser(t, migrator, "owner_a")
 	ownerB := insertLedgerUser(t, migrator, "owner_b")
 	repository := ledgerpostgres.NewRepository(runtime)
-	service := application.NewService(repository, repository)
+	service := application.NewAccountService(repository, repository)
+	serviceOnboarding := application.NewOnboardingService(repository)
 
-	if err := service.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
+	if err := serviceOnboarding.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
 		t.Fatal(err)
 	}
 	var aCategories, bCategories int
@@ -270,16 +273,16 @@ func TestOnboardingKeepsAccountsAndCategoriesWithinOwner(t *testing.T) {
 	if aCategories != 18 || bCategories != 0 {
 		t.Fatalf("categories before B preparation: A=%d B=%d; want 18/0", aCategories, bCategories)
 	}
-	if err := service.PrepareDefaultCategories(context.Background(), ownerB); err != nil {
+	if err := serviceOnboarding.PrepareDefaultCategories(context.Background(), ownerB); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.CreateFirstAccount(context.Background(), ownerA, application.CreateFirstAccountInput{
+	if _, err := serviceOnboarding.CreateFirstAccount(context.Background(), ownerA, application.CreateFirstAccountInput{
 		Name: "A cash", AccountType: "cash", OpeningBalanceMinor: -125075,
 		TrackingStartDate: "2026-09-26",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
+	if err := serviceOnboarding.PrepareDefaultCategories(context.Background(), ownerA); err != nil {
 		t.Fatal(err)
 	}
 	for _, owner := range []string{ownerA, ownerB} {

@@ -13,7 +13,7 @@ import (
 func TestFormPreferencesUseFullCommittedHistoryAndLatestCreatedAccount(t *testing.T) {
 	f := newExpenseFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	accounts := application.NewService(repo, repo)
+	accounts := application.NewAccountService(repo, repo)
 	other, err := accounts.CreateAccount(context.Background(), f.owner, application.CreateAccountInput{Name: "Wallet", AccountType: "e_wallet", TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)

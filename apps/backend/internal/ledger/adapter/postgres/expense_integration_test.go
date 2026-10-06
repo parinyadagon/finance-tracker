@@ -28,7 +28,7 @@ func newExpenseFixture(t *testing.T) expenseFixture {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "expense_owner")
 	repo := ledgerpostgres.NewRepository(runtime)
-	account, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"})
+	account, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestExpenseRepositoryRejectsForeignWrongTypeAndInvalidTimeWithoutPartialWri
 	f := newExpenseFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
 	other := insertLedgerUser(t, f.migrator, "other_expense_owner")
-	otherAccount, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"})
+	otherAccount, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}

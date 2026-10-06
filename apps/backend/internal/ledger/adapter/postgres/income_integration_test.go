@@ -28,7 +28,7 @@ func newIncomeFixture(t *testing.T) incomeFixture {
 	migrator, runtime := isolatedLedgerDatabase(t)
 	owner := insertLedgerUser(t, migrator, "income_owner")
 	repo := ledgerpostgres.NewRepository(runtime)
-	account, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"})
+	account, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestIncomeRepositoryRejectsForeignWrongTypeAndInvalidTimeWithoutPartialWrit
 	f := newIncomeFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
 	other := insertLedgerUser(t, f.migrator, "other_income_owner")
-	otherAccount, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"})
+	otherAccount, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}

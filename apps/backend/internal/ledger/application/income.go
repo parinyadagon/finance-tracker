@@ -11,9 +11,6 @@ import (
 	"finance-tracker/apps/api/internal/platform/idempotency"
 )
 
-var ErrIdempotencyConflict = errors.New("idempotency conflict")
-var ErrCategoryNotFound = errors.New("category not found")
-
 type CreateIncomeInput struct {
 	DestinationAccountID string    `json:"destinationAccountId"`
 	CategoryID           string    `json:"categoryId"`
