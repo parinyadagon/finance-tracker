@@ -37,8 +37,9 @@ func TestExpenseHTTPIntegrationReplayValidationOwnershipAndReadViews(t *testing.
 	f := newExpenseFixture(t)
 	other := insertLedgerUser(t, f.migrator, "http_other")
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	ledger := application.NewService(repo, repo)
-	if _, err := ledger.CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
+	ledger := application.NewAccountService(repo, repo)
+	ledgerOnboarding := application.NewOnboardingService(repo)
+	if _, err := ledgerOnboarding.CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
 		t.Fatal(err)
 	}
 	untouched, err := ledger.CreateAccount(context.Background(), f.owner, application.CreateAccountInput{Name: "Wallet", AccountType: "cash", OpeningBalanceMinor: 77700, TrackingStartDate: "2026-09-28"})
@@ -51,7 +52,8 @@ func TestExpenseHTTPIntegrationReplayValidationOwnershipAndReadViews(t *testing.
 	cookies := webcookie.NewPolicy(false)
 	server := httpapi.New(health.New(f.runtime, nil, time.Second), slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.SecurityOptions{Cookies: cookies, TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	sessions := expenseHTTPSession{f.owner, other}
-	ledgerhttp.Register(server, ledger, sessions, cookies)
+	ledgerhttp.RegisterOnboarding(server, ledgerOnboarding, sessions, cookies)
+	ledgerhttp.RegisterAccounts(server, ledger, sessions, cookies)
 	ledgerhttp.RegisterExpense(server, f.service, sessions, cookies)
 	ledgerhttp.RegisterReadViews(server, application.NewReadService(repo), sessions, cookies)
 	request := func(method, path, token, key string, body any) *httptest.ResponseRecorder {

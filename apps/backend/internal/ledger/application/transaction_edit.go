@@ -57,14 +57,14 @@ func (s *TransactionEditService) ReadTransaction(ctx context.Context, rawOwner, 
 	if err != nil {
 		return TransactionDetailResult{}, err
 	}
-	id, ok := canonicalTransactionUUID(rawID)
+	id, ok := canonicalUUID(rawID)
 	if !ok {
 		return TransactionDetailResult{}, ErrTransactionNotFound
 	}
 	return s.reader.ReadTransaction(ctx, owner, domain.TransactionID(id))
 }
 func validatedEditOwner(raw string) (domain.UserID, error) {
-	owner, ok := canonicalTransactionUUID(raw)
+	owner, ok := canonicalUUID(raw)
 	if !ok {
 		return "", &ValidationError{FieldErrors: map[string][]string{"userId": {"invalid"}}}
 	}
@@ -76,7 +76,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 	if err != nil {
 		return TransactionDetailResult{}, err
 	}
-	id, ok := canonicalTransactionUUID(rawID)
+	id, ok := canonicalUUID(rawID)
 	if !ok {
 		return TransactionDetailResult{}, ErrTransactionNotFound
 	}
@@ -188,7 +188,7 @@ func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInp
 		fields["type"] = []string{"invalid"}
 	}
 	account, field := editAccountReference(input)
-	if id, ok := canonicalTransactionUUID(account); !ok {
+	if id, ok := canonicalUUID(account); !ok {
 		fields[field] = []string{"invalid"}
 	} else if input.Type == "expense" {
 		input.SourceAccountID = id
@@ -201,7 +201,7 @@ func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInp
 	if input.Type == "expense" && input.DestinationAccountID != "" {
 		fields["destinationAccountId"] = []string{"invalid"}
 	}
-	if id, ok := canonicalTransactionUUID(input.CategoryID); !ok {
+	if id, ok := canonicalUUID(input.CategoryID); !ok {
 		fields["categoryId"] = []string{"invalid"}
 	} else {
 		input.CategoryID = id

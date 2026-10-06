@@ -33,6 +33,19 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 
 ชื่อโฟลเดอร์คือ `apps/backend` แต่ Go module ยังคงเป็น `finance-tracker/apps/api` ตาม [go.mod](go.mod) ส่วน entrypoint คือ `cmd/api`, binary คือ `api` (`api.exe` บน Windows) และ URL ใช้ `/api/*` การเปลี่ยนชื่อโฟลเดอร์ไม่ได้เปลี่ยนชื่อเหล่านี้
 
+## Ledger Onboarding และ Accounts application
+
+`internal/ledger/application` ยังคงเป็น Go package เดียว แยกบริการตาม use case:
+
+- [OnboardingService](internal/ledger/application/onboarding_service.go) รับ `AccountUnitOfWork` ผ่าน `NewOnboardingService` สำหรับ `PrepareDefaultCategories` และ `CreateFirstAccount`
+- [AccountService](internal/ledger/application/account_service.go) รับ `AccountUnitOfWork` และ `AccountReader` ผ่าน `NewAccountService` สำหรับ `CreateAccount`, `UpdateAccount` และ `ListActiveAccounts`
+- [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork` และ owner-lock helper ร่วม โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
+- [Shared errors](internal/ledger/application/errors.go), [owner validation](internal/ledger/application/validation.go), [account draft validation](internal/ledger/application/account_validation.go) และ [canonicalUUID](internal/ledger/application/uuid.go) อยู่แยกจาก service implementation; owner validation ของ Accounts และ Transaction ยังใช้กฎเดิมของแต่ละ use case
+
+HTTP ใช้ [RegisterOnboarding/OnboardingUseCase](internal/ledger/adapter/http/onboarding.go) และ [RegisterAccounts/AccountUseCase](internal/ledger/adapter/http/accounts.go) แยกกัน โดยแชร์ [session lookup](internal/ledger/adapter/http/session.go), [JSON decoding](internal/ledger/adapter/http/json.go) และ [UUID path pattern](internal/ledger/adapter/http/identity.go) ภายใน Ledger adapter; URL, DTOs, error mapping และ body limit คงเดิม `tygo.yaml` exclude ไฟล์ implementation เหล่านี้เพื่อ generate เฉพาะ transport contracts
+
+PostgreSQL ใช้ concrete [Repository](internal/ledger/adapter/postgres/repository.go) เดียวเชื่อมหลาย ports: [account transaction](internal/ledger/adapter/postgres/account_transaction.go), [account insert/existence](internal/ledger/adapter/postgres/accounts.go), [account reads/row mapping](internal/ledger/adapter/postgres/account_reads.go) และ [Onboarding owner lock/category preparation](internal/ledger/adapter/postgres/onboarding.go) การแยกไฟล์ไม่เปลี่ยน SQL, isolation level, advisory-lock key, lock order หรือ Income/Expense replay behavior
+
 ## Edit Income/Expense Backend/API (FT-13A)
 
 FT-13A เพิ่มอ่านรายละเอียดและแก้ Income/Expense แล้วใน Backend; หน้าจอแก้ไขและการตรวจรับรวมอยู่ FT-13B/FT-13C ผล TDG/checks และข้อจำกัดอยู่ใน [FT-13A validation](../../docs/product/ft-13a-validation.md)

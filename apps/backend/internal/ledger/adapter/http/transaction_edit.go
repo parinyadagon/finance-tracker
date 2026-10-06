@@ -25,7 +25,7 @@ func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, 
 		if err != nil {
 			return err
 		}
-		if !accountPathID.MatchString(c.Param("id")) {
+		if !uuidPathPattern.MatchString(c.Param("id")) {
 			return echo.ErrNotFound
 		}
 		result, err := service.ReadTransaction(c.Request().Context(), owner, c.Param("id"))
@@ -39,11 +39,11 @@ func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, 
 		if err != nil {
 			return err
 		}
-		if !accountPathID.MatchString(c.Param("id")) {
+		if !uuidPathPattern.MatchString(c.Param("id")) {
 			return echo.ErrNotFound
 		}
 		var request UpdateTransactionRequest
-		if err := decodeAccountBody(c, &request); err != nil {
+		if err := decodeJSONBody(c, &request); err != nil {
 			return err
 		}
 		amount, amountErr := strconv.ParseInt(request.AmountMinor, 10, 64)

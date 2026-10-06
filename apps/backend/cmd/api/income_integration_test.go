@@ -24,7 +24,7 @@ func TestIncomeCompositionUsesDatabaseSessionsAndRejectsRevokedReplay(t *testing
 	owner := insertOnboardingHTTPUser(t, migrator, "income_http_owner")
 	insertOnboardingHTTPSession(t, migrator, owner, "income-session")
 	repo := ledgerpostgres.NewRepository(runtime)
-	account, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 100000, TrackingStartDate: "2026-01-01"})
+	account, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), owner, application.CreateFirstAccountInput{Name: "Cash", AccountType: "cash", OpeningBalanceMinor: 100000, TrackingStartDate: "2026-01-01"})
 	if err != nil {
 		t.Fatal(err)
 	}

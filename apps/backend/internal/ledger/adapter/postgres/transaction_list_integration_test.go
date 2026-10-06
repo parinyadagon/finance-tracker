@@ -239,7 +239,8 @@ func TestTransactionListHistoryTypesDatesArchivesOwnersAndSorts(t *testing.T) {
 	f := newIncomeFixture(t)
 	ctx := context.Background()
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	ledger := application.NewService(repo, repo)
+	ledger := application.NewAccountService(repo, repo)
+	ledgerOnboarding := application.NewOnboardingService(repo)
 	list := application.NewTransactionListService(repo)
 	b, err := ledger.CreateAccount(ctx, f.owner, application.CreateAccountInput{Name: "Bank", AccountType: "bank", TrackingStartDate: "2026-09-28"})
 	if err != nil {
@@ -367,7 +368,7 @@ func TestTransactionListHistoryTypesDatesArchivesOwnersAndSorts(t *testing.T) {
 		t.Fatalf("archived options=%d", archived)
 	}
 	other := insertLedgerUser(t, f.migrator, "list_other")
-	otherAccount, err := ledger.CreateFirstAccount(ctx, other, application.CreateFirstAccountInput{Name: "Foreign", AccountType: "cash", TrackingStartDate: "2026-09-28"})
+	otherAccount, err := ledgerOnboarding.CreateFirstAccount(ctx, other, application.CreateFirstAccountInput{Name: "Foreign", AccountType: "cash", TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,8 +37,9 @@ func TestIncomeHTTPIntegrationReplayValidationOwnershipAndReadViews(t *testing.T
 	f := newIncomeFixture(t)
 	other := insertLedgerUser(t, f.migrator, "http_other")
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	ledger := application.NewService(repo, repo)
-	if _, err := ledger.CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
+	ledger := application.NewAccountService(repo, repo)
+	ledgerOnboarding := application.NewOnboardingService(repo)
+	if _, err := ledgerOnboarding.CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.migrator.Exec(`UPDATE accounts SET opening_balance_minor=100000 WHERE id=$1`, f.input.DestinationAccountID); err != nil {
@@ -47,7 +48,8 @@ func TestIncomeHTTPIntegrationReplayValidationOwnershipAndReadViews(t *testing.T
 	cookies := webcookie.NewPolicy(false)
 	server := httpapi.New(health.New(f.runtime, nil, time.Second), slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.SecurityOptions{Cookies: cookies, TrustedOrigins: []string{"http://127.0.0.1:3000"}})
 	sessions := incomeHTTPSession{f.owner, other}
-	ledgerhttp.Register(server, ledger, sessions, cookies)
+	ledgerhttp.RegisterOnboarding(server, ledgerOnboarding, sessions, cookies)
+	ledgerhttp.RegisterAccounts(server, ledger, sessions, cookies)
 	ledgerhttp.RegisterIncome(server, f.service, sessions, cookies)
 	ledgerhttp.RegisterReadViews(server, application.NewReadService(repo), sessions, cookies)
 	request := func(method, path, token, key string, body any) *httptest.ResponseRecorder {

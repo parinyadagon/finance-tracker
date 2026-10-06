@@ -16,7 +16,7 @@ import (
 func TestAccountReadViewsDeriveIncomeBalanceAndUsage(t *testing.T) {
 	f := newIncomeFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	accounts := application.NewService(repo, repo)
+	accounts := application.NewAccountService(repo, repo)
 	ctx := context.Background()
 	// Opening Balance 1,000 baht + Income 500 baht.
 	if _, err := f.migrator.Exec(`UPDATE accounts SET opening_balance_minor=100000 WHERE id=$1`, f.input.DestinationAccountID); err != nil {
@@ -64,7 +64,7 @@ func TestAccountReadViewsDeriveIncomeBalanceAndUsage(t *testing.T) {
 func TestAccountBalancesUseAllLedgerSignsAndBangkokTrackingBoundary(t *testing.T) {
 	f := newIncomeFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	service := application.NewService(repo, repo)
+	service := application.NewAccountService(repo, repo)
 	ctx := context.Background()
 	if _, err := f.migrator.Exec(`UPDATE accounts SET opening_balance_minor=100000 WHERE id=$1`, f.input.DestinationAccountID); err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestAccountSnapshotFailureRollsBackEdit(t *testing.T) {
 	if _, err := f.migrator.Exec(`REVOKE SELECT ON transactions FROM ` + role); err != nil {
 		t.Fatal(err)
 	}
-	result, err := application.NewService(repo, repo).UpdateAccount(context.Background(), f.owner, f.input.DestinationAccountID, application.UpdateAccountInput{CreateAccountInput: application.CreateAccountInput{Name: "Should rollback", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"}, Version: 1})
+	result, err := application.NewAccountService(repo, repo).UpdateAccount(context.Background(), f.owner, f.input.DestinationAccountID, application.UpdateAccountInput{CreateAccountInput: application.CreateAccountInput{Name: "Should rollback", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-28"}, Version: 1})
 	if err == nil || result.ID != "" {
 		t.Fatalf("result=%#v err=%v", result, err)
 	}
@@ -185,7 +185,7 @@ func TestTransactionReadViewsFilterOwnersArchivesDeletesAndOrder(t *testing.T) {
 		t.Fatalf("first=%#v", first)
 	}
 	other := insertLedgerUser(t, f.migrator, "read_other")
-	if _, err := application.NewService(repo, repo).CreateFirstAccount(ctx, other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
+	if _, err := application.NewOnboardingService(repo).CreateFirstAccount(ctx, other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
 		t.Fatal(err)
 	}
 	empty, err := reader.ListRecentTransactions(ctx, other)

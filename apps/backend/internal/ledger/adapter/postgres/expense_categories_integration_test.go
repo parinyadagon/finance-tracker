@@ -12,7 +12,7 @@ func TestExpenseCategoriesExcludeIncomeArchivedAndOtherOwners(t *testing.T) {
 	f := newExpenseFixture(t)
 	repo := ledgerpostgres.NewRepository(f.runtime)
 	other := insertLedgerUser(t, f.migrator, "expense_categories_other")
-	if _, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
+	if _, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Other", AccountType: "cash", TrackingStartDate: "2026-09-28"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.migrator.Exec(`UPDATE categories SET archived_at=now() WHERE id=$1`, f.input.CategoryID); err != nil {

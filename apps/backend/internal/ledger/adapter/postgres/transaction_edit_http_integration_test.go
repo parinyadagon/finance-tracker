@@ -116,7 +116,7 @@ func TestTransactionEditHTTPIntegrationDetailConflictOwnershipAndViews(t *testin
 	if r.Code != 200 || updated.Version != 3 || updated.Type != "income" || updated.AmountMinor != "250" || updated.SourceAccountID != nil || updated.Note != nil {
 		t.Fatalf("income=%d %#v", r.Code, updated)
 	}
-	accounts, err := application.NewService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
+	accounts, err := application.NewAccountService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
 	if err != nil {
 		t.Fatal(err)
 	}

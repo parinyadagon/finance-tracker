@@ -2,67 +2,11 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
-
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jmoiron/sqlx"
 )
-
-type Repository struct {
-	db *sqlx.DB
-}
-
-var (
-	_ application.UnitOfWork    = (*Repository)(nil)
-	_ application.AccountReader = (*Repository)(nil)
-	_ application.Transaction   = (*ledgerTransaction)(nil)
-)
-
-func NewRepository(db *sqlx.DB) *Repository {
-	return &Repository{db: db}
-}
-
-func (r *Repository) WithinTransaction(
-	ctx context.Context,
-	operation func(application.Transaction) error,
-) error {
-	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if err != nil {
-		return errors.New("ledger transaction failed")
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if err := operation(&ledgerTransaction{tx: tx}); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return errors.New("ledger commit failed")
-	}
-	return nil
-}
-
-func (r *Repository) ListActiveAccounts(
-	ctx context.Context,
-	ownerID domain.UserID,
-) ([]application.AccountResult, error) {
-	rows := make([]accountRow, 0)
-	if err := r.db.SelectContext(ctx, &rows, accountSnapshotQuery+` ORDER BY a.created_at, a.id`, ownerID); err != nil {
-		return nil, errors.New("active account query failed")
-	}
-	results := make([]application.AccountResult, len(rows))
-	for index := range rows {
-		results[index] = rows[index].result()
-	}
-	return results, nil
-}
-
-type ledgerTransaction struct {
-	tx *sqlx.Tx
-}
 
 func (t *ledgerTransaction) LockOwner(ctx context.Context, ownerID domain.UserID) error {
 	if _, err := t.tx.ExecContext(ctx,
@@ -71,15 +15,6 @@ func (t *ledgerTransaction) LockOwner(ctx context.Context, ownerID domain.UserID
 		return errors.New("onboarding owner lock failed")
 	}
 	return nil
-}
-
-func (t *ledgerTransaction) HasAnyAccount(ctx context.Context, ownerID domain.UserID) (bool, error) {
-	var exists bool
-	if err := t.tx.GetContext(ctx, &exists,
-		`SELECT EXISTS (SELECT 1 FROM accounts WHERE user_id = $1)`, ownerID); err != nil {
-		return false, errors.New("account existence check failed")
-	}
-	return exists, nil
 }
 
 func (t *ledgerTransaction) EnsureCategories(
@@ -105,55 +40,4 @@ func (t *ledgerTransaction) EnsureCategories(
 		}
 	}
 	return nil
-}
-
-func (t *ledgerTransaction) InsertAccount(
-	ctx context.Context,
-	account application.AccountDraft,
-) (application.AccountResult, error) {
-	var row accountRow
-	err := t.tx.GetContext(ctx, &row, `INSERT INTO accounts
-		(id, user_id, name, name_normalized, type, opening_balance_minor, tracking_start_date)
-		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
-		RETURNING id::text, name, type, opening_balance_minor, opening_balance_minor AS balance_minor,
-			to_char(tracking_start_date, 'YYYY-MM-DD') AS tracking_start_date, version`,
-		account.OwnerID,
-		account.Name.Value(),
-		account.Name.ComparisonKey(),
-		account.AccountType,
-		int64(account.OpeningBalanceMinor),
-		account.TrackingStartDate.String(),
-	)
-	if err != nil {
-		var pgError *pgconn.PgError
-		if errors.As(err, &pgError) && pgError.ConstraintName == "accounts_active_name_key" {
-			return application.AccountResult{}, application.ErrAccountNameConflict
-		}
-		return application.AccountResult{}, errors.New("account insert failed")
-	}
-	return row.result(), nil
-}
-
-type accountRow struct {
-	BalanceMinor        int64  `db:"balance_minor"`
-	HasBeenUsed         bool   `db:"has_been_used"`
-	ID                  string `db:"id"`
-	Name                string `db:"name"`
-	AccountType         string `db:"type"`
-	OpeningBalanceMinor int64  `db:"opening_balance_minor"`
-	TrackingStartDate   string `db:"tracking_start_date"`
-	Version             int32  `db:"version"`
-}
-
-func (r accountRow) result() application.AccountResult {
-	return application.AccountResult{
-		ID:                  r.ID,
-		Name:                r.Name,
-		AccountType:         r.AccountType,
-		OpeningBalanceMinor: r.OpeningBalanceMinor,
-		BalanceMinor:        r.BalanceMinor,
-		HasBeenUsed:         r.HasBeenUsed,
-		TrackingStartDate:   r.TrackingStartDate,
-		Version:             r.Version,
-	}
 }

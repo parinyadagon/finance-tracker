@@ -33,3 +33,42 @@ func (t *ledgerTransaction) ReadAccount(ctx context.Context, owner domain.UserID
 	}
 	return row.result(), nil
 }
+
+func (r *Repository) ListActiveAccounts(
+	ctx context.Context,
+	ownerID domain.UserID,
+) ([]application.AccountResult, error) {
+	rows := make([]accountRow, 0)
+	if err := r.db.SelectContext(ctx, &rows, accountSnapshotQuery+` ORDER BY a.created_at, a.id`, ownerID); err != nil {
+		return nil, errors.New("active account query failed")
+	}
+	results := make([]application.AccountResult, len(rows))
+	for index := range rows {
+		results[index] = rows[index].result()
+	}
+	return results, nil
+}
+
+type accountRow struct {
+	BalanceMinor        int64  `db:"balance_minor"`
+	HasBeenUsed         bool   `db:"has_been_used"`
+	ID                  string `db:"id"`
+	Name                string `db:"name"`
+	AccountType         string `db:"type"`
+	OpeningBalanceMinor int64  `db:"opening_balance_minor"`
+	TrackingStartDate   string `db:"tracking_start_date"`
+	Version             int32  `db:"version"`
+}
+
+func (r accountRow) result() application.AccountResult {
+	return application.AccountResult{
+		ID:                  r.ID,
+		Name:                r.Name,
+		AccountType:         r.AccountType,
+		OpeningBalanceMinor: r.OpeningBalanceMinor,
+		BalanceMinor:        r.BalanceMinor,
+		HasBeenUsed:         r.HasBeenUsed,
+		TrackingStartDate:   r.TrackingStartDate,
+		Version:             r.Version,
+	}
+}

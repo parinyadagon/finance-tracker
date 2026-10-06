@@ -2,10 +2,8 @@ package application
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"finance-tracker/apps/api/internal/ledger/domain"
@@ -110,9 +108,9 @@ func createCategorizedTransaction(ctx context.Context, tx categorizedTransaction
 
 func validateCategorizedInput(rawUserID, key string, accountField string, input categorizedInput) (string, categorizedInput, domain.TransactionNote, error) {
 	fields := make(map[string][]string)
-	owner, ownerOK := canonicalTransactionUUID(rawUserID)
-	account, accountOK := canonicalTransactionUUID(input.AccountID)
-	category, categoryOK := canonicalTransactionUUID(input.CategoryID)
+	owner, ownerOK := canonicalUUID(rawUserID)
+	account, accountOK := canonicalUUID(input.AccountID)
+	category, categoryOK := canonicalUUID(input.CategoryID)
 	note, noteErr := domain.NewTransactionNote(input.Note)
 	if !ownerOK {
 		fields["userId"] = []string{"invalid"}
@@ -144,18 +142,4 @@ func validateCategorizedInput(rawUserID, key string, accountField string, input 
 	input.Note = note.Value()
 	input.OccurredAt = occurrence
 	return owner, input, note, nil
-}
-
-func canonicalTransactionUUID(raw string) (string, bool) {
-	if len(raw) != 36 || raw[8] != '-' || raw[13] != '-' || raw[18] != '-' || raw[23] != '-' {
-		return "", false
-	}
-	compact := strings.ReplaceAll(raw, "-", "")
-	if len(compact) != 32 {
-		return "", false
-	}
-	if _, err := hex.DecodeString(compact); err != nil {
-		return "", false
-	}
-	return strings.ToLower(raw), true
 }

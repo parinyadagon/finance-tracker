@@ -88,7 +88,8 @@ func newLedgerServer(service *ledgerStub, lookup sessionLookup, logs *bytes.Buff
 		slog.New(slog.NewJSONHandler(logs, nil)), httpapi.SecurityOptions{
 			Cookies: cookies, TrustedOrigins: []string{"http://127.0.0.1:3000"},
 		})
-	ledgerhttp.Register(server, service, lookup, cookies)
+	ledgerhttp.RegisterOnboarding(server, service, lookup, cookies)
+	ledgerhttp.RegisterAccounts(server, service, lookup, cookies)
 	return server
 }
 

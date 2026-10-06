@@ -21,7 +21,7 @@ func RegisterExpense(server *echo.Echo, expense ExpenseUseCase, sessions Current
 			return err
 		}
 		var request CreateExpenseRequest
-		if err := decodeAccountBody(c, &request); err != nil {
+		if err := decodeJSONBody(c, &request); err != nil {
 			return err
 		}
 		amount, occurred, key, err := parseTransactionFields(c, request.AmountMinor, request.OccurredAt)

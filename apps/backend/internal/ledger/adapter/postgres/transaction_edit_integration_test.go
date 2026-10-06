@@ -285,7 +285,7 @@ func TestTransactionEditRepositoryRejectsInvalidReferencesWithoutWrites(t *testi
 			case "foreign account", "foreign category":
 				other := insertLedgerUser(t, f.migrator, "reference_owner")
 				repo := ledgerpostgres.NewRepository(f.runtime)
-				a, err := application.NewService(repo, repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Foreign", AccountType: "cash", TrackingStartDate: "2026-09-28"})
+				a, err := application.NewOnboardingService(repo).CreateFirstAccount(context.Background(), other, application.CreateFirstAccountInput{Name: "Foreign", AccountType: "cash", TrackingStartDate: "2026-09-28"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -368,7 +368,7 @@ func newEditFixture(t *testing.T) editFixture {
 		t.Fatal(err)
 	}
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	a, err := application.NewService(repo, repo).CreateAccount(context.Background(), f.owner, application.CreateAccountInput{Name: "Second", AccountType: "bank", OpeningBalanceMinor: 1000, TrackingStartDate: "2026-09-28"})
+	a, err := application.NewAccountService(repo, repo).CreateAccount(context.Background(), f.owner, application.CreateAccountInput{Name: "Second", AccountType: "bank", OpeningBalanceMinor: 1000, TrackingStartDate: "2026-09-28"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,7 +26,7 @@ func TestIncomeBalanceOverflowRollsBackAndLeavesAccountReadable(t *testing.T) {
 	}
 	assertNoIncomeWrites(t, f)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	accounts, err := application.NewService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
+	accounts, err := application.NewAccountService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
 	if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != math.MaxInt64 {
 		t.Fatalf("accounts=%#v error=%v", accounts, err)
 	}
@@ -38,7 +38,7 @@ func TestIncomeBalanceOverflowRollsBackAndLeavesAccountReadable(t *testing.T) {
 	if err != nil || result.ID == "" {
 		t.Fatalf("retry=%#v error=%v", result, err)
 	}
-	accounts, err = application.NewService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
+	accounts, err = application.NewAccountService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
 	if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != math.MaxInt64 {
 		t.Fatalf("maximum balance accounts=%#v error=%v", accounts, err)
 	}
@@ -129,7 +129,7 @@ func TestIncomeBalanceRangeChecksEveryInstant(t *testing.T) {
 					t.Fatalf("result=%#v error=%v", result, err)
 				}
 				repo := ledgerpostgres.NewRepository(f.runtime)
-				accounts, err := application.NewService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
+				accounts, err := application.NewAccountService(repo, repo).ListActiveAccounts(context.Background(), f.owner)
 				if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != tc.balance {
 					t.Fatalf("accounts=%#v error=%v", accounts, err)
 				}
@@ -214,7 +214,7 @@ func TestIncomeBalanceConcurrentDifferentKeysCannotOverflow(t *testing.T) {
 	assertTableCount(t, f.migrator, "transactions", 1)
 	assertTableCount(t, f.migrator, "idempotency_records", 1)
 	repo := ledgerpostgres.NewRepository(f.runtime)
-	accounts, err := application.NewService(repo, repo).ListActiveAccounts(ctx, f.owner)
+	accounts, err := application.NewAccountService(repo, repo).ListActiveAccounts(ctx, f.owner)
 	if err != nil || len(accounts) != 1 || accounts[0].BalanceMinor != math.MaxInt64 {
 		t.Fatalf("accounts=%#v error=%v", accounts, err)
 	}
