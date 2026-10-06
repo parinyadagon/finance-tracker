@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"finance-tracker/apps/api/internal/auth/application"
 
@@ -52,14 +53,15 @@ func (r *RegistrationRepository) Register(
 		}
 		return application.RegisteredUser{}, errors.New("registration user insert failed")
 	}
-	if _, err := tx.ExecContext(ctx, `WITH clock AS MATERIALIZED (
+	var expiresAt time.Time
+	if err := tx.GetContext(ctx, &expiresAt, `WITH clock AS MATERIALIZED (
 		SELECT statement_timestamp() AS created_at
 	)
 	INSERT INTO sessions
 		(token_hash, user_id, created_at, last_seen_at, expires_at)
-	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + interval '30 days'
-	FROM clock`,
-		registration.SessionTokenHash[:], userID); err != nil {
+	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + make_interval(days => $3)
+	FROM clock RETURNING expires_at`,
+		registration.SessionTokenHash[:], userID, sessionAbsoluteDays); err != nil {
 		return application.RegisteredUser{}, errors.New("registration session insert failed")
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
@@ -80,7 +82,7 @@ func (r *RegistrationRepository) Register(
 	if err := tx.Commit(); err != nil {
 		return application.RegisteredUser{}, errors.New("registration commit failed")
 	}
-	return application.RegisteredUser{UserID: userID}, nil
+	return application.RegisteredUser{UserID: userID, ExpiresAt: expiresAt}, nil
 }
 
 func (r *RegistrationRepository) RecordFailure(ctx context.Context, failure application.SignupFailure) error {

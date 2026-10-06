@@ -15,6 +15,7 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
 | [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions`, version 6 เพิ่ม `idempotency_records` และ version 7 ปรับ indexes สำหรับ Transaction list |
 | [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
+| [internal/auth/adapter/password](internal/auth/adapter/password/) | Argon2id hash/verify และ bounded concurrency/cancellation โดย implement password ports ของ application |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
 | [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names, date-only value object และ Income/Expense Transaction/AmountMinor/TransactionNote ที่ตรวจ ownership, active references และเวลา Asia/Bangkok โดยรับ server clock จาก caller |
@@ -179,6 +180,10 @@ migrate status
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
+
+Auth application เก็บ credential normalization/validation และ [password ports](internal/auth/application/password.go); [Argon2id adapter](internal/auth/adapter/password/argon2.go) เป็นเจ้าของ encoded hash parsing, secure salt และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ให้ Sign Up/Login/Change Password ส่วน [session token helpers](internal/auth/application/session_token.go) สร้าง raw token จาก secure random 32 bytes และ hash ก่อนส่งออกไป persistence
+
+[Session policy](internal/auth/application/session_policy.go) กำหนดค่า absolute lifetime 30 วัน, idle timeout 7 วัน และ touch interval 15 นาทีร่วมกัน PostgreSQL ใช้ database clock และ calendar-day intervals ตามเดิม Sign Up/Login อ่าน `expires_at` ด้วย `RETURNING` แล้วส่งผ่าน internal result หลัง commit เท่านั้น HTTP ใช้ค่านี้เป็น cookie expiry โดยไม่เพิ่ม field ใน Auth response หรือคำนวณ 30 วันใหม่จาก process clock
 
 Session lookup ตรวจ `expires_at`, absolute lifetime 30 วัน และ idle timeout 7 วันด้วย PostgreSQL `statement_timestamp()` แล้วอัปเดต `last_seen_at` เฉพาะเมื่อค่าเดิมเก่าตั้งแต่ 15 นาที Invalid session ล้างทั้ง session/CSRF cookies เพื่อหมุน auth boundary; missing cookie ไม่ส่ง clear cookie ซ้ำ และ database/`5xx` failure ไม่ล้าง cookie
 

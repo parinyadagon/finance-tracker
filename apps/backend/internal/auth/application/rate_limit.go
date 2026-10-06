@@ -4,15 +4,8 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"errors"
 	"strings"
 	"time"
-)
-
-var (
-	ErrInvalidRateLimitInput        = errors.New("invalid rate limit input")
-	ErrRateLimitReservationMissing  = errors.New("rate limit reservation not found")
-	ErrRateLimitReservationConflict = errors.New("rate limit reservation outcome conflicts with existing outcome")
 )
 
 type RateLimitScope string

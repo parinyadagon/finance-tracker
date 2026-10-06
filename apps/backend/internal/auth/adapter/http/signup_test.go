@@ -70,7 +70,7 @@ func TestSignUpCreatesSessionCookieAfterSuccessfulCommit(t *testing.T) {
 		},
 	)
 	useCase := &stubSignUpUseCase{enabled: true, result: application.SignUpResult{
-		UserID: "user-1", Username: "alice", Email: "Alice@example.com", SessionToken: "VERY_SECRET_SESSION",
+		UserID: "user-1", Username: "alice", Email: "Alice@example.com", SessionToken: "VERY_SECRET_SESSION", ExpiresAt: time.Now().Add(48 * time.Hour).In(time.FixedZone("database", 7*60*60)),
 	}}
 	authhttp.RegisterSignUp(server, useCase, nil, webcookie.NewPolicy(false), false)
 
@@ -99,7 +99,7 @@ func TestSignUpCreatesSessionCookieAfterSuccessfulCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload.Username != "alice" || payload.Email != "Alice@example.com" ||
-		strings.Contains(response.Body.String(), "VERY_SECRET_SESSION") {
+		strings.Contains(response.Body.String(), "VERY_SECRET_SESSION") || strings.Contains(response.Body.String(), "expires") {
 		t.Fatalf("unexpected Sign Up response: %#v", payload)
 	}
 	if len(useCase.calls) != 1 {
@@ -117,7 +117,7 @@ func TestSignUpCreatesSessionCookieAfterSuccessfulCommit(t *testing.T) {
 	cookie := cookies[0]
 	if cookie.Name != "finance_session" || cookie.Value != "VERY_SECRET_SESSION" || !cookie.HttpOnly || cookie.Secure ||
 		cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" ||
-		cookie.MaxAge != 30*24*60*60 || time.Until(cookie.Expires) < 29*24*time.Hour {
+		cookie.MaxAge < 48*60*60-2 || cookie.MaxAge > 48*60*60 || !cookie.Expires.Equal(useCase.result.ExpiresAt.UTC().Truncate(time.Second)) {
 		t.Fatalf("unexpected session cookie: %#v", cookie)
 	}
 	if strings.Contains(logs.String(), "VERY_SECRET_SESSION") || strings.Contains(logs.String(), "password1234") {
@@ -169,7 +169,7 @@ func TestSignUpMapsValidationAndRateLimitErrors(t *testing.T) {
 	})
 
 	t.Run("rate limited", func(t *testing.T) {
-		useCase := &stubSignUpUseCase{enabled: true, err: &application.RateLimitedError{RetryAfter: 1500 * time.Millisecond}}
+		useCase := &stubSignUpUseCase{enabled: true, err: &application.SignUpRateLimitedError{RetryAfter: 1500 * time.Millisecond}}
 		response := performSignUp(newSignUpServer(useCase, nil, webcookie.NewPolicy(false), false),
 			`{"username":"alice","email":"alice@example.com","password":"password1234"}`, nil)
 		assertErrorResponse(t, response, http.StatusTooManyRequests, "RATE_LIMITED")
@@ -181,7 +181,7 @@ func TestSignUpMapsValidationAndRateLimitErrors(t *testing.T) {
 
 func TestSignUpRejectsUnknownFieldsAndUsesTrustedForwardedIP(t *testing.T) {
 	useCase := &stubSignUpUseCase{enabled: true, result: application.SignUpResult{
-		Username: "alice", Email: "alice@example.com", SessionToken: "token",
+		Username: "alice", Email: "alice@example.com", SessionToken: "token", ExpiresAt: time.Now().Add(48 * time.Hour),
 	}}
 	server := newSignUpServer(useCase, lookupFunc(func(context.Context, string) (application.CurrentSession, error) {
 		return application.CurrentSession{}, application.ErrUnauthenticated

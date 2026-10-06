@@ -7,10 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net"
 	"net/http"
-	"strings"
-	"time"
 
 	"finance-tracker/apps/api/internal/auth/application"
 	"finance-tracker/apps/api/internal/platform/httpapi"
@@ -74,7 +71,7 @@ func RegisterSignUp(
 		})
 		if err != nil {
 			var validation *application.ValidationError
-			var limited *application.RateLimitedError
+			var limited *application.SignUpRateLimitedError
 			switch {
 			case errors.As(err, &validation):
 				return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", validation.FieldErrors)
@@ -91,7 +88,7 @@ func RegisterSignUp(
 				return err
 			}
 		}
-		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, time.Now().Add(30*24*time.Hour)))
+		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, result.ExpiresAt))
 		return c.JSON(http.StatusCreated, SignUpResponse{Username: result.Username, Email: result.Email})
 	})
 }
@@ -107,27 +104,4 @@ func decodeSignUpRequest(response http.ResponseWriter, request *http.Request, de
 		return fmt.Errorf("request body must contain exactly one JSON object")
 	}
 	return nil
-}
-
-func canonicalClientIP(request *http.Request, trustForwarded bool) (string, error) {
-	if trustForwarded {
-		forwarded := strings.TrimSpace(request.Header.Get("X-Forwarded-For"))
-		if forwarded == "" || strings.Contains(forwarded, ",") {
-			return "", echo.NewHTTPError(http.StatusBadRequest, "invalid forwarded client address")
-		}
-		parsed := net.ParseIP(forwarded)
-		if parsed == nil {
-			return "", echo.NewHTTPError(http.StatusBadRequest, "invalid forwarded client address")
-		}
-		return parsed.String(), nil
-	}
-	host, _, err := net.SplitHostPort(request.RemoteAddr)
-	if err != nil {
-		return "", echo.NewHTTPError(http.StatusBadRequest, "invalid client address")
-	}
-	parsed := net.ParseIP(host)
-	if parsed == nil {
-		return "", echo.NewHTTPError(http.StatusBadRequest, "invalid client address")
-	}
-	return parsed.String(), nil
 }

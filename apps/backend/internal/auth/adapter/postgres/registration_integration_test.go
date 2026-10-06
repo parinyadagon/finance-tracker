@@ -68,6 +68,9 @@ func TestRegistrationRepositoryCommitsUserSessionEventAndRateLimitOutcome(t *tes
 		FROM sessions WHERE token_hash = $1`, tokenHash[:]); err != nil {
 		t.Fatal(err)
 	}
+	if !registered.ExpiresAt.Equal(session.ExpiresAt) {
+		t.Fatal("registration expiry differs from persisted session")
+	}
 	if session.UserID != registered.UserID {
 		t.Fatalf("session user = %q; want %q", session.UserID, registered.UserID)
 	}

@@ -82,7 +82,7 @@ func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t 
 	limiter := &recordingSignUpRateLimiter{
 		decision: RateLimitDecision{ReservationID: "reservation-1"},
 	}
-	store := &recordingRegistrationStore{registered: RegisteredUser{UserID: "user-1"}}
+	store := &recordingRegistrationStore{registered: RegisteredUser{UserID: "user-1", ExpiresAt: time.Date(2030, 1, 2, 3, 4, 5, 123000000, time.UTC)}}
 	passwords := testPasswordHasher()
 	service := NewSignUpService(true, limiter, store, passwords, policy)
 
@@ -117,11 +117,32 @@ func TestSignUpServiceRegistersNormalizedCredentialsAfterRateLimitReservation(t 
 		result.Email != "Usér+Budget@Example.COM" || result.SessionToken == "" {
 		t.Fatalf("unexpected Sign Up result: %#v", result)
 	}
+	if !result.ExpiresAt.Equal(store.registered.ExpiresAt) {
+		t.Fatal("signup did not return persisted expiry")
+	}
 	if registration.SessionTokenHash != HashSessionToken(result.SessionToken) {
 		t.Fatal("raw session token did not match the persisted hash")
 	}
 	if len(limiter.calls) != 1 || len(store.calls) != 1 || store.calls[0] != "register" {
 		t.Fatalf("unexpected port calls: limiter=%v store=%v", limiter.calls, store.calls)
+	}
+}
+
+func TestSignUpDoesNotReturnTokenOrExpiryWhenRegistrationCommitFails(t *testing.T) {
+	want := errors.New("registration commit failed")
+	policy, err := NewRateLimitPolicy(5, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &recordingRegistrationStore{
+		registered:  RegisteredUser{UserID: "uncommitted-user", ExpiresAt: time.Now().Add(SessionAbsoluteLifetime)},
+		registerErr: want,
+	}
+	limiter := &recordingSignUpRateLimiter{decision: RateLimitDecision{ReservationID: "reservation-1"}}
+	result, err := NewSignUpService(true, limiter, store, testPasswordHasher(), policy).SignUp(
+		context.Background(), SignUpCommand{Username: "alice", Email: "alice@example.com", Password: "password1234", RequestID: "failed-commit"})
+	if !errors.Is(err, want) || result != (SignUpResult{}) || len(store.calls) != 2 || store.calls[1] != "failure" {
+		t.Fatalf("failed commit returned result/error/calls = %#v/%v/%#v", result, err, store.calls)
 	}
 }
 
@@ -154,7 +175,7 @@ func TestSignUpServiceStopsDisabledAndRateLimitedRequestsBeforeRegistration(t *t
 		Username: "alice", Email: "alice@example.com", Password: "password1234",
 		ClientIP: "203.0.113.10", RequestID: "request-limited",
 	})
-	var rateLimited *RateLimitedError
+	var rateLimited *SignUpRateLimitedError
 	if !errors.As(err, &rateLimited) || rateLimited.RetryAfter != 17*time.Second {
 		t.Fatalf("limited error = %#v; want RetryAfter 17s", err)
 	}

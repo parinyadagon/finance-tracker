@@ -74,7 +74,7 @@ func RegisterLogin(
 				return err
 			}
 		}
-		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, time.Now().Add(30*24*time.Hour)))
+		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, result.ExpiresAt))
 		return c.JSON(http.StatusOK, LoginResponse{Username: result.Username, Email: result.Email})
 	})
 }
