@@ -1,5 +1,7 @@
 # Local Development
 
+ผลตรวจรวม Backend refactor ของ PAR-200 และ checklist เจ้าของอยู่ใน [Backend refactor validation](../docs/product/backend-refactor-validation.md) ซึ่งแยกคำสั่ง/หลักฐานของ checks, PostgreSQL, HTTPS Preview และ browser flows ตามชั้นที่ตรวจจริง
+
 ผลตรวจ Edit Income/Expense รวม A/B/C และ checklist เจ้าของอยู่ใน [FT-13 validation](../docs/product/ft-13-validation.md) SQL fixtures ของ C ใช้ `FT13_E2E_DATABASE_FIXTURES=1` และ `FT13_E2E_COMPOSE_PROJECT=finance-tracker-backend` บน local HTTPS Preview เท่านั้น โดยคืน ledger snapshot ใน `finally`; command และผลจริงอยู่ในรายงาน ไม่เปิด flag นี้กับ production
 
 ผล Transaction list UI/URL state ของ PAR-190 รวม local checks และ scoped HTTPS Preview อยู่ใน [FT-12B validation](../docs/product/ft-12b-validation.md); ยังไม่แทน owner acceptance ของ FT-12C
