@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"finance-tracker/apps/api/internal/auth/application"
 
@@ -44,39 +45,40 @@ func (r *LoginRepository) FindAccount(
 	}, nil
 }
 
-func (r *LoginRepository) Authenticate(ctx context.Context, success application.LoginSuccess) error {
+func (r *LoginRepository) Authenticate(ctx context.Context, success application.LoginSuccess) (time.Time, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("login transaction failed")
+		return time.Time{}, errors.New("login transaction failed")
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if success.PreviousSessionTokenHash != nil {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1`,
 			success.PreviousSessionTokenHash[:]); err != nil {
-			return errors.New("login previous session rotation failed")
+			return time.Time{}, errors.New("login previous session rotation failed")
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `WITH clock AS MATERIALIZED (
+	var expiresAt time.Time
+	if err := tx.GetContext(ctx, &expiresAt, `WITH clock AS MATERIALIZED (
 		SELECT statement_timestamp() AS created_at
 	)
 	INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at)
-	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + interval '30 days'
-	FROM clock`, success.SessionTokenHash[:], success.Account.UserID); err != nil {
-		return errors.New("login session insert failed")
+	SELECT $1, $2, clock.created_at, clock.created_at, clock.created_at + make_interval(days => $3)
+	FROM clock RETURNING expires_at`, success.SessionTokenHash[:], success.Account.UserID, sessionAbsoluteDays); err != nil {
+		return time.Time{}, errors.New("login session insert failed")
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
 		(user_id, event_type, outcome, request_id)
 		VALUES ($1, 'login', 'success', $2)`, success.Account.UserID, success.RequestID); err != nil {
-		return errors.New("login success event insert failed")
+		return time.Time{}, errors.New("login success event insert failed")
 	}
 	if err := finalizeLoginReservations(ctx, tx, success.Reservations.IDs(), application.RateLimitSuccess); err != nil {
-		return err
+		return time.Time{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("login commit failed")
+		return time.Time{}, errors.New("login commit failed")
 	}
-	return nil
+	return expiresAt, nil
 }
 
 func (r *LoginRepository) RecordFailure(ctx context.Context, failure application.LoginFailure) error {

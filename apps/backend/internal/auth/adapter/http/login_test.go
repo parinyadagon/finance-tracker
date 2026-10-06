@@ -34,7 +34,7 @@ func (s *stubLoginUseCase) Login(
 
 func TestLoginReturnsIdentityAndSetsSessionCookieAfterSuccess(t *testing.T) {
 	useCase := &stubLoginUseCase{result: application.LoginResult{
-		UserID: "user-1", Username: "alice", Email: "Alice@example.com", SessionToken: "VERY_SECRET_SESSION",
+		UserID: "user-1", Username: "alice", Email: "Alice@example.com", SessionToken: "VERY_SECRET_SESSION", ExpiresAt: time.Now().Add(48 * time.Hour).In(time.FixedZone("database", 7*60*60)),
 	}}
 	var logs bytes.Buffer
 	server := newLoginServer(useCase, webcookie.NewPolicy(true), true, &logs)
@@ -54,7 +54,7 @@ func TestLoginReturnsIdentityAndSetsSessionCookieAfterSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload.Username != "alice" || payload.Email != "Alice@example.com" ||
-		strings.Contains(response.Body.String(), "VERY_SECRET") {
+		strings.Contains(response.Body.String(), "VERY_SECRET") || strings.Contains(response.Body.String(), "expires") {
 		t.Fatalf("unexpected Login response: %#v", payload)
 	}
 	if len(useCase.calls) != 1 {
@@ -72,7 +72,7 @@ func TestLoginReturnsIdentityAndSetsSessionCookieAfterSuccess(t *testing.T) {
 	cookie := cookies[0]
 	if cookie.Name != "__Host-finance_session" || cookie.Value != "VERY_SECRET_SESSION" || !cookie.HttpOnly || !cookie.Secure ||
 		cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" ||
-		cookie.MaxAge != 30*24*60*60 || time.Until(cookie.Expires) < 29*24*time.Hour {
+		cookie.MaxAge < 48*60*60-2 || cookie.MaxAge > 48*60*60 || !cookie.Expires.Equal(useCase.result.ExpiresAt.UTC().Truncate(time.Second)) {
 		t.Fatalf("unexpected session cookie: %#v", cookie)
 	}
 	if !strings.Contains(logs.String(), `"route":"/api/auth/login"`) || strings.Contains(logs.String(), "VERY_SECRET") {

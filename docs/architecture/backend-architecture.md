@@ -150,6 +150,12 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 - Dashboard, Budget และ Reports ต้องตัด soft-deleted transactions และใช้ timezone Asia/Bangkok ตาม PRD
 - Dashboard รวม balance ของบัญชี archived ไว้ในยอดเงินรวม แต่คืน read model ที่แยกบัญชี active และ archived เพื่อให้ UI แสดงคนละกลุ่มพร้อมสถานะ
 
+### Auth password adapter และ session policy ที่มี implementation แล้ว
+
+Auth application เป็นเจ้าของ credential normalization/validation, password hash/verify ports, shared errors, session token generation/hash และ session policy ส่วน `auth/adapter/password` เป็นเจ้าของ Argon2id implementation, encoded hash parsing และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ผ่าน ports โดย application ไม่ import concrete adapter รายละเอียดและ source links อยู่ใน [Backend README](../../apps/backend/README.md#http-endpoints-และ-configuration)
+
+Session creation/rotation ยังคง database clock และ transaction sequence เดิม PostgreSQL แปลง policy เป็น calendar-day intervals และคืน `expires_at` ที่บันทึกจริงหลัง commit ผ่าน internal application result; HTTP ใช้ค่านั้นตั้ง cookie โดย transport DTOs ไม่เพิ่ม expiry field Session lookup และ password-change mutation ใช้ policy เดียวกัน พร้อมเงื่อนไข expiry/touch และ session locks เดิม
+
 ## Target Directory Blueprint
 
 โครงสร้างนี้เป็นเป้าหมายของระบบเต็ม ปัจจุบันมี `cmd/api`, Platform foundation, Auth migrations/lifecycle และ Ledger domain/application กับ PostgreSQL/HTTP adapters สำหรับ schema readiness, default categories, การสร้างบัญชีแรกและบัญชีเพิ่ม, การแก้บัญชีพร้อม version conflict และ active-account query แล้วตาม [README ของ Backend](../../apps/backend/README.md) FT-10A เพิ่ม Income Domain foundation, Transaction/Idempotency migrations และ Platform idempotency schema readiness แล้ว FT-10B เพิ่ม Income application orchestration และ Ledger/Platform PostgreSQL adapters ที่แชร์ transaction เดียวกันผ่าน technical Store port แล้ว FT-10C เพิ่ม Income HTTP adapter/composition/generated DTOs กับ application read-view ports และ PostgreSQL queries สำหรับ active income categories, bounded recent Transactions และ derived account snapshots หลัง lock แล้ว FT-10D มี Income UI ตาม Frontend README และ FT-11A เพิ่ม Expense Domain/application/PostgreSQL/HTTP/generated contracts กับ active expense categories โดยแชร์ creation orchestration, validation, category locking, persistence และ range checks กับ Income; canonical Income payload คงเดิมและ idempotency scope แยกตาม operation ส่วน Budgeting, Reporting และ capability การเงินอื่นยังเป็น design baseline:
@@ -165,6 +171,7 @@ apps/backend/
 │  │  │  └─ port/
 │  │  └─ adapter/
 │  │     ├─ http/
+│  │     ├─ password/
 │  │     └─ postgres/
 │  ├─ ledger/
 │  │  ├─ domain/

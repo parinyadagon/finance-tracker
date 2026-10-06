@@ -6,12 +6,6 @@ import (
 	"time"
 )
 
-var (
-	ErrLoginFailed    = errors.New("login failed")
-	ErrLoginLimited   = errors.New("login rate limited")
-	ErrAccountMissing = errors.New("login account missing")
-)
-
 type LoginFailureError struct {
 	Delay time.Duration
 }
@@ -40,6 +34,7 @@ type LoginResult struct {
 	Username     string
 	Email        string
 	SessionToken string
+	ExpiresAt    time.Time
 }
 
 type LoginAccount struct {
@@ -82,7 +77,7 @@ type LoginFailure struct {
 
 type LoginStore interface {
 	FindAccount(context.Context, string) (LoginAccount, error)
-	Authenticate(context.Context, LoginSuccess) error
+	Authenticate(context.Context, LoginSuccess) (time.Time, error)
 	RecordFailure(context.Context, LoginFailure) error
 }
 
@@ -175,14 +170,15 @@ func (s *LoginService) Login(ctx context.Context, command LoginCommand) (LoginRe
 		hash := HashSessionToken(command.PreviousSessionToken)
 		previousHash = &hash
 	}
-	if err := s.store.Authenticate(ctx, LoginSuccess{
+	expiresAt, err := s.store.Authenticate(ctx, LoginSuccess{
 		Account: account, SessionTokenHash: sessionTokenHash, PreviousSessionTokenHash: previousHash,
 		Reservations: reservations, RequestID: command.RequestID,
-	}); err != nil {
+	})
+	if err != nil {
 		return LoginResult{}, s.recordFailure(ctx, reservations, command.RequestID, account.UserID, err)
 	}
 	return LoginResult{
-		UserID: account.UserID, Username: account.Username, Email: account.Email, SessionToken: sessionToken,
+		UserID: account.UserID, Username: account.Username, Email: account.Email, SessionToken: sessionToken, ExpiresAt: expiresAt,
 	}, nil
 }
 

@@ -41,7 +41,7 @@ func TestLoginRepositoryRotatesPresentedSessionAcrossAccountsAtomically(t *testi
 	reservations := reserveLoginAttempts(t, rateRepository)
 	newHash := application.HashSessionToken("new-session")
 
-	err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
+	expiresAt, err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
 		Account:          application.LoginAccount{UserID: authenticatedUserID, Username: "bob", Email: "Bob@example.com"},
 		SessionTokenHash: newHash, PreviousSessionTokenHash: &oldHash,
 		Reservations: reservations, RequestID: "login-success",
@@ -50,6 +50,13 @@ func TestLoginRepositoryRotatesPresentedSessionAcrossAccountsAtomically(t *testi
 		t.Fatal(err)
 	}
 	assertLoginState(t, migrator, oldHash, newHash, "success", "success", "success")
+	var persistedExpiry time.Time
+	if err := migrator.Get(&persistedExpiry, `SELECT expires_at FROM sessions WHERE token_hash = $1`, newHash[:]); err != nil {
+		t.Fatal(err)
+	}
+	if !expiresAt.Equal(persistedExpiry) {
+		t.Fatal("login expiry differs from persisted session")
+	}
 	var newSessionUserID string
 	if err := migrator.Get(&newSessionUserID, `SELECT user_id FROM sessions WHERE token_hash = $1`, newHash[:]); err != nil {
 		t.Fatal(err)
@@ -66,12 +73,15 @@ func TestLoginRepositoryRollsBackRotationWhenRateLimitFinalizationFails(t *testi
 	newHash := application.HashSessionToken("new-session")
 	insertLoginSession(t, migrator, userID, oldHash)
 
-	err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
+	expiresAt, err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
 		Account: application.LoginAccount{UserID: userID}, SessionTokenHash: newHash,
 		PreviousSessionTokenHash: &oldHash,
 		Reservations:             application.LoginReservations{IP: "00000000-0000-0000-0000-000000000001"},
 		RequestID:                "login-rollback",
 	})
+	if !expiresAt.IsZero() {
+		t.Fatal("failed rotation returned an expiry")
+	}
 	if !errors.Is(err, application.ErrRateLimitReservationMissing) {
 		t.Fatalf("Authenticate error = %v", err)
 	}

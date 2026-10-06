@@ -6,23 +6,12 @@ import (
 	"time"
 )
 
-type RateLimitedError struct {
+type SignUpRateLimitedError struct {
 	RetryAfter time.Duration
 }
 
-func (e *RateLimitedError) Error() string { return ErrSignUpLimited.Error() }
-func (e *RateLimitedError) Unwrap() error { return ErrSignUpLimited }
-
-type ValidationError struct {
-	FieldErrors map[string][]string
-}
-
-func (e *ValidationError) Error() string { return "signup validation failed" }
-
-var (
-	ErrSignUpDisabled = errors.New("signup disabled")
-	ErrSignUpLimited  = errors.New("signup rate limited")
-)
+func (e *SignUpRateLimitedError) Error() string { return ErrSignUpLimited.Error() }
+func (e *SignUpRateLimitedError) Unwrap() error { return ErrSignUpLimited }
 
 type SignUpCommand struct {
 	Username  string
@@ -37,6 +26,7 @@ type SignUpResult struct {
 	Username     string
 	Email        string
 	SessionToken string
+	ExpiresAt    time.Time
 }
 
 type SignUpRateLimiter interface {
@@ -85,7 +75,7 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		if err := s.registrations.RecordRateLimited(ctx, SignUpRateLimited{RequestID: command.RequestID}); err != nil {
 			return SignUpResult{}, err
 		}
-		return SignUpResult{}, &RateLimitedError{RetryAfter: decision.RetryAfter}
+		return SignUpResult{}, &SignUpRateLimitedError{RetryAfter: decision.RetryAfter}
 	}
 	fieldErrors := make(map[string][]string)
 	username, usernameErr := NormalizeUsername(command.Username)
@@ -135,6 +125,7 @@ func (s *SignUpService) SignUp(ctx context.Context, command SignUpCommand) (Sign
 		Username:     username,
 		Email:        email.Value,
 		SessionToken: sessionToken,
+		ExpiresAt:    registered.ExpiresAt,
 	}, nil
 }
 

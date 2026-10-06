@@ -44,6 +44,7 @@ type loginStoreStub struct {
 	success         LoginSuccess
 	failures        []LoginFailure
 	authenticateErr error
+	expiresAt       time.Time
 	recordErr       error
 }
 
@@ -52,9 +53,9 @@ func (s *loginStoreStub) FindAccount(_ context.Context, identifier string) (Logi
 	return s.account, s.findErr
 }
 
-func (s *loginStoreStub) Authenticate(_ context.Context, success LoginSuccess) error {
+func (s *loginStoreStub) Authenticate(_ context.Context, success LoginSuccess) (time.Time, error) {
 	s.success = success
-	return s.authenticateErr
+	return s.expiresAt, s.authenticateErr
 }
 
 func (s *loginStoreStub) RecordFailure(_ context.Context, failure LoginFailure) error {
@@ -93,7 +94,7 @@ func allowedLoginLimiter() *loginLimiterStub {
 
 func TestLoginAuthenticatesAndRotatesOnlyThePresentedSession(t *testing.T) {
 	limiter := allowedLoginLimiter()
-	store := &loginStoreStub{account: LoginAccount{
+	store := &loginStoreStub{expiresAt: time.Date(2030, 1, 2, 3, 4, 5, 123000000, time.UTC), account: LoginAccount{
 		UserID: "user-1", Username: "alice", Email: "Alice@example.com", PasswordHash: "stored-hash",
 	}}
 	verifier := &passwordVerifierStub{matched: true}
@@ -108,6 +109,9 @@ func TestLoginAuthenticatesAndRotatesOnlyThePresentedSession(t *testing.T) {
 	}
 	if result.UserID != "user-1" || result.Username != "alice" || result.Email != "Alice@example.com" || result.SessionToken == "" {
 		t.Fatalf("unexpected login result: %#v", result)
+	}
+	if !result.ExpiresAt.Equal(store.expiresAt) {
+		t.Fatal("login did not return persisted expiry")
 	}
 	if verifier.hash != "stored-hash" || store.success.Account.UserID != "user-1" {
 		t.Fatalf("login did not verify and persist the account: %#v %#v", verifier, store.success)
@@ -220,5 +224,18 @@ func TestLoginFinalizesTheFirstReservationWhenTheSecondReservationFails(t *testi
 	})
 	if !errors.Is(err, want) || len(store.failures) != 1 || store.failures[0].Reservations.IP != "ip-reservation" {
 		t.Fatalf("error/failure = %v/%#v", err, store.failures)
+	}
+}
+
+func TestLoginDoesNotReturnTokenOrExpiryWhenSessionCommitFails(t *testing.T) {
+	want := errors.New("login commit failed")
+	store := &loginStoreStub{
+		account:   LoginAccount{UserID: "user-1", Username: "alice", PasswordHash: "stored-hash"},
+		expiresAt: time.Now().Add(SessionAbsoluteLifetime), authenticateErr: want,
+	}
+	result, err := newLoginTestService(allowedLoginLimiter(), store, &passwordVerifierStub{matched: true}).Login(
+		context.Background(), LoginCommand{Identifier: "alice", Password: "password1234", RequestID: "failed-commit"})
+	if !errors.Is(err, want) || result != (LoginResult{}) || len(store.failures) != 1 {
+		t.Fatalf("failed commit returned result/error/failures = %#v/%v/%#v", result, err, store.failures)
 	}
 }

@@ -118,8 +118,8 @@ func queryActivePasswordChangeUser(
 		FROM sessions AS s
 		WHERE s.token_hash = $1
 		  AND s.expires_at > statement_timestamp()
-		  AND s.created_at > statement_timestamp() - interval '30 days'
-		  AND s.last_seen_at > statement_timestamp() - interval '7 days'`+lockingClause, tokenHash[:])
+		  AND s.created_at > statement_timestamp() - make_interval(days => $2)
+		  AND s.last_seen_at > statement_timestamp() - make_interval(days => $3)`+lockingClause, tokenHash[:], sessionAbsoluteDays, sessionIdleDays)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", errors.New("password change session query failed")
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	authhttp "finance-tracker/apps/api/internal/auth/adapter/http"
+	authpassword "finance-tracker/apps/api/internal/auth/adapter/password"
 	authpostgres "finance-tracker/apps/api/internal/auth/adapter/postgres"
 	authapplication "finance-tracker/apps/api/internal/auth/application"
 	ledgerhttp "finance-tracker/apps/api/internal/ledger/adapter/http"
@@ -112,7 +113,7 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 		authpostgres.NewRateLimitRepository(db),
 		authapplication.RateLimitHMACSecret(cfg.AuthRateLimitHMACSecret),
 	)
-	passwords, err := authapplication.NewArgon2PasswordHasher(passwordHashConcurrency)
+	passwords, err := authpassword.NewArgon2PasswordHasher(passwordHashConcurrency)
 	if err != nil {
 		return nil, errors.New("password hasher configuration is invalid")
 	}

@@ -28,14 +28,14 @@ func (r *SessionRepository) Current(ctx context.Context, tokenHash application.T
 			JOIN users AS u ON u.id = s.user_id
 			WHERE s.token_hash = $1
 			  AND s.expires_at > statement_timestamp()
-			  AND s.created_at > statement_timestamp() - interval '30 days'
-			  AND s.last_seen_at > statement_timestamp() - interval '7 days'
+			  AND s.created_at > statement_timestamp() - make_interval(days => $2)
+			  AND s.last_seen_at > statement_timestamp() - make_interval(days => $3)
 		), touch AS (
 			UPDATE sessions AS s
 			SET last_seen_at = active_session.checked_at
 			FROM active_session
 			WHERE s.token_hash = active_session.token_hash
-			  AND s.last_seen_at <= active_session.checked_at - interval '15 minutes'
+			  AND s.last_seen_at <= active_session.checked_at - make_interval(mins => $4)
 			RETURNING s.token_hash
 		)
 		SELECT active_session.user_id, active_session.username, active_session.email
@@ -47,7 +47,7 @@ func (r *SessionRepository) Current(ctx context.Context, tokenHash application.T
 		Username string `db:"username"`
 		Email    string `db:"email"`
 	}
-	if err := r.db.GetContext(ctx, &row, query, tokenHash[:]); err != nil {
+	if err := r.db.GetContext(ctx, &row, query, tokenHash[:], sessionAbsoluteDays, sessionIdleDays, sessionTouchMinutes); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return application.CurrentSession{}, application.ErrUnauthenticated
 		}

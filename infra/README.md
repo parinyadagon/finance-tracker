@@ -368,3 +368,16 @@ Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปก�
 - Chromium Light/Dark ที่320×568,390×844,768×1024,1440×900 ผ่าน overflow, amount touch target/focus, Calendar bounds/Escape/focus return และ save/bottom-dock clearance พร้อม success/list/version, conflict draft/confirmation และ response หายหลัง commit ซึ่งอ่าน latest แล้วกลับ list โดย PATCH เพียงครั้งเดียว Artifacts อยู่ใน Frontend `test-results/ft13b-final/` ซึ่ง Git ignore
 
 ยังไม่ได้รัน default `check --database` ของ B, full browser suites, Linux/CI/race, Safari/อุปกรณ์จริง หรือ owner acceptance ของ FT-13C/parent รอบนี้ไม่มี production deployment
+
+
+### ผลตรวจ BE-R02 Auth password adapter/session policy — 6 ตุลาคม 2026
+
+พัฒนา [PAR-197](https://linear.app/parinyadagon/issue/PAR-197) บน `codex/par-197-auth-session-refactor` จาก R01 ที่ `ed98ea0` แยก password adapter/ports/token helpers/shared errors รวม session policy และส่ง persisted expiry จาก PostgreSQL ถึง cookie โดยรักษา API fields, transaction sequence และ calendar-day intervals รายละเอียดโครงสร้างอยู่ใน [Backend README](../apps/backend/README.md#http-endpoints-และ-configuration)
+
+- `go test -count=1 -v ./internal/auth/... ./cmd/api` พร้อม Dev database test environment ผ่าน รวม Signup/Login cookie expiry ที่ fixture จำลอง database clock ต่างจาก process, failure ที่ session/event/finalization/commit พร้อม rollback/no success cookie/retry, exact expiry/touch boundaries และ concurrent lookup/password change รอบแรก fixture compile ไม่ผ่านเพราะส่ง repository แทน rate-limit guard; แก้ wiring ของ fixture แล้วรอบซ้ำผ่าน
+- `bash infra/app.sh check --database` จาก Git Bash บน Windows ผ่าน exit 0: production Bash syntax, Go formatting/vet/unit/PostgreSQL/API+migrator builds, Platform/Auth/Ledger contract drift, Vitest **455/455 tests ใน 73 files**, ESLint และ Next.js production TypeScript/standalone build; Dev migrations เป็น no-op
+- หลังตรวจ diff และนำ field ที่เผลอเพิ่มใน Login command ออก ตรวจ Backend รอบสุดท้ายด้วย `gofmt -l cmd internal migrations`, `go vet ./...`, `go test -count=1 -json ./...` พร้อม database environment และ API/migrator builds ผ่าน **293 top-level tests / 793 test-and-subtest passes**, ไม่มี test fail/skip; มี 4 packages ที่รายงาน `[no test files]`
+- ตรวจ moved function bodies เทียบ R01, PRD AUTH-07/AUTH-14, Markdown, relative links และ staged diff แบบ manual; generated contracts ไม่มี diff ไม่เพิ่ม schema/dependencies และรักษา `TDG.md` เดิมไว้นอก commit
+- Local ignored evidence อยู่ที่ `infra/.state/par-197-auth-tests.log`, `infra/.state/par-197-check-final.log` และ `infra/.state/par-197-go-tests-final.jsonl`
+
+ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้

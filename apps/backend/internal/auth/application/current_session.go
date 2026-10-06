@@ -1,14 +1,6 @@
 package application
 
-import (
-	"context"
-	"crypto/sha256"
-	"errors"
-)
-
-var ErrUnauthenticated = errors.New("unauthenticated")
-
-type TokenHash [sha256.Size]byte
+import "context"
 
 type CurrentSession struct {
 	UserID   string

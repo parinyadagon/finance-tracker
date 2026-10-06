@@ -2,12 +2,7 @@ package application
 
 import (
 	"context"
-	"errors"
-)
-
-var (
-	ErrDuplicateUsername = errors.New("duplicate username")
-	ErrDuplicateEmail    = errors.New("duplicate email")
+	"time"
 )
 
 type SignupRegistration struct {
@@ -21,7 +16,8 @@ type SignupRegistration struct {
 }
 
 type RegisteredUser struct {
-	UserID string
+	UserID    string
+	ExpiresAt time.Time
 }
 
 type SignupFailure struct {
