@@ -222,3 +222,57 @@ func TestAccountEditRepositoryRejectsDuplicateAndInvalidWithoutVersionChange(t *
 		t.Fatalf("archived account edit = %v", err)
 	}
 }
+
+func TestAccountEditRepositoryRollsBackUpdateAndCommitFailures(t *testing.T) {
+	for _, stage := range []string{"update", "commit"} {
+		t.Run(stage, func(t *testing.T) {
+			migrator, runtime := isolatedLedgerDatabase(t)
+			owner := insertLedgerUser(t, migrator, "edit_failure")
+			repository := ledgerpostgres.NewRepository(runtime)
+			onboarding := application.NewOnboardingService(repository)
+			accounts := application.NewAccountService(repository, repository)
+			ctx := context.Background()
+			before, err := onboarding.CreateFirstAccount(ctx, owner, application.CreateFirstAccountInput{
+				Name: "Cash", AccountType: "cash", OpeningBalanceMinor: -1000, TrackingStartDate: "2026-09-21",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := migrator.Exec(`CREATE FUNCTION reject_account_edit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'SECRET_ACCOUNT_FAILURE'; END $$`); err != nil {
+				t.Fatal(err)
+			}
+			trigger := `CREATE TRIGGER reject_account_update BEFORE UPDATE ON accounts FOR EACH ROW EXECUTE FUNCTION reject_account_edit()`
+			wantError := "account update failed"
+			if stage == "commit" {
+				trigger = `CREATE CONSTRAINT TRIGGER reject_account_commit AFTER UPDATE ON accounts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_account_edit()`
+				wantError = "ledger commit failed"
+			}
+			if _, err := migrator.Exec(trigger); err != nil {
+				t.Fatal(err)
+			}
+			input := application.UpdateAccountInput{
+				CreateAccountInput: application.CreateAccountInput{
+					Name: "Changed", AccountType: "bank", OpeningBalanceMinor: 12300, TrackingStartDate: "2026-09-22",
+				}, Version: before.Version,
+			}
+			result, err := accounts.UpdateAccount(ctx, owner, before.ID, input)
+			if err == nil || err.Error() != wantError || result != (application.AccountResult{}) {
+				t.Fatalf("result=%#v err=%v; want empty result and %q", result, err, wantError)
+			}
+			after, err := accounts.ListActiveAccounts(ctx, owner)
+			if err != nil || len(after) != 1 || after[0] != before {
+				t.Fatalf("account changed after failed %s: accounts=%#v err=%v", stage, after, err)
+			}
+			if _, err := migrator.Exec(`DROP FUNCTION reject_account_edit() CASCADE`); err != nil {
+				t.Fatal(err)
+			}
+			retried, err := accounts.UpdateAccount(ctx, owner, before.ID, input)
+			if err != nil || retried.ID != before.ID || retried.Version != before.Version+1 ||
+				retried.Name != input.Name || retried.AccountType != input.AccountType ||
+				retried.OpeningBalanceMinor != input.OpeningBalanceMinor || retried.BalanceMinor != input.OpeningBalanceMinor ||
+				retried.TrackingStartDate != input.TrackingStartDate {
+				t.Fatalf("retry after failed %s: result=%#v err=%v", stage, retried, err)
+			}
+		})
+	}
+}
