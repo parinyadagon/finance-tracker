@@ -381,3 +381,16 @@ Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปก�
 - Local ignored evidence อยู่ที่ `infra/.state/par-197-auth-tests.log`, `infra/.state/par-197-check-final.log` และ `infra/.state/par-197-go-tests-final.jsonl`
 
 ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้
+
+### ผลตรวจ BE-R03 Auth JSON decoding — 6 ตุลาคม 2026
+
+พัฒนา [PAR-198](https://linear.app/parinyadagon/issue/PAR-198) บน `codex/par-198-auth-json-decoding` จาก R02 ที่ `cc591b3` รวม decoding ของ Sign Up/Login/Change Password ใน [Auth HTTP helper](../apps/backend/internal/auth/adapter/http/json.go) อ่าน body ผ่าน limit 16 KiB ให้ครบก่อน parse และรับเฉพาะ JSON object เดียว โดยคง middleware/endpoint guards, DTOs และ business validation เดิม
+
+- รัน matrix tests ก่อนแก้ implementation แล้วพบ Red 11 subcases: Sign Up/Login ยอมรับ top-level `null` และทั้งสาม endpoints ตอบ `400` แทน `413` เมื่อ body เกิน limit ในกรณี trailing whitespace, trailing JSON และ non-object หลังใช้ helper ร่วม `go test -count=1 -v ./internal/auth/adapter/http` ผ่าน **32 top-level tests / 163 test-and-subtest passes**, ไม่มี fail/skip
+- [HTTP matrix](../apps/backend/internal/auth/adapter/http/json_test.go) ตรวจค่าที่ส่งเข้า use case, Unicode/whitespace และ byte boundaries ต่ำกว่า/เท่ากับ/เกิน 16 KiB, invalid/unknown/malformed/trailing JSON, no use case/no cookies, error envelope/request ID/redaction และ business error mapping; guards กับ Origin/CSRF/Fetch Metadata ยังตอบก่อนอ่าน invalid/oversized body Success/cookie expiry และ Login failure/rate-limit regressions เดิมผ่านด้วย
+- `bash infra/app.sh check --database` รอบแรกจาก Git Bash บน Windows ไม่ผ่านเพราะ `beforeAll` ของ Frontend feature-boundary suite timeout: **427 tests ผ่าน / 28 ข้าม** ใน 73 files จึงยังไม่รัน lint/build ในรอบนั้น Backend formatting/vet/unit/PostgreSQL regression/API+migrator builds และ Platform/Auth/Ledger contract drift ผ่านแล้ว Dev migrations เป็น no-op
+- รัน `corepack pnpm test test/feature-boundaries.test.ts` จาก Frontend แยกผ่าน **28/28 tests** โดยไม่แก้ code/config/timeout; รัน `bash infra/app.sh check --database` รอบซ้ำผ่านครบ **exit 0** รวม production Bash syntax, Go formatting/vet/unit/PostgreSQL/API+migrator builds, contract drift, Vitest **455/455 tests ใน 73 files**, ESLint และ Next.js production TypeScript/standalone build
+- ตรวจ diff เทียบ `cc591b3`, Markdown และ relative-link targets แบบ manual; `tygo.yaml` exclude helper/tests และ generated contracts ไม่มี diff รักษา `TDG.md` เดิมไว้นอก commit
+- Local ignored evidence อยู่ที่ `infra/.state/par-198-http-tests.log`, `infra/.state/par-198-check-first.log`, `infra/.state/par-198-boundary-tests.log` และ `infra/.state/par-198-check-final.log`
+
+ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้

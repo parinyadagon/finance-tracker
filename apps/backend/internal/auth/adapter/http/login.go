@@ -2,10 +2,8 @@ package authhttp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"time"
@@ -16,8 +14,6 @@ import (
 
 	"github.com/labstack/echo/v5"
 )
-
-const maxLoginRequestBytes int64 = 16 << 10
 
 type LoginUseCase interface {
 	Login(context.Context, application.LoginCommand) (application.LoginResult, error)
@@ -31,12 +27,8 @@ func RegisterLogin(
 ) {
 	server.POST("/api/auth/login", func(c *echo.Context) error {
 		var request LoginRequest
-		if err := decodeLoginRequest(c.Response(), c.Request(), &request); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
-			}
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		if err := decodeJSONBody(c, &request); err != nil {
+			return err
 		}
 		clientIP, err := canonicalClientIP(c.Request(), trustForwardedClientIP)
 		if err != nil {
@@ -77,19 +69,6 @@ func RegisterLogin(
 		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, result.ExpiresAt))
 		return c.JSON(http.StatusOK, LoginResponse{Username: result.Username, Email: result.Email})
 	})
-}
-
-func decodeLoginRequest(response http.ResponseWriter, request *http.Request, destination *LoginRequest) error {
-	request.Body = http.MaxBytesReader(response, request.Body, maxLoginRequestBytes)
-	decoder := json.NewDecoder(request.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return err
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return errors.New("request body must contain exactly one JSON object")
-	}
-	return nil
 }
 
 func waitForLoginDelay(ctx context.Context, delay time.Duration) error {
