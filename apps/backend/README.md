@@ -206,6 +206,8 @@ Error responses ใช้ข้อความทั่วไปโดยไม�
 
 JSON logs บันทึก request ID, route ที่รู้จัก, HTTP status และระยะเวลา โดยไม่บันทึก raw URL, query, headers, driver errors หรือ connection string Panic recovery ไม่ส่ง panic message/stack ให้ client เมื่อได้รับ interrupt/SIGTERM API จะหยุดรับ request ใหม่และรอ request ที่กำลังทำงานไม่เกิน shutdown timeout
 
+GET/PATCH Transaction detail/edit ที่ router match ใช้ route template `/api/transactions/:id` ทั้ง success และ errors รวมการปฏิเสธจาก request protection/session guards โดยไม่บันทึก Transaction ID จริง, request body หรือข้อมูลการเงิน Requests ที่ไม่ match route หรือ matched template ที่ไม่อยู่ใน logging allowlist ยังคงใช้ `unmatched`
+
 ## เอกสารที่เกี่ยวข้อง
 
 - [AGENTS.md ที่ root](../../AGENTS.md): กติกาสำหรับ coding agents ทั้ง repository

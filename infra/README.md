@@ -394,3 +394,17 @@ Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปก�
 - Local ignored evidence อยู่ที่ `infra/.state/par-198-http-tests.log`, `infra/.state/par-198-check-first.log`, `infra/.state/par-198-boundary-tests.log` และ `infra/.state/par-198-check-final.log`
 
 ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้
+
+### ผลตรวจ BE-R04 Transaction route logging — 6 ตุลาคม 2026
+
+พัฒนา [PAR-199](https://linear.app/parinyadagon/issue/PAR-199) บน `codex/par-199-transaction-route-logging` จาก R03 ที่ `51ee2e2` เพิ่ม `/api/transactions/:id` ใน Platform HTTP logging allowlist เพื่อให้ GET detail/PATCH edit บันทึก route template ทั้ง success และ errors โดยคง log fields, fallback และ public response contracts เดิม
+
+- ก่อนแก้ allowlist รัน `go test -count=1 -v -run 'TestTransactionRouteLogging|TestRouteLoggingPreserves' ./internal/platform/httpapi ./internal/ledger/adapter/http` แล้วพบ Red **13 Transaction subcases** เพราะ `route=unmatched`; known-route/fallback **5 subcases** ผ่านแล้ว
+- หลังแก้ รัน `go test -count=1 -v ./internal/platform/httpapi ./internal/ledger/adapter/http ./cmd/api` พร้อม Dev database test environment ผ่าน **56 top-level tests / 174 test-and-subtest passes**, ไม่มี fail/skip รวม API composition fixtures ที่ใช้ PostgreSQL จริง
+- Regression ของ routes จริงครอบคลุม GET/PATCH success กับสอง IDs, validation/conflict/missing session/CSRF/Origin/not-found/invalid ID/internal errors ตรวจ JSON log, request ID ตรง response header, status ตรง HTTP response, duration ไม่ติดลบ และ log fields เดิม Logs ไม่มี Transaction ID จริง, body, note, amount, query, credentials หรือ cookie ส่วน success/conflict responses ยังคงคืนข้อมูลตาม DTO เดิม
+- Unknown paths และ registered test route ที่ไม่อยู่ใน allowlist ยังคงใช้ `unmatched`; health/account template/Transaction list logs คงเดิม ไฟล์ tests เดิมถูก exclude ใน `tygo.yaml` แล้ว จึงไม่เปลี่ยน generator configuration หรือ public types
+- `bash infra/app.sh check --database` รอบแรกไม่ผ่านเพราะ Frontend feature-boundary `beforeAll` timeout: **427 tests ผ่าน / 28 ข้าม** ใน 73 files Backend formatting/vet/unit/PostgreSQL/API+migrator builds และ contract drift ผ่านแล้ว แต่ Frontend lint/build ยังไม่ได้รันในรอบนั้น
+- รัน `corepack pnpm test test/feature-boundaries.test.ts` จาก Frontend แยกผ่าน **28/28 tests** โดยไม่แก้ code/config/timeout; รัน `bash infra/app.sh check --database` รอบซ้ำผ่านครบ **exit 0** รวม production Bash syntax, Go formatting/vet/unit/PostgreSQL/API+migrator builds, Platform/Auth/Ledger contract drift, Vitest **455/455 tests ใน 73 files**, ESLint และ Next.js production TypeScript/standalone build Dev migrations เป็น no-op
+- Local ignored evidence อยู่ที่ `infra/.state/par-199-logging-red.log`, `infra/.state/par-199-focused-tests.log`, `infra/.state/par-199-check-first.log`, `infra/.state/par-199-boundary-tests.log` และ `infra/.state/par-199-check-final.log`
+
+ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้
