@@ -2,10 +2,8 @@ package authhttp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 
@@ -15,8 +13,6 @@ import (
 
 	"github.com/labstack/echo/v5"
 )
-
-const maxSignUpRequestBytes int64 = 16 << 10
 
 type SignUpUseCase interface {
 	Availability() bool
@@ -51,12 +47,8 @@ func RegisterSignUp(
 			}
 		}
 		var request SignUpRequest
-		if err := decodeSignUpRequest(c.Response(), c.Request(), &request); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				return httpapi.NewPublicError(http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", nil)
-			}
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		if err := decodeJSONBody(c, &request); err != nil {
+			return err
 		}
 		clientIP, err := canonicalClientIP(c.Request(), trustForwardedClientIP)
 		if err != nil {
@@ -91,17 +83,4 @@ func RegisterSignUp(
 		c.SetCookie(cookies.Session(c.Request(), result.SessionToken, result.ExpiresAt))
 		return c.JSON(http.StatusCreated, SignUpResponse{Username: result.Username, Email: result.Email})
 	})
-}
-
-func decodeSignUpRequest(response http.ResponseWriter, request *http.Request, destination *SignUpRequest) error {
-	request.Body = http.MaxBytesReader(response, request.Body, maxSignUpRequestBytes)
-	decoder := json.NewDecoder(request.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return err
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return fmt.Errorf("request body must contain exactly one JSON object")
-	}
-	return nil
 }
