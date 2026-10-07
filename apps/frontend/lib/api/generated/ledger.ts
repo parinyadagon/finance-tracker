@@ -10,6 +10,7 @@ export interface DeleteTransactionRequest {
 export interface DeleteTransactionResponse {
   undoToken: string;
   undoExpiresAt: string;
+  serverTime: string;
 }
 export interface UndoTransactionRequest {
   undoToken: string;

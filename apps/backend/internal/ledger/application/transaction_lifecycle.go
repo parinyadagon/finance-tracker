@@ -12,14 +12,16 @@ import (
 type DeleteTransactionResult struct {
 	UndoToken     string
 	UndoExpiresAt time.Time
+	ServerTime    time.Time
 }
 type TransactionLifecycleService struct {
-	uow    TransactionLifecycleUnitOfWork
-	tokens UndoTokenGenerator
+	uow     TransactionLifecycleUnitOfWork
+	tokens  UndoTokenGenerator
+	elapsed func(time.Time) time.Duration
 }
 
 func NewTransactionLifecycleService(uow TransactionLifecycleUnitOfWork, tokens UndoTokenGenerator) *TransactionLifecycleService {
-	return &TransactionLifecycleService{uow: uow, tokens: tokens}
+	return &TransactionLifecycleService{uow: uow, tokens: tokens, elapsed: time.Since}
 }
 
 func UndoTokenHash(raw string) ([32]byte, error) {
@@ -43,6 +45,7 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 		return DeleteTransactionResult{}, editValidation("version")
 	}
 	var result DeleteTransactionResult
+	var sampledAt time.Time
 	err = s.uow.WithinTransactionLifecycle(ctx, func(tx TransactionLifecycleTransaction) error {
 		planned, err := tx.ReadLifecycle(ctx, owner, domain.TransactionID(id), false)
 		if err != nil {
@@ -94,12 +97,23 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 		if err := lifecycleBalances(ctx, tx, owner, accounts); err != nil {
 			return err
 		}
-		result = DeleteTransactionResult{UndoToken: raw, UndoExpiresAt: next.ExpiresAt()}
+		// Keep every database read inside the transaction. Advance this database
+		// reference by monotonic elapsed time after commit, independent of API UTC.
+		sampledAt = time.Now()
+		serverTime, err := tx.DatabaseNow(ctx)
+		if err != nil {
+			return err
+		}
+		if serverTime.IsZero() {
+			return errors.New("invalid database time")
+		}
+		result = DeleteTransactionResult{UndoToken: raw, UndoExpiresAt: next.ExpiresAt(), ServerTime: serverTime}
 		return nil
 	})
 	if err != nil {
 		return DeleteTransactionResult{}, err
 	}
+	result.ServerTime = result.ServerTime.Add(s.elapsed(sampledAt))
 	return result, nil
 }
 

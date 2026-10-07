@@ -58,6 +58,44 @@ FT-14 reuse authenticated sessions จาก Auth/FT-12/FT-13 suite เพิ่
 
 ภาพ light/dark ทั้ง 8 combinations อ่าน PNG แบบ manual บน Windows และ mobile geometry ผ่าน; ภาพ 768px จับระหว่าง Sonner enter animation จึงไม่ใช้ภาพนั้นยืนยันตำแหน่งสุดท้ายของ toast ส่วน keyboard Undo ผ่านทุก viewport; raw browser artifacts อยู่ใน ignored test-results ไม่แนบ token หรือ session cookies ในเอกสาร
 
+## รอบแก้ review findings — เวลา client และ FT-12 cleanup
+
+แก้บน branch เดิมโดยไม่เพิ่ม migration, ไม่เปลี่ยน worker interval และคง Undo 10 วินาที:
+
+- Delete response เพิ่ม `serverTime` UTC RFC3339Nano อ่าน PostgreSQL clock หลังตรวจ balances ภายใน transaction แล้วชดเชยระยะเวลาถึง commit สำเร็จด้วย monotonic elapsed time ไม่มี database read ที่อาจล้มเหลวหลัง commit; client ใหม่ต้องได้รับ field นี้ จึงต้องเตรียม Backend ก่อน client
+- Frontend ใช้ `undoExpiresAt - serverTime` จำกัด 0–10,000 ms และ deadline บน `performance.now()` ทั้ง notification/timer/handler/recovery ไม่ขึ้นกับ `Date.now()` API ยังตัดสิน expiry จริงเมื่อ response เดินทางมาช้า
+- FT-12 อ่าน database time พร้อม snapshot ใน query เดียว ยอมรับเฉพาะ row ที่เดิม soft-delete และหมดอายุแล้วถูก purge ทุก Transaction ที่ยังอยู่, accounts, categories และ idempotency records ต้องตรงเดิม เก็บ canonical row JSON เป็นข้อความเพื่อรักษา BIGINT/metadata numeric precision และเปรียบเทียบ expiry ถึง sub-millisecond ปฏิเสธ active row หาย, purge ก่อน expiry, row ใหม่ และ financial/lifecycle/usage metadata เปลี่ยน
+- Fixture cleanup รวม manifest IDs ที่ผ่าน owner/account/note-marker guards กับ rows ที่ยังค้นพบ เพื่อ cleanup idempotency records หลัง worker purge Transaction โดยไม่หยุด worker และรักษา snapshot interface เดิมของ tests อื่น
+
+| การตรวจรอบแก้ | ผลและหลักฐาน |
+|---|---|
+| Backend service/HTTP tests | ผ่าน: database clock reference และ commit elapsed 250 ms, clock/read/write/balance/commit failures ไม่คืน token, UTC nanosecond wire field |
+| PostgreSQL clock failure rollback | ผ่าน focused test บน isolated schemas: clock read ทั้งก่อน mutation และหลัง balance ล้มเหลวแล้ว row เดิมไม่เปลี่ยนและไม่คืน token; write/deferred commit failures อยู่ในชุด integration เดิม |
+| Frontend focused tests | ผ่าน 29/29 รอบแรก: client clock ±15 วินาทีและเปลี่ยน wall clock ระหว่าง countdown, remaining window จาก response, deadline/410/lost response/session reset, cleanup-only comparator และ manifest cleanup guards; comparator/fixture รอบเพิ่ม precision ผ่าน 16/16 รวม BIGINT เปลี่ยน 1 หน่วยเหนือ safe integer และ purge ก่อน expiry 1 microsecond |
+| `bash infra/app.sh check --database` | รอบสุดท้ายผ่าน exit 0: Bash syntax, Go formatting/vet/unit/PostgreSQL/API+migrator builds รวม tests ใหม่, generated contract drift, Vitest 485/485 ใน 77 files, ESLint และ Next.js production TypeScript/standalone build; log ใน ignored `infra/.state/ft14-review-fixes-check-final.log` |
+| TypeScript | `corepack pnpm exec tsc --noEmit` ผ่านหลังเพิ่ม mock method ที่ FT-13 ใช้ร่วมกับ database fixture |
+| HTTPS Preview และ smoke | ผ่าน build/start และ verified TLS/web/assets/liveness/readiness=200/routing/error envelope; logs ใน ignored `infra/.state/ft14-review-fixes-preview.log` และ `ft14-review-fixes-smoke.log` |
+| Browser FT-12/FT-14 | Auth preparation ผ่านหลังรอ Retry-After; focused rerun ด้วย sessions เดิมผ่าน FT-14 43.8 วินาที และ FT-12 1.1 นาที รวม 2/2 ใน 1.9 นาที บน HTTPS Preview/API/PostgreSQL จริง; log ใน ignored `infra/.state/ft14-review-fixes-browser-final.log` และภาพใน `apps/frontend/test-results/ft14-review-fixes-final` |
+
+คำสั่ง browser รอบแก้จาก `apps/frontend` ใช้ Auth scenario เพื่อเตรียม sessions เดิมของ suite แล้วเลือกเฉพาะ FT-12/FT-14:
+
+```bash
+SIGNUP_E2E_MODE=enabled \
+FT12_E2E_DATABASE_FIXTURES=1 FT12_E2E_COMPOSE_PROJECT=finance-tracker-backend \
+FT14_E2E_DATABASE_FIXTURES=1 FT14_E2E_COMPOSE_PROJECT=finance-tracker-backend \
+corepack pnpm test:e2e --workers=1 \
+  --grep "completes registration|verifies Delete|verifies FT-12 full-stack" \
+  --output=test-results/ft14-review-fixes
+```
+
+Browser รอบแรก Auth preparation ตอบ 429 พร้อม Retry-After 86 วินาที จึงรอตาม server โดยไม่ reset rate limits รอบถัดไป Auth ผ่านและ FT-14 clock-skew matrix ผ่าน แต่ fixture read หลังคลิก Undo ระหว่างเปลี่ยนหน้าพบ 404 ก่อน commit แล้ว server ตอบ Undo 200 ปรับ polling ให้รอ active version โดยยอมรับเฉพาะ 404 ชั่วคราว ส่วน status ผิดอื่นยัง fail จากนั้นใช้ temporary harness ใน ignored `test-results` กับ sessions เดิมรันเฉพาะ FT-14/FT-12 ซ้ำผ่าน แล้วลบ harness และ extracted session snapshots
+
+FT-14 รอบผ่านตรวจ light/dark 320/390/768/1440px พร้อม `Date.now()` skew +15/-15 วินาที, keyboard Undo, balance/version, saved edit draft/Cancel, navigation, conflict/read/reconfirm, lost Delete response, foreign token, expiry และ worker purge จริง FT-12 ตรวจ snapshot ขณะส่ง list reads รอ actual worker purge ยืนยันว่า idempotency record ยังอยู่ก่อน fixture cleanup แล้วคืน ledger เดิมหลัง cleanup โดย comparison เดียวกัน ไม่หยุด worker หรือเร่ง expiry ด้วย SQL สำหรับรอบ worker observation
+
+ยังไม่ push/deploy/ปิด Linear issue และ owner acceptance ยังแยกจากผล automated checks เช่นเดิม
+
+รักษา `TDG.md` ของผู้ใช้โดยไม่แก้ไขหรือรวมใน commit ลบ temporary harness/session snapshots หลังตรวจ และคืน Finance Tracker Preview/Dev database/Caddy เป็น stopped โดยไม่ลบ volumes หรือหยุด PostgreSQL ของโปรเจกต์อื่น
+
 ## เกณฑ์ตรวจรับโดยเจ้าของ
 
 - [ ] ตรวจ dialog แสดง saved representation และปุ่ม Cancel/Confirm ชัดเจน โดยเฉพาะหน้าแก้ที่มี unsaved draft

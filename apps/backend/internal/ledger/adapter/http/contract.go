@@ -6,6 +6,7 @@ type DeleteTransactionRequest struct {
 type DeleteTransactionResponse struct {
 	UndoToken     string `json:"undoToken"`
 	UndoExpiresAt string `json:"undoExpiresAt"`
+	ServerTime    string `json:"serverTime"`
 }
 type UndoTransactionRequest struct {
 	UndoToken string `json:"undoToken"`

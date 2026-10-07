@@ -30,7 +30,7 @@ type lifecycleHTTPStub struct {
 func (s *lifecycleHTTPStub) DeleteTransaction(_ context.Context, owner, id string, version int32) (application.DeleteTransactionResult, error) {
 	s.calls++
 	s.owner, s.id, s.version = owner, id, version
-	return application.DeleteTransactionResult{UndoToken: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), UndoExpiresAt: time.Date(2026, 10, 7, 12, 0, 10, 0, time.UTC)}, s.err
+	return application.DeleteTransactionResult{UndoToken: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), UndoExpiresAt: time.Date(2026, 10, 7, 12, 0, 10, 0, time.UTC), ServerTime: time.Date(2026, 10, 7, 12, 0, 0, 123, time.UTC)}, s.err
 }
 func (s *lifecycleHTTPStub) UndoTransaction(_ context.Context, owner, token string) (application.TransactionDetailResult, error) {
 	s.calls++
@@ -80,6 +80,9 @@ func TestTransactionLifecycleHTTPGuardsAndDecoding(t *testing.T) {
 		}
 		if strings.Contains(logs.String(), token) {
 			t.Fatal("token logged")
+		}
+		if endpoint.method == "DELETE" && (!strings.Contains(r.Body.String(), `"serverTime":"2026-10-07T12:00:00.000000123Z"`) || !strings.Contains(r.Body.String(), `"undoExpiresAt":"2026-10-07T12:00:10Z"`)) {
+			t.Fatalf("missing UTC nanosecond clock reference: %s", r.Body.String())
 		}
 	}
 }

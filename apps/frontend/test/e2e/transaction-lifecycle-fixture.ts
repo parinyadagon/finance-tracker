@@ -7,6 +7,14 @@ import { resolveAPIRequestTarget } from "./request-target";
 async function read<T>(page: Page, path: string): Promise<T> {
   return page.evaluate(async (path) => { const response = await fetch(path, { cache: "no-store" }); if (!response.ok) throw new Error(`Fixture read failed: ${response.status}`); return response.json(); }, path);
 }
+async function restoredVersion(page: Page, id: string): Promise<number | null> {
+  return page.evaluate(async (id) => {
+    const response = await fetch(`/api/transactions/${id}`, { cache: "no-store" });
+    if (response.status === 404) return null; // Undo may still be committing.
+    if (!response.ok) throw new Error(`Fixture read failed: ${response.status}`);
+    return (await response.json()).version;
+  }, id);
+}
 async function mutate(page: Page, path: string, method: string, body: unknown, key?: string) {
   return page.evaluate(async ({ path, method, body, key }) => {
     const { token } = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json();
@@ -37,8 +45,10 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
     await expect(row).toHaveCount(1);
     return row;
   }
-  async function clickDelete(item: { note: string }) {
-    const row = await openRow(item); await row.getByRole("button", { name: /^ลบรายการ/ }).click();
+  async function clickDelete(item: { note: string }, clockSkew = 0) {
+    const row = await openRow(item);
+    await page.evaluate((skew) => { const wallClock = Date.now; Date.now = () => wallClock() + skew; }, clockSkew);
+    await row.getByRole("button", { name: /^ลบรายการ/ }).click();
     await expect(page.getByRole("alertdialog")).toContainText("฿123.45");
     await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
     return row;
@@ -49,7 +59,7 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
       for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
         await page.setViewportSize(viewport);
         const item = await create(), before = (await read<AccountSummaryResponse[]>(page, "/api/accounts")).find((a) => a.id === account.id)!;
-        const row = await clickDelete(item);
+        const row = await clickDelete(item, theme === "light" ? 15000 : -15000);
         await expect(row).toHaveCount(0);
         const undo = page.locator(`button[aria-describedby="undo-summary-${item.id}"]`); await expect(undo).toBeVisible();
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -84,12 +94,12 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
     await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
     await expect(page).toHaveURL(/\/transactions$/);
     await page.locator(`button[aria-describedby="undo-summary-${edited.id}"]`).click();
-    await expect.poll(async () => (await read<TransactionDetailResponse>(page, `/api/transactions/${edited.id}`)).version).toBe(3);
+    await expect.poll(() => restoredVersion(page, edited.id)).toBe(3);
     // Client navigation preserves the provider and its capability; no reload.
     const navigated = await create(); await clickDelete(navigated);
     await page.getByRole("link", { name: "เพิ่มรายการ", exact: true }).first().click();
     await expect(page).toHaveURL(/\/transactions\/new/); await page.locator(`button[aria-describedby="undo-summary-${navigated.id}"]`).click();
-    await expect.poll(async () => (await read<TransactionDetailResponse>(page, `/api/transactions/${navigated.id}`)).version).toBe(3);
+    await expect.poll(() => restoredVersion(page, navigated.id)).toBe(3);
     // A stale confirmation requires a fresh read and another human confirmation.
     const conflict = await create(), conflictRow = await openRow(conflict);
     await conflictRow.getByRole("button", { name: /^ลบรายการ/ }).click();
@@ -100,7 +110,7 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
     await page.getByRole("button", { name: "โหลดข้อมูลล่าสุด", exact: true }).click();
     await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
     await page.locator(`button[aria-describedby="undo-summary-${conflict.id}"]`).click();
-    await expect.poll(async () => (await read<TransactionDetailResponse>(page, `/api/transactions/${conflict.id}`)).version).toBe(4);
+    await expect.poll(() => restoredVersion(page, conflict.id)).toBe(4);
     // Lose a response only after the real server has committed; do not replay Delete.
     const lost = await create(); let deletes = 0;
     const pattern = `**/api/transactions/${lost.id}`, target = resolveAPIRequestTarget(origin);

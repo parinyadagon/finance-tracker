@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import type { CleanupAwareSnapshot } from "./transaction-list-snapshot";
 
 type Runner = (args: string[], input?: string) => string;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -42,17 +43,25 @@ export function openFT12Database(origin: string, env: Record<string, string | un
     const owner = query(`SELECT a.user_id FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.id=${sql(id(accountId))}::uuid AND u.username=${sql(username)};`);
     return id(owner);
   }
-  function snapshot(owners: string[]) {
+  function ledgerJSON(owners: string[], exact = false) {
     owners.forEach(id);
     const scope = owners.map(sql).join(",");
-    return query(`SELECT jsonb_build_object('transactions',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM transactions t WHERE user_id IN (${scope})), 'accounts',(SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM accounts a WHERE user_id IN (${scope})), 'categories',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM categories c WHERE user_id IN (${scope})), 'intents',(SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY idempotency_key),'[]') FROM idempotency_records i WHERE user_id IN (${scope})));`);
+    // Preserve canonical row JSON as text so parsing the envelope cannot round
+    // BIGINT money or numeric values inside idempotency response metadata.
+    const row = (alias: string) => exact ? `to_jsonb(${alias})::text` : `to_jsonb(${alias})`;
+    const transaction = exact ? `jsonb_build_object('id',t.id,'deleted_at',t.deleted_at,'undo_expires_at',t.undo_expires_at,'row',to_jsonb(t)::text)` : row("t");
+    return `jsonb_build_object('transactions',(SELECT coalesce(jsonb_agg(${transaction} ORDER BY id),'[]') FROM transactions t WHERE user_id IN (${scope})), 'accounts',(SELECT jsonb_agg(${row("a")} ORDER BY id) FROM accounts a WHERE user_id IN (${scope})), 'categories',(SELECT jsonb_agg(${row("c")} ORDER BY id) FROM categories c WHERE user_id IN (${scope})), 'intents',(SELECT coalesce(jsonb_agg(${row("i")} ORDER BY idempotency_key),'[]') FROM idempotency_records i WHERE user_id IN (${scope})))`;
+  }
+  function snapshot(owners: string[]) { return query(`SELECT ${ledgerJSON(owners)};`); }
+  function cleanupAwareSnapshot(owners: string[]): CleanupAwareSnapshot {
+    return JSON.parse(query(`SELECT jsonb_build_object('observedAt',clock_timestamp(),'ledger',${ledgerJSON(owners, true)});`));
   }
   function cleanupAccounts(entries: { owner: string; account: string }[]) {
     if (!entries.length) return;
     for (const entry of entries) { id(entry.owner); id(entry.account); }
     query(`DELETE FROM accounts WHERE ${entries.map(({ owner, account }) => `(user_id=${sql(owner)} AND id=${sql(account)})`).join(" OR ")};`);
   }
-  return { query, resolveOwner, snapshot, cleanupAccounts };
+  return { query, resolveOwner, snapshot, cleanupAwareSnapshot, cleanupAccounts };
 }
 
 type Database = ReturnType<typeof openFT12Database>;
@@ -72,7 +81,13 @@ export class FT12FixtureScope {
     this.db.query(`INSERT INTO categories(id,user_id,type,name,name_normalized,color,icon,is_system_default) VALUES ${values.join(",")};`);
     return same;
   }
-  remember(row: FixtureRow) { id(row.id); this.rows.push(row); }
+  remember(row: FixtureRow) {
+    id(row.id);
+    const accounts = this.accounts.map(sql).join(",");
+    const verified = this.db.query(`SELECT count(*) FROM transactions WHERE id=${sql(row.id)} AND user_id IN (${this.owners.map(sql).join(",")}) AND (source_account_id IN (${accounts}) OR destination_account_id IN (${accounts})) AND left(note,${this.marker.length})=${sql(this.marker)};`);
+    if (verified !== "1") throw new Error("Fixture transaction ownership/marker mismatch");
+    this.rows.push(row);
+  }
   seedSpecial(type: "transfer" | "adjustment", amount: string, instant: string, direction: "both" | "minus" | "plus", suffix: string) {
     const row = { id: randomUUID(), type, amountMinor: amount, occurredAt: instant, note: `${this.marker} ${suffix}` };
     const source = direction === "plus" ? "NULL" : `${sql(this.accounts[0])}::uuid`;
@@ -92,13 +107,15 @@ export class FT12FixtureScope {
     // Only ledger metadata, no auth sessions/tokens/password hashes.
     return this.db.snapshot(this.owners);
   }
+  cleanupAwareSnapshot() { return this.db.cleanupAwareSnapshot(this.owners); }
   cleanup() {
     const accounts = this.accounts.map(sql).join(",");
     const owners = this.owners.map(sql).join(",");
     // Children are discovered only under the three new account IDs, including
     // API writes that may have committed before a response/assertion failed.
     const children = `SELECT id FROM transactions WHERE user_id IN (${owners}) AND (source_account_id IN (${accounts}) OR destination_account_id IN (${accounts}))`;
-    this.db.query(`BEGIN; DELETE FROM idempotency_records WHERE user_id IN (${owners}) AND resource_id IN (${children}); DELETE FROM transactions WHERE id IN (${children}); DELETE FROM categories WHERE user_id IN (${owners}) AND id IN (${this.categories.map(sql).join(",")}); DELETE FROM accounts WHERE user_id IN (${owners}) AND id IN (${accounts}); COMMIT;`);
+    const manifest = this.rows.length ? ` UNION SELECT unnest(ARRAY[${this.rows.map(row => sql(row.id)).join(",")}]::uuid[])` : "";
+    this.db.query(`BEGIN; DELETE FROM idempotency_records WHERE user_id IN (${owners}) AND resource_id IN (${children}${manifest}); DELETE FROM transactions WHERE id IN (${children}); DELETE FROM categories WHERE user_id IN (${owners}) AND id IN (${this.categories.map(sql).join(",")}); DELETE FROM accounts WHERE user_id IN (${owners}) AND id IN (${accounts}); COMMIT;`);
     if (this.db.query(`SELECT count(*) FROM accounts WHERE id IN (${accounts});`) !== "0") throw new Error("Fixture cleanup incomplete");
   }
 }

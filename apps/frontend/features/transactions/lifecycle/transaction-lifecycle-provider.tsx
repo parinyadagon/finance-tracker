@@ -20,10 +20,11 @@ type Entry = { id: string; summary: string; token: string; expires: number; vers
 type Controller = { revision: number; deletedIDs: string[]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
 const Context = createContext<Controller | undefined>(undefined);
 export function useTransactionLifecycle() { return useContext(Context); }
+const monotonicNow = () => performance.now();
 const noticeID = (id: string) => `ft14-undo-${id}`;
 const unknownMutation = (error: unknown) => !isAPIError(error) || error.kind !== "http" || error.status >= 500 || error.status === 408;
 
-export function TransactionLifecycleProvider({ children, remove = deleteTransaction, restore = undoTransaction, read = readTransactionDetail, invalidate = invalidateTransactionViews, clock = Date.now }: {
+export function TransactionLifecycleProvider({ children, remove = deleteTransaction, restore = undoTransaction, read = readTransactionDetail, invalidate = invalidateTransactionViews, clock = monotonicNow }: {
   children: ReactNode; remove?: typeof deleteTransaction; restore?: typeof undoTransaction; read?: typeof readTransactionDetail; invalidate?: () => Promise<void>; clock?: () => number;
 }) {
   const router = useRouter();
@@ -133,7 +134,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       const instant = clock(); setNow(instant);
       const item = current.transaction;
       const summary = `${item.categoryName ?? "ไม่มีหมวดหมู่"} · ${formatTransactionMoney(item.amountMinor)}${item.note ? ` · ${item.note}` : ""}`;
-      setEntries((items) => [...items.filter((entry) => entry.id !== item.id), { id: item.id, summary, token: deleted.undoToken, expires: Math.min(Date.parse(deleted.undoExpiresAt), instant + 10000), version: item.version }]);
+      setEntries((items) => [...items.filter((entry) => entry.id !== item.id), { id: item.id, summary, token: deleted.undoToken, expires: instant + Math.max(0, Math.min(10000, Date.parse(deleted.undoExpiresAt) - Date.parse(deleted.serverTime))), version: item.version }]);
       setDeletedIDs((ids) => [...ids.filter((id) => id !== current.transaction.id), current.transaction.id]); setRevision((value) => value + 1);
       setDialog(undefined); void refresh(generation, current.returnTo, current.transaction.id);
     } catch (error) {
