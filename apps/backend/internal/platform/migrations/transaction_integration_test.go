@@ -121,7 +121,7 @@ func TestIncomeFoundationRuntimePrivileges(t *testing.T) {
 		want             bool
 	}{
 		{"transactions", "SELECT", true}, {"transactions", "INSERT", true},
-		{"transactions", "UPDATE", false}, {"transactions", "DELETE", false},
+		{"transactions", "UPDATE", false}, {"transactions", "DELETE", true},
 		{"idempotency_records", "SELECT", true}, {"idempotency_records", "INSERT", true},
 		{"idempotency_records", "UPDATE", true}, {"idempotency_records", "DELETE", false},
 	} {
@@ -154,7 +154,9 @@ func TestIncomeFoundationRuntimePrivileges(t *testing.T) {
 		t.Fatalf("usage marker: %v", err)
 	}
 	_, err = f.runtime.Exec(`DELETE FROM transactions WHERE user_id=$1`, f.owner)
-	assertSQLState(t, err, "42501")
+	if err != nil {
+		t.Fatalf("runtime cleanup delete: %v", err)
+	}
 }
 
 func newIncomeSchemaFixture(t *testing.T) incomeSchemaFixture {

@@ -1,5 +1,7 @@
 # แผนพัฒนา Finance Tracker MVP — กันยายน 2026
 
+สถานะ FT-14 วันที่ 7 ตุลาคม 2026: มี implementation Delete/Undo และ cleanup แล้ว ผลตรวจและ checklist เจ้าของอยู่ใน [FT-14 validation](ft-14-validation.md); ยังไม่ถือว่า owner acceptance ผ่าน วันที่เป้าหมายด้านล่างเป็นแผนเดิม
+
 วันที่วางแผน: 2026-09-08 · เป้าหมายเปิดใช้งาน: **2026-09-30**
 
 เจ้าของยืนยันเป้าหมายและลำดับ milestone ผ่านการหารือแล้ว งานย่อยด้านล่างเป็น backlog สำหรับเริ่มพัฒนา **ทุกงานยังเป็น `todo`** ณ วันที่จัดทำเอกสาร การมีแผนหรือ checklist ไม่ได้หมายความว่าฟีเจอร์มี implementation แล้ว
@@ -23,8 +25,8 @@
 
 | ส่วน | สถานะปัจจุบัน |
 |---|---|
-| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout/Change Password, current-session lookup, PostgreSQL rate-limit guard, generated contracts และ Ledger API สำหรับเตรียมหมวด สร้างบัญชีแรก เพิ่ม/แก้บัญชีหลัง Onboarding อ่าน active accounts, create Income/Expense พร้อม idempotency, อ่าน/แก้ Income/Expense พร้อม version conflict และอ่านรายการล่าสุด/derived balance; API archive/delete บัญชี, Transfer/Adjustment และการลบ Transaction ยังไม่มีตาม [Backend README](../../apps/backend/README.md) |
-| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout, Settings/Change Password, public/protected route layouts, Onboarding, Dashboard เริ่มต้น หน้าดู/เพิ่ม/แก้ active accounts และ Income form/network retry กับรายการล่าสุดขั้นต่ำของ FT-10D; FT-11B เพิ่ม Expense form/network retry และบัญชีล่าสุด/หมวดใช้บ่อยแล้ว; Transaction list เต็ม, Budget/Reports และ account lifecycle ยังไม่มีตาม [Frontend README](../../apps/frontend/README.md) |
+| Backend | มี configuration, PostgreSQL pool, schema-aware health, Auth persistence migrations, CSRF/cookie request protection, Sign Up/Login/Logout/Change Password, current-session lookup, PostgreSQL rate-limit guard, generated contracts และ Ledger API สำหรับเตรียมหมวด สร้างบัญชีแรก เพิ่ม/แก้บัญชีหลัง Onboarding อ่าน active accounts, create Income/Expense พร้อม idempotency, อ่าน/แก้ Income/Expense พร้อม version conflict และอ่านรายการล่าสุด/derived balance; API archive/delete บัญชี, Transfer/Adjustment ยังไม่มี; Delete/Undo และ cleanup เพิ่มใน FT-14 แล้วตาม [Backend README](../../apps/backend/README.md) |
+| Frontend | มี Next.js, `/system-status`, shared transports, typed errors, CSRF bootstrap, theme, Auth/App shells, Sign Up/Login/Logout, Settings/Change Password, public/protected route layouts, Onboarding, Dashboard เริ่มต้น หน้าดู/เพิ่ม/แก้ active accounts และ Income form/network retry กับรายการล่าสุดขั้นต่ำของ FT-10D; FT-11B เพิ่ม Expense form/network retry และบัญชีล่าสุด/หมวดใช้บ่อยแล้ว; Transaction list เต็มและหน้าแก้ Income/Expense มี implementation แล้ว; FT-14 เพิ่ม Delete/Undo ส่วน Budget/Reports และ account lifecycle ยังไม่มีตาม [Frontend README](../../apps/frontend/README.md) |
 | Infrastructure | มี Dev/Preview, local HTTPS และ production deployment foundation; release จริงต้องผ่าน workflow/HTTPS health ส่วน operational backup ยังต้องพัฒนา ดู [Local Development](../../infra/README.md) |
 | CI | มี [workflow](../../.github/workflows/ci.yml) สำหรับ Windows/Linux checks กับ PostgreSQL/HTTPS Preview integration และ [production workflow](../../.github/workflows/production.yml) ที่รับ Go-live จากการ Publish stable GitHub Release; ผลของ release แต่ละรอบต้องยืนยันจาก GitHub Actions จริง |
 

@@ -1,5 +1,7 @@
 # Backend Architecture
 
+FT-14 ใช้ Ledger application ports สำหรับ Delete/Undo และ cleanup, PostgreSQL/token/worker เป็น adapters โดย `cmd/api` ประกอบ worker ที่ใช้ process context; รายละเอียด implementation และผลตรวจอยู่ใน [FT-14 validation](../product/ft-14-validation.md)
+
 เอกสารนี้กำหนดแนวทางสถาปัตยกรรมเป้าหมายสำหรับ Go API ของระบบใน Domain **Finance Tracking** ซึ่งได้รับการยืนยันเป็น `accepted` ตาม [DEC-0008](../decisions/0008-pragmatic-ddd-hexagonal-modular-monolith.md) ปัจจุบันมี composition root, Platform foundation, Authentication lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger domain/schema/application/persistence/HTTP สำหรับ default categories, บัญชีแรก, การเพิ่ม/แก้บัญชีหลัง Onboarding, create Income พร้อม idempotency และ read views ขั้นต่ำสำหรับหมวด/รายการล่าสุด/derived account balance ตาม [README ของ Backend](../../apps/backend/README.md) ส่วน capability การเงินอื่นที่ยังไม่มี implementation เป็น design baseline
 
 [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements และ business rules ส่วน [คำศัพท์กลางของโดเมน](../product/domain-glossary.md) เป็นแหล่งอ้างอิงชื่อและความหมายที่ใช้ใน architecture และ source code

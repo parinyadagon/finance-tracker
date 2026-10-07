@@ -22,6 +22,7 @@ const sorts = [["newest", "ล่าสุดก่อน"], ["oldest", "เก�
 const labels: Record<string, string> = Object.fromEntries(types.filter(([value]) => value));
 
 type Props = {
+  onDelete?: (item: TransactionSummaryResponse) => void;
   query?: string;
   values: TransactionControlValues;
   onChange: (field: TransactionQueryField, value: string) => void;
@@ -38,7 +39,7 @@ type Props = {
   onPage: (page: number) => void;
 };
 
-export function TransactionListView({ query = "", values, onChange, onRangeChange, state, pending, canRetry, resultRef, failureRef, invalidFields, onApply, onReset, onRetry, onPage }: Props) {
+export function TransactionListView({ query = "", values, onDelete, onChange, onRangeChange, state, pending, canRetry, resultRef, failureRef, invalidFields, onApply, onReset, onRetry, onPage }: Props) {
   const options = state.kind === "ready" ? state.options : undefined;
   const busy = state.kind === "loading" || pending;
   const filters = [values.search, values.from, values.to, values.type, values.accountId, values.categoryId].some(Boolean);
@@ -102,7 +103,7 @@ export function TransactionListView({ query = "", values, onChange, onRangeChang
           {state.page.items.length === 0 ? <Empty><EmptyHeader><EmptyTitle>{state.page.page > 1 ? "หน้านี้ไม่มีรายการ" : filters ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการ"}</EmptyTitle><EmptyDescription>{state.page.page > 1 ? "ข้อมูลอาจเปลี่ยนระหว่างเปลี่ยนหน้า ย้อนกลับไปหน้าแรกเพื่อดูรายการล่าสุด" : "ลองเปลี่ยนตัวกรองหรือเพิ่มรายการใหม่"}</EmptyDescription></EmptyHeader>
             <EmptyContent>{state.page.page > 1 ? <Button variant="outline" onClick={() => onPage(1)}>กลับหน้าแรก</Button> : <Button variant="outline" onClick={onReset}>ล้างตัวกรอง</Button>}<Link href="/transactions/new" className={buttonVariants({ variant: "outline" })}>เพิ่มรายการ</Link></EmptyContent>
           </Empty> : <ul className="divide-y rounded-lg border bg-card px-4">
-            {state.page.items.map((item) => <TransactionRow key={item.id} item={item} query={query} archivedAccounts={state.options.accounts.filter((option) => option.archived).map((option) => option.id)} archivedCategories={state.options.categories.filter((option) => option.archived).map((option) => option.id)} />)}
+            {state.page.items.map((item) => <TransactionRow key={item.id} item={item} query={query} onDelete={onDelete} archivedAccounts={state.options.accounts.filter((option) => option.archived).map((option) => option.id)} archivedCategories={state.options.categories.filter((option) => option.archived).map((option) => option.id)} />)}
           </ul>}
           <nav aria-label="แบ่งหน้ารายการธุรกรรม" className="flex flex-wrap items-center justify-between gap-3">
             <Button variant="outline" disabled={state.page.page <= 1} onClick={() => onPage(state.page.page - 1)}><ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />หน้าก่อนหน้า</Button>
@@ -113,7 +114,7 @@ export function TransactionListView({ query = "", values, onChange, onRangeChang
   </div>;
 }
 
-function TransactionRow({ item, query, archivedAccounts, archivedCategories }: { item: TransactionSummaryResponse; query: string; archivedAccounts: string[]; archivedCategories: string[] }) {
+function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCategories }: { item: TransactionSummaryResponse; query: string; onDelete?: (item: TransactionSummaryResponse) => void; archivedAccounts: string[]; archivedCategories: string[] }) {
   const negative = item.type === "expense" || (item.type === "adjustment" && item.sourceAccountId !== null);
   const positive = item.type === "income" || (item.type === "adjustment" && item.destinationAccountId !== null);
   function account(name: string | null, id: string | null) { return name ? `${name}${id && archivedAccounts.includes(id) ? " (เก็บถาวร)" : ""}` : null; }
@@ -126,6 +127,7 @@ function TransactionRow({ item, query, archivedAccounts, archivedCategories }: {
     </div>
     <div className="flex shrink-0 flex-col items-end gap-2"><p className="text-right tabular-nums">{negative ? "−" : positive ? "+" : ""}{formatTransactionMoney(item.amountMinor)}</p>
       {["income", "expense"].includes(item.type) && <Link href={transactionEditHref(item.id, query)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`แก้ไขรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>แก้ไข</Link>}
+      {onDelete && <Button variant="destructive" size="sm" onClick={() => onDelete(item)} aria-label={`ลบรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>ลบ</Button>}
     </div>
   </li>;
 }

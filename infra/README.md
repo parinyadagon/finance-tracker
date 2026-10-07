@@ -1,5 +1,7 @@
 # Local Development
 
+ผลตรวจ Delete/Undo/cleanup อยู่ใน [FT-14 validation](../docs/product/ft-14-validation.md) Browser fixtures ต้อง opt-in ด้วย `FT14_E2E_DATABASE_FIXTURES=1` และระบุ `FT14_E2E_COMPOSE_PROJECT=finance-tracker-backend` สำหรับ local HTTPS Preview เท่านั้น
+
 ผลตรวจรวม Backend refactor ของ PAR-200 และ checklist เจ้าของอยู่ใน [Backend refactor validation](../docs/product/backend-refactor-validation.md) ซึ่งแยกคำสั่ง/หลักฐานของ checks, PostgreSQL, HTTPS Preview และ browser flows ตามชั้นที่ตรวจจริง
 
 ผลตรวจ Edit Income/Expense รวม A/B/C และ checklist เจ้าของอยู่ใน [FT-13 validation](../docs/product/ft-13-validation.md) SQL fixtures ของ C ใช้ `FT13_E2E_DATABASE_FIXTURES=1` และ `FT13_E2E_COMPOSE_PROJECT=finance-tracker-backend` บน local HTTPS Preview เท่านั้น โดยคืน ledger snapshot ใน `finally`; command และผลจริงอยู่ในรายงาน ไม่เปิด flag นี้กับ production
@@ -434,3 +436,12 @@ Follow-up จาก R02 บน `codex/auth-application-ports-consistency` ต่
 - Local ignored evidence อยู่ที่ `infra/.state/par-199-logging-red.log`, `infra/.state/par-199-focused-tests.log`, `infra/.state/par-199-check-first.log`, `infra/.state/par-199-boundary-tests.log` และ `infra/.state/par-199-check-final.log`
 
 ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้
+
+### ผลตรวจ FT-14 — 7 ตุลาคม 2026
+
+พัฒนาบน `codex/ft-14-delete-undo-cleanup` จาก `main` ที่ `40a6a28` เพิ่ม Delete/Undo API/UI, migration 8 และ cleanup worker ใน Go API ราย scenario, retry limitations และ owner checklist อยู่ใน [FT-14 validation](../docs/product/ft-14-validation.md)
+
+- `bash infra/app.sh check --database` รอบสุดท้ายผ่าน exit 0 รวม Go formatting/vet/unit/PostgreSQL/API+migrator builds, generated contract drift, Vitest 467/467 ใน 76 files, ESLint และ Next.js production TypeScript/standalone build; migrations เป็น no-op ที่ version 8
+- HTTPS Preview build/smoke ผ่าน และ Chromium FT-14 matrix ผ่านทั้ง light/dark 320/390/768/1440px, keyboard, edit draft/Cancel, client navigation, conflict, lost response, foreign token, expiry และ observe actual worker purge ภายในรอบนาที Backend refactor regression รอบสุดท้ายผ่านด้วย; browser suite รอบแรกมี FT-13 timeout และรันส่วนที่ค้างซ้ำจาก sessions เดิมตามรายงาน
+- CI smoke เพิ่ม FT-14 fixture opt-in กับ explicit project และผ่าน Bash syntax check; ยังไม่ได้รัน GitHub Actions/Linux/race/Safari/อุปกรณ์จริงหรือ owner acceptance
+- เก็บ check log ใน ignored `infra/.state/ft14-check-final.log` และภาพ matrix ใน `apps/frontend/test-results/ft14-final`; ไม่รวม raw tokens/credentials/session snapshots ใน commit ไม่ reset volumes และรักษา `TDG.md` ของผู้ใช้

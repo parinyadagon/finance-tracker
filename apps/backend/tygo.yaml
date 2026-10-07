@@ -50,3 +50,5 @@ packages:
       - "form_preferences_test.go"
       - "transaction_edit.go"
       - "transaction_edit_test.go"
+      - "transaction_lifecycle.go"
+      - "transaction_lifecycle_test.go"

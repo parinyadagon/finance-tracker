@@ -187,7 +187,7 @@ func TestTransactionEditRuntimeGrantsOnlyEditableColumns(t *testing.T) {
 	f := newEditFixture(t)
 	role := os.Getenv("TEST_DATABASE_RUNTIME_ROLE")
 	for _, column := range []string{"type", "amount_minor", "source_account_id", "destination_account_id", "category_id", "note", "occurred_at", "version", "updated_at", "id", "user_id", "created_at", "deleted_at", "undo_expires_at", "undo_token_hash"} {
-		want := column != "id" && column != "user_id" && column != "created_at" && column != "deleted_at" && column != "undo_expires_at" && column != "undo_token_hash"
+		want := column != "id" && column != "user_id" && column != "created_at"
 		var allowed bool
 		if err := f.migrator.Get(&allowed, `SELECT has_column_privilege($1,current_schema()||'.transactions',$2,'UPDATE')`, role, column); err != nil || allowed != want {
 			t.Fatalf("column=%s allowed=%v err=%v", column, allowed, err)
