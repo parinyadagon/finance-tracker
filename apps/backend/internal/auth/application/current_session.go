@@ -8,10 +8,6 @@ type CurrentSession struct {
 	Email    string
 }
 
-type SessionRepository interface {
-	Current(context.Context, TokenHash) (CurrentSession, error)
-}
-
 type CurrentSessionService struct {
 	repository SessionRepository
 }

@@ -19,11 +19,6 @@ type PasswordChangeFailure struct {
 	RequestID        string
 }
 
-type PasswordChangeStore interface {
-	Change(context.Context, PasswordChange) error
-	RecordFailure(context.Context, PasswordChangeFailure) error
-}
-
 type ChangePasswordService struct {
 	store     PasswordChangeStore
 	passwords PasswordHasher

@@ -29,10 +29,6 @@ type SignUpResult struct {
 	ExpiresAt    time.Time
 }
 
-type SignUpRateLimiter interface {
-	Reserve(context.Context, RateLimitScope, string, string, RateLimitPolicy) (RateLimitDecision, error)
-}
-
 type SignUpService struct {
 	enabled       bool
 	rateLimiter   SignUpRateLimiter

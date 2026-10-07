@@ -200,7 +200,22 @@ Auth mutations ทั้งสาม endpoints ใช้ [JSON helper](internal/
 
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
 
-Auth application เก็บ credential normalization/validation และ [password ports](internal/auth/application/password.go); [Argon2id adapter](internal/auth/adapter/password/argon2.go) เป็นเจ้าของ encoded hash parsing, secure salt และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ให้ Sign Up/Login/Change Password ส่วน [session token helpers](internal/auth/application/session_token.go) สร้าง raw token จาก secure random 32 bytes และ hash ก่อนส่งออกไป persistence
+Auth application เก็บ credential normalization/validation และ [password ports](internal/auth/application/password_ports.go); [Argon2id adapter](internal/auth/adapter/password/argon2.go) เป็นเจ้าของ encoded hash parsing, secure salt และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ให้ Sign Up/Login/Change Password ส่วน [session token helpers](internal/auth/application/session_token.go) สร้าง raw token จาก secure random 32 bytes และ hash ก่อนส่งออกไป persistence
+
+Auth application ใช้ convention เดียวกับ Ledger: outbound interfaces อยู่ใน `*_ports.go` ตาม capability ส่วน types, service orchestration, errors และ policies อยู่ในไฟล์ implementation ทั้งหมดยังคง Go package `application` เดิม ไม่เปลี่ยนชื่อ interfaces, method signatures, constructors หรือ wiring
+
+| Ports file | Interfaces |
+|---|---|
+| [password_ports.go](internal/auth/application/password_ports.go) | `PasswordHasher`, `PasswordVerifier` |
+| [registration_ports.go](internal/auth/application/registration_ports.go) | `RegistrationStore` |
+| [signup_ports.go](internal/auth/application/signup_ports.go) | `SignUpRateLimiter` |
+| [login_ports.go](internal/auth/application/login_ports.go) | `LoginStore`, `LoginRateLimiter` |
+| [logout_ports.go](internal/auth/application/logout_ports.go) | `LogoutStore` |
+| [current_session_ports.go](internal/auth/application/current_session_ports.go) | `SessionRepository` |
+| [change_password_ports.go](internal/auth/application/change_password_ports.go) | `PasswordChangeStore` |
+| [rate_limit_ports.go](internal/auth/application/rate_limit_ports.go) | `RateLimitReservationStore` |
+
+`SignUpRateLimiter` และ `LoginRateLimiter` ยังแยกตาม consuming use case; `LoginStore.Authenticate` ยังคงคืน persisted expiry หลัง commit ตาม contract เดิม `tygo.yaml` generate จาก adapter HTTP packages จึงไม่ต้องเพิ่ม application file excludes และ generated transport contracts คงเดิม
 
 [Session policy](internal/auth/application/session_policy.go) กำหนดค่า absolute lifetime 30 วัน, idle timeout 7 วัน และ touch interval 15 นาทีร่วมกัน PostgreSQL ใช้ database clock และ calendar-day intervals ตามเดิม Sign Up/Login อ่าน `expires_at` ด้วย `RETURNING` แล้วส่งผ่าน internal result หลัง commit เท่านั้น HTTP ใช้ค่านี้เป็น cookie expiry โดยไม่เพิ่ม field ใน Auth response หรือคำนวณ 30 วันใหม่จาก process clock
 

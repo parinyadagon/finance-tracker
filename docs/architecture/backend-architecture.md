@@ -93,6 +93,8 @@ Ledger implementation ปัจจุบันแยก `OnboardingService` แ�
 
 Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `account_lock.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring
 
+Auth application ใช้ convention เดียวกัน: password, registration, Sign Up/Login rate limiting, Logout, current session, Change Password และ rate-limit reservation interfaces อยู่ใน `*_ports.go` ตาม capability ภายใน package `application` เดิม ส่วน types, policies, errors และ use-case bodies อยู่ในไฟล์ implementation ไม่รวม Signup/Login rate-limit ports เข้าด้วยกันและไม่เปลี่ยน constructors, adapters, session policies หรือ transaction boundaries รายการ ports และ persisted expiry contract อยู่ใน [Backend README](../../apps/backend/README.md#http-endpoints-และ-configuration)
+
 - ทุก business module เขียนเฉพาะ table ที่ตนเป็นเจ้าของ แม้ทุก module ใช้ PostgreSQL เดียวกัน ส่วน Platform เขียน technical state ผ่าน ports ที่ application use case เรียกใช้
 - Foreign key ระหว่างข้อมูลต่าง module ใช้ได้เมื่อจำเป็นต่อ constraints ใน PRD แต่ foreign key ไม่ได้ให้สิทธิ์อีก module เขียนข้อมูลนั้น
 - การเรียกข้าม module ใช้ in-process application interface ไม่ใช้ HTTP ภายใน Go process
