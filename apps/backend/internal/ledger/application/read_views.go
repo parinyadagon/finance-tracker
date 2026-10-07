@@ -3,8 +3,6 @@ package application
 import (
 	"context"
 	"time"
-
-	"finance-tracker/apps/api/internal/ledger/domain"
 )
 
 // RecentTransactionLimit bounds the initial read view; full browsing is FT-12.
@@ -23,12 +21,6 @@ type TransactionResult struct {
 	CategoryID, CategoryName, Note               *string
 	OccurredAt                                   time.Time
 	Version                                      int32
-}
-
-type TransactionReader interface {
-	ListActiveIncomeCategories(context.Context, domain.UserID) ([]CategoryResult, error)
-	ListActiveExpenseCategories(context.Context, domain.UserID) ([]CategoryResult, error)
-	ListRecentTransactions(context.Context, domain.UserID, int) ([]TransactionResult, error)
 }
 
 type ReadService struct{ reader TransactionReader }

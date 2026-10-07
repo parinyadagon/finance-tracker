@@ -384,6 +384,18 @@ Linux/race/GitHub Actions ของ branch นี้, Safari/iPad/อุปก�
 
 ยังไม่ได้รัน Linux/race/GitHub Actions, HTTPS Preview/browser E2E หรือเจ้าของตรวจรับ UI ในรอบนี้ การตรวจรวมผ่าน UI และ owner acceptance อยู่ BE-R05/parent PAR-195; ไม่มี push, PR หรือ production deployment ในงานนี้
 
+## ผลตรวจ Ledger application ports ให้สม่ำเสมอ — 7 ตุลาคม 2026
+
+Follow-up จาก R01/R05 บน `codex/ledger-application-ports-consistency` ต่อจาก `98ebca3`: ย้าย Ledger application interfaces ทั้ง 14 ตัวไปไฟล์ `*_ports.go` ตาม capability รวม private shared transaction-creation interface และย้าย `withLockedOwner` ไป `account_lock.go` คง package, types/signatures, constructors/wiring, use-case bodies, SQL, locks และ transaction/replay behavior เดิม รายการไฟล์อยู่ใน [Backend README](../apps/backend/README.md#ledger-onboarding-และ-accounts-application)
+
+- ตรวจด้วย Go AST/formatter เทียบกับ `98ebca3`: non-import declarations ของ Ledger application ทั้ง **103 declarations ตรงกัน** (SHA-256 `3cea82b482f5caace13bb90411b9231a4a70125f6eb10ae5991e2d2a43db9b21`) เป็นการย้าย declarations ไม่เปลี่ยน business logic
+- ก่อนตรวจ Dev/Preview containers อยู่ในสถานะ stopped ใช้ `bash infra/app.sh db-start --mode dev` เพื่อ provision/migrate Dev database ตาม lifecycle; migrations เป็น no-op และใช้ `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL`, `TEST_DATABASE_RUNTIME_ROLE=finance_dev` จาก local configuration โดยไม่แนบ credentials PostgreSQL suites ใช้ isolated schemas/runtime grants เดิม
+- จาก Backend ผ่าน Go formatting, `go vet ./...`, `go test -count=1 -json ./...` **302 top-level tests / 927 test-and-subtest passes, 0 fail/skip** และ `go build -trimpath -o bin/api.exe ./cmd/api`, `go build -trimpath -o bin/migrate.exe ./cmd/migrate` มี 4 packages ไม่มี test files แยกจาก test skips
+- `bash infra/app.sh generate-contracts` ผ่าน และ `git diff --exit-code -- apps/frontend/lib/api/generated` ไม่มี drift ของ Auth/Ledger/Platform; `tygo.yaml` ใช้ HTTP packages เท่านั้น จึงไม่ต้องเพิ่ม application file excludes ครั้งแรกเรียกชื่อ command ว่า `contracts` ซึ่ง CLI ไม่รองรับและไม่ได้ generate output; ใช้ command ที่ถูกต้องตรวจซ้ำผ่าน
+- ตรวจ diff และ relative-link targets ของ references ที่เพิ่มแล้ว คง `TDG.md` เดิมนอก commit หลักฐาน ignored อยู่ใน `infra/.state/ledger-ports-db-start.log`, `ledger-ports-vet.log`, `ledger-ports-tests.jsonl`, `ledger-ports-declarations.log` และ `ledger-ports-generate-contracts.log`
+
+รอบนี้ไม่ได้รัน Frontend tests/build, full `check --database`, Preview/browser, Linux/race/GitHub Actions หรือ owner acceptance ซ้ำ เนื่องจากเปลี่ยนเฉพาะตำแหน่ง declarations ใน Go application package และเอกสาร ผล UI ของ R05 เป็นหลักฐานรอบเดิมตาม [Backend refactor validation](../docs/product/backend-refactor-validation.md) ไม่อ้างว่าเป็น browser run ของ follow-up นี้ หลังตรวจคืน Dev database เป็น stopped ตามสถานะก่อนเริ่ม Parent ยังคงรอเจ้าของตรวจรับผลรวม ไม่มี push/PR/production deployment
+
 ### ผลตรวจ BE-R03 Auth JSON decoding — 6 ตุลาคม 2026
 
 พัฒนา [PAR-198](https://linear.app/parinyadagon/issue/PAR-198) บน `codex/par-198-auth-json-decoding` จาก R02 ที่ `cc591b3` รวม decoding ของ Sign Up/Login/Change Password ใน [Auth HTTP helper](../apps/backend/internal/auth/adapter/http/json.go) อ่าน body ผ่าน limit 16 KiB ให้ครบก่อน parse และรับเฉพาะ JSON object เดียว โดยคง middleware/endpoint guards, DTOs และ business validation เดิม

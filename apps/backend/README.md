@@ -42,10 +42,25 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 
 - [OnboardingService](internal/ledger/application/onboarding_service.go) รับ `AccountUnitOfWork` ผ่าน `NewOnboardingService` สำหรับ `PrepareDefaultCategories` และ `CreateFirstAccount`
 - [AccountService](internal/ledger/application/account_service.go) รับ `AccountUnitOfWork` และ `AccountReader` ผ่าน `NewAccountService` สำหรับ `CreateAccount`, `UpdateAccount` และ `ListActiveAccounts`
-- [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork` และ owner-lock helper ร่วม โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
+- [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork`/`AccountReader`; owner-lock helper ร่วมอยู่ใน [account lock](internal/ledger/application/account_lock.go) โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
 - [Shared errors](internal/ledger/application/errors.go), [owner validation](internal/ledger/application/validation.go), [account draft validation](internal/ledger/application/account_validation.go) และ [canonicalUUID](internal/ledger/application/uuid.go) อยู่แยกจาก service implementation; owner validation ของ Accounts และ Transaction ยังใช้กฎเดิมของแต่ละ use case
 
 HTTP ใช้ [RegisterOnboarding/OnboardingUseCase](internal/ledger/adapter/http/onboarding.go) และ [RegisterAccounts/AccountUseCase](internal/ledger/adapter/http/accounts.go) แยกกัน โดยแชร์ [session lookup](internal/ledger/adapter/http/session.go), [JSON decoding](internal/ledger/adapter/http/json.go) และ [UUID path pattern](internal/ledger/adapter/http/identity.go) ภายใน Ledger adapter; URL, DTOs, error mapping และ body limit คงเดิม `tygo.yaml` exclude ไฟล์ implementation เหล่านี้เพื่อ generate เฉพาะ transport contracts
+
+Ledger application ใช้รูปแบบเดียวกันทุก capability: outbound interfaces อยู่ใน `*_ports.go` ส่วน service orchestration และ helpers อยู่ในไฟล์ implementation ทั้งหมดยังคง package `application` เดิม ไม่เปลี่ยนชื่อ interfaces, method signatures หรือ composition root
+
+| Ports file | Interfaces |
+|---|---|
+| [account_ports.go](internal/ledger/application/account_ports.go) | `AccountTransaction`, `AccountUnitOfWork`, `AccountReader` |
+| [income_ports.go](internal/ledger/application/income_ports.go) | `IncomeTransaction`, `IncomeUnitOfWork` |
+| [expense_ports.go](internal/ledger/application/expense_ports.go) | `ExpenseTransaction`, `ExpenseUnitOfWork` |
+| [create_transaction_ports.go](internal/ledger/application/create_transaction_ports.go) | private `categorizedTransaction` ที่ Income/Expense ใช้ร่วมกัน |
+| [transaction_edit_ports.go](internal/ledger/application/transaction_edit_ports.go) | `TransactionDetailReader`, `TransactionEditTransaction`, `TransactionEditUnitOfWork` |
+| [transaction_list_ports.go](internal/ledger/application/transaction_list_ports.go) | `TransactionListReader` |
+| [read_views_ports.go](internal/ledger/application/read_views_ports.go) | `TransactionReader` |
+| [form_preferences_ports.go](internal/ledger/application/form_preferences_ports.go) | `FormPreferencesReader` |
+
+`tygo.yaml` generate จาก adapter HTTP packages เท่านั้น จึงไม่ต้องเพิ่ม excludes สำหรับไฟล์ application ports เหล่านี้ Generated Auth/Ledger/Platform transport contracts คงเดิม
 
 PostgreSQL ใช้ concrete [Repository](internal/ledger/adapter/postgres/repository.go) เดียวเชื่อมหลาย ports: [account transaction](internal/ledger/adapter/postgres/account_transaction.go), [account insert/existence](internal/ledger/adapter/postgres/accounts.go), [account reads/row mapping](internal/ledger/adapter/postgres/account_reads.go) และ [Onboarding owner lock/category preparation](internal/ledger/adapter/postgres/onboarding.go) การแยกไฟล์ไม่เปลี่ยน SQL, isolation level, advisory-lock key, lock order หรือ Income/Expense replay behavior
 
