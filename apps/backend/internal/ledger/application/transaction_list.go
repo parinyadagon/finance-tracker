@@ -7,7 +7,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"finance-tracker/apps/api/internal/ledger/domain"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -40,11 +39,6 @@ type TransactionFilterOption struct {
 
 type TransactionFilterOptionsResult struct {
 	Accounts, Categories []TransactionFilterOption
-}
-
-type TransactionListReader interface {
-	ListTransactions(context.Context, domain.UserID, TransactionListQuery) (TransactionPageResult, error)
-	ReadFilterOptions(context.Context, domain.UserID) (TransactionFilterOptionsResult, error)
 }
 
 type TransactionListService struct{ reader TransactionListReader }

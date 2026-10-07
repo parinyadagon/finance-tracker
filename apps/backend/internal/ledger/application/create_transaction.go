@@ -24,13 +24,6 @@ type transactionCreationResult struct {
 	Version int32  `json:"version"`
 }
 
-type categorizedTransaction interface {
-	idempotency.Store
-	LockAccount(context.Context, domain.UserID, domain.AccountID) (domain.FinancialAccount, error)
-	NextTransactionID(context.Context) (domain.TransactionID, error)
-	AccountBalancesWithinRange(context.Context, domain.UserID, domain.AccountID) (bool, error)
-}
-
 type categorizedWrites struct {
 	accountField   string
 	referenceError error

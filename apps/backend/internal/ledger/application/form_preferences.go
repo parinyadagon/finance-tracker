@@ -9,9 +9,6 @@ type FormPreferencesResult struct {
 	LastAccountID *string
 	CategoryIDs   []string
 }
-type FormPreferencesReader interface {
-	ReadFormPreferences(context.Context, domain.UserID, domain.CategoryType) (FormPreferencesResult, error)
-}
 type FormPreferencesService struct{ reader FormPreferencesReader }
 
 func NewFormPreferencesService(reader FormPreferencesReader) *FormPreferencesService {
