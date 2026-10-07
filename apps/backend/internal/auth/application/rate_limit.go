@@ -78,11 +78,6 @@ type RateLimitDecision struct {
 	ActiveAttempts int
 }
 
-type RateLimitReservationStore interface {
-	Reserve(context.Context, RateLimitReservationRequest) (RateLimitDecision, error)
-	Complete(context.Context, RateLimitReservationID, RateLimitOutcome) error
-}
-
 type RateLimitGuard struct {
 	store  RateLimitReservationStore
 	secret RateLimitHMACSecret

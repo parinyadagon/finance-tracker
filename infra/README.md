@@ -396,6 +396,18 @@ Follow-up จาก R01/R05 บน `codex/ledger-application-ports-consistency` 
 
 รอบนี้ไม่ได้รัน Frontend tests/build, full `check --database`, Preview/browser, Linux/race/GitHub Actions หรือ owner acceptance ซ้ำ เนื่องจากเปลี่ยนเฉพาะตำแหน่ง declarations ใน Go application package และเอกสาร ผล UI ของ R05 เป็นหลักฐานรอบเดิมตาม [Backend refactor validation](../docs/product/backend-refactor-validation.md) ไม่อ้างว่าเป็น browser run ของ follow-up นี้ หลังตรวจคืน Dev database เป็น stopped ตามสถานะก่อนเริ่ม Parent ยังคงรอเจ้าของตรวจรับผลรวม ไม่มี push/PR/production deployment
 
+## ผลตรวจ Auth application ports ให้สม่ำเสมอ — 7 ตุลาคม 2026
+
+Follow-up จาก R02 บน `codex/auth-application-ports-consistency` ต่อจาก Ledger ports ที่ `769a739`: จัด Auth application interfaces ทั้ง 10 ตัวใน 8 ไฟล์ `*_ports.go` ตาม capability คง package, interfaces/method signatures, types, comments, service bodies, policies, constructors และ wiring เดิม ไม่รวม Signup/Login rate-limit interfaces เข้าด้วยกัน รายการไฟล์อยู่ใน [Backend README](../apps/backend/README.md#http-endpoints-และ-configuration)
+
+- Go AST/formatter comparison เทียบกับ `769a739`: non-import declarations ของ Auth application ทั้ง **97 declarations ตรงกัน** (SHA-256 `dccbefdff677d48bcd25c9e27b45208b307dc26a30b516418442647ba41607d0`) และ interfaces ทั้ง 10 ตัวอยู่ใน `*_ports.go`
+- ก่อนเริ่ม Dev/Preview containers อยู่ในสถานะ stopped ใช้ `bash infra/app.sh db-start --mode dev` เพื่อ provision/migrate Dev database ตาม lifecycle; migrations เป็น no-op ใช้ `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL`, `TEST_DATABASE_RUNTIME_ROLE=finance_dev` จาก local configuration โดยไม่แนบ credentials Tests ใช้ isolated schemas/runtime grants เดิม
+- จาก Backend ผ่าน Go formatting, `go vet ./...`, `go test -count=1 -json ./...` **302 top-level tests / 927 test-and-subtest passes, 0 fail/skip** รวม Auth/Platform/Ledger PostgreSQL regression มี 4 packages ไม่มี test files แยกจาก test skips; `go build -trimpath -o bin/api.exe ./cmd/api` และ `go build -trimpath -o bin/migrate.exe ./cmd/migrate` ผ่าน
+- Existing tests ครอบคลุม Argon2 hash/verify/concurrency/cancellation, Unicode/whitespace credentials, rate limits, Signup/Login atomicity/rotation/commit failures, Logout/Change Password/revocation/ownership, session absolute/idle/touch boundaries, persisted cookie expiry, Auth JSON decoding และ Ledger regression ไม่มีการเพิ่ม tests ที่ทดสอบเพียงตำแหน่ง declarations
+- `bash infra/app.sh generate-contracts` ผ่าน; `git diff --exit-code -- apps/frontend/lib/api/generated` ไม่มี drift ไม่ต้องแก้ `tygo.yaml` เพราะ application files ไม่อยู่ใน generator input ตรวจ diff และ relative-link targets ของเอกสารที่แก้แล้ว คง `TDG.md` เดิมนอก commit
+
+หลักฐาน ignored อยู่ใน `infra/.state/auth-ports-db-start.log`, `auth-ports-declarations.log`, `auth-ports-vet.log`, `auth-ports-tests.jsonl`, `auth-ports-generate-contracts.log` และ `auth-ports-db-stop.log` หลังตรวจคืน Dev database เป็น stopped ตามสถานะก่อนเริ่ม ไม่รัน Frontend tests/build, full `check --database`, Preview/browser, Linux/race/GitHub Actions หรือ owner acceptance ซ้ำใน declaration move นี้ ผล UI ของ R05 เป็นหลักฐานรอบเดิมตาม [Backend refactor validation](../docs/product/backend-refactor-validation.md) Parent ยังคงรอเจ้าของตรวจรับผลรวม ไม่มี push/PR/production deployment
+
 ### ผลตรวจ BE-R03 Auth JSON decoding — 6 ตุลาคม 2026
 
 พัฒนา [PAR-198](https://linear.app/parinyadagon/issue/PAR-198) บน `codex/par-198-auth-json-decoding` จาก R02 ที่ `cc591b3` รวม decoding ของ Sign Up/Login/Change Password ใน [Auth HTTP helper](../apps/backend/internal/auth/adapter/http/json.go) อ่าน body ผ่าน limit 16 KiB ให้ครบก่อน parse และรับเฉพาะ JSON object เดียว โดยคง middleware/endpoint guards, DTOs และ business validation เดิม

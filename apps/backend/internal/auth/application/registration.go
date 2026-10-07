@@ -1,9 +1,6 @@
 package application
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
 type SignupRegistration struct {
 	Username               string
@@ -27,10 +24,4 @@ type SignupFailure struct {
 
 type SignUpRateLimited struct {
 	RequestID string
-}
-
-type RegistrationStore interface {
-	Register(context.Context, SignupRegistration) (RegisteredUser, error)
-	RecordFailure(context.Context, SignupFailure) error
-	RecordRateLimited(context.Context, SignUpRateLimited) error
 }

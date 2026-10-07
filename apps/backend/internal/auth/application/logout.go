@@ -11,10 +11,6 @@ type LogoutResult struct {
 	Revoked bool
 }
 
-type LogoutStore interface {
-	Revoke(context.Context, TokenHash, string) (bool, error)
-}
-
 type LogoutService struct {
 	store LogoutStore
 }
