@@ -4,6 +4,16 @@
 //////////
 // source: contract.go
 
+export interface DeleteTransactionRequest {
+  version: number /* int32 */;
+}
+export interface DeleteTransactionResponse {
+  undoToken: string;
+  undoExpiresAt: string;
+}
+export interface UndoTransactionRequest {
+  undoToken: string;
+}
 /**
  * UpdateTransactionRequest replaces Income/Expense fields with an observed version.
  */

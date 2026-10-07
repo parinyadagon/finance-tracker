@@ -1,5 +1,16 @@
 package ledgerhttp
 
+type DeleteTransactionRequest struct {
+	Version int32 `json:"version"`
+}
+type DeleteTransactionResponse struct {
+	UndoToken     string `json:"undoToken"`
+	UndoExpiresAt string `json:"undoExpiresAt"`
+}
+type UndoTransactionRequest struct {
+	UndoToken string `json:"undoToken"`
+}
+
 // UpdateTransactionRequest replaces Income/Expense fields with an observed version.
 type UpdateTransactionRequest struct {
 	Type                 string `json:"type"`

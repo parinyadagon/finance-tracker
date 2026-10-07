@@ -11,6 +11,7 @@ import { APIError, isAPIError } from "@/lib/api/error";
 import type { TransactionDetailResponse, UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { readTransactionEditViews, updateTransaction } from "@/features/transactions/api/browser";
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
+import { useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
 import { editFormSchema, editOptions, editValues, matchesDraft, matchesEdit, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
 import { transactionReturnTo } from "./navigation";
 import { TransactionEditView } from "./transaction-edit-view";
@@ -24,6 +25,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   update?: typeof updateTransaction; read?: typeof readTransactionEditViews; invalidate?: () => Promise<void>;
 }) {
   const router = useRouter();
+  const lifecycle = useTransactionLifecycle();
   const [snapshot, setSnapshot] = useState(initial.snapshot);
   const [failure, setFailure] = useState(initial.failure);
   const [saving, setSaving] = useState(false);
@@ -136,6 +138,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   }
 
   return <TransactionEditView snapshot={snapshot} sessionEnded={sessionEnded} type={type} options={editOptions(snapshot, type)} balanceWarning={balanceWarning}
+    onDelete={lifecycle && snapshot ? () => lifecycle.requestDelete(snapshot.transaction, transactionReturnTo(returnTo)) : undefined}
     fields={{ type: typeField, accountId: accountField, categoryId: categoryField, occurredAt: timeField, amount: register("amount"), note: register("note") }} errors={errors}
     busy={saving || Boolean(saved)} reading={saving} blocked={Boolean(latest) || mustRead || Boolean(saved)} latest={latest?.transaction} confirmReplace={confirmReplace}
     notice={notice} showReload={!saved} onReload={() => void reload()} canUseLatest={canUseLatest && !saved}

@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-14 validation](product/ft-14-validation.md) บันทึก Delete/Undo, cleanup worker, PostgreSQL และ browser checks พร้อม checklist เจ้าของ; implementation และผลอัตโนมัติแยกจากการตรวจรับ
+
 [Backend refactor validation](product/backend-refactor-validation.md) รวมผลตรวจ BE-R01–R04, PostgreSQL/contracts/UI และ checklist เจ้าของของ PAR-200/PAR-195; ผลอัตโนมัติไม่แทน owner acceptance
 
 [FT-13 validation](product/ft-13-validation.md) รวม Backend/UI, full-stack matrix, guarded SQL fixtures และ checklist เจ้าของของ PAR-194; ผลอัตโนมัติแยกจาก owner acceptance

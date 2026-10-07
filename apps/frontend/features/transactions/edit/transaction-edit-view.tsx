@@ -20,6 +20,7 @@ import type { TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
 
 type Props = {
+  onDelete?: () => void;
   snapshot?: TransactionEditSnapshot; sessionEnded: boolean; type: "income" | "expense";
   options: { accounts: { id: string; name: string }[]; categories: { id: string; name: string }[] };
   balanceWarning?: { name: string; balanceMinor: string };
@@ -32,11 +33,11 @@ type Props = {
   onRequestReplace: () => void; onCancelReplace: () => void; onConfirmReplace: () => void;
 };
 
-export function TransactionEditView({ snapshot, sessionEnded, type, options, balanceWarning, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace, notice, reading, showReload, onReload, canUseLatest, onUseLatest, saved, onReturnSaved }: Props) {
+export function TransactionEditView({ snapshot, sessionEnded, type, options, balanceWarning, fields, errors, busy, failure, failureRef, returnTo, onSubmit, onTypeChange, blocked, latest, confirmReplace, onRequestReplace, onCancelReplace, onConfirmReplace, notice, reading, showReload, onReload, canUseLatest, onUseLatest, saved, onReturnSaved, onDelete }: Props) {
   if (sessionEnded) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
   const supported = snapshot && ["income", "expense"].includes(snapshot.transaction.type);
   return <section className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4">
-    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">แก้ไขธุรกรรม</h1><Link href={returnTo} className={buttonVariants({ variant: "outline" })}>กลับรายการ</Link></header>
+    <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold">แก้ไขธุรกรรม</h1><div className="flex flex-wrap gap-2"><Link href={returnTo} className={buttonVariants({ variant: "outline" })}>กลับรายการ</Link>{onDelete && <Button variant="destructive" disabled={busy || saved} onClick={onDelete}>ลบรายการที่บันทึกอยู่</Button>}</div></header>
     {failure && <Alert ref={failureRef} tabIndex={-1} variant="destructive"><AlertTitle>ตรวจข้อมูลการแก้ไข</AlertTitle><AlertDescription><p>{failure.message}</p>{failure.requestId && <p className="break-all">รหัสอ้างอิง: {failure.requestId}</p>}</AlertDescription></Alert>}
     {notice && <p role="status">{notice}</p>}
     {showReload && <Button variant="outline" disabled={reading} onClick={onReload}>{reading && <Spinner />}ตรวจผล / โหลดข้อมูลล่าสุด</Button>}

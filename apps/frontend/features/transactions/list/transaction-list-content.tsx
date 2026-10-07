@@ -10,6 +10,7 @@ import { readTransactionPage, readTransactionFilterOptions } from "@/features/tr
 import { parseTransactionQuery, transactionFilterQuery, transactionPageQuery, transactionQueryKey } from "./query";
 import { invalidTransactionQuery, type TransactionListInitial, type TransactionListState } from "./transaction-list-state";
 import { TransactionListView } from "./transaction-list-view";
+import { useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
 
 type Readers = {
   readPage?: (query: string, signal?: AbortSignal) => Promise<TransactionPageResponse>;
@@ -34,6 +35,9 @@ export function TransactionListContent({ initial, ...readers }: { initial: Trans
 }
 
 function TransactionQueryContent({ query, initial, readPage = readTransactionPage, readOptions = readTransactionFilterOptions, navigate = navigateQuery }: { query: string; initial?: TransactionListInitial } & Readers) {
+  const lifecycle = useTransactionLifecycle();
+  const revision = lifecycle?.revision ?? 0;
+  const [seenRevision, setSeenRevision] = useState(revision);
   const parsed = parseTransactionQuery(new URLSearchParams(query));
   const [values, setValues] = useState(parsed.values);
   const [attempt, setAttempt] = useState(0);
@@ -55,6 +59,15 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
     else if (initial.failure) setState({ kind: "error", failure: initial.failure });
     else if (initial.page && initial.options) setState({ kind: "ready", page: initial.page, options: initial.options });
     else setState({ kind: "loading" });
+  }
+  // A confirmed lifecycle mutation invalidates the current read while keeping
+  // this Container's unsent filter draft and popup identity intact.
+  if (seenRevision !== revision) {
+    setSeenRevision(revision);
+    if (parsed.valid) {
+      setState({ kind: "loading" });
+      setAttempt((value) => value + 1);
+    }
   }
 
   useEffect(() => {
@@ -87,9 +100,13 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
     if (next === query) { retry(); return; }
     startTransition(() => navigate(next));
   }
-  return <TransactionListView query={query} values={values} onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
+  const visibleState = state.kind === "ready" && lifecycle?.deletedIDs.length ? { ...state, page: { ...state.page,
+    items: state.page.items.filter((item) => !lifecycle.deletedIDs.includes(item.id)),
+    total: (BigInt(state.page.total) - BigInt(state.page.items.filter((item) => lifecycle.deletedIDs.includes(item.id)).length)).toString(),
+  } } : state;
+  return <TransactionListView query={query} values={values} onDelete={lifecycle?.requestDelete} onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
     onRangeChange={(range) => setValues((current) => ({ ...current, ...range }))}
-    state={state} pending={pending} canRetry={parsed.valid} resultRef={resultRef} failureRef={failureRef} invalidFields={state.kind === "error" ? Object.keys(state.failure.fieldErrors) : []}
+    state={visibleState} pending={pending} canRetry={parsed.valid} resultRef={resultRef} failureRef={failureRef} invalidFields={state.kind === "error" ? Object.keys(state.failure.fieldErrors) : []}
     onApply={() => apply(transactionFilterQuery(values))} onReset={() => apply("")} onRetry={retry}
     onPage={(page) => apply(transactionPageQuery(new URLSearchParams(query), page))} />;
 }

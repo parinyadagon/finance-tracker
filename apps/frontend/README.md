@@ -1,5 +1,7 @@
 # Frontend
 
+FT-14 เพิ่มการยืนยันลบจากรายการ/หน้าแก้ Income/Expense และ Undo notification ผ่าน `TransactionLifecycleProvider` ใต้ authenticated layout แล้ว ดู [ผล validation](../../docs/product/ft-14-validation.md)
+
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` เป็น Dashboard เริ่มต้นที่แสดงยอดคงเหลือของ active accounts
 
 Frontend มี shared server/browser transports, typed API errors, CSRF bootstrap, current-session reader, Auth server/client entrypoints, theme foundation, reusable Auth/App shells, Public Sign Up ที่ `/sign-up`, Login ที่ `/login`, Logout action และ Settings แบบ protected ที่ `/settings` สำหรับดู profile แบบ read-only กับเปลี่ยนรหัสผ่านแล้ว `/onboarding` เตรียม default categories และสร้างบัญชีการเงินแรกผ่าน Onboarding API โดยใช้ generated Ledger DTOs ที่ [ledger.ts](lib/api/generated/ledger.ts) หน้า `/settings/accounts` แสดง เพิ่ม และแก้ active accounts ได้แล้ว; FT-10D เพิ่มฟอร์ม Income ที่ `/transactions/new` และรายการล่าสุดขั้นต่ำที่ `/transactions` FT-11B เพิ่ม Expense form ที่ `/transactions/new?type=expense` พร้อมบัญชีล่าสุด/หมวดใช้บ่อย FT-12B ขยาย `/transactions` เป็นรายการเต็มพร้อมค้นหา/กรอง/เรียง/แบ่งหน้าและ URL state แล้ว ส่วน Transfer create, Budget และ Reports ยังไม่มี UI API transports ใช้ TypeScript DTO ที่ tygo สร้างจาก Go ดูขอบเขตเป้าหมายใน [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ requirements ใน [PRD](../../docs/product/prd-thai.md)
@@ -24,7 +26,7 @@ Dashboard เริ่มต้นปรับยอดเงินรวมเ�
 
 เพิ่ม component/server-reader/Server Page regressions สำหรับประเภททั้งหมด, nullable references, empty state, read failure/401, explicit retry, ข้อความยาว และจำนวนเงินหลายหลัก Browser helpers [recent-transactions-fixture.ts](test/e2e/recent-transactions-fixture.ts) ตรวจ API snapshot/ลำดับ/reload/keyboard/dock และ Light/Dark ห้า viewport รวม 320px ด้วย session เดิม ส่วน [presentation fixture](test/e2e/recent-transactions-presentation-fixture.ts) render component จริงกับ CSS/fonts จาก Preview เพื่อทดสอบชื่อบัญชี80/หมวด50/หมายเหตุ500ตัวอักษรและยอดสูงสุด ไม่ mock server reads หรือเพิ่ม production route ข้อมูล fixture ไม่ใช่หลักฐานการ archive หรือ mutation บน Preview; archived joins ตรวจด้วย PostgreSQL isolated-schema test เดิม ดูผลจริงและข้อจำกัดใน [UI Foundation validation](../../docs/product/ui-foundation-validation.md)
 
-Recent API/component คงขอบเขตล่าสุดไม่เกิน20รายการ; `/transactions` ใช้ FT-12 list แยกจาก recent แล้ว ดูรายละเอียดด้านล่าง Income/Expense edit มี UI ใน FT-13B แล้ว ส่วน Delete/Undo ยังไม่มี UI Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
+Recent API/component คงขอบเขตล่าสุดไม่เกิน20รายการ; `/transactions` ใช้ FT-12 list แยกจาก recent แล้ว ดูรายละเอียดด้านล่าง Income/Expense edit มี UI ใน FT-13B แล้ว ส่วน Delete/Undo เพิ่ม UI ใน FT-14 แล้ว Read error ของ Server Page ตรวจด้วย route tests เพราะการ intercept fetch ใน browser ไม่ครอบคลุม server-side request
 
 ## Transaction list และ URL state (FT-12B)
 
@@ -271,3 +273,13 @@ pnpm dlx shadcn@latest add @shadcn/card
 - หลัง success reset fields โดยคงบัญชีที่เพิ่งใช้แล้วโหลด options ใหม่ การ reload อ่าน hints จากประวัติในฐานข้อมูลอีกครั้ง; intent ที่ยังไม่ยืนยันใช้ frozen references/draft และไม่ถูก defaults ใหม่เขียนทับ
 
 [Expense browser fixture](test/e2e/expense-fixture.ts) เรียกท้าย Auth/Income scenario ด้วย session เดิม เพื่อรักษา rate-limit test attempts ผลจริงและสิ่งที่ยังไม่ได้ตรวจอยู่ใน [FT-11B validation](../../docs/product/ft-11b-validation.md); การตรวจรับ parent อยู่ FT-11C
+
+## Delete/Undo — FT-14
+
+List และหน้าแก้ Income/Expense ส่ง saved representation ไปยัง `TransactionLifecycleProvider` ใต้ authenticated layout เพื่อยืนยันลบ ไม่ใช้ค่าฟอร์มที่ยังไม่บันทึก Dialog และ Undo notification เป็น Presentational Components รับ props ส่วน Provider เรียก feature API และเป็นเจ้าของ mutation/recovery/refresh
+
+Sonner ใช้ bundled CSS asset เพื่อทำงานกับ CSP เดิม และแสดง Undo แยกต่อรายการและคงอยู่ระหว่าง client navigation เก็บ raw token เฉพาะ memory ไม่ persist และล้างเมื่อสำเร็จ/หมดเวลา/session reset/unmount Deadline มาจาก response ของ server ไม่ยืดเมื่อ hover/focus ปุ่มมีขนาดอย่างน้อย 44px และ mobile notification อยู่เหนือ Bottom Dock
+
+เมื่อ response หาย ให้ผู้ใช้สั่งอ่านล่าสุดก่อนส่ง mutation ใหม่ หาก Delete commit แล้วแต่ raw token ไม่ถึง browser จะกู้ token จาก read ไม่ได้; UI แจ้งข้อจำกัดนี้ ส่วน Undo response หายใช้ detail/version ตรวจว่ารายการกลับมาแล้วหรือยัง การโหลด view ล้มเหลวหลัง mutation สำเร็จ retry เฉพาะ reads/invalidation ไม่ส่ง mutation ซ้ำ
+
+Success invalidate list/new/accounts/Dashboard และ dynamic edit pages ส่วนจำนวนเงิน/balance มาจาก server reads; ล้าง session จะ abort และไม่รับ late response จาก session เดิม ผล browser matrix และ manual owner acceptance อยู่ใน [FT-14 validation](../../docs/product/ft-14-validation.md)

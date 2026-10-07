@@ -36,7 +36,7 @@ export function openFT12Database(origin: string, env: Record<string, string | un
   function query(statement: string) {
     return run(["exec", "-i", containers, "psql", "-X", "-qAt", "-U", "postgres", "-d", "finance_preview", "-v", "ON_ERROR_STOP=1"], `SET standard_conforming_strings=on;\n${statement}`);
   }
-  if (query("SELECT current_database();") !== "finance_preview" || query("SELECT max(version_id) FROM goose_db_version WHERE is_applied;") !== "7") throw new Error("Preview database/schema identity mismatch");
+  if (query("SELECT current_database();") !== "finance_preview" || query("SELECT max(version_id) FROM goose_db_version WHERE is_applied;") !== "8") throw new Error("Preview database/schema identity mismatch");
   function resolveOwner(accountId: string, username: string) {
     if (!/^(e2e_|user4_)[a-z0-9]+$/.test(username)) throw new Error("SQL fixtures require Auth suite identities");
     const owner = query(`SELECT a.user_id FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.id=${sql(id(accountId))}::uuid AND u.username=${sql(username)};`);

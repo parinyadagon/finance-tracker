@@ -1,10 +1,12 @@
 # Backend
 
+FT-14 เพิ่ม Delete/Undo สำหรับ Transaction ทั้งสี่ประเภทที่จัดเก็บอยู่ และ cleanup worker ใน Go API แล้ว ดู [ผล validation และข้อจำกัด](../../docs/product/ft-14-validation.md) ซึ่งแยกจาก owner acceptance
+
 ผลตรวจรวมโครงสร้าง Ledger/Auth, JSON decoding และ Transaction route logging ของ BE-R01–R04 อยู่ใน [Backend refactor validation](../../docs/product/backend-refactor-validation.md) พร้อม checklist เจ้าของของ PAR-200/PAR-195
 
 Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence/HTTP สำหรับ Onboarding, การสร้างบัญชีการเงินหลายบัญชี และการแก้บัญชีพร้อม version conflict: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว FT-10A–C มี Transaction/Idempotency schema, Income Domain/application/PostgreSQL capability, authenticated Income HTTP API และ read views ขั้นต่ำสำหรับหมวดรายรับ รายการล่าสุด และ derived account balance แล้ว FT-10D เพิ่ม UI สำหรับสร้าง Income และอ่านรายการล่าสุด; FT-11A เพิ่ม Expense Domain/application/PostgreSQL/HTTP และ generated contracts พร้อมอ่านหมวดรายจ่าย ส่วน `budgets`, mutable `current_balance`, mutation APIs ของ Transfer/Adjustment และการลบ Transaction กับ API สำหรับ archive/unarchive/delete บัญชียังไม่มี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว FT-10A–C มี Transaction/Idempotency schema, Income Domain/application/PostgreSQL capability, authenticated Income HTTP API และ read views ขั้นต่ำสำหรับหมวดรายรับ รายการล่าสุด และ derived account balance แล้ว FT-10D เพิ่ม UI สำหรับสร้าง Income และอ่านรายการล่าสุด; FT-11A เพิ่ม Expense Domain/application/PostgreSQL/HTTP และ generated contracts พร้อมอ่านหมวดรายจ่าย ส่วน `budgets`, mutable `current_balance`, mutation APIs ของ Transfer/Adjustment กับ API สำหรับ archive/unarchive/delete บัญชียังไม่มี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -15,7 +17,7 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 | [cmd/api](cmd/api/main.go) | Composition root: อ่าน configuration, ประกอบ dependencies และจัดการ HTTP server กับการปิด process |
 | [cmd/migrate](cmd/migrate/main.go) | CLI แบบ forward-only สำหรับ `migrate up` และ `migrate status` |
 | [cmd/smoke](cmd/smoke/main.go) | โปรแกรมตรวจ HTTPS ผ่าน Caddy โดยตรวจ root CA, hostname, Web/assets, health responses และ routing |
-| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions`, version 6 เพิ่ม `idempotency_records` และ version 7 ปรับ indexes สำหรับ Transaction list |
+| [migrations](migrations/embed.go) | SQL migrations ที่ embed ใน migrator; versions 1–3 เป็น Auth persistence, version 4 เพิ่ม `accounts`/`categories`, version 5 เพิ่ม `transactions`, version 6 เพิ่ม `idempotency_records` และ version 7 ปรับ indexes สำหรับ Transaction list และ version 8 เพิ่ม owner-scoped Undo lookup index |
 | [internal/auth/application](internal/auth/application/) | Use cases, policies และ output ports ของ Sign Up, Login, session lookup, Logout, Change Password และ rate limiting โดย hash raw token/key ก่อนออกจาก application boundary |
 | [internal/auth/adapter/password](internal/auth/adapter/password/) | Argon2id hash/verify และ bounded concurrency/cancellation โดย implement password ports ของ application |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
@@ -285,3 +287,18 @@ List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ
 - PostgreSQL อ่านบัญชีและลำดับหมวดใน statement snapshot เดียว ทุก query แยก owner; failure คืน safe server error และ type อื่นถูกปฏิเสธ ไม่มี migration หรือ mutable balance เพิ่ม
 
 นี่เป็น selection hints สำหรับ TXN-15–16; API สร้างรายการยังตรวจ references/ownership ใหม่ตามเดิม การตรวจรับ UI และระบบรวมบันทึกแยกจาก backend read tests
+
+## Delete/Undo และ cleanup — FT-14
+
+| API | Request | Success |
+|---|---|---|
+| `DELETE /api/transactions/:id` | `{version}` | `200 {undoToken, undoExpiresAt}` |
+| `POST /api/transactions/undo` | `{undoToken}` | `200 TransactionDetailResponse` |
+
+ทั้งสอง route ใช้ session/CSRF/Origin guard เดิม Delete ยืนยัน version ของรายการที่บันทึกอยู่; ไม่พบ/ต่าง owner/ถูกลบแล้วตอบ 404 และ stale version ตอบ 409 พร้อม latest representation ตาม contract เดิม Token เป็น canonical unpadded base64url ของ random 32 bytes เก็บเฉพาะ SHA-256 hash ในฐานข้อมูล Malformed token ตอบ 422 ส่วน token รูปแบบถูกต้องที่ไม่สามารถใช้ได้ตอบ `410 UNDO_EXPIRED` เหมือนกันทุกกรณี
+
+[Lifecycle service](internal/ledger/application/transaction_lifecycle.go) ใช้ READ COMMITTED, ล็อกบัญชีที่เกี่ยวข้องตามลำดับ ID และอ่าน Transaction ใหม่พร้อม row lock ก่อน mutation ใช้ database clock หลัง locks; Delete เพิ่ม version และกำหนดช่วง Undo 10 วินาที Restore ตรวจ deadline ซ้ำใน SQL และเพิ่ม version โดยคง ID/reference/usage markers ทั้งสอง mutation ตรวจ derived balance ให้อยู่ใน bigint range และ rollback เมื่อ write/commit ล้มเหลว
+
+[Token adapter](internal/ledger/adapter/token/undo.go) และ [worker](internal/ledger/adapter/worker/transaction_cleanup.go) ประกอบที่ `cmd/api` Worker ทำรอบแรกเมื่อเริ่ม process จากนั้นทุกหนึ่งนาที ครั้งละไม่เกิน 500 รายการ ใช้ `FOR UPDATE SKIP LOCKED` และตรวจ expiry ซ้ำก่อน DELETE แต่ละรอบมี timeout 5 วินาทีและ retry ในรอบถัดไปเมื่อผิดพลาด Shutdown cancel/join worker ก่อนปิด pool Log เก็บเฉพาะจำนวน/ระยะเวลา/สถานะ ไม่มี token หรือ SQL error detail
+
+Migration 8 เพิ่ม partial lookup index `(user_id, undo_token_hash) WHERE deleted_at IS NOT NULL` Migrator ให้ runtime UPDATE เฉพาะ lifecycle columns เพิ่มจาก edit columns เดิม และ DELETE บน `transactions`; ตารางอื่นรักษาสิทธิ์เดิม ผล checks และ owner checklist อยู่ใน [FT-14 validation](../../docs/product/ft-14-validation.md)

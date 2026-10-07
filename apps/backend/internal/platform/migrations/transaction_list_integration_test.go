@@ -32,8 +32,8 @@ func TestTransactionListMigrationUpgradesVersionSixWithoutChangingLedger(t *test
 		t.Fatal(err)
 	}
 	runner := platformmigrations.New(migrator.DB, os.Getenv("TEST_DATABASE_RUNTIME_ROLE"))
-	if n, err := runner.Up(context.Background()); err != nil || n != 1 {
-		t.Fatalf("upgrade count=%d err=%v; want one index migration", n, err)
+	if n, err := runner.Up(context.Background()); err != nil || n != 2 {
+		t.Fatalf("upgrade count=%d err=%v; want two index migrations", n, err)
 	}
 	if n, err := runner.Up(context.Background()); err != nil || n != 0 {
 		t.Fatalf("repeat count=%d err=%v", n, err)

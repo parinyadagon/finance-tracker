@@ -13,3 +13,4 @@ export { invalidTransactionQuery, type TransactionListInitial } from "@/features
 export { TransactionEditContent, type TransactionEditInitial } from "@/features/transactions/edit/transaction-edit-content";
 export { readTransactionEditViews } from "@/features/transactions/api/server";
 export { transactionReturnTo } from "@/features/transactions/edit/navigation";
+export { TransactionLifecycleProvider } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";

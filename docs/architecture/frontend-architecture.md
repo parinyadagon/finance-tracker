@@ -1,5 +1,7 @@
 # Frontend Architecture: MVP Target
 
+Delete/Undo มี implementation ใน FT-14 แล้ว: Container เป็นเจ้าของ dialog, capability ใน memory, read-before-retry และ invalidation ส่วน View รับ props เท่านั้น ดู [FT-14 validation](../product/ft-14-validation.md)
+
 เอกสารนี้กำหนด Target Architecture ของ Next.js Web สำหรับ Finance Tracker ครบขอบเขต MVP โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements, business rules และ acceptance criteria ส่วน [คำศัพท์กลางของ Domain](../product/domain-glossary.md) เป็น source ของชื่อ actor และข้อมูลทางการเงิน
 
 Architecture นี้เป็นเป้าหมายสำหรับการพัฒนาต่อ ไม่ใช่รายการ feature ที่ implement แล้ว สถานะปัจจุบันอยู่ใน [Frontend README](../../apps/frontend/README.md) และสถานะ Go API อยู่ใน [Backend README](../../apps/backend/README.md)
@@ -311,10 +313,10 @@ Client form
 
 ### Delete และ Undo
 
-หลัง Delete สำเร็จ เก็บ raw Undo token ใน memory ของ `PendingUndoProvider` ที่ authenticated layout เท่านั้น Provider ทำให้ Undo ยังอยู่เมื่อ client-side navigation ภายใน app แต่ refresh หรือปิด tab จะล้าง token
+หลัง Delete สำเร็จ เก็บ raw Undo token ใน memory ของ `TransactionLifecycleProvider` ที่ authenticated layout เท่านั้น Provider ทำให้ Undo ยังอยู่เมื่อ client-side navigation ภายใน app แต่ refresh หรือปิด tab จะล้าง token
 
 - ห้ามเก็บ token ใน URL, browser storage, log, error report หรือ analytics
-- ล้าง token ทันทีเมื่อ Undo สำเร็จหรือ `expiresAt` ผ่าน
+- ล้าง token เมื่อ Undo สำเร็จหรือ timer ตรวจพบว่า `expiresAt` ผ่าน; ปุ่มและ mutation handler ตรวจ deadline ซ้ำเพื่อไม่ส่ง Undo หลังหมดเวลา กรณี response หายอาจคง ID/version เพื่ออ่านผลล่าสุดโดยไม่มี token
 - Undo สำเร็จแล้ว refresh route ที่แสดงผลกระทบ
 - `410 UNDO_EXPIRED` แสดงผลเหมือนกันไม่ว่า cleanup ลบ record แล้วหรือยัง
 

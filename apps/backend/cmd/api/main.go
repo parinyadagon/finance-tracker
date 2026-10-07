@@ -16,6 +16,8 @@ import (
 	authapplication "finance-tracker/apps/api/internal/auth/application"
 	ledgerhttp "finance-tracker/apps/api/internal/ledger/adapter/http"
 	ledgerpostgres "finance-tracker/apps/api/internal/ledger/adapter/postgres"
+	ledgertoken "finance-tracker/apps/api/internal/ledger/adapter/token"
+	ledgerworker "finance-tracker/apps/api/internal/ledger/adapter/worker"
 	ledgerapplication "finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/platform/config"
 	"finance-tracker/apps/api/internal/platform/health"
@@ -63,6 +65,20 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		// net/http can include untrusted request data in its own diagnostics.
 		ErrorLog: slog.NewLogLogger(slog.NewTextHandler(discardWriter{}, nil), slog.LevelError),
 	}
+	workerCtx, cancelWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		ledgerworker.RunTransactionCleanup(workerCtx, ledgerpostgres.NewRepository(db), logger, time.Minute)
+	}()
+	defer func() {
+		cancelWorker()
+		select {
+		case <-workerDone:
+		case <-time.After(cfg.ShutdownTimeout):
+			logger.Error("transaction_cleanup_shutdown_deadline")
+		}
+	}()
 	serveErrors := make(chan error, 1)
 	go func() { serveErrors <- server.ListenAndServe() }()
 	logger.Info("api_starting", "address", cfg.HTTPAddress)
@@ -177,6 +193,7 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 	ledgerhttp.RegisterTransactionList(handler, ledgerapplication.NewTransactionListService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterFormPreferences(handler, ledgerapplication.NewFormPreferencesService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterTransactionEdit(handler, ledgerapplication.NewTransactionEditService(ledgerRepository, ledgerRepository, time.Now), sessions, cookiePolicy)
+	ledgerhttp.RegisterTransactionLifecycle(handler, ledgerapplication.NewTransactionLifecycleService(ledgerRepository, ledgertoken.UndoGenerator{}), sessions, cookiePolicy)
 	return handler, nil
 }
 

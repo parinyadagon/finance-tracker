@@ -24,6 +24,7 @@ import { readAccounts, verifyAccountEdits, verifyAccountOwnership, verifyEstabli
 import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 import { verifyBackendRefactor, verifyPersistedSessionExpiry } from "./backend-refactor-validation-fixture";
+import { verifyTransactionLifecycle } from "./transaction-lifecycle-fixture";
 
 test.describe.configure({ mode: "serial" });
 
@@ -586,6 +587,18 @@ test.describe("enabled public Sign Up", () => {
       await page.goto("/transactions"); await anonymousPage.goto("/login");
       await verifyBackendRefactor(page, anonymousPage, info);
     } finally { await context.close(); await anonymous.close(); }
+  });
+  test("verifies Delete, Undo, conflicts, recovery and automatic cleanup", async ({ browser }, info) => {
+    test.skip(process.env.FT14_E2E_DATABASE_FIXTURES !== "1", "FT-14 requires explicit local Preview database fixture opt-in");
+    test.setTimeout(180_000);
+    expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    const foreignContext = await browser.newContext({ ...foreignListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage(), foreignPage = await foreignContext.newPage();
+      await page.goto("/transactions"); await foreignPage.goto("/transactions");
+      await verifyTransactionLifecycle(page, foreignPage, info);
+    } finally { await context.close(); await foreignContext.close(); }
   });
   test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {
     test.skip(process.env.FT12_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
