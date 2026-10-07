@@ -26,7 +26,7 @@ const owners: [string, string] = ["11111111-1111-4111-8111-111111111111", "22222
 const accounts = Array.from({ length: 5 }, (_, index) => `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${index}`) as [string, string, string, string, string];
 const marker = "FT13C-33333333-3333-4333-8333-333333333333";
 function database(query = vi.fn().mockReturnValue("5")) {
-  return { query, snapshot: vi.fn(), resolveOwner: vi.fn(), cleanupAccounts: vi.fn() };
+  return { query, snapshot: vi.fn(), cleanupAwareSnapshot: vi.fn(), resolveOwner: vi.fn(), cleanupAccounts: vi.fn() };
 }
 it("rejects mismatched ownership before seed/archive/cleanup writes", () => {
   const db = database(vi.fn().mockReturnValue("4"));

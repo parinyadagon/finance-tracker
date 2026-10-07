@@ -15,6 +15,7 @@ type lifecycleStub struct {
 	*editStub
 	state                   domain.TransactionLifecycle
 	now                     time.Time
+	clockCalls              int
 	missing, restoreMatched bool
 }
 
@@ -47,7 +48,12 @@ func (s *lifecycleStub) FindUndo(_ context.Context, _ domain.UserID, _ [32]byte)
 	return TransactionLifecycleSnapshot{Detail: s.current, Lifecycle: s.state}, s.step("lookup")
 }
 func (s *lifecycleStub) DatabaseNow(context.Context) (time.Time, error) {
-	return s.now, s.step("clock")
+	s.clockCalls++
+	stage := "clock"
+	if s.clockCalls == 2 {
+		stage = "response-clock"
+	}
+	return s.now, s.step(stage)
 }
 func (s *lifecycleStub) DeleteTransaction(_ context.Context, _ domain.UserID, _ domain.TransactionID, _ domain.Version, next domain.TransactionLifecycle) (bool, error) {
 	s.state = next
@@ -74,7 +80,7 @@ func newLifecycleStub(t *testing.T) *lifecycleStub {
 
 func TestDeleteTransactionOrchestratesLocksAndRollsBackFailures(t *testing.T) {
 	ctx := context.Background()
-	for _, stage := range []string{"", "begin", "read", "account:" + incomeAccount, "fresh", "clock", "delete", "balance:" + incomeAccount, "commit", "token", "range"} {
+	for _, stage := range []string{"", "begin", "read", "account:" + incomeAccount, "fresh", "clock", "delete", "balance:" + incomeAccount, "response-clock", "commit", "token", "range"} {
 		t.Run(stage, func(t *testing.T) {
 			s := newLifecycleStub(t)
 			s.fail = stage
@@ -86,7 +92,7 @@ func TestDeleteTransactionOrchestratesLocksAndRollsBackFailures(t *testing.T) {
 				if err != nil || result.UndoToken == "" || !s.committed {
 					t.Fatalf("result=%+v err=%v", result, err)
 				}
-				want := []string{"begin", "read", "account:" + incomeAccount, "fresh", "clock", "delete", "balance:" + incomeAccount, "commit"}
+				want := []string{"begin", "read", "account:" + incomeAccount, "fresh", "clock", "delete", "balance:" + incomeAccount, "response-clock", "commit"}
 				if !reflect.DeepEqual(s.calls, want) {
 					t.Fatalf("calls=%v", s.calls)
 				}
@@ -140,5 +146,20 @@ func TestUndoTokenValidationRejectsNonCanonicalCapabilities(t *testing.T) {
 		if _, err := UndoTokenHash(raw); err == nil {
 			t.Fatalf("accepted %q", raw)
 		}
+	}
+}
+
+func TestDeleteServerTimeUsesDatabaseReferenceAndCommitElapsed(t *testing.T) {
+	s := newLifecycleStub(t)
+	service := NewTransactionLifecycleService(s, fixedUndoToken{})
+	service.elapsed = func(start time.Time) time.Duration {
+		if start.IsZero() || !s.committed {
+			t.Fatal("elapsed sampled before successful commit")
+		}
+		return 250 * time.Millisecond
+	}
+	result, err := service.DeleteTransaction(context.Background(), incomeOwner, incomeID, 1)
+	if err != nil || !result.ServerTime.Equal(s.now.Add(250*time.Millisecond)) || !result.UndoExpiresAt.Equal(s.now.Add(domain.UndoWindow)) || s.clockCalls != 2 {
+		t.Fatalf("incorrect database reference: %v", err)
 	}
 }

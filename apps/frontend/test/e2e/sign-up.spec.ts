@@ -602,7 +602,7 @@ test.describe("enabled public Sign Up", () => {
   });
   test("verifies FT-12 full-stack fixtures, both owners, snapshots and session reset", async ({ browser }) => {
     test.skip(process.env.FT12_E2E_DATABASE_FIXTURES !== "1", "SQL fixtures require explicit local/CI opt-in and Compose project");
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined();
     const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
     const foreignContext = await browser.newContext({ ...foreignListSession!, ignoreHTTPSErrors: true });

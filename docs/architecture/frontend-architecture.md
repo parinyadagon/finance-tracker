@@ -240,8 +240,8 @@ Frontend ห้ามสร้าง endpoint path หรือ handwritten resp
 | CSRF bootstrap | `GET /api/auth/csrf`, readable host cookie, `X-CSRF-Token`, Origin/Fetch Metadata และ safe errors | Browser transport, Login, Sign Up และ app shell | Go API, generated DTO, Frontend browser transport, Sign Up/Login forms และ Logout action implement แล้ว |
 | List query และ pagination envelope | filter/sort parameter names, items และ pagination metadata | Transactions และ Report drill-down | FT-12A มี Go DTO/generated list query/page/filter-options และ FT-12B มี `/transactions` consumer แล้ว; recent เดิมยังไม่เกิน 20 รายการ ส่วน Report drill-down ยังไม่มี |
 | Mutation success และ idempotency replay | resource ID/version, success representation และผลที่ replay ด้วย key เดิม | Create Transaction, Transfer และ Reconciliation | Income/Expense API/Go DTOs/generated contract และฟอร์ม/retry consumers มีแล้วใน FT-10/FT-11; Transfer/Reconciliation ยังไม่มี |
-| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` / `currentAccount`; Income/Expense edit มี `TransactionConflictResponse` / `currentTransaction` และ FT-13B consumer ที่เก็บ draft, เปรียบเทียบ latest และยืนยันก่อนแทนค่าฟอร์มแล้ว; Delete/Archive/Budget ยังไม่มี consumer |
-| Delete/Undo | raw token, `expiresAt`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | PRD กำหนด semantics แต่ยังไม่มี DTO |
+| Optimistic-concurrency conflict | `currentVersion` และ latest representation ที่ user มีสิทธิ์อ่าน | Edit/Delete/Archive/Unarchive และ Budget | Account edit มี `AccountConflictResponse` / `currentAccount`; Income/Expense edit มี `TransactionConflictResponse` / `currentTransaction` และ FT-13B consumer ที่เก็บ draft, เปรียบเทียบ latest และยืนยันก่อนแทนค่าฟอร์มแล้ว; FT-14 Delete อ่านล่าสุดและยืนยันใหม่หลัง conflict แล้ว; Archive/Budget ยังไม่มี consumer |
+| Delete/Undo | raw token, `undoExpiresAt`, `serverTime`, success result และ `410 UNDO_EXPIRED` | Pending Undo provider | FT-14 มี Go DTO/generated contract, API และ `TransactionLifecycleProvider` แล้ว; client ต้องใช้เวลาอ้างอิงจาก server |
 | Screen-oriented read models | Dashboard summary, Budget status, Report series/filter metadata และ exact money/date strings | Dashboard, Budget และ Reports | ยังไม่มี Reporting/Budget endpoint |
 | Error envelope | stable code, safe message, `fieldErrors`, `requestId` และ optional conflict fields | ทุก transport และ form | Base envelope และ Frontend runtime parser/presenter มีแล้ว; Account/Income/Expense edit ตรวจ conflict shape/version และเก็บเฉพาะ safe `currentAccount` / `currentTransaction` แล้ว |
 
@@ -316,6 +316,7 @@ Client form
 หลัง Delete สำเร็จ เก็บ raw Undo token ใน memory ของ `TransactionLifecycleProvider` ที่ authenticated layout เท่านั้น Provider ทำให้ Undo ยังอยู่เมื่อ client-side navigation ภายใน app แต่ refresh หรือปิด tab จะล้าง token
 
 - ห้ามเก็บ token ใน URL, browser storage, log, error report หรือ analytics
+- คำนวณเวลาคงเหลือจาก `undoExpiresAt - serverTime` ใน Delete response จำกัด 0–10,000 ms แล้วนับด้วย `performance.now()` ใช้ deadline เดียวสำหรับ notification, timer, handler และ recovery โดยไม่เทียบกับ `Date.now()` API เป็นผู้ตัดสิน expiry จริงเมื่อส่ง Undo
 - ล้าง token เมื่อ Undo สำเร็จหรือ timer ตรวจพบว่า `expiresAt` ผ่าน; ปุ่มและ mutation handler ตรวจ deadline ซ้ำเพื่อไม่ส่ง Undo หลังหมดเวลา กรณี response หายอาจคง ID/version เพื่ออ่านผลล่าสุดโดยไม่มี token
 - Undo สำเร็จแล้ว refresh route ที่แสดงผลกระทบ
 - `410 UNDO_EXPIRED` แสดงผลเหมือนกันไม่ว่า cleanup ลบ record แล้วหรือยัง

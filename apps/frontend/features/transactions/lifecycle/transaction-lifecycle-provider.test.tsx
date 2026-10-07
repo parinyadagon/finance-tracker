@@ -13,7 +13,7 @@ const { refresh, replace } = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.f
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace }) }));
 vi.mock("@/features/transactions/api/revalidate", () => ({ invalidateTransactionViews: vi.fn() }));
 const base = Date.parse("2026-10-07T12:00:00Z"), token = "A".repeat(43);
-const deleted = { undoToken: token, undoExpiresAt: "2026-10-07T12:00:10Z" };
+const deleted = { undoToken: token, undoExpiresAt: "2026-10-07T12:00:10Z", serverTime: "2026-10-07T12:00:00Z" };
 // JSDOM has no native Pointer Capture; browser coverage uses the real API.
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: () => {} });
@@ -35,7 +35,7 @@ function setup(options: Partial<Parameters<typeof TransactionLifecycleProvider>[
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>) { await user.click(screen.getByRole("button", { name: "ลบ" })); await user.click(screen.getByRole("button", { name: "ยืนยันลบ" })); }
 beforeEach(() => { refresh.mockClear(); replace.mockClear(); window.history.replaceState(null, "", "/transactions"); });
-afterEach(() => { toast.dismiss(); });
+afterEach(() => { toast.dismiss(); vi.restoreAllMocks(); });
 
 it("confirms the saved representation, issues one Delete and Undo, and refreshes only after success", async () => {
   const s = setup(); await s.user.click(screen.getByRole("button", { name: "ลบ" }));
@@ -105,4 +105,41 @@ it("ignores a Delete success arriving after the authenticated session ends", asy
   const remove = vi.fn(() => new Promise<typeof deleted>((done) => { resolve = done; }));
   const s = setup({ remove }); await confirm(s.user); act(() => clearBrowserSessionState());
   await act(async () => resolve(deleted)); expect(s.invalidate).not.toHaveBeenCalled(); expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+
+it.each([-15000, 15000])("uses monotonic elapsed time despite %s ms client clock skew and a wall-clock jump", async skew => {
+  let elapsed = 0;
+  const wall = vi.spyOn(Date, "now").mockReturnValue(base + skew);
+  vi.spyOn(performance, "now").mockImplementation(() => elapsed);
+  const s = setup({ clock: undefined }); await confirm(s.user);
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeEnabled();
+  elapsed = 9000; wall.mockReturnValue(base + skew + 3600000);
+  await waitFor(() => expect(screen.getByText("Undo ได้อีก 1 วินาที")).toBeVisible());
+  await s.user.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(s.restore).toHaveBeenCalledOnce());
+});
+it("uses a reduced remaining window from the response instead of starting a new ten seconds", async () => {
+  let elapsed = 0;
+  const remove = vi.fn().mockResolvedValue({ ...deleted, serverTime: "2026-10-07T12:00:08Z" });
+  const s = setup({ remove, clock: () => elapsed }); await confirm(s.user);
+  expect(await screen.findByText("Undo ได้อีก 2 วินาที")).toBeVisible();
+  elapsed = 2000;
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+  expect(s.restore).not.toHaveBeenCalled();
+});
+it("treats server expiry as authoritative when a response arrives late", async () => {
+  const restore = vi.fn().mockRejectedValue(APIError.http(410, "UNDO_EXPIRED"));
+  const s = setup({ restore }); await confirm(s.user); await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(await screen.findByText("Undo ใช้ไม่ได้แล้ว กรุณาตรวจรายการล่าสุด")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+  expect(restore).toHaveBeenCalledOnce();
+});
+it("retains read recovery after the monotonic deadline without reusing a token", async () => {
+  let elapsed = 0;
+  const restore = vi.fn().mockRejectedValue(APIError.network()), read = vi.fn().mockResolvedValue({ ...detail, version: 3 });
+  const s = setup({ restore, read, clock: () => elapsed }); await confirm(s.user); await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  await screen.findByRole("button", { name: "ตรวจข้อมูลล่าสุด" }); elapsed = 10000;
+  await waitFor(() => expect(screen.getByText("Undo ได้อีก 0 วินาที")).toBeVisible());
+  await s.user.click(screen.getByRole("button", { name: "ตรวจข้อมูลล่าสุด" }));
+  await waitFor(() => expect(read).toHaveBeenCalledOnce()); expect(restore).toHaveBeenCalledOnce();
 });

@@ -12,7 +12,50 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
+
+type failingLifecycleClock struct {
+	application.TransactionLifecycleTransaction
+	calls, failAt int
+}
+
+func (tx *failingLifecycleClock) DatabaseNow(ctx context.Context) (time.Time, error) {
+	tx.calls++
+	if tx.calls == tx.failAt {
+		return time.Time{}, errors.New("clock read failed")
+	}
+	return tx.TransactionLifecycleTransaction.DatabaseNow(ctx)
+}
+
+type failingClockUnitOfWork struct {
+	application.TransactionLifecycleUnitOfWork
+	failAt int
+}
+
+func (u failingClockUnitOfWork) WithinTransactionLifecycle(ctx context.Context, fn func(application.TransactionLifecycleTransaction) error) error {
+	return u.TransactionLifecycleUnitOfWork.WithinTransactionLifecycle(ctx, func(tx application.TransactionLifecycleTransaction) error {
+		return fn(&failingLifecycleClock{TransactionLifecycleTransaction: tx, failAt: u.failAt})
+	})
+}
+
+func TestTransactionLifecycleClockFailureRollsBackWithoutToken(t *testing.T) {
+	for _, failAt := range []int{1, 2} {
+		f := newEditFixture(t)
+		var before, after string
+		if err := f.migrator.Get(&before, `SELECT row_to_json(t)::text FROM transactions t WHERE id=$1`, f.id); err != nil {
+			t.Fatal(err)
+		}
+		uow := failingClockUnitOfWork{TransactionLifecycleUnitOfWork: ledgerpostgres.NewRepository(f.runtime), failAt: failAt}
+		result, err := application.NewTransactionLifecycleService(uow, ledgertoken.UndoGenerator{}).DeleteTransaction(context.Background(), f.owner, f.id, 1)
+		if err == nil || result != (application.DeleteTransactionResult{}) {
+			t.Fatal("clock failure returned success/capability")
+		}
+		if err := f.migrator.Get(&after, `SELECT row_to_json(t)::text FROM transactions t WHERE id=$1`, f.id); err != nil || before != after {
+			t.Fatalf("clock %d failure did not roll back: %v", failAt, err)
+		}
+	}
+}
 
 func lifecycleService(f editFixture) *application.TransactionLifecycleService {
 	return application.NewTransactionLifecycleService(ledgerpostgres.NewRepository(f.runtime), ledgertoken.UndoGenerator{})

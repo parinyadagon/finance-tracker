@@ -1,3 +1,4 @@
+import { assertCleanupOnlyChanges } from "./transaction-list-snapshot";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { AccountSummaryResponse, TransactionPageResponse, TransactionFilterOptionsResponse } from "@/lib/api/generated/ledger";
@@ -34,7 +35,7 @@ export async function verifyTransactionListFullStack(page: Page, foreignPage: Pa
   const db = openFT12Database(new URL(page.url()).origin);
   const [ownSession, foreignSession] = await Promise.all([read<CurrentSessionResponse>(page, "/api/auth/session"), read<CurrentSessionResponse>(foreignPage, "/api/auth/session")]);
   const owners: [string, string] = [db.resolveOwner((await readAccounts(page))[0].id, ownSession.username), db.resolveOwner((await readAccounts(foreignPage))[0].id, foreignSession.username)];
-  const original = db.snapshot(owners);
+  const original = db.cleanupAwareSnapshot(owners);
   const createdAccounts: { owner: string; account: string }[] = [];
   let scope: FT12FixtureScope | undefined;
   const marker = `FT12C-${randomUUID()}`;
@@ -74,7 +75,7 @@ export async function verifyTransactionListFullStack(page: Page, foreignPage: Pa
     const duringUndo = await read<TransactionPageResponse>(page, `/api/transactions?search=${marker}&pageSize=100`);
     expect(duringUndo.items.map(row => row.id)).not.toContain(deleted.id);
     expect(db.query(`SELECT undo_expires_at>now() FROM transactions WHERE id='${deleted.id}'::uuid;`)).toBe("t");
-    const beforeReads = scope.snapshot();
+    const beforeReads = scope.cleanupAwareSnapshot();
     const params = new URLSearchParams({ search: marker, from: "2026-09-28", to: "2026-09-28", pageSize: "3" });
     const inside = ownRows.filter(row => ![outsideBefore.id, outsideAfter.id, deleted.id].includes(row.id));
     const rows = page.getByRole("region", { name: "ผลการค้นหา", exact: true }).getByRole("listitem");
@@ -207,7 +208,7 @@ export async function verifyTransactionListFullStack(page: Page, foreignPage: Pa
           await expect(rows).toHaveCount(3); expect(page.url()).toBe(failedURL);
         } finally { await page.unroute("**/api/transactions?*"); }
       }
-      expect(scope!.snapshot()).toBe(beforeReads);
+      assertCleanupOnlyChanges(beforeReads, scope!.cleanupAwareSnapshot());
     });
     await test.step("ignores a held old real API response after a newer URL completes", async () => {
       await page.goto(`/transactions?search=${marker}&pageSize=3`);
@@ -236,23 +237,33 @@ export async function verifyTransactionListFullStack(page: Page, foreignPage: Pa
       await expect(rows).toHaveCount(0);
       await expect(page.getByText("ไม่พบรายการที่ตรงกับตัวกรอง", { exact: true })).toBeVisible();
       expect(new URL(page.url()).searchParams.get("search")).toBe(`${marker} absent`);
-      expect(scope!.snapshot()).toBe(beforeReads);
+      assertCleanupOnlyChanges(beforeReads, scope!.cleanupAwareSnapshot());
+    });
+    await test.step("preserves read snapshots across actual worker purge and cleans orphaned fixture intents", async () => {
+      await expect.poll(async () => {
+        const current = await read<TransactionPageResponse>(page, `/api/transactions?search=${marker}&pageSize=100`);
+        expect(current.items.map(item => item.id)).not.toContain(deleted.id);
+        assertCleanupOnlyChanges(beforeReads, scope!.cleanupAwareSnapshot());
+        return db.query(`SELECT count(*) FROM transactions WHERE user_id='${owners[0]}' AND id='${deleted.id}';`);
+      }, { timeout: 70000, intervals: [1000] }).toBe("0");
+      assertCleanupOnlyChanges(beforeReads, scope!.cleanupAwareSnapshot());
+      expect(db.query(`SELECT count(*) FROM idempotency_records WHERE user_id='${owners[0]}' AND resource_id='${deleted.id}';`)).toBe("1");
     });
     await test.step("reads a new snapshot after fixture deletion between pages and recovers an empty page", async () => {
       await page.goto(`/transactions?search=${marker}&pageSize=3`); await expect(rows).toHaveCount(3);
       for (const row of ownRows.filter(row => row.id !== deleted.id)) scope!.softDelete(row.id);
-      const afterMutation = scope!.snapshot();
+      const afterMutation = scope!.cleanupAwareSnapshot();
       await page.getByRole("button", { name: "หน้าถัดไป", exact: true }).click();
       await expect(page.getByText("หน้านี้ไม่มีรายการ", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "กลับหน้าแรก", exact: true }).click();
       await expect(page.getByText("ไม่พบรายการที่ตรงกับตัวกรอง", { exact: true })).toBeVisible();
       const empty = await read<TransactionPageResponse>(page, `/api/transactions?search=${marker}`);
       expect(empty.total).toBe("0"); expect(empty.items).toEqual([]);
-      expect(scope!.snapshot()).toBe(afterMutation);
+      assertCleanupOnlyChanges(afterMutation, scope!.cleanupAwareSnapshot());
     });
   } finally {
     try { if (scope) scope.cleanup(); else db.cleanupAccounts(createdAccounts); }
-    finally { expect(db.snapshot(owners)).toBe(original); }
+    finally { assertCleanupOnlyChanges(original, db.cleanupAwareSnapshot(owners)); }
   }
   await test.step("does not restore private list/options after actual Logout and history navigation", async () => {
     await page.goto("/transactions");

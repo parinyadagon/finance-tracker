@@ -41,7 +41,7 @@ func RegisterTransactionLifecycle(server *echo.Echo, service TransactionLifecycl
 			}
 			return publicTransactionLifecycleError(err)
 		}
-		return c.JSON(200, DeleteTransactionResponse{UndoToken: result.UndoToken, UndoExpiresAt: result.UndoExpiresAt.UTC().Format(time.RFC3339Nano)})
+		return c.JSON(200, DeleteTransactionResponse{UndoToken: result.UndoToken, UndoExpiresAt: result.UndoExpiresAt.UTC().Format(time.RFC3339Nano), ServerTime: result.ServerTime.UTC().Format(time.RFC3339Nano)})
 	})
 	server.POST("/api/transactions/undo", func(c *echo.Context) error {
 		owner, err := authenticatedOwner(c, sessions, cookies)

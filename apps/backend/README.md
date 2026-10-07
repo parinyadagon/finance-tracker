@@ -292,12 +292,14 @@ List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ
 
 | API | Request | Success |
 |---|---|---|
-| `DELETE /api/transactions/:id` | `{version}` | `200 {undoToken, undoExpiresAt}` |
+| `DELETE /api/transactions/:id` | `{version}` | `200 {undoToken, undoExpiresAt, serverTime}` |
 | `POST /api/transactions/undo` | `{undoToken}` | `200 TransactionDetailResponse` |
 
 ทั้งสอง route ใช้ session/CSRF/Origin guard เดิม Delete ยืนยัน version ของรายการที่บันทึกอยู่; ไม่พบ/ต่าง owner/ถูกลบแล้วตอบ 404 และ stale version ตอบ 409 พร้อม latest representation ตาม contract เดิม Token เป็น canonical unpadded base64url ของ random 32 bytes เก็บเฉพาะ SHA-256 hash ในฐานข้อมูล Malformed token ตอบ 422 ส่วน token รูปแบบถูกต้องที่ไม่สามารถใช้ได้ตอบ `410 UNDO_EXPIRED` เหมือนกันทุกกรณี
 
 [Lifecycle service](internal/ledger/application/transaction_lifecycle.go) ใช้ READ COMMITTED, ล็อกบัญชีที่เกี่ยวข้องตามลำดับ ID และอ่าน Transaction ใหม่พร้อม row lock ก่อน mutation ใช้ database clock หลัง locks; Delete เพิ่ม version และกำหนดช่วง Undo 10 วินาที Restore ตรวจ deadline ซ้ำใน SQL และเพิ่ม version โดยคง ID/reference/usage markers ทั้งสอง mutation ตรวจ derived balance ให้อยู่ใน bigint range และ rollback เมื่อ write/commit ล้มเหลว
+
+`serverTime` เป็น UTC RFC3339Nano อ้างอิง PostgreSQL clock ที่อ่านหลังตรวจ balance ภายใน transaction และชดเชยเวลาถึง commit สำเร็จด้วย monotonic elapsed time ไม่มี database read หลัง commit หากการอ่าน clock ล้มเหลวจะ rollback และไม่คืน token เป็น additive API field; Backend ต้องพร้อมก่อน client ใหม่ที่ต้องใช้ field นี้ โดยไม่เพิ่ม migration หรือเปลี่ยนช่วง Undo
 
 [Token adapter](internal/ledger/adapter/token/undo.go) และ [worker](internal/ledger/adapter/worker/transaction_cleanup.go) ประกอบที่ `cmd/api` Worker ทำรอบแรกเมื่อเริ่ม process จากนั้นทุกหนึ่งนาที ครั้งละไม่เกิน 500 รายการ ใช้ `FOR UPDATE SKIP LOCKED` และตรวจ expiry ซ้ำก่อน DELETE แต่ละรอบมี timeout 5 วินาทีและ retry ในรอบถัดไปเมื่อผิดพลาด Shutdown cancel/join worker ก่อนปิด pool Log เก็บเฉพาะจำนวน/ระยะเวลา/สถานะ ไม่มี token หรือ SQL error detail
 
