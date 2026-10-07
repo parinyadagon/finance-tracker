@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { StrictMode, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
@@ -35,7 +35,7 @@ function setup(options: Partial<Parameters<typeof TransactionLifecycleProvider>[
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>) { await user.click(screen.getByRole("button", { name: "ลบ" })); await user.click(screen.getByRole("button", { name: "ยืนยันลบ" })); }
 beforeEach(() => { refresh.mockClear(); replace.mockClear(); window.history.replaceState(null, "", "/transactions"); });
-afterEach(() => { toast.dismiss(); vi.restoreAllMocks(); });
+afterEach(() => { toast.close(); vi.restoreAllMocks(); });
 
 it("confirms the saved representation, issues one Delete and Undo, and refreshes only after success", async () => {
   const s = setup(); await s.user.click(screen.getByRole("button", { name: "ลบ" }));
@@ -85,6 +85,8 @@ it("resolves lost Undo response through an active latest representation without 
 it("expires on the server deadline without extending the window on rerender or hover", async () => {
   let instant = base; const s = setup({ clock: () => instant }); await confirm(s.user);
   const undo = await screen.findByRole("button", { name: "Undo" }); await s.user.hover(undo);
+  act(() => undo.focus()); await s.user.keyboard("{Escape}");
+  expect(undo).toBeVisible();
   instant = base + 10000;
   await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument(), { timeout: 1500 });
   expect(s.restore).not.toHaveBeenCalled();

@@ -96,6 +96,21 @@ FT-14 รอบผ่านตรวจ light/dark 320/390/768/1440px พร้�
 
 รักษา `TDG.md` ของผู้ใช้โดยไม่แก้ไขหรือรวมใน commit ลบ temporary harness/session snapshots หลังตรวจ และคืน Finance Tracker Preview/Dev database/Caddy เป็น stopped โดยไม่ลบ volumes หรือหยุด PostgreSQL ของโปรเจกต์อื่น
 
+## รอบเปลี่ยน notification component — shadcn Base UI Toast
+
+เปลี่ยนเฉพาะ component จาก Sonner เป็น [shadcn Base UI Toast](../../apps/frontend/components/ui/toast.tsx) และ mapping API ของ toast; ถอน dependency Sonner ใช้ CSS ที่ build กับแอปภายใต้ CSP เดิม คง Provider/memory token/deadline/recovery และ Undo 10 วินาทีเดิม Refresh ยังทำให้ Undo หาย ไม่เพิ่ม persistence หรือแก้ Backend Undo ไม่มีปุ่มปิด/swipe dismissal และ Escape ไม่ปิด notification
+
+| การตรวจรอบ component | ผลและหลักฐาน |
+|---|---|
+| API/provider tests | ผ่าน 15/15 ใน 2 files รวมหลาย Undo, deadline/hover/focus/Escape, clock skew, response ล่าช้า/หาย, 410 และ session reset |
+| TypeScript/ESLint | `corepack pnpm exec tsc --noEmit` และ `corepack pnpm lint` ผ่านหลังลบ temporary harness |
+| HTTPS Preview production build และ smoke | ผ่าน Next.js TypeScript/standalone build และ TLS/web/assets/liveness/readiness/routing/error envelope; logs ใน ignored `infra/.state/ft14-base-toast-preview.log` และ `ft14-base-toast-smoke.log` |
+| Browser FT-14 | ผ่าน 1/1 ใน 46.8 วินาทีบน HTTPS Preview: light/dark 320/390/768/1440px, keyboard Undo, balance/version, clock skew, saved edit draft/Cancel, client navigation, conflict/read/reconfirm, lost response, foreign token, expiry และ actual worker purge; log ใน ignored `infra/.state/ft14-base-toast-browser-final.log` และภาพใน `apps/frontend/test-results/ft14-base-toast` |
+
+Browser สองรอบแรกผ่าน matrix แต่หยุดที่ edit fixture: `fill("999.99")` ได้ค่า `123.45999.99` ใช้ temporary harness ให้กรอกและรอยืนยันค่าก่อนตรวจ Cancel แล้วรัน scenarios เดิมต่อจนผ่าน โดยไม่แก้ production form หรือไฟล์ E2E เดิม ตรวจภาพ mobile dark/desktop light แบบ manual และ mobile geometry ผ่าน Temporary harness/import ถูก ESLint ตรวจพบก่อนลบและรัน checks ซ้ำ
+
+ใช้ Auth identities เดิมและ cleanup เฉพาะ fixture rows/idempotency records ไม่ reset database; ลบ temporary harness/identity JSON หลังตรวจ หยุดเฉพาะ Preview ที่เริ่มในรอบนี้ คง Dev database/Caddy และ PostgreSQL ของโปรเจกต์อื่นที่ทำงานอยู่ก่อนเริ่ม รักษา `TDG.md` ไม่รวมใน commit รอบนี้ไม่ได้รัน full `check --database` หรือ FT-12 ซ้ำเพราะเปลี่ยนเฉพาะ Frontend component; owner acceptance, push/deploy และการปิด Linear issue ยังแยกเช่นเดิม
+
 ## เกณฑ์ตรวจรับโดยเจ้าของ
 
 - [ ] ตรวจ dialog แสดง saved representation และปุ่ม Cancel/Confirm ชัดเจน โดยเฉพาะหน้าแก้ที่มี unsaved draft
