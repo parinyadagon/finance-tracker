@@ -53,7 +53,10 @@ function imports(source) {
   const edges = [];
   const issues = [];
   const checker = lexicalChecker(source);
-  const unbound = (node) => ts.isIdentifier(node) && !checker.getSymbolAtLocation(node)?.declarations?.length;
+  const commonJsNames = ["require", "exports", "module"];
+  const globalObjects = ["globalThis", "window", "self"];
+  const unbound = (node) => ts.isIdentifier(node) && !(ts.isShorthandPropertyAssignment(node.parent)
+    ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node))?.declarations?.length;
   function visit(node) {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -76,14 +79,21 @@ function imports(source) {
         issues.push("Computed imports cannot be checked statically; use a literal import.");
       }
     } else if (ts.isImportEqualsDeclaration(node) ||
-      (ts.isIdentifier(node) && ["require", "exports"].includes(node.text) && unbound(node) &&
-        !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)) ||
+      (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer &&
+        unbound(node.initializer) && globalObjects.includes(node.initializer.text) && node.name.elements.some((element) => {
+          let key = element.propertyName ?? element.name;
+          if (ts.isComputedPropertyName(key)) key = key.expression;
+          return (ts.isIdentifier(key) || ts.isStringLiteral(key)) && commonJsNames.includes(key.text);
+        })) ||
+      (ts.isIdentifier(node) && commonJsNames.includes(node.text) && unbound(node) &&
+        !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+        !(node.text === "module" && ts.isBindingElement(node.parent) && node.parent.propertyName === node)) ||
       (ts.isPropertyAccessExpression(node) &&
-        unbound(node.expression) && (node.expression.text === "exports" || (node.expression.text === "module" && node.name.text === "exports") ||
-          (["globalThis", "window", "self"].includes(node.expression.text) && ["require", "exports", "module"].includes(node.name.text)))) ||
+        unbound(node.expression) && (node.expression.text === "exports" ||
+          (globalObjects.includes(node.expression.text) && commonJsNames.includes(node.name.text)))) ||
       (ts.isElementAccessExpression(node) &&
-        unbound(node.expression) && (["module", "exports"].includes(node.expression.text) ||
-          (["globalThis", "window", "self"].includes(node.expression.text) && ts.isStringLiteral(node.argumentExpression) && ["require", "exports", "module"].includes(node.argumentExpression.text))))) {
+        unbound(node.expression) && (node.expression.text === "exports" ||
+          (globalObjects.includes(node.expression.text) && ts.isStringLiteral(node.argumentExpression) && commonJsNames.includes(node.argumentExpression.text))))) {
       issues.push("CommonJS is not supported in production frontend modules; use ESM imports and exports.");
     }
     ts.forEachChild(node, visit);
