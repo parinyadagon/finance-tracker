@@ -105,6 +105,8 @@ async function logout(page: Page) {
 }
 
 test.describe("enabled public Sign Up", () => {
+  // Serial retries rerun registration after this suite consumes the shared IP quota.
+  test.describe.configure({ retries: 0 });
   test.skip(signUpMode !== "enabled", "enabled Sign Up scenarios are not selected");
 
   test("redirects unauthenticated account pages to Login", async ({ page }) => {
