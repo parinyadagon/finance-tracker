@@ -282,6 +282,8 @@ List และหน้าแก้ Income/Expense ส่ง saved representatio
 
 เมื่อ response หาย ให้ผู้ใช้สั่งอ่านล่าสุดก่อนส่ง mutation ใหม่ หาก Delete commit แล้วแต่ raw token ไม่ถึง browser จะกู้ token จาก read ไม่ได้; UI แจ้งข้อจำกัดนี้ ส่วน Undo response หายใช้ detail/version ตรวจว่ารายการกลับมาแล้วหรือยัง การโหลด view ล้มเหลวหลัง mutation สำเร็จ retry เฉพาะ reads/invalidation ไม่ส่ง mutation ซ้ำ
 
+Undo และ recovery ทุกรายการที่ยังอยู่ใน Provider แสดงในพื้นที่เลื่อนแยกจาก generic notifications จึงยังเข้าถึงได้เมื่อมีมากกว่า 5 รายการ โดย generic notifications คง native limit 5 และ close/timeout เดิม ทั้งสองพื้นที่จำกัดความสูงตาม viewport และอยู่เหนือ Bottom Dock บนมือถือ F6 เข้าพื้นที่ generic เมื่อมีรายการ และเข้าพื้นที่ Undo เมื่อ generic store ว่าง; Shift+Tab จากพื้นที่นั้นกลับ control เดิม การเพิ่ม notification ไม่ดึง focus จากหน้า
+
 Success invalidate list/new/accounts/Dashboard และ dynamic edit pages ส่วนจำนวนเงิน/balance มาจาก server reads; ล้าง session จะ abort และไม่รับ late response จาก session เดิม ผล browser matrix และ manual owner acceptance อยู่ใน [FT-14 validation](../../docs/product/ft-14-validation.md)
 
 FT-12 full-stack fixtures อ่าน PostgreSQL time พร้อม ledger snapshot ใน query เดียว และอนุญาตเฉพาะ Transaction ที่เดิม soft-delete/หมดอายุแล้วหายจาก physical cleanup ทุก row ที่ยังอยู่, accounts, categories และ idempotency records ต้องตรงเดิม การคืนข้อมูลหลัง fixtures ใช้ comparison เดียวกัน โดย cleanup รวม ID จาก manifest ที่ตรวจ owner/account/note marker แล้วกับ rows ที่ยังค้นพบ เพื่อเก็บกวาด idempotency records แม้ worker purge Transaction ไปแล้ว Snapshot interface เดิมของ tests อื่นยังคงอยู่ และไม่หยุด worker ระหว่างตรวจ
