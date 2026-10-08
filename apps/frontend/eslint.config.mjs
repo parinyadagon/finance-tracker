@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { readdirSync } from "node:fs";
+import { architectureRule } from "./eslint-boundaries.mjs";
 
 const parentRelativeImport = {
   regex: "^(?:\\.\\./|\\./[^/]+/)",
@@ -51,26 +52,6 @@ const existingViews = {
   transactions: ["features/transactions/recent/recent-transactions.tsx", "features/transactions/components/transaction-type-navigation.tsx"],
 };
 
-// Check the actual directive, including client modules whose names do not follow a convention.
-const clientRuntimeRule = {
-  meta: { type: "problem", schema: [], messages: { server: "Client modules must not import server runtime dependencies." } },
-  create(context) {
-    let client = false;
-    function check(node) {
-      if (!client || !node.source || node.importKind === "type" || node.exportKind === "type") return;
-      if (node.specifiers?.length && node.specifiers.every((item) => item.importKind === "type" || item.exportKind === "type")) return;
-      const source = node.source.value?.replace(/\.(?:[cm]?[jt]sx?)$/, "");
-      if (typeof source === "string" && /^(?:server-only|next\/headers|@\/lib\/api\/server|(?:@\/features\/|\.\/).*\bserver)$/.test(source)) {
-        context.report({ node: node.source, messageId: "server" });
-      }
-    }
-    return {
-      Program(node) { client = node.body.some((item) => item.directive === "use client"); },
-      ImportDeclaration: check, ExportNamedDeclaration: check, ExportAllDeclaration: check, ImportExpression: check,
-    };
-  },
-};
-
 const dynamicImportsRule = {
   meta: {
     type: "problem",
@@ -102,11 +83,12 @@ function importRules(patterns) {
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" } },
   {
-    plugins: { "finance-boundaries": { rules: { "client-runtime": clientRuntimeRule, "dynamic-imports": dynamicImportsRule } } },
+    plugins: { "finance-boundaries": { rules: { "client-runtime": architectureRule, "dynamic-imports": dynamicImportsRule } } },
   },
   {
-    files: ["**/*.{ts,tsx,mts}"],
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     ignores: ["lib/api/generated/**"],
     rules: {
       "finance-boundaries/client-runtime": "error",
@@ -115,9 +97,9 @@ const eslintConfig = defineConfig([
   },
   {
     files: [
-      "components/**/*.{ts,tsx}",
-      "lib/**/*.{ts,tsx}",
-      "providers/**/*.{ts,tsx}",
+      "components/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
+      "lib/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
+      "providers/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
     ],
     ignores: ["lib/api/generated/**"],
     rules: {
@@ -125,7 +107,7 @@ const eslintConfig = defineConfig([
     },
   },
   ...features.map((feature) => ({
-    files: [`features/${feature}/**/*.{ts,tsx}`],
+    files: [`features/${feature}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}`],
     rules: {
       ...importRules([parentRelativeImport, featureImports(feature)]),
     },
@@ -135,20 +117,16 @@ const eslintConfig = defineConfig([
     rules: {
       ...importRules([parentRelativeImport, featureImports(feature), viewLogicImports]),
       "no-restricted-globals": ["error", { name: "fetch", message: "Views must receive data through props." }],
-      "no-restricted-syntax": ["error", {
-        selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='fetch']",
-        message: "Views must receive data through props instead of calling a transport.",
-      }],
     },
   })),
   {
-    files: ["app/**/*.{ts,tsx}"],
+    files: ["app/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     rules: {
       ...importRules([parentRelativeImport, appFeatureInternals]),
     },
   },
   {
-    files: ["lib/api/generated/**/*.{ts,tsx}"],
+    files: ["lib/api/generated/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     rules: {
       ...importRules([parentRelativeImport, generatedImports]),
     },

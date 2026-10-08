@@ -91,6 +91,30 @@ Inbound Adapter ──> Application ──> Domain
 
 Ledger implementation ปัจจุบันแยก `OnboardingService` และ `AccountService` ภายใน package `application` เดียว โดยใช้ `AccountUnitOfWork`/`AccountTransaction` และ `AccountReader` ตาม capability; HTTP composition แยก `RegisterOnboarding`/`RegisterAccounts` ส่วน PostgreSQL ใช้ concrete Repository และ transaction implementation ร่วมกับ Income/Expense การแยกนี้คง consistency boundaries, owner advisory lock และ transaction sequence เดิม ดูไฟล์และ wiring ที่ [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) โฟลเดอร์ `application/port/` ใน target blueprint ด้านล่างเป็นเป้าหมายของระบบเต็ม ไม่ใช่ข้อกำหนดให้แยก Go package ใน refactor นี้
 
+## Static analysis ที่มี implementation
+
+[Go archcheck](../../apps/backend/cmd/archcheck/main.go) ตรวจ source imports ทุก `.go` ใต้ `cmd`, `internal`, `migrations` รวม tests และ build tags ที่ไม่ active โดยไม่อาศัย compiler package selection ไฟล์ที่ parse ไม่ได้หรือ source layout ไม่รู้จักทำให้ check ไม่ผ่าน
+
+| Source | Dependencies ที่ checker อนุญาต |
+|---|---|
+| Domain | Domain ของเจ้าของเดียวกัน, pure standard-library allowlist, `golang.org/x/text` และ embedded `time/tzdata` |
+| Application | Application API ของ modules, Domain ของเจ้าของเดียวกัน, pure dependencies และ `crypto/rand` สำหรับ token generation |
+| Adapter | Application API, Domain ของเจ้าของเดียวกัน, adapter package เดียวกัน และ Platform |
+| Platform | Platform และ embedded `migrations`; ห้าม production imports เข้า business modules |
+| Composition (`cmd`, `migrations`) | Concrete dependencies ที่ใช้ประกอบระบบ |
+
+Application ใช้ technical idempotency contract ได้เฉพาะ `Store`, `Request`, `Record`, `ValidKey` ตรวจ selectors ของ named imports รวม aliases; dot/blank imports ของ contract ไม่ผ่าน Tests ใช้ `testing`/`reflect` เพิ่มได้ ข้อยกเว้นข้าม adapter ของ integration composition ระบุเป็นคู่ exact source file/import ใน `compositionTestImports` ไม่ยกเว้นให้ production siblings หรือ tests อื่น
+
+[Checker tests](../../apps/backend/cmd/archcheck/main_test.go) ตรวจกฎด้วย source fixtures และ repository จริง `go vet`, compiler และ tests ยังตรวจ compiled code ตาม build tags ที่ active จึงไม่กล่าวอ้างว่าตรวจ dependency cycles ของทุก build-tag combination แล้ว Import analysis ไม่พิสูจน์ SQL table ownership, transaction locks/atomicity, money precision หรือผลข้างเคียงภายใน dependencies เรื่องเหล่านี้ยังต้องใช้ code review และ behavior/integration tests
+
+Architecture checker parse ด้วย `parser.SkipObjectResolution` และใช้ `go/types.Info.Uses` แยก imported package จาก local bindings สำหรับ idempotency contract การ resolve นี้ทำต่อไฟล์ด้วย importer ที่สร้างเฉพาะ package identity เพื่อครอบคลุม source ที่ build tags ไม่เลือก ไม่ใช่ compiler ที่ตรวจ API types จริง หาก qualifier ที่เกี่ยวข้อง resolve ไม่ได้ให้ check ไม่ผ่าน
+
+[Deprecated API gate](../../apps/backend/tools/cmd/deprecatedcheck/main.go) ใช้ upstream Staticcheck `v0.8.1` rule `SA1019` และกฎ `DEPR1001` เสริมเฉพาะ deprecated binding fields ของ `go/ast.Ident.Obj`, `go/ast.File.Scope`, `go/ast.File.Unresolved` ตั้งแต่ Go 1.22 Upstream เวอร์ชันนี้ละ trailing field comments และไม่มี fields เหล่านี้ในข้อมูล stdlib deprecations กฎเสริมตรวจ canonical field object รวม aliases, embedded fields และ composite literals ไม่ตรวจจากชื่อ `Obj` อย่างเดียว
+
+`DEPR1002` ใช้ upstream `facts/deprecated.Analyzer` สำหรับ canonical symbols/packages ของ module `finance-tracker/apps/api` และ subpackages เพราะ `SA1019` มอง import paths ที่ไม่มีจุดเป็น stdlib แล้วข้าม entries ที่ไม่รู้จัก กฎนี้ตรวจ identifier uses รวม same-package uses, dot imports และ generic method/field origins และตรวจ deprecated package annotations จาก import specs รวม blank imports อนุญาตให้ประกาศ deprecated API ที่ยังไม่มี use ได้ ไม่เขียน comment parser ใหม่
+
+Gate ใช้ `-checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all` แบบ text diagnostics กับ Backend `./...` และ handwritten `tools/cmd/...` Findings ที่ถูก `//lint:ignore` หรือ `//lint:file-ignore` ยังทำให้ command ไม่ผ่าน ตรวจ active build tags และ tests ที่ compiler เลือก ต่างจาก architecture checker ที่อ่านทุก source `SA1019` ตรวจ imported package/symbol annotations แต่มีข้อยกเว้นของ upstream เช่น same-package uses ของ external packages, deprecated function bodies และ stdlib entries ที่ upstream ยังไม่รู้จัก `DEPR1002` เข้มงวดกับ project uses ที่มี upstream facts แต่ไม่ตรวจ external dotless modules อื่น จึงไม่ใช่หลักฐานว่าตรวจ deprecated APIs ทุกตัวแล้ว ไม่ตรวจ live Go module retirement metadata [CLI tests](../../apps/backend/tools/cmd/deprecatedcheck/main_test.go) ยืนยันทั้ง rejected APIs, suppression และ modern/unrelated fields ที่ต้องผ่าน
+
 ## Data Ownership และการสื่อสารระหว่าง Module
 
 Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `account_lock.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring

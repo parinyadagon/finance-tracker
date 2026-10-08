@@ -80,7 +80,7 @@ bash infra/app.sh smoke
 | `dev` | เริ่ม Full Stack Dev และป้องกัน runner ซ้ำใน checkout เดียวกัน |
 | `preview` | build/start Caddy/PostgreSQL, one-shot role provisioning/migration แล้วจึงเปิด Preview API/Web |
 | `logs` | ติดตาม Docker service logs |
-| `check` | ตรวจ contract drift, gofmt, vet, Go tests/binaries และ Frontend lint/standalone build |
+| `check` | ตรวจ contract drift, gofmt, Go architecture/vet/tests/binaries และ Frontend zero-warning lint, explicit typecheck, tests/standalone build |
 | `check --database` | start/provision/migrate Dev database แล้วตรวจ isolated PostgreSQL migrations, constraints, grants และ readiness เพิ่มจาก checks เดิม |
 | `smoke --mode dev` | ตรวจ certificate จริง, Web/assets, API JSON และ routing ของ Dev |
 | `smoke --mode preview` | ตรวจแบบเดียวกันสำหรับ Preview |
@@ -94,6 +94,14 @@ bash infra/app.sh smoke
 | `trust` | export และ trust root certificate ใน Windows Current User |
 
 `Ctrl+C` ใน terminal ของ `dev` ปิด Air/Go, Next.js และ log followers แต่คง Docker infrastructure ให้ใช้ต่อ `stop-dev` จากอีก terminal หยุด runner และฐานข้อมูล Dev สคริปต์เก็บ PID พร้อมเวลาเริ่มของ runner และ native child process แต่ละตัว จึงกู้และปิด process tree เดิมได้แม้ runner หลักถูก terminate ไปก่อน โดยจะตรวจ identity ก่อนปิด ไม่ค้นหา process จากชื่อ executable และตรวจยืนยันว่าพอร์ต `3000`/`8080` ว่างหลังหยุด
+
+### Static analysis ใน local และ CI
+
+`check` เรียก `go run ./cmd/archcheck` กับ deprecated API gate ก่อน vet/tests Tools module pin Staticcheck `v0.8.1` และตรวจ wrapper แยกด้วย vet/tests สำหรับ `SA1019`, `DEPR1001` ของ `go/ast` fields และ `DEPR1002` ของ project APIs/packages การเรียก Frontend `corepack pnpm lint` รวม typed deprecation และ lockfile package metadata checks แล้วเรียก `corepack pnpm typecheck` ก่อน tests/build ใช้ entrypoint เดียวกันใน [Full-stack CI](../.github/workflows/ci.yml) ทั้ง Ubuntu/Windows CI cache รวม tools `go.sum` และตรวจ tidy drift ของทั้งสอง modules รายกฎ, source scope และข้อยกเว้น ESLint exact version อยู่ใน [Backend Architecture](../docs/architecture/backend-architecture.md#static-analysis-ที่มี-implementation) และ [Frontend Architecture](../docs/architecture/frontend-architecture.md#static-analysis-ที่มี-implementation)
+
+Frontend `test` รัน architecture/deprecation probes ก่อน UI/HTTP tests ที่เหลือเพื่อลดการแย่ง CPU ระหว่าง ESLint/TypeScript initialization กับ UI ทุก tests ยังอยู่ในคำสั่งเดียวกัน และไม่ได้เพิ่ม business-test timeouts
+
+`check` ที่ไม่มี `--database` ไม่ใช่หลักฐานว่า PostgreSQL integration ผ่าน Tests ที่ต้องใช้ฐานข้อมูลจะ skip ตาม fixtures เดิม เช่นเดียวกับผล local ที่ไม่แทน GitHub Actions หรือ HTTPS/browser acceptance
 
 ## HTTPS และ local CA
 

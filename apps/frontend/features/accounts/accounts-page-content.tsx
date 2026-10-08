@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useController, useForm } from "react-hook-form";
 
 import type { AccountSummaryResponse, CreateAccountRequest, UpdateAccountRequest } from "@/lib/api/generated/ledger";
@@ -177,7 +177,7 @@ export function AccountsPageContent({
     }
   }
 
-  const submitHandler = (event: FormEvent<HTMLFormElement>) => handleSubmit(onSubmit, (invalid) => {
+  const submitHandler = (event: SubmitEvent<HTMLFormElement>) => handleSubmit(onSubmit, (invalid) => {
     for (const field of ["name", "type", "openingBalance", "trackingStartDate"] as const) {
       if (invalid[field]) { setFocusTarget({ field }); return; }
     }

@@ -49,7 +49,7 @@ describe("Sign Up form schema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.flatten().fieldErrors.confirmPassword).toBeDefined();
+      expect(result.error.issues.some((issue) => issue.path[0] === "confirmPassword")).toBe(true);
     }
   });
 });

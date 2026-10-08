@@ -14,7 +14,7 @@ describe("Frontend architecture boundaries through the real ESLint config", () =
   beforeAll(async () => {
     // Load plugins/configuration as suite setup, outside the first case's budget.
     await eslint.calculateConfigForFile("app/probe.tsx");
-  });
+  }, 30_000);
 
   it.each([
     ["app/probe.tsx", 'import { readAccounts } from "@/features/accounts/api/server";'],
