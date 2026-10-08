@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast, Toaster } from "@/components/ui/toast";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
@@ -32,15 +32,15 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   const [revision, setRevision] = useState(0);
   const [deletedIDs, setDeletedIDs] = useState<string[]>([]);
   const [now, setNow] = useState(clock);
-  const liveDialog = useRef(dialog); liveDialog.current = dialog;
-  const liveEntries = useRef(entries); liveEntries.current = entries;
+  const liveDialog = useRef(dialog);
   const epoch = useRef(0);
   const ended = useRef(false);
   const deleteLock = useRef(false);
   const undoLocks = useRef(new Set<string>());
   const aborts = useRef(new Set<AbortController>());
   const sourceFocus = useRef<HTMLElement | null>(null);
-  const previousNotices = useRef<string[]>([]);
+
+  useLayoutEffect(() => { liveDialog.current = dialog; }, [dialog]);
 
   useEffect(() => {
     ended.current = false;
@@ -48,7 +48,6 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       epoch.current++; ended.current = true; deleteLock.current = false; undoLocks.current.clear();
       for (const controller of aborts.current) controller.abort();
       aborts.current.clear();
-      for (const item of liveEntries.current) toast.close(noticeID(item.id));
       toast.close("ft14-refresh"); setDialog(undefined); setEntries([]); setDeletedIDs([]);
     };
     const unsubscribe = subscribeBrowserSessionReset(reset);
@@ -78,7 +77,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   }
 
   function patchEntry(id: string, patch: Partial<Entry>) { setEntries((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item)); }
-  function removeEntry(id: string) { setEntries((items) => items.filter((item) => item.id !== id)); toast.close(noticeID(id)); }
+  function removeEntry(id: string) { setEntries((items) => items.filter((item) => item.id !== id)); }
   function restoredEntry(id: string) { removeEntry(id); setDeletedIDs((ids) => ids.filter((value) => value !== id)); setRevision((value) => value + 1); }
 
   async function attemptUndo(entry: Entry, checking = false) {
@@ -113,14 +112,6 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       else patchEntry(entry.id, { pending: false, checking: checking || unknownMutation(error), failure: checking || unknownMutation(error) ? "ยังยืนยันผล Undo ไม่ได้ กรุณาตรวจข้อมูลล่าสุดก่อนส่งอีกครั้ง" : presentAPIError(error).message });
     } finally { aborts.current.delete(controller); if (generation === epoch.current) undoLocks.current.delete(entry.id); }
   }
-
-  useEffect(() => {
-    const ids = entries.map((item) => noticeID(item.id));
-    for (const id of previousNotices.current) if (!ids.includes(id)) toast.close(id);
-    previousNotices.current = ids;
-    for (const item of entries) toast.add({ data: { content: <UndoNotificationView id={item.id} summary={item.summary} seconds={Math.max(0, Math.ceil((item.expires - now) / 1000))} pending={Boolean(item.pending)} checking={Boolean(item.checking)} failure={item.failure}
-      onUndo={() => { void attemptUndo(item); }} onCheck={() => { void attemptUndo(item, true); }} /> }, id: noticeID(item.id), timeout: 0 });
-  });
 
   async function confirmDelete() {
     const current = liveDialog.current;
@@ -167,7 +158,8 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     sourceFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDialog({ transaction: { ...transaction }, returnTo });
   } };
-  return <Context.Provider value={controller}>{children}<Toaster />
+  return <Context.Provider value={controller}>{children}<Toaster protectedNotifications={entries.map((item) => ({ id: noticeID(item.id), content: <UndoNotificationView id={item.id} summary={item.summary} seconds={Math.max(0, Math.ceil((item.expires - now) / 1000))} pending={Boolean(item.pending)} checking={Boolean(item.checking)} failure={item.failure}
+      onUndo={() => { void attemptUndo(item); }} onCheck={() => { void attemptUndo(item, true); }} /> }))} />
     <TransactionDeleteView state={dialog} onCancel={() => { if (!deleteLock.current) setDialog(undefined); }} onConfirm={() => { void confirmDelete(); }} onRead={() => { void readLatest(); }}
       onReturn={() => { const current = liveDialog.current; setDialog(undefined); if (current) void refresh(epoch.current, current.returnTo, current.transaction.id); }}
       finalFocus={() => sourceFocus.current?.isConnected ? sourceFocus.current : document.querySelector<HTMLElement>("#txn-results-title")} />

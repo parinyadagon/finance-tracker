@@ -111,6 +111,34 @@ Browser สองรอบแรกผ่าน matrix แต่หยุดท�
 
 ใช้ Auth identities เดิมและ cleanup เฉพาะ fixture rows/idempotency records ไม่ reset database; ลบ temporary harness/identity JSON หลังตรวจ หยุดเฉพาะ Preview ที่เริ่มในรอบนี้ คง Dev database/Caddy และ PostgreSQL ของโปรเจกต์อื่นที่ทำงานอยู่ก่อนเริ่ม รักษา `TDG.md` ไม่รวมใน commit รอบนี้ไม่ได้รัน full `check --database` หรือ FT-12 ซ้ำเพราะเปลี่ยนเฉพาะ Frontend component; owner acceptance, push/deploy และการปิด Linear issue ยังแยกเช่นเดิม
 
+## รอบแก้ Undo ถูกจำกัดด้วยจำนวน Toast
+
+Native Base UI Provider ใช้ `limit=5` กับทุก notification เดิม เมื่อมี Undo มากกว่า 5 รายการ notification เก่าถูกทำให้ `limited` และ `inert` แม้ Provider ยังมี token และยังไม่หมดเวลา Browser reproduction ก่อนแก้ยืนยัน `inert=true`, `limited=true` และปุ่มเก่าสุดอยู่นอก viewport
+
+แก้ให้ [Toaster](../../apps/frontend/components/ui/toast.tsx) รับ projection ของ Undo/recovery จาก lifecycle Provider และแสดงใน native Provider ส่วนตัวที่ไม่มีจำนวนจำกัด โดย rendering store เก็บเฉพาะ ID ส่วน token/deadline/mutation/recovery ยังอยู่กับ Provider เดิม Generic notifications คง native limit 5 ทั้งสองพื้นที่แสดงแบบ normal flow และเลื่อนได้ภายในความสูงของ viewport เหนือ Bottom Dock ไม่มี persistence และ refresh ยังทำให้ Undo หายเช่นเดิม
+
+รักษา F6 ด้วย native Viewport เพียงชุดเดียว: เมื่อ generic store ว่างจึงให้ F6 เข้า Undo region ส่วน Shift+Tab คืน control เดิม การเข้าทาง Tab/click/F6 จำ control ก่อนหน้าเพื่อคืน focus เมื่อ notification สุดท้ายสำเร็จหรือหมดเวลา หาก control ถูกถอดออก จะไม่ดัก Shift+Tab หรือค้าง focus บน region ที่ซ่อนอยู่ การเพิ่ม notification ไม่ดึง focus จากหน้า
+
+| การตรวจรอบแก้ limit | ผลและหลักฐาน |
+|---|---|
+| Regression ก่อนแก้ | Six-Undo test fail เพราะปุ่มเก่าสุดอยู่ใต้ `inert`; browser ก่อนแก้ยืนยัน `inert=true`, `limited=true` ส่วน regression ก่อนแก้ focus รายการสุดท้ายได้รับ `sr-only` region แทน control เดิม |
+| Provider/API tests | ผ่าน 20/20 ใน 2 files รวม six Undo + six generic, native quota/close/promotion, token เก่าสุดถูก restore ครั้งเดียวด้วย Enter, expiry/recovery/session reset, F6/Shift+Tab และ focus หลังรายการสุดท้ายหาย/return control ถูกถอดออก |
+| Full Frontend suite | ผ่าน 490/490 ใน 77 files ด้วย `corepack pnpm test --maxWorkers=1 --testTimeout=20000` ใน 391.74 วินาที; log ใน ignored `infra/.state/ft14-toast-limit-vitest-final-complete.log` |
+| TypeScript/ESLint | `corepack pnpm exec tsc --noEmit` และ `corepack pnpm lint` ผ่านกับ source สุดท้ายหลังนำ temporary harness ออก; logs ใน ignored `infra/.state/ft14-toast-limit-tsc-final-source.log` และ `ft14-toast-limit-lint-final-source.log` |
+| HTTPS Preview production build และ smoke | ผ่าน Next.js TypeScript/standalone build และ verified TLS/web/assets/liveness/readiness=200/routing/error envelope; logs ใน ignored `infra/.state/ft14-toast-limit-preview-final-source.log` และ `ft14-toast-limit-smoke-final-source.log` |
+| Browser component/lifecycle | รอบสุดท้ายผ่าน 8/8 ใน 1.1 นาที: light/dark 320/390/768/1440px, six Undo + six generic, oldest keyboard Undo, F6 ของทั้งสองพื้นที่, Shift+Tab, scroll/bounds เหนือ Dock, no focus stealing และ focus หลัง expiry/last Undo success; log ใน ignored `infra/.state/ft14-toast-limit-browser-verified.log` และภาพใน `apps/frontend/test-results/ft14-toast-limit-verified` |
+| Read-only review | Reviewer อิสระพบ focus รายการสุดท้ายและตรวจ fix กับ regressions ซ้ำแล้วไม่พบ actionable issue เพิ่ม |
+
+Browser รอบนี้ใช้ component/lifecycle จริงและ CSS จาก HTTPS production Preview โดยควบคุม mutation responses/router/monotonic clock ใน temporary harness เพื่อสร้างหลาย Undo พร้อมกัน ไม่ได้ทดสอบ API/PostgreSQL/worker ซ้ำ และไม่มีการสร้างหรือแก้ ledger rows ไม่แทนผล full-stack ของรอบก่อน Temporary harness อยู่ใน ignored `test-results` และนำออกหลังตรวจ
+
+Lint รอบแรกพบการเขียน dialog ref ระหว่าง render หลังตัด imperative notification sync ออก ย้ายการ sync ไป `useLayoutEffect` เพื่อให้ handlers ใช้ dialog ล่าสุดที่ commit แล้ว จากนั้น lint และ tests ผ่าน การเรียก smoke ครั้งแรกใช้ WSL Bash ซึ่งไม่พบ Go จึงรันซ้ำด้วย Git Bash บน Windows ตามคู่มือ infrastructure และผ่าน ไม่เปลี่ยน PATH หรือ configuration ถาวร
+
+Full suite รอบแรกมี timeout ที่ 5 วินาทีขณะรัน checks พร้อมกัน จึงยุติรอบที่ไม่ผ่านและรันซ้ำด้วย worker เดียวกับ timeout 20 วินาทีต่อ test จนผ่านทั้งชุด ไม่เปลี่ยน test timeout ใน configuration ของโปรเจกต์หรือกฎ Undo 10 วินาที
+
+หลังตรวจหยุดเฉพาะ Preview ที่เริ่มในรอบนี้ คง Dev database/Caddy และ PostgreSQL ของโปรเจกต์อื่นที่ทำงานอยู่ก่อนเริ่ม ไม่ลบ volumes รอบนี้ไม่ได้รัน `check --database`, FT-12 หรือ full-stack FT-14 ซ้ำเพราะเปลี่ยนเฉพาะ Frontend presentation
+
+ยังไม่ push/deploy/ปิด Linear issue และ owner acceptance ยังคงแยกจาก automated checks รักษา `TDG.md` ของผู้ใช้และการเปลี่ยนแปลงอื่นนอก scope โดยไม่รวมใน commit
+
 ## เกณฑ์ตรวจรับโดยเจ้าของ
 
 - [ ] ตรวจ dialog แสดง saved representation และปุ่ม Cancel/Confirm ชัดเจน โดยเฉพาะหน้าแก้ที่มี unsaved draft

@@ -1,8 +1,8 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { StrictMode, type ReactNode } from "react";
-import { toast } from "@/components/ui/toast";
+import { toast, Toaster } from "@/components/ui/toast";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
@@ -144,4 +144,115 @@ it("retains read recovery after the monotonic deadline without reusing a token",
   await waitFor(() => expect(screen.getByText("Undo ได้อีก 0 วินาที")).toBeVisible());
   await s.user.click(screen.getByRole("button", { name: "ตรวจข้อมูลล่าสุด" }));
   await waitFor(() => expect(read).toHaveBeenCalledOnce()); expect(restore).toHaveBeenCalledOnce();
+});
+
+it("returns to the page after the last Undo succeeds through direct Tab entry", async () => {
+  const s = setup(); await confirm(s.user);
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  const pageButton = screen.getByRole("button", { name: "ลบ" });
+  act(() => pageButton.focus());
+  await s.user.tab();
+  await s.user.tab();
+  expect(undo).toHaveFocus();
+  await s.user.keyboard("{Enter}");
+  await waitFor(() => expect(s.restore).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+  expect(pageButton).toHaveFocus();
+});
+
+it("returns to the page when the last directly clicked Undo notification expires", async () => {
+  let instant = base;
+  const s = setup({ clock: () => instant }); await confirm(s.user);
+  await screen.findByRole("button", { name: "Undo" });
+  const pageButton = screen.getByRole("button", { name: "ลบ" });
+  act(() => pageButton.focus());
+  await s.user.click(screen.getByText("ลบรายการแล้ว"));
+  expect(document.activeElement?.closest("[data-slot=toast]")).not.toBeNull();
+  instant = base + 10000;
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument(), { timeout: 1500 });
+  expect(pageButton).toHaveFocus();
+  expect(s.restore).not.toHaveBeenCalled();
+});
+
+it("leaves document focus available when the protected region has no connected return control", async () => {
+  const notifications = [{ id: "focus-return", content: <button>Protected action</button> }];
+  const result = render(<Toaster protectedNotifications={notifications}><button>Page control</button></Toaster>);
+  const user = userEvent.setup();
+  act(() => screen.getByRole("button", { name: "Page control" }).focus());
+  await user.keyboard("{F6}");
+  const region = screen.getByRole("region", { name: "รายการที่ Undo หรือ ตรวจข้อมูลล่าสุดได้" });
+  expect(region).toHaveFocus();
+  result.rerender(<Toaster protectedNotifications={notifications} />);
+  expect(fireEvent.keyDown(region, { key: "Tab", shiftKey: true })).toBe(true);
+  result.rerender(<Toaster protectedNotifications={[]} />);
+  expect(document.body).toHaveFocus();
+});
+
+it("enters protected Undo with F6, returns with Shift+Tab, and delegates to native generic notices", async () => {
+  const s = setup(); await confirm(s.user);
+  await screen.findByRole("button", { name: "Undo" });
+  const pageButton = screen.getByRole("button", { name: "ลบ" });
+  act(() => pageButton.focus());
+  await s.user.keyboard("{F6}");
+  expect(screen.getByRole("region", { name: "รายการที่ Undo หรือ ตรวจข้อมูลล่าสุดได้" })).toHaveFocus();
+  await s.user.keyboard("{F6}");
+  await s.user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(pageButton).toHaveFocus();
+  act(() => toast.add({ id: "keyboard-generic", title: "Generic keyboard notice", timeout: 0 }));
+  await s.user.keyboard("{F6}");
+  expect(screen.getByRole("region", { name: "Notifications" })).toHaveFocus();
+  await s.user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(pageButton).toHaveFocus();
+  act(() => toast.close("keyboard-generic"));
+  await waitFor(() => expect(screen.queryByText("Generic keyboard notice")).not.toBeInTheDocument());
+  await s.user.keyboard("{F6}");
+  expect(screen.getByRole("region", { name: "รายการที่ Undo หรือ ตรวจข้อมูลล่าสุดได้" })).toHaveFocus();
+  await s.user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(pageButton).toHaveFocus();
+  expect(s.restore).not.toHaveBeenCalled();
+});
+
+it("keeps six independent Undo capabilities reachable beside the native five generic notices", async () => {
+  const ids = Array.from({ length: 6 }, (_, index) => `transaction-${index}`);
+  const remove = vi.fn(async (id: string) => ({ ...deleted, undoToken: `capability-${id}` }));
+  const restore = vi.fn(async () => ({ ...detail, id: ids[0], version: 3 }));
+  const s = setup({ remove, restore }, <>{ids.map(id => <Trigger key={id} suffix={id} />)}</>);
+  for (const id of ids) {
+    await s.user.click(screen.getByRole("button", { name: `ลบ${id}` }));
+    await s.user.click(screen.getByRole("button", { name: "ยืนยันลบ" }));
+  }
+  const pageButton = screen.getByRole("button", { name: `ลบ${ids[0]}` });
+  act(() => pageButton.focus());
+  act(() => {
+    for (let index = 0; index < 6; index++) toast.add({ id: `generic-${index}`, title: `Notice ${index}`, timeout: 0 });
+  });
+  expect(pageButton).toHaveFocus();
+  const genericRootsBeforeUndo = Array.from(document.querySelectorAll("[data-slot=toast]")).filter(root => /Notice \d/.test(root.textContent ?? ""));
+  expect(genericRootsBeforeUndo).toHaveLength(6);
+  expect(genericRootsBeforeUndo.filter(root => !root.hasAttribute("inert"))).toHaveLength(5);
+  const undo = screen.getAllByRole("button", { name: "Undo" });
+  expect(undo).toHaveLength(6);
+  for (const button of undo) expect(button.closest("[inert]")).toBeNull();
+  const newestGeneric = screen.getByText("Notice 5").closest("[data-slot=toast]");
+  expect(newestGeneric).toBeInstanceOf(HTMLElement);
+  if (!(newestGeneric instanceof HTMLElement)) throw new Error("Missing generic toast");
+  act(() => newestGeneric.focus());
+  await s.user.click(within(newestGeneric).getByRole("button", { name: "ปิดการแจ้งเตือน" }));
+  await waitFor(() => expect(screen.queryByText("Notice 5")).not.toBeInTheDocument());
+  expect(screen.getByText("Notice 0").closest("[inert]")).toBeNull();
+  const oldest = document.getElementById(`undo-summary-${ids[0]}`)?.closest("[data-slot=toast]");
+  const oldestUndo = oldest?.querySelector("button");
+  expect(oldestUndo).toBeInstanceOf(HTMLButtonElement);
+  act(() => oldestUndo?.focus());
+  await s.user.keyboard("{Enter}");
+  await waitFor(() => expect(restore).toHaveBeenCalledOnce());
+  expect(restore.mock.calls[0]).toEqual([`capability-${ids[0]}`, expect.any(AbortSignal)]);
+  expect(document.getElementById(`undo-summary-${ids[0]}`)).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(5);
+  expect(document.activeElement).toHaveAttribute("aria-describedby", `undo-summary-${ids[1]}`);
+  const genericRoots = Array.from(document.querySelectorAll("[data-slot=toast]")).filter(root => /Notice \d/.test(root.textContent ?? ""));
+  expect(genericRoots.filter(root => !root.hasAttribute("inert"))).toHaveLength(4);
+  act(() => clearBrowserSessionState());
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("region", { name: "รายการที่ Undo หรือ ตรวจข้อมูลล่าสุดได้" }).querySelectorAll("[data-slot=toast]")).toHaveLength(0));
 });
