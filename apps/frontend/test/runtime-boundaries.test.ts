@@ -38,6 +38,8 @@ describe("Resolved production runtime graph through the actual ESLint config", (
     ['import { readFile } from "fs";', "server dependency"],
     ['const target = "next/headers"; void import(target);', "Computed imports"],
     ['const fs = require("fs");', "CommonJS"],
+    ['export const fs = module.require("node:fs");', "CommonJS"],
+    ['const load = module.require; export const fs = load("node:fs");', "CommonJS"],
     ['export { value } from "@/features/accounts/./server.ts";', "server dependency"],
     ['export { value } from "@/lib/api/browser/../server";', "server dependency"],
     ['export {', "Cannot parse"],
@@ -89,6 +91,48 @@ describe("Resolved production runtime graph through the actual ESLint config", (
     expect(await diagnostics("features/accounts/probe.ts", 'export function local(require: () => void) { require(); }')).toHaveLength(0);
     expect(await diagnostics("features/accounts/probe.ts", 'export function callback(props: Record<string, () => void>) { props.require(); props.createRequire(); props.exports(); }')).toHaveLength(0);
     expect(await diagnostics("features/accounts/probe.ts", 'import type { Module } from "node:module"; type Loader = typeof import("node:module");')).toHaveLength(0);
+  });
+
+  it.each([
+    'export type Props = { module: boolean }; export const props = { module: true };',
+    'export function local(module: { require: (name: string) => unknown }) { return module.require("node:fs"); }',
+    'export function callback({ module }: { module: () => void }) { module(); }',
+    'export function callback(props: { module: () => void }) { props.module(); }',
+    'export function local(module: { require: (name: string) => unknown }) { const { require: load } = module; return load("node:fs"); }',
+    'export function local(module: () => void) { return { module }; }',
+    'export function local({ module: load }: Record<string, () => void>) { load(); }',
+    'export function local(props: Record<string, () => void>) { const { module: load } = props; load(); }',
+    'export function local(globalThis: Record<string, () => void>) { const { module: load } = globalThis; load(); }',
+    'export function local(props: Record<string, () => void>) { const { "module": load } = props; load(); }',
+    'export function local(globalThis: Record<string, () => void>) { const { ["module"]: load } = globalThis; load(); }',
+    'import type { Module as module } from "node:module"; export type Loader = module;',
+  ])("permits bound module values and property/type keys: %s", async (code) => {
+    expect(await diagnostics("features/accounts/probe.ts", code)).toHaveLength(0);
+  });
+
+  it.each([
+    'export const fs = module.require("node:fs");',
+    'const load = module.require; export const fs = load("node:fs");',
+    'const loader = module; export const fs = loader.require("node:fs");',
+    'const { require: load } = module; export const fs = load("node:fs");',
+    'const loaders = { module }; export const fs = loaders.module.require("node:fs");',
+  ])("rejects unbound CommonJS module capability %s", async (code) => {
+    const results = await diagnostics("features/accounts/probe.ts", code);
+    expect(results.some((message) => message.ruleId === "finance-boundaries/client-runtime" && message.message.includes("CommonJS"))).toBe(true);
+  });
+
+  it.each([
+    'const { module: loader } = globalThis; export const fs = loader.require("node:fs");',
+    'const { module: loader } = window; export const fs = loader.require("node:fs");',
+    'const { module: loader } = self; export const fs = loader.require("node:fs");',
+    'const { module } = globalThis; export const fs = module.require("node:fs");',
+    'const { "module": loader } = globalThis; export const fs = loader.require("node:fs");',
+    'const { ["module"]: loader } = globalThis; export const fs = loader.require("node:fs");',
+    'const { require: load } = globalThis; export const fs = load("node:fs");',
+    'const { exports: output } = globalThis; export const value = output;',
+  ])("rejects CommonJS extraction from a canonical global object %s", async (code) => {
+    const results = await diagnostics("features/accounts/probe.ts", code);
+    expect(results.some((message) => message.ruleId === "finance-boundaries/client-runtime" && message.message.includes("CommonJS"))).toBe(true);
   });
 
   it.each([
