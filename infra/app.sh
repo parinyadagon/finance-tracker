@@ -485,12 +485,18 @@ checks() {
         export TEST_MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable"
         export TEST_DATABASE_RUNTIME_ROLE=finance_dev
     fi
-    local unformatted suffix='' before_platform_contract after_platform_contract
+    local unformatted staticcheck suffix='' before_platform_contract after_platform_contract
     local before_auth_contract after_auth_contract before_ledger_contract after_ledger_contract
     "$windows" && suffix=.exe
     cd -- "$api_root"
-    unformatted=$(gofmt -l cmd internal migrations)
+    unformatted=$(gofmt -l cmd internal migrations tools/cmd)
     [[ -z "$unformatted" ]] || { printf '%s\n' "$unformatted"; fail 'Run gofmt on the listed files.'; }
+    go run ./cmd/archcheck
+    go -C tools vet ./cmd/deprecatedcheck
+    go -C tools test -count=1 ./cmd/deprecatedcheck
+    staticcheck=$(go_tool_path deprecatedcheck)
+    "$staticcheck" -checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all ./...
+    (cd -- tools && "$staticcheck" -checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all ./cmd/...)
     go vet ./...
     go test -count=1 ./...
     mkdir -p bin
@@ -508,8 +514,9 @@ checks() {
     [[ "$before_ledger_contract" == "$after_ledger_contract" ]] || fail 'Generated Ledger TypeScript contract drifted; commit the regenerated file.'
     cd -- "$web_root"
     corepack pnpm install --frozen-lockfile
-    corepack pnpm test
     corepack pnpm lint
+    corepack pnpm typecheck
+    corepack pnpm test
     corepack pnpm build
     [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
 }

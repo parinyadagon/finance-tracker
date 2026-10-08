@@ -42,17 +42,20 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
-          cache-dependency-path: apps/backend/go.sum
+          cache-dependency-path: |
+            apps/backend/go.sum
+            apps/backend/tools/go.sum
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version: 22.17.0
       - name: Enable pinned pnpm
         run: corepack enable
-      - name: Formatting, vet, tests, lint and builds
+      - name: Architecture, deprecated APIs, formatting, vet, lint, typecheck, tests and builds
         run: |
           bash ../../infra/app.sh check
           go mod tidy
-          git diff --exit-code -- go.mod go.sum
+          go -C tools mod tidy
+          git diff --exit-code -- go.mod go.sum tools/go.mod tools/go.sum
       - name: Validate Bash entrypoints
         run: |
           for script in ../../infra/*.sh ../../infra/production/*.sh; do bash -n "$script"; done

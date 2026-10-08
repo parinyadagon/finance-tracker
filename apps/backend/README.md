@@ -118,15 +118,21 @@ Routes ทั้งหมดใช้ session lookup เดิม; POST ใช�
 
 ## เริ่มใช้งานและตรวจโค้ด
 
+`bash infra/app.sh check` เรียก [archcheck](cmd/archcheck/main.go) ก่อน `go vet` และ tests ตรวจ import ของ Go source ทุกไฟล์ใต้ `cmd`, `internal` และ `migrations` รวม tests กับไฟล์ที่ build tags ไม่ได้เลือก ใช้ parser จาก Go standard library และไม่เพิ่ม dependencies รันเฉพาะกฎได้ด้วย `go run ./cmd/archcheck` จาก `apps/backend`
+
+Checker บังคับ Domain/Application/Adapter/Platform boundaries และปฏิเสธ source layout ที่ไม่รู้จัก Domain ใช้ pure-package allowlist; Application ใช้ Platform idempotency เฉพาะ `Store`, `Request`, `Record`, `ValidKey` โดยห้าม implementation symbols มีข้อยกเว้น integration composition แบบระบุไฟล์และ import ใน checker เท่านั้น [tests ของ checker](cmd/archcheck/main_test.go) ตรวจทั้งกฎที่ต้องผ่านและต้องปฏิเสธ รายขอบเขตและสิ่งที่ static analysis พิสูจน์ไม่ได้อยู่ใน [Backend Architecture](../../docs/architecture/backend-architecture.md#static-analysis-ที่มี-implementation)
+
 ทำตาม [ขั้นตอนเริ่มใช้งานบน Windows](../../infra/README.md#เริ่มใช้งานบน-windows) สำหรับ prerequisites, Dev, Preview และคำสั่ง checks ส่วน [ผลตรวจและ GitHub Actions](../../infra/README.md#ผลตรวจและ-github-actions) ระบุขอบเขต validation ที่ยืนยันแล้ว คู่มือเดียวกันรวม HTTPS, certificate, การหยุดระบบ และ troubleshooting
 
 ## Dependencies และ tools
 
-ถ้าคุ้นกับ Node.js ให้มอง [go.mod](go.mod) หลักเป็นส่วนที่ประกาศ dependencies ของ API เช่น Echo, SQLx, pgx และ Goose ส่วน [tools/go.mod](tools/go.mod) มีหน้าที่คล้าย **devDependencies** สำหรับ Air และ tygo
+ถ้าคุ้นกับ Node.js ให้มอง [go.mod](go.mod) หลักเป็นส่วนที่ประกาศ dependencies ของ API เช่น Echo, SQLx, pgx และ Goose ส่วน [tools/go.mod](tools/go.mod) มีหน้าที่คล้าย **devDependencies** สำหรับ Air, tygo และ deprecated API checks ที่ใช้ Staticcheck `v0.8.1`
 
 โปรเจกต์แยกส่วนนี้เป็นสอง modules จึงมี `go.mod` และ `go.sum` ของแต่ละชุด โดย `go.sum` เก็บ checksum สำหรับตรวจ dependencies ที่ดาวน์โหลด การแยก `tools` ช่วยให้ dependencies ของ Air อยู่ต่างหากจาก module ของ API และ Dockerfile ไม่คัดลอก module นี้เข้า build
 
 ไม่ต้องติดตั้ง Air หรือ tygo แบบ global เอง คำสั่งกลางเรียก binary จาก tools module ที่ตรึงเวอร์ชันไว้ Go จะดาวน์โหลด dependency เมื่อยังไม่มีใน cache การใช้งานครั้งแรกจึงต้องมีอินเทอร์เน็ตและอาจใช้เวลา รวมถึงการดาวน์โหลด Go toolchain ตามเวอร์ชันใน module เมื่อจำเป็น
+
+`check` เรียก [deprecatedcheck](tools/cmd/deprecatedcheck/main.go) ผ่าน tools module ก่อน vet/tests ใช้ upstream `SA1019` กับ `DEPR1001` สำหรับ `go/ast.Ident.Obj`, `File.Scope`, `File.Unresolved` ที่ upstream ยังไม่รายงาน กฎเสริมตรวจ field identity ผ่าน `go/types` จึงไม่ปฏิเสธ field `Obj` ของ type อื่น `DEPR1002` ใช้ upstream deprecation facts ตรวจ APIs/packages ใน module `finance-tracker/apps/api` ที่ upstream ข้ามเพราะ import path ไม่มีจุด รวม same-package uses และ generic methods/fields เปิด `-show-ignored -fail=all` เพื่อให้ findings ที่ source สั่ง ignore ยังทำให้ gate ไม่ผ่าน [CLI tests](tools/cmd/deprecatedcheck/main_test.go) อยู่ใน tools module และรันแยกจาก API tests ขอบเขตและข้อจำกัดอยู่ใน [Backend Architecture](../../docs/architecture/backend-architecture.md#static-analysis-ที่มี-implementation)
 
 สร้าง TypeScript contracts ใหม่ด้วย `bash infra/app.sh generate-contracts` จาก repository root Generated file ห้ามแก้ด้วยมือ และ `check` จะ generate ซ้ำพร้อมตรวจ hash เพื่อจับ contract drift
 

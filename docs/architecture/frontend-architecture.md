@@ -179,7 +179,7 @@ Onboarding และ Settings เป็น application composition ตาม Bac
 5. `lib/api/generated` ห้าม import handwritten application code และ generated files ห้ามแก้ด้วยมือ
 6. แต่ละ capability แยก public entrypoints เป็น `server.ts` และ `client.ts` เพื่อไม่ให้ `server-only` module หลุดเข้า client graph และ `app/` ห้าม import capability internals โดยตรง
 7. Handwritten code ใช้ relative import เฉพาะไฟล์ใน directory เดียวกัน และใช้ alias `@/` เมื่อข้าม directory เพื่อให้ boundary rules ตรวจได้
-8. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` และ local rules สำหรับ literal dynamic imports/Client directives โดยยังไม่เพิ่ม architecture-analysis tool แยกใน MVP
+8. บังคับกฎที่ตรวจได้ด้วย ESLint `no-restricted-imports` และ local rule ที่ใช้ TypeScript resolver ตรวจ runtime graph โดยยังไม่เพิ่ม architecture-analysis tool หรือ dependency แยกใน MVP
 
 ### โครงสร้างที่มี implementation หลัง PAR-182
 
@@ -198,9 +198,27 @@ Routes/layouts อ่าน Accounts โดยตรงผ่าน `accounts/se
 
 Containers ถือ React Hook Form, schema binding, reads, mutation, errors/focus, retry และ conflict แล้วส่ง bindings/status/callbacks ให้ Views; Accounts Page รับ dialog slots ที่ Container ประกอบด้วย dialogs เดิม การแยก controlled fields รักษาลำดับ RHF registration เพื่อไม่เปลี่ยน focus ของ invalid field แรก Income/Expense intent providers ยังอยู่ใต้ authenticated layout และ session reset ยังใช้ full-document navigation
 
-[ESLint config](../../apps/frontend/eslint.config.mjs) ตรวจ shared layers, cross-directory aliases และ public entrypoints ทั้ง static import/export กับ literal dynamic import; Auth คงขอบเขตไม่พึ่ง features อื่น Client directive rule ปฏิเสธ server entrypoints, server transport, `server-only` และ `next/headers` โดยอนุญาต type-only imports Views (`*-view.tsx` และ presenters เดิมที่ระบุใน config) ห้าม value imports ของ API/schema/RHF/session owner และ direct fetch แต่รับ schema/generated/RHF types ผ่าน type-only imports ได้
+[ESLint config](../../apps/frontend/eslint.config.mjs) ตรวจ shared layers, cross-directory aliases และ public entrypoints ทั้ง static import/export กับ literal dynamic import; Auth คงขอบเขตไม่พึ่ง features อื่น Views (`*-view.tsx` และ presenters เดิมที่ระบุใน config) ห้าม value imports ของ API/schema/RHF/session owner และ fetch แต่รับ schema/generated/RHF types ผ่าน type-only imports ได้
 
-กฎ lint ตรวจ dependencies ที่ระบุใน source ไม่ใช่การพิสูจน์ transitive graph หรือ computed import ทั้งหมด จึงตรวจ production build ของ Next.js ร่วมกับ behavioral tests และ read-only review; regression cases ของกฎจริงอยู่ใน [feature-boundaries.test.ts](../../apps/frontend/test/feature-boundaries.test.ts) ผลแต่ละ revision และสิ่งที่ยังไม่ได้รันอยู่ใน [รายงาน PAR-182](../product/frontend-refactor-validation.md)
+### Static analysis ที่มี implementation
+
+[Local ESLint graph rule](../../apps/frontend/eslint-boundaries.mjs) ใช้ TypeScript module resolver จาก `tsconfig.json` ทำให้ aliases, extension และ path normalization มี identity เดียวกัน ตรวจ runtime reachability จาก top-level `use client` ผ่าน helpers, barrels, re-exports และ literal dynamic imports ไปยัง server entrypoints/transport, `server-only`, `next/headers`, `next/cache`, `next/server` และ Node builtins Views ตรวจ API/schema/RHF/session-owner dependencies กับ fetch ผ่าน local helpers ด้วย
+
+Runtime graph ละ type-only imports/exports ที่ compiler ลบออก แต่ structural ownership ยังปฏิเสธ type-only import เข้า private feature internals ข้ามเจ้าของ Graph อ่านไฟล์ใหม่ต่อ lint invocation และใช้ source overlay ของ `lintText` เป็น root จึงไม่เก็บ dependency cache ข้ามการแก้ไฟล์ Top-level `use server` เป็น Server Function boundary ตาม Next.js และไม่เดิน dependencies ฝั่ง execution เข้า Client graph กฎปฏิเสธ module ที่ประกาศทั้ง `use client` และ `use server`
+
+Scope คือ production JavaScript/TypeScript ใน `app`, `features`, `components`, `providers`, `lib` ไม่รวม test/spec/test-support/fixtures, declarations และ generated contracts ที่เป็น lint roots แต่ Client graph ยังเดินผ่าน generated modules เมื่อมี runtime imports เพื่อป้องกัน server dependencies หลุดผ่านข้อยกเว้น Production ห้าม runtime imports เข้า test/fixture/declaration/tooling ที่ยกเว้น Production computed imports, CommonJS และ unresolved local runtime imports ไม่ผ่าน อนุญาต local assets ที่ Next รองรับและมีไฟล์จริง Test/config/tooling ยังใช้ Node ได้ Source-level alias และ generated-contract rules เดิมยังทำงานร่วมกัน
+
+`lint` ใช้ `--max-warnings 0`, unused disable directives เป็น error และปิด inline configuration เพื่อป้องกัน source suppressions `typecheck` ใช้ `next typegen && tsc --noEmit` ทั้ง lint/typecheck รันก่อน tests/build ใน `infra/app.sh check` และ CI เดิม Regression cases รัน config จริงใน [feature-boundaries.test.ts](../../apps/frontend/test/feature-boundaries.test.ts) และ [runtime-boundaries.test.ts](../../apps/frontend/test/runtime-boundaries.test.ts)
+
+`test` จัด checker suites กับ UI/HTTP suites เป็นสองขั้นตามลำดับ โดยไม่ตัด tests ออก `test:static` ระบุสองไฟล์ architecture checker กับ [deprecated-gates.test.ts](../../apps/frontend/test/deprecated-gates.test.ts) ส่วนขั้นถัดไป exclude เฉพาะสามไฟล์เดิมเพื่อให้ไฟล์ใหม่ยังถูกค้นพบ แยก ESLint/TypeScript initialization ออกจากช่วง UI/HTTP assertions และคง business-test timeouts เดิม
+
+[Typed deprecation config](../../apps/frontend/eslint.deprecated.config.mjs) ใช้ upstream `@typescript-eslint/no-deprecated` จาก `typescript-eslint@8.69.0` และ [explicit TS project](../../apps/frontend/tsconfig.eslint.json) ตรวจ deprecated declarations, methods, fields, types และ resolved overloads ผ่าน TypeScript symbols รวม JavaScript, tests และ tooling ที่มี type information ปิด inline configuration และใช้ zero-warning CLI แยกจาก config ของ architecture probes ไม่เปิด strict typed preset อื่น กฎอาศัย `@deprecated` annotations ของ source/declaration files จึงไม่พิสูจน์ status ของ APIs ที่ไม่มี annotations
+
+[Package gate](../../apps/frontend/tools/check-deprecated-packages.mjs) parse lockfile ด้วย `js-yaml@4.3.2` ตรวจ `packages[*].deprecated` และปฏิเสธ malformed metadata มีข้อยกเว้น exact `eslint@9.39.5` กับ reason ปัจจุบันพร้อม visible diagnostic เพราะ `eslint-plugin-react@7.37.5` ไม่รองรับ ESLint 10 จึงยังมี deprecated package นี้หนึ่งรายการ ข้อยกเว้นไม่ครอบคลุม versions/reasons ใหม่ ข้อมูลเป็น snapshot จาก lockfile ไม่ใช่ live registry scan หรือการตรวจ package ที่เลิกดูแลแต่ไม่มี metadata ถอด `vite-tsconfig-paths`/deprecated `tsconfck` โดยใช้ native Vite `resolve.tsconfigPaths`
+
+CommonJS check ครอบคลุม global loader references/aliases, import-equals และ `module.exports`/`exports` Production ปฏิเสธ runtime imports/exports ทุกแบบของ `module`/`node:module` ซึ่งเปิดความสามารถสร้าง CommonJS loader รวม named, namespace, default และ dynamic imports เพื่อไม่ต้องเดา loader data flow Type-only imports และ callbacks ที่ผูกกับ local/props bindings ยังใช้ได้ นี่เป็น source/import analysis ไม่ใช่การพิสูจน์ JavaScript data flow ทุกกรณี
+
+Import graph ไม่พิสูจน์ data ownership, state owner/lifetime, exact-money calculations, retry payload/key stability หรือ behavior ของ third-party package ภายใน จึงยังตรวจ Next.js production build, behavior/integration tests และ code review ผลแต่ละ revision และสิ่งที่ยังไม่ได้รันของ refactor เดิมอยู่ใน [รายงาน PAR-182](../product/frontend-refactor-validation.md)
 
 ## API Contract และ Transport
 

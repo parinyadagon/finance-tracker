@@ -38,7 +38,6 @@ export function createTransactionIntent<Payload extends object, Draft extends ob
       const warn = (event: BeforeUnloadEvent) => {
         if (!current.current.intent) return;
         event.preventDefault();
-        event.returnValue = " ";
       };
       window.addEventListener("beforeunload", warn);
       return () => window.removeEventListener("beforeunload", warn);
