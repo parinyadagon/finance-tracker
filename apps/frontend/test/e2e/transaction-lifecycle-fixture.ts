@@ -85,7 +85,9 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
     const edited = await create();
     await page.goto(`/transactions/${edited.id}/edit`);
     const amount = page.getByLabel("จำนวนเงิน (บาท)", { exact: true });
+    await expect(amount).toHaveValue("123.45");
     await amount.fill("999.99");
+    await expect(amount).toHaveValue("999.99");
     await page.getByRole("button", { name: "ลบรายการที่บันทึกอยู่", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText("฿123.45");
     await page.getByRole("button", { name: "ยกเลิก", exact: true }).click();
