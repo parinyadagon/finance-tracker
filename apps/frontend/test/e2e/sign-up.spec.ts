@@ -36,7 +36,9 @@ if (!["enabled", "disabled", "skip"].includes(signUpMode)) {
 const suffix = Date.now().toString(36);
 const password = "password1234";
 const changedPassword = "changed-password-1234";
-let transactionListSession: { baseURL: string; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> } | undefined;
+type TransactionListSession = { baseURL: string; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> };
+
+let transactionListSession: TransactionListSession | undefined;
 let foreignListSession: typeof transactionListSession;
 let foreignExpenseReferences: Awaited<ReturnType<typeof prepareForeignExpense>> | undefined;
 
@@ -104,6 +106,8 @@ async function logout(page: Page) {
   return response;
 }
 
+type CSRFTokenResponse = { token: string };
+
 test.describe("enabled public Sign Up", () => {
   // Serial retries rerun registration after this suite consumes the shared IP quota.
   test.describe.configure({ retries: 0 });
@@ -159,6 +163,11 @@ test.describe("enabled public Sign Up", () => {
     context,
     page,
   }, testInfo) => {
+    type ForeignExpense = {
+      references: Awaited<ReturnType<typeof prepareForeignExpense>>;
+      storageState: Awaited<ReturnType<typeof context.storageState>>;
+    };
+
     test.setTimeout(180_000);
     page.on("response", response => {
       const path = new URL(response.url()).pathname;
@@ -169,10 +178,7 @@ test.describe("enabled public Sign Up", () => {
     });
     const username = `e2e_${suffix}`;
     const email = `e2e-${suffix}@example.com`;
-    let foreignExpense: {
-      references: Awaited<ReturnType<typeof prepareForeignExpense>>;
-      storageState: Awaited<ReturnType<typeof context.storageState>>;
-    } | undefined;
+    let foreignExpense: ForeignExpense | undefined;
 
     await page.goto("/sign-up");
     const targetOrigin = new URL(page.url()).origin;
@@ -191,7 +197,7 @@ test.describe("enabled public Sign Up", () => {
 
     const preparationAndInvalidAccount = await page.evaluate(async () => {
       const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
-      const csrf = (await csrfResponse.json()) as { token: string };
+      const csrf = (await csrfResponse.json()) as CSRFTokenResponse;
       const headers = { "Content-Type": "application/json", "X-CSRF-Token": csrf.token };
       const [first, second] = await Promise.all([
         fetch("/api/onboarding/prepare", { method: "POST", headers }),
@@ -283,7 +289,7 @@ test.describe("enabled public Sign Up", () => {
 
     const rotation = await page.evaluate(async ({ identifier, password }) => {
       const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
-      const csrf = (await csrfResponse.json()) as { token: string };
+      const csrf = (await csrfResponse.json()) as CSRFTokenResponse;
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: {

@@ -3,13 +3,17 @@
 import { SafeErrorPanel } from "@/components/errors/safe-error-panel";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
+type ErrorBoundaryProps = {
+  error: Error & ErrorDigest;
+  retry: () => void;
+};
+
+type ErrorDigest = { digest?: string };
+
 export default function ErrorBoundary({
   error,
   retry,
-}: {
-  error: Error & { digest?: string };
-  retry: () => void;
-}) {
+}: ErrorBoundaryProps) {
   const presented = presentAPIError(error);
 
   return (

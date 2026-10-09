@@ -14,11 +14,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
+type LoginFieldBindings = { [Field in keyof LoginFormInput]: UseFormRegisterReturn<Field> };
+
+type LoginFailure = { title: string; message: string; requestId?: string };
+
 type LoginFormViewProps = {
-  fields: { [Field in keyof LoginFormInput]: UseFormRegisterReturn<Field> };
+  fields: LoginFieldBindings;
   errors: FieldErrors<LoginFormInput>;
   isSubmitting: boolean;
-  failure?: { title: string; message: string; requestId?: string };
+  failure?: LoginFailure;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
 };
 

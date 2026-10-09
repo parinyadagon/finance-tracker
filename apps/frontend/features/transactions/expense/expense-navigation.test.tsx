@@ -10,8 +10,10 @@ import { account, category, now, transaction } from "@/features/transactions/mod
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+type ExpenseAttempt = { key: string; payload: unknown };
+
 it("restores a lost-response intent after page navigation and replays one mutation", async () => {
-  const attempts: { key: string; payload: unknown }[] = [];
+  const attempts: ExpenseAttempt[] = [];
   const records = new Set<string>();
   const create = vi.fn(async (payload, key: string) => {
     attempts.push({ key, payload }); records.add(key);
@@ -43,9 +45,11 @@ it("restores a lost-response intent after page navigation and replays one mutati
   expect(attempts[1]).toEqual(attempts[0]); expect(records.size).toBe(1);
 });
 
+type CreatedExpense = { id: string; version: number };
+
 it("clears the unload guard synchronously on session reset and ignores a late response", async () => {
-  let complete!: (result: { id: string; version: number }) => void;
-  const create = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  let complete!: (result: CreatedExpense) => void;
+  const create = vi.fn(() => new Promise<CreatedExpense>((resolve) => { complete = resolve; }));
   const views = { accounts: [account], categories: [category], recent: [] };
   const page = <ExpensePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
   const layout = render(<ExpenseIntentProvider>{page}</ExpenseIntentProvider>);

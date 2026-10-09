@@ -3,6 +3,8 @@ import { resolveAPIRequestTarget } from "./request-target";
 
 // Commit against the real API, lose only its response, then recover by reading.
 // Called with the new accountless user in the existing Auth scenario.
+type RecoveredAccount = { id: string; name: string; openingBalanceMinor: string };
+
 export async function verifyOnboardingLostResponse(page: Page, info: TestInfo) {
   const endpoint = "**/api/onboarding/complete";
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
@@ -36,7 +38,7 @@ export async function verifyOnboardingLostResponse(page: Page, info: TestInfo) {
     const accounts = await page.evaluate(async () => {
       const response = await fetch("/api/accounts", { cache: "no-store" });
       if (!response.ok) throw new Error(`Account status read failed: ${response.status}`);
-      return response.json() as Promise<{ id: string; name: string; openingBalanceMinor: string }[]>;
+      return response.json() as Promise<RecoveredAccount[]>;
     });
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({ id: committedId, name: "บัญชีทดสอบ", openingBalanceMinor: "-125075" });

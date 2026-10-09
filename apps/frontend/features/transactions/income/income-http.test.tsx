@@ -12,8 +12,10 @@ import { account, category, now, payload, transaction } from "@/features/transac
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+type IncomeHTTPAttempt = { key: string | null; body: string; csrf: string | null };
+
 it("recovers a lost committed response through the real transport with the same serialized intent", async () => {
-  const attempts: { key: string | null; body: string; csrf: string | null }[] = [];
+  const attempts: IncomeHTTPAttempt[] = [];
   const records = new Map<string, string>();
   let reads = 0;
   server.use(

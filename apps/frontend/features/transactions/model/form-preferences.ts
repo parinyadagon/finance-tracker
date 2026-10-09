@@ -1,8 +1,10 @@
 import type { AccountSummaryResponse, IncomeCategoryResponse, TransactionFormPreferencesResponse } from "@/lib/api/generated/ledger";
 
-export function prepareFormOptions({ accounts, categories, preferences }: {
+type FormOptionsInput = {
   accounts: AccountSummaryResponse[]; categories: IncomeCategoryResponse[]; preferences?: TransactionFormPreferencesResponse;
-}) {
+};
+
+export function prepareFormOptions({ accounts, categories, preferences }: FormOptionsInput) {
   const order = new Map(preferences?.categoryIds.map((id, index) => [id, index]));
   return {
     accounts,

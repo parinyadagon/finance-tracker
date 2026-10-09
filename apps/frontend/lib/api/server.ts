@@ -32,8 +32,10 @@ type Fetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+type CookieValue = { value: string };
+
 type CookieStore = {
-  get(name: string): { value: string } | undefined;
+  get(name: string): CookieValue | undefined;
 };
 
 type ServerTransportDependencies = {

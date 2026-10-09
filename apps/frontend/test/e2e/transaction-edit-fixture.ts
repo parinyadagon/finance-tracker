@@ -3,6 +3,8 @@ import type { TransactionDetailResponse, UpdateTransactionRequest } from "@/lib/
 import { postExpense, readExpenseState } from "./expense-validation-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 
+type CSRFTokenResponse = { token: string };
+
 export async function verifyTransactionEdit(page: Page, info: TestInfo) {
   const state = await readExpenseState(page), marker = `FT13B-${crypto.randomUUID()}`;
   const created = await postExpense(page, { sourceAccountId: state.accounts[0].id, categoryId: state.categories[0].id, amountMinor: "100", occurredAt: new Date().toISOString(), note: marker }, `edit-${crypto.randomUUID()}`);
@@ -67,7 +69,7 @@ export async function verifyTransactionEdit(page: Page, info: TestInfo) {
   const current = await readDetail();
   const command: UpdateTransactionRequest = { type: "expense", sourceAccountId: current.sourceAccountId!, categoryId: current.categoryId!, amountMinor: "20000", occurredAt: current.occurredAt, note: marker, version: 2 };
   const status = await page.evaluate(async ({ id, command }) => {
-    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as CSRFTokenResponse;
     return (await fetch(`/api/transactions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token }, body: JSON.stringify(command) })).status;
   }, { id, command });
   expect(status).toBe(200);

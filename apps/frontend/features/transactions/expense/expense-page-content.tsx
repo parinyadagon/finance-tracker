@@ -25,10 +25,14 @@ const fieldMessages: Record<keyof ExpenseFormInput, string> = {
   note: "หมายเหตุมีอักขระที่ไม่รองรับหรือยาวเกิน 500 ตัวอักษร",
 };
 
-export function ExpensePageContent({ initialViews, initialNow, clock = currentTime, create = createExpense, read = readExpenseViews }: {
+type ExpensePageContentProps = {
   initialViews: ExpenseViews; initialNow: string; clock?: () => Date;
   create?: typeof createExpense; read?: () => Promise<ExpenseViews>;
-}) {
+};
+
+type ExpenseFocusTarget = { field: keyof ExpenseFormInput };
+
+export function ExpensePageContent({ initialViews, initialNow, clock = currentTime, create = createExpense, read = readExpenseViews }: ExpensePageContentProps) {
   const router = useRouter();
   const [views, setViews] = useState(initialViews);
   const [busy, setBusy] = useState(false);
@@ -38,7 +42,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
   const [rejection, setRejection] = useState<ReturnType<typeof classifyTransactionFailure>>();
   const failure = state.failure ?? rejection;
   const [readFailure, setReadFailure] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof ExpenseFormInput }>();
+  const [focusTarget, setFocusTarget] = useState<ExpenseFocusTarget>();
   const [notice, setNotice] = useState<string>();
   const prepared = prepareFormOptions(views);
   const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({

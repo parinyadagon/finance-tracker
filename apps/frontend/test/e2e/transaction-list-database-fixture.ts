@@ -28,6 +28,8 @@ export function fixtureProject(origin: string, env: Record<string, string | unde
   return project;
 }
 
+type CleanupAccount = { owner: string; account: string };
+
 export function openFT12Database(origin: string, env: Record<string, string | undefined> = process.env, run: Runner = runDocker) {
   const project = fixtureProject(origin, env);
   const containers = run(["ps", "--filter", `label=com.docker.compose.project=${project}`, "--filter", "label=com.docker.compose.service=postgres-preview", "--format", "{{.ID}}"]);
@@ -56,7 +58,7 @@ export function openFT12Database(origin: string, env: Record<string, string | un
   function cleanupAwareSnapshot(owners: string[]): CleanupAwareSnapshot {
     return JSON.parse(query(`SELECT jsonb_build_object('observedAt',clock_timestamp(),'ledger',${ledgerJSON(owners, true)});`));
   }
-  function cleanupAccounts(entries: { owner: string; account: string }[]) {
+  function cleanupAccounts(entries: CleanupAccount[]) {
     if (!entries.length) return;
     for (const entry of entries) { id(entry.owner); id(entry.account); }
     query(`DELETE FROM accounts WHERE ${entries.map(({ owner, account }) => `(user_id=${sql(owner)} AND id=${sql(account)})`).join(" OR ")};`);

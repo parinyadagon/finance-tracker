@@ -2,9 +2,11 @@ import * as React from "react"
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 
-type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
+type NativeSelectSizeOptions = {
   size?: "sm" | "default"
-}
+};
+
+type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & NativeSelectSizeOptions
 
 function NativeSelect({
   className,

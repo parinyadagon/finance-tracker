@@ -22,11 +22,13 @@ function transport(values: Record<string, string> = {}) {
   });
 }
 
+type JSONValidationOptions = { validate: (value: unknown) => boolean };
+
 function validatingRequestJSON(payload: unknown) {
   return vi.fn().mockImplementation(
     async (
       _path: string,
-      request: { validate: (value: unknown) => boolean },
+      request: JSONValidationOptions,
     ) => {
       if (!request.validate(payload)) {
         throw APIError.protocol(200);

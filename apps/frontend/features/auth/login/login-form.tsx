@@ -12,23 +12,29 @@ import { submitLogin } from "./api";
 import { loginFormSchema, type LoginFormInput, type LoginFormValues } from "./schema";
 import { LoginFormView } from "./login-form-view";
 
-type SubmitLogin = (values: LoginFormValues) => Promise<{
+type LoginResponse = {
   username: string;
   email: string;
-}>;
+};
+
+type SubmitLogin = (values: LoginFormValues) => Promise<LoginResponse>;
+
+type LoginFormProps = {
+  submit?: SubmitLogin;
+  navigate?: (path: string) => void;
+};
+
+type LoginFailure = {
+    title: string;
+    message: string;
+    requestId?: string;
+  };
 
 export function LoginForm({
   submit = submitLogin,
   navigate = (path) => window.location.replace(path),
-}: {
-  submit?: SubmitLogin;
-  navigate?: (path: string) => void;
-}) {
-  const [failure, setFailure] = useState<{
-    title: string;
-    message: string;
-    requestId?: string;
-  }>();
+}: LoginFormProps) {
+  const [failure, setFailure] = useState<LoginFailure>();
   const {
     register,
     handleSubmit,

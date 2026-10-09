@@ -9,10 +9,12 @@ const snapshot = { transaction: detail };
 const { read, redirect } = vi.hoisted(() => ({ read: vi.fn(), redirect: vi.fn((path: string): never => { throw new Error(`redirect:${path}`); }) }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/features/auth/server", async () => ({ classifyProtectedSessionFailure: (await vi.importActual<typeof import("@/features/auth/route-boundary")>("@/features/auth/route-boundary")).classifyProtectedSessionFailure }));
+type TransactionEditContentProps = { id: string; initial: TransactionEditInitial; returnTo: string };
+
 vi.mock("@/features/transactions/server", async () => ({
   ...(await vi.importActual<typeof import("@/features/transactions/edit/navigation")>("@/features/transactions/edit/navigation")),
   readTransactionEditViews: read,
-  TransactionEditContent: ({ id, initial, returnTo }: { id: string; initial: TransactionEditInitial; returnTo: string }) => <div data-testid="edit" data-id={id}><a href={returnTo}>กลับรายการ</a><p>{initial.snapshot?.transaction.note}</p><p>{initial.failure?.message}</p></div>,
+  TransactionEditContent: ({ id, initial, returnTo }: TransactionEditContentProps) => <div data-testid="edit" data-id={id}><a href={returnTo}>กลับรายการ</a><p>{initial.snapshot?.transaction.note}</p><p>{initial.failure?.message}</p></div>,
 }));
 beforeEach(() => { vi.clearAllMocks(); read.mockResolvedValue(snapshot); });
 

@@ -31,12 +31,14 @@ function sorted(rows: FixtureRow[], sort: string) {
   });
 }
 
+type CreatedAccount = { owner: string; account: string };
+
 export async function verifyTransactionListFullStack(page: Page, foreignPage: Page) {
   const db = openFT12Database(new URL(page.url()).origin);
   const [ownSession, foreignSession] = await Promise.all([read<CurrentSessionResponse>(page, "/api/auth/session"), read<CurrentSessionResponse>(foreignPage, "/api/auth/session")]);
   const owners: [string, string] = [db.resolveOwner((await readAccounts(page))[0].id, ownSession.username), db.resolveOwner((await readAccounts(foreignPage))[0].id, foreignSession.username)];
   const original = db.cleanupAwareSnapshot(owners);
-  const createdAccounts: { owner: string; account: string }[] = [];
+  const createdAccounts: CreatedAccount[] = [];
   let scope: FT12FixtureScope | undefined;
   const marker = `FT12C-${randomUUID()}`;
   try {

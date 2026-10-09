@@ -14,11 +14,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
+type SignUpFieldBindings = { [Field in keyof SignUpFormInput]: UseFormRegisterReturn<Field> };
+
+type SignUpFailure = { message: string; retryable: boolean; requestId?: string };
+
 type SignUpFormViewProps = {
-  fields: { [Field in keyof SignUpFormInput]: UseFormRegisterReturn<Field> };
+  fields: SignUpFieldBindings;
   errors: FieldErrors<SignUpFormInput>;
   isSubmitting: boolean;
-  failure?: { message: string; retryable: boolean; requestId?: string };
+  failure?: SignUpFailure;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetry: () => void;
 };

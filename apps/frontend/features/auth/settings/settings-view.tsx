@@ -14,9 +14,11 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 
-export function SettingsView({ session, changePasswordAction }: {
+type SettingsViewProps = {
   session: Pick<CurrentSessionResponse, "username" | "email">; changePasswordAction: ReactNode;
-}) {
+};
+
+export function SettingsView({ session, changePasswordAction }: SettingsViewProps) {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header className="flex flex-col gap-1">

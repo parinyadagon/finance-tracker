@@ -18,19 +18,23 @@ import {
 
 type ChangePasswordFormInput = z.input<typeof changePasswordFormSchema>;
 
+type ChangePasswordFormProps = {
+  submit?: (values: ChangePasswordFormValues) => Promise<void>;
+  navigate?: (path: string) => void;
+};
+
+type PasswordChangeFailureDetails = { requestId?: string };
+
 export function ChangePasswordForm({
   submit = submitPasswordChange,
   navigate = (path) => window.location.replace(path),
-}: {
-  submit?: (values: ChangePasswordFormValues) => Promise<void>;
-  navigate?: (path: string) => void;
-}) {
+}: ChangePasswordFormProps) {
   const [open, setOpen] = useState(false);
   const [focusError, setFocusError] = useState<object>();
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mutationInFlight = useRef(false);
-  const [failure, setFailure] = useState<{ requestId?: string }>();
+  const [failure, setFailure] = useState<PasswordChangeFailureDetails>();
   const {
     register,
     handleSubmit,

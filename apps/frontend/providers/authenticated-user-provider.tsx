@@ -8,13 +8,15 @@ const AuthenticatedUserContext = createContext<
   CurrentSessionResponse | undefined
 >(undefined);
 
+type AuthenticatedUserProviderProps = {
+  children: ReactNode;
+  session: CurrentSessionResponse;
+};
+
 export function AuthenticatedUserProvider({
   children,
   session,
-}: {
-  children: ReactNode;
-  session: CurrentSessionResponse;
-}) {
+}: AuthenticatedUserProviderProps) {
   return (
     <AuthenticatedUserContext value={session}>
       {children}

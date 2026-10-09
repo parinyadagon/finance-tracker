@@ -20,10 +20,12 @@ export type TransactionEditInitial = { snapshot?: TransactionEditSnapshot; failu
 const empty: EditFormInput = { type: "income", accountId: "", categoryId: "", amount: "", occurredAt: "", note: "" };
 const fieldOrder = ["type", "accountId", "categoryId", "amount", "occurredAt", "note"] as const;
 
-export function TransactionEditContent({ id, initial, returnTo, initialNow, update = updateTransaction, read = readTransactionEditViews, invalidate = invalidateTransactionViews }: {
+type TransactionEditContentProps = {
   id: string; initial: TransactionEditInitial; returnTo: string; initialNow: string;
   update?: typeof updateTransaction; read?: typeof readTransactionEditViews; invalidate?: () => Promise<void>;
-}) {
+};
+
+export function TransactionEditContent({ id, initial, returnTo, initialNow, update = updateTransaction, read = readTransactionEditViews, invalidate = invalidateTransactionViews }: TransactionEditContentProps) {
   const router = useRouter();
   const lifecycle = useTransactionLifecycle();
   const [snapshot, setSnapshot] = useState(initial.snapshot);

@@ -20,11 +20,13 @@ function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   )
 }
 
+type FieldLegendOptions = { variant?: "legend" | "label" };
+
 function FieldLegend({
   className,
   variant = "legend",
   ...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+}: React.ComponentProps<"legend"> & FieldLegendOptions) {
   return (
     <legend
       data-slot="field-legend"
@@ -143,13 +145,15 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
+type FieldSeparatorOptions = {
+  children?: React.ReactNode
+};
+
 function FieldSeparator({
   children,
   className,
   ...props
-}: React.ComponentProps<"div"> & {
-  children?: React.ReactNode
-}) {
+}: React.ComponentProps<"div"> & FieldSeparatorOptions) {
   return (
     <div
       data-slot="field-separator"
@@ -173,14 +177,18 @@ function FieldSeparator({
   )
 }
 
+type FieldErrorOptions = {
+  errors?: Array<FieldMessage | undefined>
+};
+
+type FieldMessage = { message?: string };
+
 function FieldError({
   className,
   children,
   errors,
   ...props
-}: React.ComponentProps<"div"> & {
-  errors?: Array<{ message?: string } | undefined>
-}) {
+}: React.ComponentProps<"div"> & FieldErrorOptions) {
   const content = useMemo(() => {
     if (children) {
       return children

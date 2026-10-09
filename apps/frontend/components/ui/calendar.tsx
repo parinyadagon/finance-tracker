@@ -13,6 +13,10 @@ import { toDateValue } from "./date-value"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
 
+type CalendarOptions = {
+  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
+};
+
 function Calendar({
   className,
   classNames,
@@ -23,9 +27,7 @@ function Calendar({
   formatters,
   components,
   ...props
-}: React.ComponentProps<typeof DayPicker> & {
-  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
-}) {
+}: React.ComponentProps<typeof DayPicker> & CalendarOptions) {
   const defaultClassNames = getDefaultClassNames()
 
   return (

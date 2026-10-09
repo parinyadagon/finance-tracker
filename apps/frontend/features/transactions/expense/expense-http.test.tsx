@@ -14,8 +14,10 @@ const payload = { sourceAccountId: account.id, categoryId: category.id, amountMi
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+type ExpenseHTTPAttempt = { key: string | null; body: string; csrf: string | null };
+
 it("recovers a lost committed response through the real transport with the same serialized intent", async () => {
-  const attempts: { key: string | null; body: string; csrf: string | null }[] = [];
+  const attempts: ExpenseHTTPAttempt[] = [];
   const records = new Map<string, string>();
   let reads = 0;
   server.use(

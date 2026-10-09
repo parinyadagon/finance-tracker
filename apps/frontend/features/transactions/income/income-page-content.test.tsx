@@ -23,6 +23,8 @@ async function fillIncome(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "เงินเดือน");
 }
 
+type CreatedIncome = { id: string; version: number };
+
 describe("IncomePageContent", () => {
   it.each(["date", "time"] as const)("focuses a missing %s without losing the rest of the Income draft", async (part) => {
     const save = vi.fn(); const user = userEvent.setup();
@@ -153,8 +155,8 @@ describe("IncomePageContent", () => {
     expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("เงินเดือน");
   });
   it("locks all fields during a pending request and prevents repeated submission", async () => {
-    let complete!: (result: { id: string; version: number }) => void;
-    const save = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+    let complete!: (result: CreatedIncome) => void;
+    const save = vi.fn(() => new Promise<CreatedIncome>((resolve) => { complete = resolve; }));
     const user = userEvent.setup();
     render(<IncomePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={vi.fn().mockResolvedValue(updatedViews)} />);
     await fillIncome(user);

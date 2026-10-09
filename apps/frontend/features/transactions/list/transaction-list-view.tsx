@@ -114,7 +114,9 @@ export function TransactionListView({ query = "", values, onDelete, onChange, on
   </div>;
 }
 
-function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCategories }: { item: TransactionSummaryResponse; query: string; onDelete?: (item: TransactionSummaryResponse) => void; archivedAccounts: string[]; archivedCategories: string[] }) {
+type TransactionRowProps = { item: TransactionSummaryResponse; query: string; onDelete?: (item: TransactionSummaryResponse) => void; archivedAccounts: string[]; archivedCategories: string[] };
+
+function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCategories }: TransactionRowProps) {
   const negative = item.type === "expense" || (item.type === "adjustment" && item.sourceAccountId !== null);
   const positive = item.type === "income" || (item.type === "adjustment" && item.destinationAccountId !== null);
   function account(name: string | null, id: string | null) { return name ? `${name}${id && archivedAccounts.includes(id) ? " (เก็บถาวร)" : ""}` : null; }

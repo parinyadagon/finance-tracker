@@ -21,13 +21,15 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+type ThemeProviderProps = {
+  children: ReactNode;
+  initialTheme: ThemePreference;
+};
+
 export function ThemeProvider({
   children,
   initialTheme,
-}: {
-  children: ReactNode;
-  initialTheme: ThemePreference;
-}) {
+}: ThemeProviderProps) {
   const [theme, setThemeState] = useState(initialTheme);
 
   const setTheme = useCallback((nextTheme: ThemePreference) => {

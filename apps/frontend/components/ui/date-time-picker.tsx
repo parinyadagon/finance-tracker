@@ -9,7 +9,9 @@ import { Field, FieldLabel } from "./field";
 import { joinDateTime, parseDateValue, splitDateTime } from "./date-value";
 
 type Focusable = { focus: () => void };
-export function DateTimePicker({ ref, id, value, onChange, onBlur, disabled, ...props }: Omit<DatePickerProps, "ref" | "label"> & { id: string; ref?: Ref<Focusable> }) {
+type DateTimePickerIdentity = { id: string; ref?: Ref<Focusable> };
+
+export function DateTimePicker({ ref, id, value, onChange, onBlur, disabled, ...props }: Omit<DatePickerProps, "ref" | "label"> & DateTimePickerIdentity) {
   const dateRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const { date, time } = splitDateTime(value);

@@ -6,9 +6,11 @@ import { formatTransactionInstant, formatTransactionMoney } from "@/features/tra
 
 export type DeleteDialogState = { transaction: TransactionSummaryResponse; returnTo?: string; pending?: boolean; needsRead?: boolean; gone?: boolean; message?: string; requestId?: string };
 const labels: Record<string, string> = { income: "รายรับ", expense: "รายจ่าย", transfer: "โอนเงิน", adjustment: "ปรับยอด" };
-export function TransactionDeleteView({ state, onCancel, onConfirm, onRead, onReturn, finalFocus }: {
+type TransactionDeleteViewProps = {
   state?: DeleteDialogState; onCancel: () => void; onConfirm: () => void; onRead: () => void; onReturn: () => void; finalFocus: () => HTMLElement | null;
-}) {
+};
+
+export function TransactionDeleteView({ state, onCancel, onConfirm, onRead, onReturn, finalFocus }: TransactionDeleteViewProps) {
   const item = state?.transaction;
   return <AlertDialog open={Boolean(state)} onOpenChange={(open) => { if (!open && !state?.pending) onCancel(); }}>
     <AlertDialogContent finalFocus={finalFocus}>

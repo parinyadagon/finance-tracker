@@ -81,8 +81,8 @@ describe("Resolved production runtime graph through the actual ESLint config", (
   });
 
   it("permits View callbacks named fetch passed through props or local scope", async () => {
-    expect(await diagnostics("features/accounts/probe-view.tsx", 'function View({ fetch }: { fetch: () => void }) { fetch(); }')).toHaveLength(0);
-    expect(await diagnostics("features/accounts/probe-view.tsx", 'function View(props: { fetch: () => void }) { props.fetch(); }')).toHaveLength(0);
+    expect(await diagnostics("features/accounts/probe-view.tsx", 'type ViewProps = { fetch: () => void }; function View({ fetch }: ViewProps) { fetch(); }')).toHaveLength(0);
+    expect(await diagnostics("features/accounts/probe-view.tsx", 'type ViewProps = { fetch: () => void }; function View(props: ViewProps) { props.fetch(); }')).toHaveLength(0);
     expect(await diagnostics("features/accounts/probe-view.tsx", 'function View() { const fetch = () => {}; fetch(); }')).toHaveLength(0);
   });
 
@@ -95,10 +95,10 @@ describe("Resolved production runtime graph through the actual ESLint config", (
 
   it.each([
     'export type Props = { module: boolean }; export const props = { module: true };',
-    'export function local(module: { require: (name: string) => unknown }) { return module.require("node:fs"); }',
-    'export function callback({ module }: { module: () => void }) { module(); }',
-    'export function callback(props: { module: () => void }) { props.module(); }',
-    'export function local(module: { require: (name: string) => unknown }) { const { require: load } = module; return load("node:fs"); }',
+    'type ModuleLoader = { require: (name: string) => unknown }; export function local(module: ModuleLoader) { return module.require("node:fs"); }',
+    'type CallbackProps = { module: () => void }; export function callback({ module }: CallbackProps) { module(); }',
+    'type CallbackProps = { module: () => void }; export function callback(props: CallbackProps) { props.module(); }',
+    'type ModuleLoader = { require: (name: string) => unknown }; export function local(module: ModuleLoader) { const { require: load } = module; return load("node:fs"); }',
     'export function local(module: () => void) { return { module }; }',
     'export function local({ module: load }: Record<string, () => void>) { load(); }',
     'export function local(props: Record<string, () => void>) { const { module: load } = props; load(); }',

@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 
 import { SafeErrorPanel } from "./safe-error-panel";
 
-export function RouteUnavailable({ requestId }: { requestId?: string }) {
+type RouteUnavailableProps = { requestId?: string };
+
+export function RouteUnavailable({ requestId }: RouteUnavailableProps) {
   const router = useRouter();
 
   return (

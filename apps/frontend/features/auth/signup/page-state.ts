@@ -4,11 +4,19 @@ import type {
 } from "@/lib/api/generated/auth";
 import { isAPIError } from "@/lib/api/error";
 
+type AuthenticatedSignUpPage = { kind: "authenticated" };
+
+type EnabledSignUpPage = { kind: "enabled" };
+
+type DisabledSignUpPage = { kind: "disabled" };
+
+type UnavailableSignUpPage = { kind: "unavailable"; requestId?: string };
+
 export type SignUpPageState =
-  | { kind: "authenticated" }
-  | { kind: "enabled" }
-  | { kind: "disabled" }
-  | { kind: "unavailable"; requestId?: string };
+  | AuthenticatedSignUpPage
+  | EnabledSignUpPage
+  | DisabledSignUpPage
+  | UnavailableSignUpPage;
 
 type ReadSession = () => Promise<CurrentSessionResponse>;
 type ReadAvailability = () => Promise<SignUpAvailabilityResponse>;

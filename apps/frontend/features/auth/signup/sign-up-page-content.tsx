@@ -12,7 +12,9 @@ import {
 
 import { SignUpForm } from "./sign-up-form";
 
-export function SignUpPageContent({ enabled }: { enabled: boolean }) {
+type SignUpPageContentProps = { enabled: boolean };
+
+export function SignUpPageContent({ enabled }: SignUpPageContentProps) {
   return (
     <Card>
       <CardHeader>

@@ -11,11 +11,13 @@ import {
 import { accountGateDestination } from "@/features/onboarding/server";
 import { readAccounts } from "@/features/accounts/server";
 
+type OnboardingLayoutProps = {
+  children: ReactNode;
+};
+
 export default async function OnboardingLayout({
   children,
-}: {
-  children: ReactNode;
-}) {
+}: OnboardingLayoutProps) {
   let destination;
   try {
     await readCurrentSession();

@@ -272,6 +272,8 @@ export async function verifyAccountOwnership(page: Page, ownerAccounts: AccountS
 
 // Both pages already have authenticated, onboarded users. No Sign Up or successful
 // mutations are needed, so this can also run against existing Preview sessions.
+type AccountBalanceRow = { name: string; balance: string };
+
 export async function verifyEstablishedAccountOwnership(firstPage: Page, secondPage: Page) {
   expect(firstPage.context()).not.toBe(secondPage.context());
   const pages = [firstPage, secondPage];
@@ -280,7 +282,7 @@ export async function verifyEstablishedAccountOwnership(firstPage: Page, secondP
   const firstIds = new Set(snapshots[0].map(({ id }) => id));
   expect(snapshots[1].filter(({ id }) => firstIds.has(id))).toEqual([]);
 
-  const sorted = (rows: { name: string; balance: string }[]) =>
+  const sorted = (rows: AccountBalanceRow[]) =>
     rows.map((row) => JSON.stringify(row)).sort();
   async function verifyPresentation(page: Page, accounts: AccountSummaryResponse[]) {
     const expected = sorted(accounts.map((account) => ({

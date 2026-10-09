@@ -40,12 +40,14 @@ export function isTransactionPage(value: unknown): value is TransactionPageRespo
     new Set(value.items.map((item) => item.id)).size === value.items.length;
 }
 
+type FilterOptionIdentity = { id: string };
+
 export function isTransactionFilterOptions(value: unknown): value is TransactionFilterOptionsResponse {
   if (!record(value)) return false;
   return (["accounts", "categories"] as const).every((key) => Array.isArray(value[key]) && value[key].every((item) =>
     record(item) && text(item.id) && text(item.name) && typeof item.archived === "boolean" &&
     (key === "accounts" ? ["cash", "bank", "e_wallet"] : ["income", "expense"]).includes(String(item.type))) &&
-    new Set(value[key].map((item: { id: string }) => item.id)).size === value[key].length);
+    new Set(value[key].map((item: FilterOptionIdentity) => item.id)).size === value[key].length);
 }
 
 export function isFormPreferences(value: unknown): value is TransactionFormPreferencesResponse {

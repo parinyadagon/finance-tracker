@@ -10,9 +10,11 @@ import type { DatePickerProps } from "./date-picker";
 import { bangkokToday, dateDisplay, monthDisplay, parseDateValue, toDateValue } from "./date-value";
 
 export type CivilDateRange = { from: string; to: string };
-type Props = Omit<DatePickerProps, "value" | "onChange" | "label"> & {
+type DateRangePickerBindings = {
   value: CivilDateRange; onChange: (value: CivilDateRange) => void;
 };
+
+type Props = Omit<DatePickerProps, "value" | "onChange" | "label"> & DateRangePickerBindings;
 
 const desktopQuery = "(min-width: 768px)";
 function subscribeLayout(notify: () => void) {

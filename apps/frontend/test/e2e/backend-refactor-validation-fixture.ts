@@ -17,15 +17,23 @@ export async function verifyPersistedSessionExpiry(page: Page) {
   return session;
 }
 
+type RefactorEvidence = { requestId: string; route: string; status: number };
+
+type CSRFTokenResponse = { token: string };
+
+type ExistingItems = { items: ExistingItem[] };
+
+type ExistingItem = { id: string };
+
 export async function verifyBackendRefactor(page: Page, anonymous: Page, info: TestInfo) {
   const session = await verifyPersistedSessionExpiry(page);
 
   const since = new Date().toISOString();
   const marker = `par200-secret-${randomUUID()}`;
-  const evidence: { requestId: string; route: string; status: number }[] = [];
+  const evidence: RefactorEvidence[] = [];
   async function send(target: Page, path: string, method: "POST" | "GET" | "PATCH", body?: string) {
     const result = await target.evaluate(async ({ path, method, body, marker }) => {
-      const csrf = method === "GET" ? undefined : await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+      const csrf = method === "GET" ? undefined : await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as CSRFTokenResponse;
       const response = await fetch(`${path}?redaction=${marker}`, {
         method, cache: "no-store", headers: {
           "Content-Type": "application/json", "X-Request-ID": marker,
@@ -69,7 +77,7 @@ export async function verifyBackendRefactor(page: Page, anonymous: Page, info: T
   const existing = await page.evaluate(async () => {
     const response = await fetch("/api/transactions?pageSize=1", { cache: "no-store" });
     if (!response.ok) throw new Error("Backend validation transaction list read failed");
-    return (await response.json() as { items: { id: string }[] }).items[0]?.id;
+    return (await response.json() as ExistingItems).items[0]?.id;
   });
   if (!existing || !/^[0-9a-f-]{36}$/.test(existing)) throw new Error("Backend validation requires an existing fixture transaction");
   expect((await send(page, `/api/transactions/${existing}`, "GET")).status).toBe(200);

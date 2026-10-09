@@ -9,19 +9,23 @@ import { LogoutView } from "./logout-view";
 
 import { submitLogout } from "./api";
 
+type LogoutButtonProps = {
+  submit?: () => Promise<void>;
+  navigate?: (path: string) => void;
+};
+
+type LogoutFailure = {
+    message: string;
+    requestId?: string;
+  };
+
 export function LogoutButton({
   submit = submitLogout,
   navigate = (path) => window.location.replace(path),
-}: {
-  submit?: () => Promise<void>;
-  navigate?: (path: string) => void;
-}) {
+}: LogoutButtonProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
-  const [failure, setFailure] = useState<{
-    message: string;
-    requestId?: string;
-  }>();
+  const [failure, setFailure] = useState<LogoutFailure>();
 
   const logout = async () => {
     if (submitting.current) return;

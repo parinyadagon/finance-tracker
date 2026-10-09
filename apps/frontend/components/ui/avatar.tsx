@@ -4,13 +4,15 @@ import * as React from "react"
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar"
 import { cn } from "cn"
 
+type AvatarOptions = {
+  size?: "default" | "sm" | "lg"
+};
+
 function Avatar({
   className,
   size = "default",
   ...props
-}: AvatarPrimitive.Root.Props & {
-  size?: "default" | "sm" | "lg"
-}) {
+}: AvatarPrimitive.Root.Props & AvatarOptions) {
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"

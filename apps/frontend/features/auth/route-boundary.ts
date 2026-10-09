@@ -1,9 +1,15 @@
 import { isAPIError } from "@/lib/api/error";
 
+type RedirectLoginFailure = { kind: "redirect-login" };
+
+type UnavailableSessionFailure = { kind: "unavailable"; requestId?: string };
+
+type UnexpectedSessionFailure = { kind: "unexpected"; error: unknown };
+
 export type ProtectedSessionFailure =
-  | { kind: "redirect-login" }
-  | { kind: "unavailable"; requestId?: string }
-  | { kind: "unexpected"; error: unknown };
+  | RedirectLoginFailure
+  | UnavailableSessionFailure
+  | UnexpectedSessionFailure;
 
 export function classifyProtectedSessionFailure(
   error: unknown,

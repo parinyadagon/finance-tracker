@@ -22,24 +22,28 @@ const fieldMessages: Record<string, Record<string, string>> = {
   trackingStartDate: { invalid: "วันที่เริ่มติดตามไม่ถูกต้อง" },
 };
 
+type OnboardingPageContentProps = {
+  prepare?: () => Promise<void>;
+  submit?: (values: CompleteOnboardingRequest) => Promise<unknown>;
+  readAccounts?: () => Promise<AccountSummaryResponse[]>;
+  navigate?: (path: string) => void;
+  today: string;
+};
+
+type OnboardingFocusTarget = { field: keyof OnboardingFormInput };
+
 export function OnboardingPageContent({
   prepare = prepareOnboarding,
   submit = completeOnboarding,
   readAccounts = readBrowserAccounts,
   navigate = (path) => window.location.replace(path),
   today,
-}: {
-  prepare?: () => Promise<void>;
-  submit?: (values: CompleteOnboardingRequest) => Promise<unknown>;
-  readAccounts?: () => Promise<AccountSummaryResponse[]>;
-  navigate?: (path: string) => void;
-  today: string;
-}) {
+}: OnboardingPageContentProps) {
   const preparePromise = useRef<Promise<void> | undefined>(undefined);
   const [preparation, setPreparation] = useState<"loading" | "ready" | "failed">("loading");
   const [prepareFailure, setPrepareFailure] = useState<Failure>();
   const [failure, setFailure] = useState<Failure>();
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof OnboardingFormInput }>();
+  const [focusTarget, setFocusTarget] = useState<OnboardingFocusTarget>();
   const { register, control, handleSubmit, setError, setFocus, formState: { errors, isSubmitting } } =
     useForm<OnboardingFormInput, unknown, OnboardingFormValues>({
       resolver: zodResolver(onboardingFormSchema),

@@ -4,6 +4,10 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { AccountSummaryResponse, IncomeResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
 import { resolveAPIRequestTarget } from "./request-target";
 
+type IncomeAttempt = { key: string | undefined; body: string | null };
+
+type CSRFTokenResponse = { token: string };
+
 export async function verifyIncome(page: Page, testInfo: TestInfo) {
   const suffix = Date.now().toString(36);
   const accountName = `บัญชีรายรับ ${suffix}`;
@@ -55,7 +59,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await amount.fill("1,250.75");
   await page.getByLabel("หมายเหตุ (ไม่บังคับ)").fill(note);
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
-  const attempts: { key: string | undefined; body: string | null }[] = [];
+  const attempts: IncomeAttempt[] = [];
   const results: IncomeResponse[] = [];
   await page.route("**/api/transactions/income", async (route) => {
     const headers = await route.request().allHeaders();
@@ -99,7 +103,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   } finally { await page.unroute("**/api/transactions/income"); }
 
   const conflict = await page.evaluate(async ({ key, body }) => {
-    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as CSRFTokenResponse;
     const response = await fetch("/api/transactions/income", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, "Idempotency-Key": key },
@@ -172,7 +176,7 @@ export async function verifyIncome(page: Page, testInfo: TestInfo) {
   await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: acceptanceAccountName, exact: true }) }).getByText("฿1,500.00", { exact: true })).toBeVisible();
   const acceptanceHeaders = await acceptanceIncome.request().allHeaders();
   const acceptanceReplay = await page.evaluate(async ({ key, body }) => {
-    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const csrf = await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as CSRFTokenResponse;
     const response = await fetch("/api/transactions/income", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, "Idempotency-Key": key },

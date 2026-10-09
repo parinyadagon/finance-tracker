@@ -39,31 +39,37 @@ function accountValues(account: AccountSummaryResponse): AccountFormInput {
   };
 }
 
+type AccountsPageContentProps = {
+  initialAccounts: AccountSummaryResponse[];
+  today: string;
+  create?: (values: CreateAccountRequest) => Promise<AccountSummaryResponse>;
+  update?: (id: string, values: UpdateAccountRequest) => Promise<AccountSummaryResponse>;
+  read?: () => Promise<AccountSummaryResponse[]>;
+};
+
+type AccountSelection = { account?: AccountSummaryResponse; trigger: HTMLButtonElement };
+
+type AccountFocusTarget = { field: keyof AccountFormInput };
+
 export function AccountsPageContent({
   initialAccounts,
   today,
   create = createAccount,
   update = updateAccount,
   read = readBrowserAccounts,
-}: {
-  initialAccounts: AccountSummaryResponse[];
-  today: string;
-  create?: (values: CreateAccountRequest) => Promise<AccountSummaryResponse>;
-  update?: (id: string, values: UpdateAccountRequest) => Promise<AccountSummaryResponse>;
-  read?: () => Promise<AccountSummaryResponse[]>;
-}) {
+}: AccountsPageContentProps) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [editing, setEditing] = useState<AccountSummaryResponse>();
   const [open, setOpen] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
-  const [nextSelection, setNextSelection] = useState<{ account?: AccountSummaryResponse; trigger: HTMLButtonElement }>();
+  const [nextSelection, setNextSelection] = useState<AccountSelection>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mutationInFlight = useRef(false);
   const [conflict, setConflict] = useState<AccountSummaryResponse>();
   const [failure, setFailure] = useState<AccountFailure>();
   const [notice, setNotice] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof AccountFormInput }>();
+  const [focusTarget, setFocusTarget] = useState<AccountFocusTarget>();
   const { register, control, handleSubmit, reset, setError, setFocus, formState: { errors, isSubmitting, isDirty } } =
     useForm<AccountFormInput, unknown, AccountFormValues>({ resolver: zodResolver(accountFormSchema), defaultValues: blankValues(today), shouldFocusError: false });
   const { field: { ref: typeInputRef, ...typeField } } = useController({ control, name: "type" });

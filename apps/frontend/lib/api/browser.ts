@@ -36,7 +36,9 @@ export type BrowserVoidRequest = {
   signal?: AbortSignal;
 };
 
-type BrowserRequest = BrowserVoidRequest & { idempotencyKey?: string };
+type IdempotencyOptions = { idempotencyKey?: string };
+
+type BrowserRequest = BrowserVoidRequest & IdempotencyOptions;
 
 const unsafeMethods = new Set<Method>(["POST", "PUT", "PATCH", "DELETE"]);
 
