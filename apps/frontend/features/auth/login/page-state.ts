@@ -1,10 +1,16 @@
 import type { CurrentSessionResponse } from "@/lib/api/generated/auth";
 import { isAPIError } from "@/lib/api/error";
 
+type AuthenticatedLoginPage = { kind: "authenticated" };
+
+type ReadyLoginPage = { kind: "ready" };
+
+type UnavailableLoginPage = { kind: "unavailable"; requestId?: string };
+
 export type LoginPageState =
-  | { kind: "authenticated" }
-  | { kind: "ready" }
-  | { kind: "unavailable"; requestId?: string };
+  | AuthenticatedLoginPage
+  | ReadyLoginPage
+  | UnavailableLoginPage;
 
 type ReadSession = () => Promise<CurrentSessionResponse>;
 

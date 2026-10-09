@@ -24,7 +24,9 @@ function monthLabel(month: string) {
   return new Intl.DateTimeFormat("th-TH", { calendar: "gregory", numberingSystem: "latn", timeZone: "Asia/Bangkok", year: "numeric", month: "long" }).format(new Date(`${month}-01T12:00:00+07:00`));
 }
 
-export function Dashboard({ accounts, month }: { accounts: AccountSummaryResponse[]; month: string }) {
+type DashboardProps = { accounts: AccountSummaryResponse[]; month: string };
+
+export function Dashboard({ accounts, month }: DashboardProps) {
   const total = accounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0));
   const hasNegative = accounts.some((account) => BigInt(account.balanceMinor) < BigInt(0));
 

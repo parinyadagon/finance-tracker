@@ -15,12 +15,14 @@ const cardVariants = cva(
   }
 )
 
+type CardSizeOptions = { size?: "default" | "sm" };
+
 function Card({
   className,
   size = "default",
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof cardVariants> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof cardVariants> & CardSizeOptions) {
   return (
     <div
       data-slot="card"

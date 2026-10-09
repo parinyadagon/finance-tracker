@@ -11,7 +11,9 @@ import { Spinner } from "@/components/ui/spinner";
 
 type Failure = { requestId?: string };
 
-export function PasswordChangeFailure({ failure }: { failure: Failure }) {
+type PasswordChangeFailureProps = { failure: Failure };
+
+export function PasswordChangeFailure({ failure }: PasswordChangeFailureProps) {
   return <Alert variant="destructive">
     <AlertTitle>ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้</AlertTitle>
     <AlertDescription><p>กรุณาตรวจสอบการเชื่อมต่อ แล้วเข้าสู่ระบบใหม่ก่อนลองอีกครั้ง</p>
@@ -20,12 +22,14 @@ export function PasswordChangeFailure({ failure }: { failure: Failure }) {
   </Alert>;
 }
 
-export function ChangePasswordDialog({ open, onOpenChange, pending, passwordBinding, error, failure, onSubmit, initialFocus, finalFocus }: {
+type ChangePasswordDialogProps = {
   open: boolean; onOpenChange: (open: boolean) => void; pending: boolean;
   passwordBinding: ComponentProps<typeof Input>; error?: FormFieldError; failure?: Failure;
   onSubmit: ComponentProps<"form">["onSubmit"];
   initialFocus: RefObject<HTMLInputElement | null>; finalFocus: RefObject<HTMLButtonElement | null>;
-}) {
+};
+
+export function ChangePasswordDialog({ open, onOpenChange, pending, passwordBinding, error, failure, onSubmit, initialFocus, finalFocus }: ChangePasswordDialogProps) {
   return <Dialog open={open} disablePointerDismissal onOpenChange={(next, details) => {
     if (pending) { details.cancel(); return; }
     onOpenChange(next);

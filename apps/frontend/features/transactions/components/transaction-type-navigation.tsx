@@ -3,11 +3,13 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export function TransactionTypeNavigation({ type, onTypeChange, children }: {
+type TransactionTypeNavigationProps = {
   type: "income" | "expense";
   onTypeChange: (type: "income" | "expense") => void;
   children: ReactNode;
-}) {
+};
+
+export function TransactionTypeNavigation({ type, onTypeChange, children }: TransactionTypeNavigationProps) {
   const items = [
     { type: "income", label: "รายรับ", icon: ArrowDownLeftIcon },
     { type: "expense", label: "รายจ่าย", icon: ArrowUpRightIcon },

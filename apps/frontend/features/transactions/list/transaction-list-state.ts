@@ -7,10 +7,16 @@ export type TransactionListInitial = {
   options?: TransactionFilterOptionsResponse;
   failure?: PresentedAPIError;
 };
+type LoadingTransactionList = { kind: "loading" };
+
+type ReadyTransactionList = { kind: "ready"; page: TransactionPageResponse; options: TransactionFilterOptionsResponse };
+
+type FailedTransactionList = { kind: "error"; failure: PresentedAPIError };
+
 export type TransactionListState =
-  | { kind: "loading" }
-  | { kind: "ready"; page: TransactionPageResponse; options: TransactionFilterOptionsResponse }
-  | { kind: "error"; failure: PresentedAPIError };
+  | LoadingTransactionList
+  | ReadyTransactionList
+  | FailedTransactionList;
 
 export function invalidTransactionQuery(fields: string[]): PresentedAPIError {
   return { category: "validation", message: "ตัวกรองใน URL ไม่ถูกต้อง กรุณาตรวจสอบหรือล้างตัวกรอง", retryable: false,

@@ -18,6 +18,8 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("ยืนยันรหัสผ่าน"), "password1234");
 }
 
+type SignUpResponse = { username: string; email: string };
+
 describe("SignUpForm", () => {
   it("submits through MSW, clears auth state, and performs full-document navigation", async () => {
     const navigate = vi.fn();
@@ -145,7 +147,7 @@ describe("SignUpForm", () => {
     let resolve!: () => void;
     const submit = vi.fn(
       () =>
-        new Promise<{ username: string; email: string }>((complete) => {
+        new Promise<SignUpResponse>((complete) => {
           resolve = () => complete({ username: "alice", email: "alice@example.com" });
         }),
     );

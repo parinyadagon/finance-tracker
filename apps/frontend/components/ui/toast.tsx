@@ -7,7 +7,9 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-type ProtectedNotification = Readonly<{ id: string; content: React.ReactNode }>
+type NotificationContent = { id: string; content: React.ReactNode };
+
+type ProtectedNotification = Readonly<NotificationContent>
 const toast = ToastPrimitive.createToastManager()
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
@@ -123,7 +125,9 @@ function ToastClose({
   )
 }
 
-function ToastIcon({ type }: { type: string | undefined }) {
+type ToastIconProps = { type: string | undefined };
+
+function ToastIcon({ type }: ToastIconProps) {
   let icon: React.ReactNode = null
 
   if (type === "success") {
@@ -187,11 +191,13 @@ function ToastList() {
   ))
 }
 
-function ProtectedLane({ notifications, className, keyboardEntry }: {
+type ProtectedLaneProps = {
   notifications: readonly ProtectedNotification[]
   className: string
   keyboardEntry: boolean
-}) {
+};
+
+function ProtectedLane({ notifications, className, keyboardEntry }: ProtectedLaneProps) {
   const { toasts, add, close } = ToastPrimitive.useToastManager()
   const region = React.useRef<HTMLDivElement>(null)
   const focusedID = React.useRef<string | undefined>(undefined)
@@ -265,7 +271,9 @@ function ProtectedLane({ notifications, className, keyboardEntry }: {
   )
 }
 
-function NotificationHost({ protectedNotifications }: { protectedNotifications: readonly ProtectedNotification[] }) {
+type NotificationHostProps = { protectedNotifications: readonly ProtectedNotification[] };
+
+function NotificationHost({ protectedNotifications }: NotificationHostProps) {
   const { toasts } = ToastPrimitive.useToastManager()
   const hasGeneric = toasts.some(item => item.transitionStatus !== "ending")
   const hasProtected = protectedNotifications.length > 0
@@ -279,13 +287,15 @@ function NotificationHost({ protectedNotifications }: { protectedNotifications: 
   </div>
 }
 
+type ToasterProtectedOptions = { protectedNotifications?: readonly ProtectedNotification[] };
+
 function Toaster({
   children,
   toastManager = toast,
   limit = 5,
   protectedNotifications = [],
   ...props
-}: ToastPrimitive.Provider.Props & { protectedNotifications?: readonly ProtectedNotification[] }) {
+}: ToastPrimitive.Provider.Props & ToasterProtectedOptions) {
   return (
     <ToastProvider toastManager={toastManager} limit={limit} {...props}>
       {children}

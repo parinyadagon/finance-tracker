@@ -12,17 +12,19 @@ function avatarFallback(username: string) {
   return username.slice(0, 2).toLocaleUpperCase("th-TH") || "FT";
 }
 
+type AppShellProps = {
+  actions?: ReactNode;
+  children: ReactNode;
+  email: string;
+  username: string;
+};
+
 export function AppShell({
   actions,
   children,
   email,
   username,
-}: {
-  actions?: ReactNode;
-  children: ReactNode;
-  email: string;
-  username: string;
-}) {
+}: AppShellProps) {
   return (
     <AuthenticatedUserProvider session={{ username, email }}>
       <div className="min-h-dvh bg-background md:grid md:grid-cols-[208px_minmax(0,1fr)] md:items-start md:p-4">

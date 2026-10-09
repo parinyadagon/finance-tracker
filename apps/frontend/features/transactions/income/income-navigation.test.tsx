@@ -10,8 +10,10 @@ import { account, category, now, transaction } from "@/features/transactions/mod
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+type IncomeAttempt = { key: string; payload: unknown };
+
 it("restores a lost-response intent after page navigation and replays one mutation", async () => {
-  const attempts: { key: string; payload: unknown }[] = [];
+  const attempts: IncomeAttempt[] = [];
   const records = new Set<string>();
   const create = vi.fn(async (payload, key: string) => {
     attempts.push({ key, payload }); records.add(key);
@@ -71,9 +73,11 @@ it("restores off-page server validation without warning and starts a corrected i
   expect(create.mock.calls[1][1]).not.toBe(create.mock.calls[0][1]);
 });
 
+type CreatedIncome = { id: string; version: number };
+
 it("keeps a pending request alive off-page and consumes its success only once", async () => {
-  let complete!: (result: { id: string; version: number }) => void;
-  const create = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  let complete!: (result: CreatedIncome) => void;
+  const create = vi.fn(() => new Promise<CreatedIncome>((resolve) => { complete = resolve; }));
   const read = vi.fn().mockResolvedValue({ accounts: [account], categories: [category], recent: [transaction] });
   const page = <IncomePageContent initialViews={{ accounts: [account], categories: [category], recent: [] }} initialNow={now}
     clock={() => new Date(now)} create={create} read={read} />;
@@ -126,8 +130,8 @@ it("warns before unloading an unresolved intent on any app page and stops after 
 });
 
 it("clears the unload guard synchronously on session reset and ignores a late response", async () => {
-  let complete!: (result: { id: string; version: number }) => void;
-  const create = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  let complete!: (result: CreatedIncome) => void;
+  const create = vi.fn(() => new Promise<CreatedIncome>((resolve) => { complete = resolve; }));
   const views = { accounts: [account], categories: [category], recent: [] };
   const page = <IncomePageContent initialViews={views} initialNow={now} clock={() => new Date(now)} create={create} read={vi.fn().mockResolvedValue(views)} />;
   const layout = render(<IncomeIntentProvider>{page}</IncomeIntentProvider>);

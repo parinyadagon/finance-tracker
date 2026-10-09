@@ -5,7 +5,9 @@ import { formatTransactionInstant, formatTransactionMoney } from "./presentation
 
 const typeLabels: Record<string, string> = { income: "รายรับ", expense: "รายจ่าย", transfer: "โอนเงิน", adjustment: "ปรับยอด" };
 
-export function AccountBalances({ accounts }: { accounts: AccountSummaryResponse[] }) {
+type AccountBalancesProps = { accounts: AccountSummaryResponse[] };
+
+export function AccountBalances({ accounts }: AccountBalancesProps) {
   return <section aria-labelledby="income-balances-title" className="flex flex-col gap-3">
     <h2 id="income-balances-title" className="text-base font-semibold">ยอดคงเหลือปัจจุบัน</h2>
     <div className="grid gap-3 sm:grid-cols-2">
@@ -19,7 +21,9 @@ export function AccountBalances({ accounts }: { accounts: AccountSummaryResponse
   </section>;
 }
 
-export function RecentTransactions({ transactions }: { transactions: TransactionSummaryResponse[] }) {
+type RecentTransactionsProps = { transactions: TransactionSummaryResponse[] };
+
+export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   return <section aria-labelledby="recent-transactions-title" className="flex flex-col gap-3">
     <h2 id="recent-transactions-title" className="text-base font-semibold">รายการล่าสุด</h2>
     <p className="text-xs text-muted-foreground">แสดงรายการล่าสุดไม่เกิน 20 รายการ</p>

@@ -2,7 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { dateDisplay, monthDisplay, parseDateValue } from "@/components/ui/date-value";
 import { calendarMonthStep } from "@/test/calendar-navigation";
 
-export async function chooseOption(page: Page, trigger: Locator, value: string | { index: number }) {
+type OptionIndex = { index: number };
+
+export async function chooseOption(page: Page, trigger: Locator, value: string | OptionIndex) {
   await trigger.click();
   const options = page.getByRole("option");
   const option = typeof value === "string" ? options.and(page.locator(`[data-value="${value}"]`)) : options.nth(value.index);
@@ -34,7 +36,9 @@ export async function chooseDate(page: Page, trigger: Locator, value: string) {
 
 export function dateText(value: string) { return dateDisplay.format(parseDateValue(value)!); }
 
-export async function chooseDateRange(page: Page, trigger: Locator, range: { from: string; to: string }) {
+type DateRange = { from: string; to: string };
+
+export async function chooseDateRange(page: Page, trigger: Locator, range: DateRange) {
   await trigger.click();
   const popup = page.getByRole("dialog", { name: "เลือกช่วงวันที่", exact: true });
   await expect(popup).toBeVisible();

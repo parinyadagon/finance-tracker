@@ -19,12 +19,20 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import type { TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
 
+type TransactionEditOptions = { accounts: TransactionEditOption[]; categories: TransactionEditOption[] };
+
+type TransactionEditOption = { id: string; name: string };
+
+type TransactionBalanceWarning = { name: string; balanceMinor: string };
+
+type EditFieldBindings = { [Key in keyof EditFormInput]: Key extends "amount" | "note" ? UseFormRegisterReturn<Key> : ControllerRenderProps<EditFormInput, Key> };
+
 type Props = {
   onDelete?: () => void;
   snapshot?: TransactionEditSnapshot; sessionEnded: boolean; type: "income" | "expense";
-  options: { accounts: { id: string; name: string }[]; categories: { id: string; name: string }[] };
-  balanceWarning?: { name: string; balanceMinor: string };
-  fields: { [Key in keyof EditFormInput]: Key extends "amount" | "note" ? UseFormRegisterReturn<Key> : ControllerRenderProps<EditFormInput, Key> };
+  options: TransactionEditOptions;
+  balanceWarning?: TransactionBalanceWarning;
+  fields: EditFieldBindings;
   errors: FieldErrors<EditFormInput>; busy: boolean; failure?: PresentedAPIError; failureRef: Ref<HTMLDivElement>;
   returnTo: string; onSubmit: SubmitEventHandler<HTMLFormElement>; onTypeChange: (type: "income" | "expense") => void;
   blocked: boolean; latest?: TransactionDetailResponse; confirmReplace: boolean;

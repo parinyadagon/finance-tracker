@@ -4,8 +4,10 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { ChangePasswordDialog, PasswordChangeFailure } from "./change-password-dialog";
 
+type ChangePasswordViewActions = { onOpen: () => void };
+
 export function ChangePasswordView({ open, onOpenChange, pending, passwordBinding, error, failure, onSubmit, initialFocus, finalFocus, onOpen }:
-  ComponentProps<typeof ChangePasswordDialog> & { onOpen: () => void }) {
+  ComponentProps<typeof ChangePasswordDialog> & ChangePasswordViewActions) {
   return <>
     <Button ref={finalFocus} type="button" variant="outline" onClick={onOpen}>เปลี่ยนรหัสผ่าน</Button>
     {!open && failure && <PasswordChangeFailure failure={failure} />}

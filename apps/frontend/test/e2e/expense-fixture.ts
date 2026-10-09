@@ -6,6 +6,8 @@ import { resolveAPIRequestTarget } from "./request-target";
 import { postExpense, readExpenseState } from "./expense-validation-fixture";
 
 // Reuse the authenticated session so Auth rate-limit assertions stay unchanged.
+type ExpenseAttempt = { key: string | undefined; body: string | null };
+
 export async function verifyExpense(page: Page, testInfo: TestInfo) {
   const suffix = Date.now().toString(36);
   const accountName = `บัญชีรายจ่าย ${suffix}`;
@@ -64,7 +66,7 @@ export async function verifyExpense(page: Page, testInfo: TestInfo) {
   await verifyControlPresentation(page, testInfo, "expense", ["บัญชีต้นทาง", "หมวดรายจ่าย"], "วันที่ (Asia/Bangkok)", "เลือกวันที่ธุรกรรม");
 
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
-  const attempts: { key: string | undefined; body: string | null }[] = [];
+  const attempts: ExpenseAttempt[] = [];
   const results: ExpenseResponse[] = [];
   await page.route("**/api/transactions/expense", async (route) => {
     const headers = await route.request().allHeaders();

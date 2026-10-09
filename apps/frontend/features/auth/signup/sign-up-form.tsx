@@ -17,10 +17,12 @@ import {
 
 import { SignUpFormView } from "./sign-up-form-view";
 
-type SubmitSignUp = (values: SignUpFormValues) => Promise<{
+type SignUpResponse = {
   username: string;
   email: string;
-}>;
+};
+
+type SubmitSignUp = (values: SignUpFormValues) => Promise<SignUpResponse>;
 
 const fieldMessages: Record<string, Record<string, string>> = {
   username: {
@@ -34,18 +36,22 @@ const fieldMessages: Record<string, Record<string, string>> = {
   password: { invalid: "รหัสผ่านไม่ถูกต้อง" },
 };
 
-export function SignUpForm({
-  submit = submitSignUp,
-  navigate = (path) => window.location.replace(path),
-}: {
+type SignUpFormProps = {
   submit?: SubmitSignUp;
   navigate?: (path: string) => void;
-}) {
-  const [failure, setFailure] = useState<{
+};
+
+type SignUpFailure = {
     message: string;
     retryable: boolean;
     requestId?: string;
-  }>();
+  };
+
+export function SignUpForm({
+  submit = submitSignUp,
+  navigate = (path) => window.location.replace(path),
+}: SignUpFormProps) {
+  const [failure, setFailure] = useState<SignUpFailure>();
   const {
     register,
     handleSubmit,

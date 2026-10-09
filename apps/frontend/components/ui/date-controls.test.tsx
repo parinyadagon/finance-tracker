@@ -14,6 +14,8 @@ function DateForm({ initial = "2024-02-28T10:20:31" }) {
     <button onClick={() => setValue(initial)}>reset</button></>;
 }
 
+type FocusHandle = { focus: () => void };
+
 describe("calendar-only date and time controls", () => {
   it("selects leap day, preserves seconds, and changes time without changing the date", async () => {
     const user = userEvent.setup(); render(<DateForm />);
@@ -77,7 +79,7 @@ describe("calendar-only date and time controls", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("focuses the missing date first, or the time for a missing/invalid time", () => {
-    const ref = createRef<{ focus: () => void }>();
+    const ref = createRef<FocusHandle>();
     const { rerender } = render(<DateTimePicker id="focus" ref={ref} value="T10:00" onChange={() => {}} />);
     ref.current!.focus(); expect(screen.getByLabelText("วันที่ (Asia/Bangkok)")).toHaveFocus();
     rerender(<DateTimePicker id="focus" ref={ref} value="2024-02-29T" onChange={() => {}} />);

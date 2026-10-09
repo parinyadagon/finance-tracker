@@ -11,11 +11,13 @@ const { redirect, readTransactionPage, readTransactionFilterOptions } = vi.hoist
   readTransactionPage: vi.fn(), readTransactionFilterOptions: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ redirect }));
+type TransactionListContentProps = { initial: TransactionListInitial };
+
 vi.mock("@/features/transactions/server", async () => ({
   ...(await vi.importActual<typeof import("@/features/transactions/list/query")>("@/features/transactions/list/query")),
   ...(await vi.importActual<typeof import("@/features/transactions/list/transaction-list-state")>("@/features/transactions/list/transaction-list-state")),
   readTransactionPage, readTransactionFilterOptions,
-  TransactionListContent: ({ initial }: { initial: TransactionListInitial }) => <div>{initial.page?.items.map((item) => <p key={item.id}>{item.note}</p>)}{initial.failure && <p>{initial.failure.message} {initial.failure.requestId}</p>}<input aria-label="คำค้นจาก URL" defaultValue={new URLSearchParams(initial.query).get("search") ?? ""} /></div>,
+  TransactionListContent: ({ initial }: TransactionListContentProps) => <div>{initial.page?.items.map((item) => <p key={item.id}>{item.note}</p>)}{initial.failure && <p>{initial.failure.message} {initial.failure.requestId}</p>}<input aria-label="คำค้นจาก URL" defaultValue={new URLSearchParams(initial.query).get("search") ?? ""} /></div>,
 }));
 vi.mock("@/features/auth/server", async () => ({
   classifyProtectedSessionFailure: (await vi.importActual<typeof import("@/features/auth/route-boundary")>("@/features/auth/route-boundary")).classifyProtectedSessionFailure,

@@ -5,9 +5,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-export function LogoutView({ isSubmitting, failure, onLogout }: {
-  isSubmitting: boolean; failure?: { message: string; requestId?: string }; onLogout: () => void;
-}) {
+type LogoutViewProps = {
+  isSubmitting: boolean; failure?: LogoutFailure; onLogout: () => void;
+};
+
+type LogoutFailure = { message: string; requestId?: string };
+
+export function LogoutView({ isSubmitting, failure, onLogout }: LogoutViewProps) {
   return (
     <>
       <Button

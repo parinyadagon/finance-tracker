@@ -8,9 +8,11 @@ import {
   type TransactionListInitial,
 } from "@/features/transactions/server";
 
-export default async function TransactionsPage({ searchParams }: {
+type TransactionsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+};
+
+export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const query = queryFromSearchParams(await searchParams);
   const parsed = parseTransactionQuery(new URLSearchParams(query));
   const initial: TransactionListInitial = { query };

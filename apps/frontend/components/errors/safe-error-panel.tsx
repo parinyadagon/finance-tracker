@@ -13,17 +13,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+type SafeErrorPanelProps = {
+  message: string;
+  onRetry: () => void;
+  requestId?: string;
+  title: string;
+};
+
 export function SafeErrorPanel({
   message,
   onRetry,
   requestId,
   title,
-}: {
-  message: string;
-  onRetry: () => void;
-  requestId?: string;
-  title: string;
-}) {
+}: SafeErrorPanelProps) {
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>

@@ -4,10 +4,14 @@ import { presentAPIError } from "@/lib/api/error-presenter";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
 import { TransactionEditContent, readTransactionEditViews, transactionReturnTo, type TransactionEditInitial } from "@/features/transactions/server";
 
-export default async function TransactionEditPage({ params, searchParams }: {
-  params: Promise<{ id: string }>;
+type TransactionEditPageProps = {
+  params: Promise<TransactionEditRouteParams>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+};
+
+type TransactionEditRouteParams = { id: string };
+
+export default async function TransactionEditPage({ params, searchParams }: TransactionEditPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const initial: TransactionEditInitial = {};
   try { initial.snapshot = await readTransactionEditViews(id); }

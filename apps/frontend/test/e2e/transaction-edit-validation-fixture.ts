@@ -16,9 +16,11 @@ async function read<T>(page: Page, path: string): Promise<T> {
     return response.json();
   }, path);
 }
+type CSRFTokenResponse = { token: string };
+
 async function request(page: Page, path: string, method: "GET" | "POST" | "PATCH", body?: unknown) {
   return page.evaluate(async ({ path, method, body }) => {
-    const csrf = method === "GET" ? undefined : await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as { token: string };
+    const csrf = method === "GET" ? undefined : await (await fetch("/api/auth/csrf", { cache: "no-store" })).json() as CSRFTokenResponse;
     const response = await fetch(path, { method, cache: "no-store", headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRF-Token": csrf.token } : {}), ...(path.match(/\/transactions\/(income|expense)$/) ? { "Idempotency-Key": `ft13c-${crypto.randomUUID()}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return { status: response.status, payload: await response.json() };
   }, { path, method, body });
@@ -30,12 +32,16 @@ function listURL(values: Record<string, string>) { const query = new URLSearchPa
 const amount = (page: Page) => page.getByLabel("จำนวนเงิน (บาท)", { exact: true });
 const save = (page: Page) => page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true });
 
+type CreatedAccount = { owner: string; account: string };
+
+type TransactionEditReply = { device: Page; status: number; payload: unknown };
+
 export async function verifyTransactionEditFullStack(page: Page, peer: Page, foreignPage: Page, info: TestInfo) {
   const db = openFT13Database(new URL(page.url()).origin);
   const [ownSession, foreignSession] = await Promise.all([read<CurrentSessionResponse>(page, "/api/auth/session"), read<CurrentSessionResponse>(foreignPage, "/api/auth/session")]);
   const owners: [string, string] = [db.resolveOwner((await readAccounts(page))[0].id, ownSession.username), db.resolveOwner((await readAccounts(foreignPage))[0].id, foreignSession.username)];
   const original = db.snapshot(owners), marker = `FT13C-${randomUUID()}`;
-  const created: { owner: string; account: string }[] = [];
+  const created: CreatedAccount[] = [];
   let scope: FT13FixtureScope | undefined;
   const evidence: unknown[] = [];
   try {
@@ -98,7 +104,7 @@ export async function verifyTransactionEditFullStack(page: Page, peer: Page, for
       await Promise.all([page.goto(editURL), peer.goto(editURL)]);
       await expect(page.getByText("Version 3", { exact: true })).toBeVisible(); await expect(peer.getByText("Version 3", { exact: true })).toBeVisible();
       await amount(page).fill("15.00"); await amount(peer).fill("17.00");
-      const replies: { device: Page; status: number; payload: unknown }[] = [];
+      const replies: TransactionEditReply[] = [];
       const response = (device: Page) => device.waitForResponse(reply => reply.url().endsWith(`/api/transactions/${main.id}`) && reply.request().method() === "PATCH").then(async reply => { replies.push({ device, status: reply.status(), payload: await reply.json() }); });
       await Promise.all([response(page), response(peer), save(page).click(), save(peer).click()]);
       expect(replies.map(item => item.status).sort()).toEqual([200, 409]);

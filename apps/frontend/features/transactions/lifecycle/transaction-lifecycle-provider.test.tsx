@@ -23,7 +23,9 @@ afterAll(() => {
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
   Reflect.deleteProperty(HTMLElement.prototype, "releasePointerCapture");
 });
-function Trigger({ suffix = "", returnTo }: { suffix?: string; returnTo?: string }) {
+type TriggerProps = { suffix?: string; returnTo?: string };
+
+function Trigger({ suffix = "", returnTo }: TriggerProps) {
   const lifecycle = useTransactionLifecycle();
   return <button onClick={() => lifecycle?.requestDelete({ ...detail, id: suffix || detail.id }, returnTo)}>ลบ{suffix}</button>;
 }

@@ -12,13 +12,15 @@ import {
 } from "@/lib/theme";
 import { useTheme } from "@/providers/theme-provider";
 
+type ThemeOption = { label: string; icon: typeof SunIcon };
+
 const themeOptions = {
   light: { label: "ใช้ธีมสว่าง", icon: SunIcon },
   dark: { label: "ใช้ธีมมืด", icon: MoonIcon },
   system: { label: "ใช้ธีมตามระบบ", icon: MonitorIcon },
 } satisfies Record<
   ThemePreference,
-  { label: string; icon: typeof SunIcon }
+  ThemeOption
 >;
 
 export function ThemeControl() {

@@ -12,11 +12,13 @@ import { accountGateDestination } from "@/features/onboarding/server";
 import { readAccounts } from "@/features/accounts/server";
 import { ExpenseIntentProvider, IncomeIntentProvider, TransactionLifecycleProvider } from "@/features/transactions/server";
 
+type ProtectedLayoutProps = {
+  children: ReactNode;
+};
+
 export default async function ProtectedLayout({
   children,
-}: {
-  children: ReactNode;
-}) {
+}: ProtectedLayoutProps) {
   let session;
   let destination;
   try {

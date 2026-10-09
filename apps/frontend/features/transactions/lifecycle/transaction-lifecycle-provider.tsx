@@ -23,9 +23,11 @@ const monotonicNow = () => performance.now();
 const noticeID = (id: string) => `ft14-undo-${id}`;
 const unknownMutation = (error: unknown) => !isAPIError(error) || error.kind !== "http" || error.status >= 500 || error.status === 408;
 
-export function TransactionLifecycleProvider({ children, remove = deleteTransaction, restore = undoTransaction, read = readTransactionDetail, invalidate = invalidateTransactionViews, clock = monotonicNow }: {
+type TransactionLifecycleProviderProps = {
   children: ReactNode; remove?: typeof deleteTransaction; restore?: typeof undoTransaction; read?: typeof readTransactionDetail; invalidate?: () => Promise<void>; clock?: () => number;
-}) {
+};
+
+export function TransactionLifecycleProvider({ children, remove = deleteTransaction, restore = undoTransaction, read = readTransactionDetail, invalidate = invalidateTransactionViews, clock = monotonicNow }: TransactionLifecycleProviderProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<DeleteDialogState>();
   const [entries, setEntries] = useState<Entry[]>([]);

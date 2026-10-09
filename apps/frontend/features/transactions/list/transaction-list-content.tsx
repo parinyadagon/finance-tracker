@@ -21,10 +21,14 @@ function navigateQuery(query: string) {
   window.history.pushState(null, "", `/transactions${query ? `?${query}` : ""}`);
 }
 
-export function TransactionListContent({ initial, ...readers }: { initial: TransactionListInitial } & Readers) {
+type TransactionListContentProps = { initial: TransactionListInitial };
+
+type TransactionListSnapshot = { source: TransactionListInitial; query?: string };
+
+export function TransactionListContent({ initial, ...readers }: TransactionListContentProps & Readers) {
   const params = useSearchParams();
   const query = transactionQueryKey(new URLSearchParams(params.toString()));
-  const [snapshot, setSnapshot] = useState<{ source: TransactionListInitial; query?: string }>({ source: initial, query: initial.query });
+  const [snapshot, setSnapshot] = useState<TransactionListSnapshot>({ source: initial, query: initial.query });
   const [sessionReset, setSessionReset] = useState(false);
   // Consume each server read once; never reuse it as a Back/Forward cache.
   if (snapshot.source !== initial) setSnapshot({ source: initial, query: initial.query });
@@ -34,7 +38,9 @@ export function TransactionListContent({ initial, ...readers }: { initial: Trans
   return <TransactionQueryContent key={query} query={query} initial={query === snapshot.query ? initial : undefined} {...readers} />;
 }
 
-function TransactionQueryContent({ query, initial, readPage = readTransactionPage, readOptions = readTransactionFilterOptions, navigate = navigateQuery }: { query: string; initial?: TransactionListInitial } & Readers) {
+type TransactionQueryProps = { query: string; initial?: TransactionListInitial };
+
+function TransactionQueryContent({ query, initial, readPage = readTransactionPage, readOptions = readTransactionFilterOptions, navigate = navigateQuery }: TransactionQueryProps & Readers) {
   const lifecycle = useTransactionLifecycle();
   const revision = lifecycle?.revision ?? 0;
   const [seenRevision, setSeenRevision] = useState(revision);

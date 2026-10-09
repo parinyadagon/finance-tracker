@@ -8,11 +8,13 @@ import { cn } from "cn"
 
 import { toggleVariants } from "@/components/ui/toggle"
 
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
+type ToggleGroupLayoutOptions = {
     spacing?: number
     orientation?: "horizontal" | "vertical"
-  }
+  };
+
+const ToggleGroupContext = React.createContext<
+  VariantProps<typeof toggleVariants> & ToggleGroupLayoutOptions
 >({
   size: "default",
   variant: "default",
@@ -29,10 +31,7 @@ function ToggleGroup({
   children,
   ...props
 }: ToggleGroupPrimitive.Props &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }) {
+  VariantProps<typeof toggleVariants> & ToggleGroupLayoutOptions) {
   return (
     <ToggleGroupPrimitive
       data-slot="toggle-group"

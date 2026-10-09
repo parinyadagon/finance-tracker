@@ -43,9 +43,11 @@ async function fillExpense(user: ReturnType<typeof userEvent.setup>) {
     expect(save.mock.calls[1][1]).not.toBe(save.mock.calls[0][1]);
   });
 
-  it("locks all fields during a pending request and prevents repeated submission", async () => {
-    let complete!: (result: { id: string; version: number }) => void;
-    const save = vi.fn(() => new Promise<{ id: string; version: number }>((resolve) => { complete = resolve; }));
+  type CreatedExpense = { id: string; version: number };
+
+it("locks all fields during a pending request and prevents repeated submission", async () => {
+    let complete!: (result: CreatedExpense) => void;
+    const save = vi.fn(() => new Promise<CreatedExpense>((resolve) => { complete = resolve; }));
     const user = userEvent.setup();
     render(<ExpensePageContent initialViews={initialViews} initialNow={now} clock={clock} create={save} read={vi.fn().mockResolvedValue(updatedViews)} />);
     await fillExpense(user);

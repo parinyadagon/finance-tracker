@@ -25,10 +25,14 @@ const fieldMessages: Record<keyof IncomeFormInput, string> = {
   note: "หมายเหตุมีอักขระที่ไม่รองรับหรือยาวเกิน 500 ตัวอักษร",
 };
 
-export function IncomePageContent({ initialViews, initialNow, clock = currentTime, create = createIncome, read = readIncomeViews }: {
+type IncomePageContentProps = {
   initialViews: IncomeViews; initialNow: string; clock?: () => Date;
   create?: typeof createIncome; read?: () => Promise<IncomeViews>;
-}) {
+};
+
+type IncomeFocusTarget = { field: keyof IncomeFormInput };
+
+export function IncomePageContent({ initialViews, initialNow, clock = currentTime, create = createIncome, read = readIncomeViews }: IncomePageContentProps) {
   const router = useRouter();
   const [views, setViews] = useState(initialViews);
   const [busy, setBusy] = useState(false);
@@ -38,7 +42,7 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
   const [rejection, setRejection] = useState<ReturnType<typeof classifyTransactionFailure>>();
   const failure = state.failure ?? rejection;
   const [readFailure, setReadFailure] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof IncomeFormInput }>();
+  const [focusTarget, setFocusTarget] = useState<IncomeFocusTarget>();
   const [notice, setNotice] = useState<string>();
   const prepared = prepareFormOptions(views);
   const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<IncomeFormInput, unknown, IncomeFormValues>({

@@ -4,7 +4,9 @@ import { SafeErrorPanel } from "@/components/errors/safe-error-panel";
 
 import "./globals.css";
 
-export default function GlobalError({ retry }: { retry: () => void }) {
+type GlobalErrorProps = { retry: () => void };
+
+export default function GlobalError({ retry }: GlobalErrorProps) {
   return (
     <html lang="th" data-theme="system">
       <body>

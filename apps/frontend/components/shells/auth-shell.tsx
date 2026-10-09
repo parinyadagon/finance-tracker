@@ -3,13 +3,15 @@ import type { ReactNode } from "react";
 
 import { ThemeControl } from "@/components/theme/theme-control";
 
+type AuthShellProps = {
+  actions?: ReactNode;
+  children: ReactNode;
+};
+
 export function AuthShell({
   actions,
   children,
-}: {
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+}: AuthShellProps) {
   return (
     <main className="flex min-h-dvh flex-col bg-background">
       <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-5">

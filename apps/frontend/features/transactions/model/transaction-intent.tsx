@@ -7,10 +7,18 @@ import { classifyTransactionFailure } from "./transaction-failure";
 type Failure = ReturnType<typeof classifyTransactionFailure>;
 // Each operation gets an independent context with the same session/retry protocol.
 export function createTransactionIntent<Payload extends object, Draft extends object, Options>() {
+  type IntentKey = { key: string };
+
+  type SuccessfulOutcome = { kind: "success"; payload: Payload };
+
+  type RejectedOutcome = { kind: "rejected"; draft: Draft; failure: Failure };
+
+  type IntentProviderProps = { children: ReactNode };
+
   type Create = (payload: Payload, key: string) => Promise<unknown>;
   type Snapshot = { payload: Payload; draft: Draft; options: Options };
-  type Intent = Snapshot & { key: string };
-  type Outcome = { kind: "success"; payload: Payload } | { kind: "rejected"; draft: Draft; failure: Failure };
+  type Intent = Snapshot & IntentKey;
+  type Outcome = SuccessfulOutcome | RejectedOutcome;
   type State = { pending: boolean; intent?: Intent; failure?: Failure; outcome?: Outcome };
   type Controller = {
     state: State;
@@ -19,7 +27,7 @@ export function createTransactionIntent<Payload extends object, Draft extends ob
     takeOutcome: () => Outcome | undefined;
   };
   const Context = createContext<Controller | undefined>(undefined);
-  function Provider({ children }: { children: ReactNode }) {
+  function Provider({ children }: IntentProviderProps) {
     const [state, setState] = useState<State>({ pending: false });
     const current = useRef(state);
     const generation = useRef(0);

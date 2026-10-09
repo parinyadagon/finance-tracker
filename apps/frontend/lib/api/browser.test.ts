@@ -36,6 +36,10 @@ function transport() {
   };
 }
 
+type ValueResponse = { value: string };
+
+type SavedResponse = { saved: boolean };
+
 describe("browser transport", () => {
   it("keeps user-scoped state on CSRF_INVALID and notifies only a session reset", async () => {
     const onSessionReset = vi.fn();
@@ -89,7 +93,7 @@ describe("browser transport", () => {
       api.requestJSON("/api/example", {
         method: "GET",
         session: "public",
-        validate: (value): value is { value: string } =>
+        validate: (value): value is ValueResponse =>
           typeof value === "object" && value !== null && "value" in value,
       }),
     ).resolves.toEqual({ value: "ok" });
@@ -116,7 +120,7 @@ describe("browser transport", () => {
       method: "POST",
       session: "required",
       body: { amount: 100 },
-      validate: (value): value is { saved: boolean } =>
+      validate: (value): value is SavedResponse =>
         typeof value === "object" && value !== null && "saved" in value,
     });
 
@@ -189,7 +193,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -234,7 +238,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -284,7 +288,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -319,7 +323,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -411,7 +415,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "public",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       }),
     ).resolves.toEqual({ saved: true });
@@ -440,7 +444,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -472,7 +476,7 @@ describe("browser transport", () => {
         method: "POST",
         session: "required",
         body: {},
-        validate: (value): value is { saved: boolean } =>
+        validate: (value): value is SavedResponse =>
           typeof value === "object" && value !== null,
       });
 
@@ -497,7 +501,7 @@ describe("browser transport", () => {
       method: "GET",
       session: "public",
       signal: controller.signal,
-      validate: (value): value is { value: string } =>
+      validate: (value): value is ValueResponse =>
         typeof value === "object" && value !== null,
     });
 

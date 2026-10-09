@@ -8,9 +8,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Button } from "./button";
 import { bangkokToday, dateDisplay, monthDisplay, parseDateValue, toDateValue } from "./date-value";
 
-export type DatePickerProps = Pick<ComponentProps<"button">, "id" | "name" | "disabled" | "aria-invalid" | "aria-describedby" | "aria-labelledby" | "aria-label" | "ref"> & {
+type DatePickerBindings = {
   value: string; onChange: (value: string) => void; onBlur?: () => void; label?: string;
 };
+
+export type DatePickerProps = Pick<ComponentProps<"button">, "id" | "name" | "disabled" | "aria-invalid" | "aria-describedby" | "aria-labelledby" | "aria-label" | "ref"> & DatePickerBindings;
 
 export function DatePicker({ value, onChange, onBlur, label = "วันที่", disabled, ref, ...props }: DatePickerProps) {
   const trigger = useRef<HTMLButtonElement | null>(null);

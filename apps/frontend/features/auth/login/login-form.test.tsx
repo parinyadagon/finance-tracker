@@ -16,6 +16,8 @@ async function fillLogin(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("รหัสผ่าน"), "password1234");
 }
 
+type LoginResponse = { username: string; email: string };
+
 describe("LoginForm", () => {
   it("submits through MSW, clears auth state, and performs full-document navigation", async () => {
     const navigate = vi.fn();
@@ -92,7 +94,7 @@ describe("LoginForm", () => {
     let resolve!: () => void;
     const submit = vi.fn(
       () =>
-        new Promise<{ username: string; email: string }>((complete) => {
+        new Promise<LoginResponse>((complete) => {
           resolve = () =>
             complete({ username: "alice", email: "alice@example.com" });
         }),

@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 
 type SnapshotRow = { id: string; deleted_at?: string | null; undo_expires_at?: string | null; [key: string]: unknown };
+type SnapshotLedger = { transactions: SnapshotRow[]; accounts: unknown; categories: unknown; intents: unknown };
+
 export type CleanupAwareSnapshot = {
   observedAt: string;
-  ledger: { transactions: SnapshotRow[]; accounts: unknown; categories: unknown; intents: unknown };
+  ledger: SnapshotLedger;
 };
 
 function databaseInstant(value: string | null | undefined): bigint | null {

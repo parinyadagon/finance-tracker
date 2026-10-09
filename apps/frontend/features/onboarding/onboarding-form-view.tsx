@@ -13,18 +13,20 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type Failure = { message: string; requestId?: string; uncertain?: boolean };
+type OnboardingFieldBindings = {
+    name: UseFormRegisterReturn<"name">;
+    openingBalance: UseFormRegisterReturn<"openingBalance">;
+    type: ControllerRenderProps<OnboardingFormInput, "type">;
+    trackingStartDate: ControllerRenderProps<OnboardingFormInput, "trackingStartDate">;
+  };
+
 type OnboardingFormViewProps = {
   preparation: "loading" | "ready" | "failed";
   prepareFailure?: Failure;
   failure?: Failure;
   errors: FieldErrors<OnboardingFormInput>;
   isSubmitting: boolean;
-  fields: {
-    name: UseFormRegisterReturn<"name">;
-    openingBalance: UseFormRegisterReturn<"openingBalance">;
-    type: ControllerRenderProps<OnboardingFormInput, "type">;
-    trackingStartDate: ControllerRenderProps<OnboardingFormInput, "trackingStartDate">;
-  };
+  fields: OnboardingFieldBindings;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetryPreparation: () => void;
   onRetrySubmit: () => void;

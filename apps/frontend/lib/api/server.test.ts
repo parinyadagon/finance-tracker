@@ -37,6 +37,8 @@ function backendError(status: number, code: string, requestId = "request-1") {
   );
 }
 
+type OKResponse = { ok: boolean };
+
 describe("server transport", () => {
   it("uses the internal URL, no-store and only the secure session cookie", async () => {
     server.use(
@@ -59,7 +61,7 @@ describe("server transport", () => {
         "__Host-finance_csrf": "csrf-secret",
         unrelated: "do-not-forward",
       }).requestJSON("/api/example", {
-        validate: (value): value is { ok: boolean } =>
+        validate: (value): value is OKResponse =>
           typeof value === "object" && value !== null && "ok" in value,
       }),
     ).resolves.toEqual({ ok: true });
@@ -79,7 +81,7 @@ describe("server transport", () => {
     await transport({ finance_session: "dev-token" }).requestJSON(
       "/api/example",
       {
-        validate: (value): value is { ok: boolean } =>
+        validate: (value): value is OKResponse =>
           typeof value === "object" && value !== null,
       },
     );

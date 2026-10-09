@@ -23,11 +23,13 @@ export async function readExpenseState(page: Page) {
   });
 }
 
+type CSRFTokenResponse = { token: string };
+
 export async function postExpense(page: Page, body: CreateExpenseRequest, key: string) {
   return page.evaluate(async ({ body, key }) => {
     const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
     if (!csrfResponse.ok) throw new Error(`CSRF bootstrap failed: ${csrfResponse.status}`);
-    const csrf = await csrfResponse.json() as { token: string };
+    const csrf = await csrfResponse.json() as CSRFTokenResponse;
     const response = await fetch("/api/transactions/expense", {
       method: "POST",
       headers: {

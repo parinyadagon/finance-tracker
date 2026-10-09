@@ -22,12 +22,16 @@ async function mutate(page: Page, path: string, method: string, body: unknown, k
     return { status: response.status, body: await response.json() };
   }, { path, method, body, key });
 }
+type LifecycleSession = { username: string };
+
+type TransactionNote = { note: string };
+
 export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, info: TestInfo) {
   const origin = new URL(page.url()).origin;
   const db = openFT14Database(origin);
   const accounts = await read<AccountSummaryResponse[]>(page, "/api/accounts");
   const categories = await read<IncomeCategoryResponse[]>(page, "/api/categories/income");
-  const session = await read<{ username: string }>(page, "/api/auth/session");
+  const session = await read<LifecycleSession>(page, "/api/auth/session");
   const account = accounts[0], category = categories[0];
   const owner = db.resolveOwner(account.id, session.username);
   const marker = `FT14-${randomUUID()}`, ids: string[] = [];
@@ -39,13 +43,13 @@ export async function verifyTransactionLifecycle(page: Page, foreignPage: Page, 
     expect(created.status).toBe(201); ids.push(created.body.id);
     return { id: created.body.id as string, note };
   }
-  async function openRow(item: { note: string }) {
+  async function openRow(item: TransactionNote) {
     await page.goto(`/transactions?search=${encodeURIComponent(item.note)}`);
     const row = page.locator('section[aria-labelledby="txn-results-title"]').getByRole("listitem").filter({ hasText: item.note });
     await expect(row).toHaveCount(1);
     return row;
   }
-  async function clickDelete(item: { note: string }, clockSkew = 0) {
+  async function clickDelete(item: TransactionNote, clockSkew = 0) {
     const row = await openRow(item);
     await page.evaluate((skew) => { const wallClock = Date.now; Date.now = () => wallClock() + skew; }, clockSkew);
     await row.getByRole("button", { name: /^ลบรายการ/ }).click();

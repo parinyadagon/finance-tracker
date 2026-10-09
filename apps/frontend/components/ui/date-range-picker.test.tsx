@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateRangePicker, type CivilDateRange } from "./date-range-picker";
 import { dateDisplay, parseDateValue } from "./date-value";
 
-function RangeForm({ initial, disabled = false }: { initial: CivilDateRange; disabled?: boolean }) {
+type RangeFormProps = { initial: CivilDateRange; disabled?: boolean };
+
+function RangeForm({ initial, disabled = false }: RangeFormProps) {
   const [value, setValue] = useState(initial);
   return <><DateRangePicker aria-label="ช่วงวันที่" value={value} onChange={setValue} disabled={disabled} />
     <output aria-label="draft">{JSON.stringify(value)}</output><button>outside</button></>;

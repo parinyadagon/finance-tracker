@@ -27,14 +27,16 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   )
 }
 
+type SelectTriggerOptions = {
+  size?: "sm" | "default"
+};
+
 function SelectTrigger({
   className,
   size = "default",
   children,
   ...props
-}: SelectPrimitive.Trigger.Props & {
-  size?: "sm" | "default"
-}) {
+}: SelectPrimitive.Trigger.Props & SelectTriggerOptions) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"

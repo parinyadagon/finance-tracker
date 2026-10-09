@@ -3,7 +3,11 @@ import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
 import { ExpensePageContent, IncomePageContent, readExpenseViews, readIncomeViews } from "@/features/transactions/server";
 
-export default async function NewTransactionPage({ searchParams }: { searchParams: Promise<{ type?: string | string[] }> } = { searchParams: Promise.resolve({}) }) {
+type NewTransactionPageProps = { searchParams: Promise<NewTransactionSearchParams> };
+
+type NewTransactionSearchParams = { type?: string | string[] };
+
+export default async function NewTransactionPage({ searchParams }: NewTransactionPageProps = { searchParams: Promise.resolve({}) }) {
   const expense = (await searchParams).type === "expense";
   let views;
   try { views = await (expense ? readExpenseViews() : readIncomeViews()); }

@@ -17,8 +17,10 @@ import type { classifyTransactionFailure } from "@/features/transactions/model/t
 import { AccountBalances, RecentTransactions } from "@/features/transactions/recent/recent-transactions";
 import { TransactionTypeNavigation } from "@/features/transactions/components/transaction-type-navigation";
 
+type ExpenseFieldBindings = { [Field in keyof ExpenseFormInput]: Field extends "amount" | "note" ? UseFormRegisterReturn<Field> : ControllerRenderProps<ExpenseFormInput, Field> };
+
 type ExpenseFormViewProps = {
-  fields: { [Field in keyof ExpenseFormInput]: Field extends "amount" | "note" ? UseFormRegisterReturn<Field> : ControllerRenderProps<ExpenseFormInput, Field> };
+  fields: ExpenseFieldBindings;
   errors: FieldErrors<ExpenseFormInput>;
   views: ExpenseViews;
   options: Pick<ExpenseViews, "accounts" | "categories">;

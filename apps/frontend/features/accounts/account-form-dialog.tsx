@@ -18,13 +18,15 @@ import type { AccountFormInput } from "./schema";
 const typeNames: Record<string, string> = { cash: "เงินสด", bank: "ธนาคาร", e_wallet: "กระเป๋าเงิน" };
 export type AccountFailure = { message: string; requestId?: string; uncertain?: boolean };
 
+type AccountTypeBinding = { value: string; onChange: (value: string) => void; onBlur: () => void };
+
 type AccountFormDialogProps = {
   open: boolean; onOpenChange: (open: boolean) => void;
   editing?: AccountSummaryResponse; conflict?: AccountSummaryResponse; failure?: AccountFailure;
   notice?: string;
   errors: FieldErrors<AccountFormInput>; isSubmitting: boolean; refreshing: boolean;
   nameBinding: ComponentProps<typeof Input>; balanceBinding: ComponentProps<typeof Input>;
-  typeBinding: { value: string; onChange: (value: string) => void; onBlur: () => void };
+  typeBinding: AccountTypeBinding;
   typeInputRef: Ref<HTMLButtonElement>;
   dateBinding: ComponentProps<typeof DatePicker>;
   initialFocus: RefObject<HTMLInputElement | null>; finalFocus: RefObject<HTMLButtonElement | null>;
@@ -106,7 +108,9 @@ export function AccountFormDialog({ open, onOpenChange, editing, conflict, failu
   </Dialog>;
 }
 
-export function AccountDraftConfirmation({ open, onCancel, onDiscard }: { open: boolean; onCancel: () => void; onDiscard: () => void }) {
+type AccountDraftConfirmationProps = { open: boolean; onCancel: () => void; onDiscard: () => void };
+
+export function AccountDraftConfirmation({ open, onCancel, onDiscard }: AccountDraftConfirmationProps) {
   const continueRef = useRef<HTMLButtonElement>(null);
   return <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
     <AlertDialogContent initialFocus={continueRef} finalFocus={false}>

@@ -20,6 +20,8 @@ const account = {
   version: 1,
 };
 
+type RecordedOnboardingRequest = { path: string; body: string; cookie: string | null };
+
 describe("onboarding API", () => {
   it("reads active accounts through the server transport", async () => {
     server.use(http.get(`${origin}/api/accounts`, () => HttpResponse.json([account])));
@@ -42,7 +44,7 @@ describe("onboarding API", () => {
   });
 
   it("prepares without a body, completes with only four fields, and reads through required session", async () => {
-    const requests: { path: string; body: string; cookie: string | null }[] = [];
+    const requests: RecordedOnboardingRequest[] = [];
     server.use(
       http.get("http://localhost/api/auth/csrf", () => HttpResponse.json({ token: "a".repeat(43) })),
       http.post("http://localhost/api/onboarding/prepare", async ({ request }) => {

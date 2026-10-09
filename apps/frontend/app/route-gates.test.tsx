@@ -22,7 +22,9 @@ vi.mock("@/features/onboarding/server", async () => ({
   accountGateDestination: (await vi.importActual<typeof import("@/features/onboarding/account-gate")>("@/features/onboarding/account-gate")).accountGateDestination,
 }));
 vi.mock("@/features/auth/client", () => ({ LogoutButton: () => null }));
-vi.mock("@/components/errors/route-unavailable", () => ({ RouteUnavailable: ({ requestId }: { requestId?: string }) => <p>unavailable:{requestId}</p> }));
+type RouteUnavailableProps = { requestId?: string };
+
+vi.mock("@/components/errors/route-unavailable", () => ({ RouteUnavailable: ({ requestId }: RouteUnavailableProps) => <p>unavailable:{requestId}</p> }));
 
 const children: ReactNode = <p>page</p>;
 

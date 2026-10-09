@@ -33,17 +33,19 @@ function badgeVariant(state: Availability) {
   return "outline" as const;
 }
 
+type StatusRowProps = {
+  label: string;
+  status: HealthStatus;
+  description: string;
+  testId: string;
+};
+
 function StatusRow({
   label,
   status,
   description,
   testId,
-}: {
-  label: string;
-  status: HealthStatus;
-  description: string;
-  testId: string;
-}) {
+}: StatusRowProps) {
   return (
     <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-1">
@@ -74,7 +76,9 @@ function formatCheckedAt(value: string): string {
   }).format(new Date(value));
 }
 
-export function SystemStatusPanel({ initialHealth }: { initialHealth: SystemHealth }) {
+type SystemStatusPanelProps = { initialHealth: SystemHealth };
+
+export function SystemStatusPanel({ initialHealth }: SystemStatusPanelProps) {
   const [health, setHealth] = useState(initialHealth);
   const [refreshing, setRefreshing] = useState(false);
 
