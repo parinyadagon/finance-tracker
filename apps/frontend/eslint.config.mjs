@@ -85,6 +85,16 @@ const eslintConfig = defineConfig([
   ...nextTs,
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" } },
   {
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    ignores: ["lib/api/generated/**"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: ":matches(TSTypeLiteral, TSMappedType)[parent.type!='TSTypeAliasDeclaration']",
+        message: "Name object types with a type alias or interface; extract nested shapes into named types.",
+      }],
+    },
+  },
+  {
     plugins: { "finance-boundaries": { rules: { "client-runtime": architectureRule, "dynamic-imports": dynamicImportsRule } } },
   },
   {
