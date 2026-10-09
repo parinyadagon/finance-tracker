@@ -202,6 +202,21 @@ Containers ถือ React Hook Form, schema binding, reads, mutation, errors/fo
 
 ### Static analysis ที่มี implementation
 
+[ESLint config](../../apps/frontend/eslint.config.mjs) ใช้ built-in `no-restricted-syntax` บังคับให้ object type ใน handwritten `**/*.{ts,tsx,mts,cts}` มีชื่อ รวม props, function signatures, generic arguments, constraints/defaults, casts, `satisfies`, nested fields และ union/intersection branches
+
+อนุญาต object และ mapped types ที่ประกาศตรงด้วย `type Name = ...`, members ของ `interface` และ runtime objects ที่ infer type จากค่า Nested shapes ต้องแยกเป็น named types แม้ outer type มีชื่อแล้ว เช่น:
+
+```ts
+type Notice = { message: string };
+type NoticeProps = { notice: Notice };
+
+function renderNotice({ notice }: NoticeProps) {
+  return notice.message;
+}
+```
+
+Parser ของเวอร์ชันที่ติดตั้งอนุญาต parentheses รอบ direct alias body Handwritten declarations และ namespace อยู่ใน scope ด้วย ข้อยกเว้น `lib/api/generated/**` อยู่เฉพาะ block ของกฎนี้และยังคง generated ownership/import checks เดิม `.cts` ผ่าน lint probes แต่ไม่อยู่ใน include ของ app `tsconfig.json` ปัจจุบัน
+
 [Local ESLint graph rule](../../apps/frontend/eslint-boundaries.mjs) ใช้ TypeScript module resolver จาก `tsconfig.json` ทำให้ aliases, extension และ path normalization มี identity เดียวกัน ตรวจ runtime reachability จาก top-level `use client` ผ่าน helpers, barrels, re-exports และ literal dynamic imports ไปยัง server entrypoints/transport, `server-only`, `next/headers`, `next/cache`, `next/server` และ Node builtins Views ตรวจ API/schema/RHF/session-owner dependencies กับ fetch ผ่าน local helpers ด้วย
 
 Runtime graph ละ type-only imports/exports ที่ compiler ลบออก แต่ structural ownership ยังปฏิเสธ type-only import เข้า private feature internals ข้ามเจ้าของ Graph อ่านไฟล์ใหม่ต่อ lint invocation และใช้ source overlay ของ `lintText` เป็น root จึงไม่เก็บ dependency cache ข้ามการแก้ไฟล์ Top-level `use server` เป็น Server Function boundary ตาม Next.js และไม่เดิน dependencies ฝั่ง execution เข้า Client graph กฎปฏิเสธ module ที่ประกาศทั้ง `use client` และ `use server`
@@ -210,7 +225,9 @@ Scope คือ production JavaScript/TypeScript ใน `app`, `features`, `comp
 
 `lint` ใช้ `--max-warnings 0`, unused disable directives เป็น error และปิด inline configuration เพื่อป้องกัน source suppressions `typecheck` ใช้ `next typegen && tsc --noEmit` ทั้ง lint/typecheck รันก่อน tests/build ใน `infra/app.sh check` และ CI เดิม Regression cases รัน config จริงใน [feature-boundaries.test.ts](../../apps/frontend/test/feature-boundaries.test.ts) และ [runtime-boundaries.test.ts](../../apps/frontend/test/runtime-boundaries.test.ts)
 
-`test` จัด checker suites กับ UI/HTTP suites เป็นสองขั้นตามลำดับ โดยไม่ตัด tests ออก `test:static` ระบุสองไฟล์ architecture checker กับ [deprecated-gates.test.ts](../../apps/frontend/test/deprecated-gates.test.ts) ส่วนขั้นถัดไป exclude เฉพาะสามไฟล์เดิมเพื่อให้ไฟล์ใหม่ยังถูกค้นพบ แยก ESLint/TypeScript initialization ออกจากช่วง UI/HTTP assertions และคง business-test timeouts เดิม
+`test` จัด checker suites กับ UI/HTTP suites เป็นสองขั้นตามลำดับ โดยไม่ตัด tests ออก `test:static` ระบุสองไฟล์ architecture checker, [deprecated-gates.test.ts](../../apps/frontend/test/deprecated-gates.test.ts) และ [named-object-types.test.ts](../../apps/frontend/test/named-object-types.test.ts) ส่วนขั้นถัดไป exclude เฉพาะสี่ไฟล์ที่รันไปแล้วเพื่อให้ไฟล์ใหม่ยังถูกค้นพบ แยก ESLint/TypeScript initialization ออกจากช่วง UI/HTTP assertions และคง business-test timeouts เดิม Named type suite ตรวจ diagnostic ของกฎโดยตรง, parser failures, suppression, generated ownership และ actual zero-warning CLI ทั้ง TS/TSX/MTS/CTS/declarations พร้อม negative experiment ที่ปิดกฎแล้ว assertions ต้อง fail
+
+[Type migration verifier](../../apps/frontend/tools/verify-type-migration.mjs) รับ explicit base commit ผ่าน `node tools/verify-type-migration.mjs --base <commit>` จาก `apps/frontend` และใช้ installed TypeScript กับ options ของ `tsconfig.json` เปรียบเทียบ complete canonical emitted JavaScript ของ existing changed TypeScript โดยละ comments/source maps ตรวจ Git-normalized generated/compiler files, dependencies และ runtime file inventory รวม untracked files ปฏิเสธ runtime files ที่เพิ่ม/ลบโดยไม่อยู่ในรายการยกเว้น New policy test/tool เป็น explicit exclusions ส่วน ESLint config เป็น governance change ที่ต้อง source review ตรวจ six positive architecture probe strings แยกด้วย snippet emit parity และยืนยันว่าส่วนอื่นของ test source ไม่เปลี่ยน Self-check ยอมรับ type extraction และปฏิเสธ runtime literal/import mutations หลักฐานนี้ใช้ร่วมกับ typecheck/tests/build ไม่ได้พิสูจน์ assignability หรือพฤติกรรม Next runtime ทั้งหมด
 
 [Typed deprecation config](../../apps/frontend/eslint.deprecated.config.mjs) ใช้ upstream `@typescript-eslint/no-deprecated` จาก `typescript-eslint@8.69.0` และ [explicit TS project](../../apps/frontend/tsconfig.eslint.json) ตรวจ deprecated declarations, methods, fields, types และ resolved overloads ผ่าน TypeScript symbols รวม JavaScript, tests และ tooling ที่มี type information ปิด inline configuration และใช้ zero-warning CLI แยกจาก config ของ architecture probes ไม่เปิด strict typed preset อื่น กฎอาศัย `@deprecated` annotations ของ source/declaration files จึงไม่พิสูจน์ status ของ APIs ที่ไม่มี annotations
 
