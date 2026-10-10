@@ -80,11 +80,12 @@ func pure(path string) bool {
 }
 
 var compositionTestImports = map[string]map[string]bool{
-	"internal/auth/adapter/postgres/session_creation_integration_test.go":        {"internal/auth/adapter/http": true},
-	"internal/ledger/adapter/postgres/expense_http_integration_test.go":          {"internal/ledger/adapter/http": true},
-	"internal/ledger/adapter/postgres/income_http_integration_test.go":           {"internal/ledger/adapter/http": true},
-	"internal/ledger/adapter/postgres/transaction_edit_http_integration_test.go": {"internal/ledger/adapter/http": true},
-	"internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go": {"internal/ledger/adapter/token": true},
+	"internal/auth/adapter/postgres/session_creation_integration_test.go":             {"internal/auth/adapter/http": true},
+	"internal/ledger/adapter/postgres/expense_http_integration_test.go":               {"internal/ledger/adapter/http": true},
+	"internal/ledger/adapter/postgres/income_http_integration_test.go":                {"internal/ledger/adapter/http": true},
+	"internal/ledger/adapter/postgres/transaction_edit_http_integration_test.go":      {"internal/ledger/adapter/http": true},
+	"internal/ledger/adapter/postgres/transaction_lifecycle_http_integration_test.go": {"internal/ledger/adapter/http": true},
+	"internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go":      {"internal/ledger/adapter/token": true},
 	"internal/platform/postgres/postgres_integration_test.go": {
 		"internal/auth/adapter/postgres": true,
 	},
