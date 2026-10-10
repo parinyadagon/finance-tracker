@@ -42,7 +42,7 @@ func (s Summary) Format(state fmt.State, verb rune) {
 
 func Inspect(err error, fallback Operation) Summary {
 	operation := normalize(fallback)
-	category := operations[operation].category
+	evidence := causeEvidence{panic: operation == HTTPPanic, database: operations[operation].category == "database"}
 	selected := false
 	// A fixed budget bounds cycles and wide joins without comparing arbitrary error values.
 	pending := []error{err}
@@ -56,42 +56,36 @@ func Inspect(err error, fallback Operation) Summary {
 			if !selected || boundary(operation) {
 				operation = wrapped.operation
 				selected = true
-				if category == "internal" || category == "configuration" {
-					category = operations[operation].category
-				}
 			}
-			if wrapped.operation == HTTPPanic {
-				category = "panic"
-			}
+			evidence.panic = evidence.panic || wrapped.operation == HTTPPanic
+			evidence.database = evidence.database || operations[wrapped.operation].category == "database"
 		}
 		switch current {
 		case context.DeadlineExceeded:
-			if category != "panic" {
-				category = "timeout"
-			}
+			evidence.timeout = true
 		case context.Canceled:
-			if category != "timeout" && category != "panic" {
-				category = "canceled"
-			}
+			evidence.canceled = true
 		default:
-			if category != "timeout" && category != "canceled" && category != "panic" {
-				switch value := current.(type) {
-				case *pgconn.PgError:
-					if category != "database_connection" {
-						category = "database"
-					}
-					switch value.Code {
-					case "08000", "08001", "08003", "08004", "08006", "08007", "08P01", "57P01", "57P02", "57P03":
-						category = "database_connection"
-					}
-				case *pgconn.ConnectError:
-					category = "database_connection"
-				case net.Error:
-					if value.Timeout() {
-						category = "timeout"
-					} else if category == "database" || category == "database_connection" {
-						category = "database_connection"
-					}
+			switch value := current.(type) {
+			case *pgconn.PgError:
+				evidence.database = true
+				switch value.Code {
+				case "08000", "08001", "08003", "08004", "08006", "08007", "08P01", "57P01", "57P02", "57P03":
+					evidence.connection = true
+				case "40P01":
+					evidence.deadlock = true
+				case "55P03":
+					evidence.lockUnavailable = true
+				case "57014":
+					evidence.queryCanceled = true
+				}
+			case *pgconn.ConnectError:
+				evidence.connection = true
+			case net.Error:
+				if value.Timeout() {
+					evidence.timeout = true
+				} else {
+					evidence.network = true
 				}
 			}
 		}
@@ -110,7 +104,36 @@ func Inspect(err error, fallback Operation) Summary {
 			pending = append(pending, value.Unwrap())
 		}
 	}
-	return Summary{operation: operation, category: category}
+	return Summary{operation: operation, category: evidence.category(operations[operation].category)}
+}
+
+type causeEvidence struct {
+	panic, timeout, canceled                 bool
+	database, connection, network            bool
+	deadlock, lockUnavailable, queryCanceled bool
+}
+
+func (e causeEvidence) category(fallback string) string {
+	switch {
+	case e.panic:
+		return "panic"
+	case e.timeout:
+		return "timeout"
+	case e.canceled:
+		return "canceled"
+	case e.connection || e.network && e.database:
+		return "database_connection"
+	case e.deadlock:
+		return "deadlock"
+	case e.lockUnavailable:
+		return "lock_unavailable"
+	case e.queryCanceled:
+		return "query_canceled"
+	case e.database:
+		return "database"
+	default:
+		return fallback
+	}
 }
 
 func boundary(operation Operation) bool {

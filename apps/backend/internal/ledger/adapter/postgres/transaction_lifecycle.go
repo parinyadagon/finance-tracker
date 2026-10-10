@@ -6,6 +6,7 @@ import (
 	"errors"
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"time"
 )
 
@@ -29,14 +30,14 @@ const transactionLifecycleQuery = `SELECT t.id::text,t.type,t.amount_minor,t.sou
 func (r *Repository) WithinTransactionLifecycle(ctx context.Context, fn func(application.TransactionLifecycleTransaction) error) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("transaction lifecycle begin failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionLifecycleBegin, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := fn(&ledgerTransaction{tx: tx}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("transaction lifecycle commit failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionLifecycleCommit, err)
 	}
 	return nil
 }
@@ -58,7 +59,7 @@ func (t *ledgerTransaction) lifecycleSnapshot(ctx context.Context, owner domain.
 	if err := t.tx.GetContext(ctx, &row, query, owner, value); errors.Is(err, sql.ErrNoRows) {
 		return application.TransactionLifecycleSnapshot{}, application.ErrTransactionNotFound
 	} else if err != nil {
-		return application.TransactionLifecycleSnapshot{}, errors.New("transaction lifecycle query failed")
+		return application.TransactionLifecycleSnapshot{}, diagnostics.Failure(diagnostics.LedgerTransactionLifecycleQuery, err)
 	}
 	state, err := domain.ReconstituteTransactionLifecycle(domain.Version(row.Version), row.DeletedAt.Time, row.ExpiresAt.Time, row.Hash)
 	if err != nil {
@@ -75,7 +76,7 @@ func (t *ledgerTransaction) FindUndo(ctx context.Context, owner domain.UserID, h
 func (t *ledgerTransaction) DatabaseNow(ctx context.Context) (time.Time, error) {
 	var now time.Time
 	if err := t.tx.GetContext(ctx, &now, `SELECT clock_timestamp()`); err != nil {
-		return time.Time{}, errors.New("transaction clock query failed")
+		return time.Time{}, diagnostics.Failure(diagnostics.LedgerTransactionClockQuery, err)
 	}
 	return now, nil
 }
@@ -84,19 +85,25 @@ func (t *ledgerTransaction) DeleteTransaction(ctx context.Context, owner domain.
 	r, err := t.tx.ExecContext(ctx, `UPDATE transactions SET deleted_at=$4,undo_expires_at=$5,undo_token_hash=$6,version=$7,updated_at=clock_timestamp()
 	 WHERE user_id=$1 AND id=$2 AND version=$3 AND deleted_at IS NULL`, owner, id, int32(expected), next.DeletedAt(), next.ExpiresAt(), hash[:], int32(next.Version()))
 	if err != nil {
-		return false, errors.New("transaction delete failed")
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionDelete, err)
 	}
 	n, err := r.RowsAffected()
-	return n == 1, err
+	if err != nil {
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionDeleteRowsAffected, err)
+	}
+	return n == 1, nil
 }
 func (t *ledgerTransaction) RestoreTransaction(ctx context.Context, owner domain.UserID, id domain.TransactionID, expected domain.Version, hash [32]byte, next domain.TransactionLifecycle) (bool, error) {
 	r, err := t.tx.ExecContext(ctx, `UPDATE transactions SET deleted_at=NULL,undo_expires_at=NULL,undo_token_hash=NULL,version=$5,updated_at=clock_timestamp()
 	 WHERE user_id=$1 AND id=$2 AND version=$3 AND undo_token_hash=$4 AND deleted_at IS NOT NULL AND undo_expires_at>clock_timestamp()`, owner, id, int32(expected), hash[:], int32(next.Version()))
 	if err != nil {
-		return false, errors.New("transaction restore failed")
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionRestore, err)
 	}
 	n, err := r.RowsAffected()
-	return n == 1, err
+	if err != nil {
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionRestoreRowsAffected, err)
+	}
+	return n == 1, nil
 }
 func (r *Repository) CleanupExpiredTransactions(ctx context.Context, limit int) (int64, error) {
 	if limit < 1 || limit > 500 {
@@ -108,7 +115,11 @@ func (r *Repository) CleanupExpiredTransactions(ctx context.Context, limit int) 
 	) DELETE FROM transactions t USING expired e WHERE t.id=e.id AND t.version=e.version
 	 AND t.deleted_at IS NOT NULL AND t.undo_expires_at<=clock_timestamp()`, limit)
 	if err != nil {
-		return 0, errors.New("transaction cleanup failed")
+		return 0, diagnostics.Failure(diagnostics.LedgerTransactionCleanup, err)
 	}
-	return result.RowsAffected()
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, diagnostics.Failure(diagnostics.LedgerTransactionCleanupRowsAffected, err)
+	}
+	return count, nil
 }

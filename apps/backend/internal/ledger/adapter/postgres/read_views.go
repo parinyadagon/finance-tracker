@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 var _ application.TransactionReader = (*Repository)(nil)
@@ -28,7 +29,14 @@ func (r *Repository) listActiveCategories(ctx context.Context, owner domain.User
 	}
 	if err := r.db.SelectContext(ctx, &rows, `SELECT id::text,name,color,icon,version FROM categories
  WHERE user_id=$1 AND type=$2 AND archived_at IS NULL ORDER BY name_normalized,id`, owner, kind); err != nil {
-		return nil, errors.New(string(kind) + " category query failed")
+		operation := diagnostics.Unknown
+		switch kind {
+		case domain.CategoryTypeIncome:
+			operation = diagnostics.LedgerIncomeCategoryQuery
+		case domain.CategoryTypeExpense:
+			operation = diagnostics.LedgerExpenseCategoryQuery
+		}
+		return nil, diagnostics.Failure(operation, err)
 	}
 	results := make([]application.CategoryResult, len(rows))
 	for i, row := range rows {
@@ -65,7 +73,7 @@ func (r *Repository) ListRecentTransactions(ctx context.Context, owner domain.Us
  LEFT JOIN accounts d ON d.user_id=t.user_id AND d.id=t.destination_account_id
  LEFT JOIN categories c ON c.user_id=t.user_id AND c.id=t.category_id
  WHERE t.user_id=$1 AND t.deleted_at IS NULL ORDER BY t.occurred_at DESC,t.id DESC LIMIT $2`, owner, limit); err != nil {
-		return nil, errors.New("recent transaction query failed")
+		return nil, diagnostics.Failure(diagnostics.LedgerRecentTransactionQuery, err)
 	}
 	results := make([]application.TransactionResult, len(rows))
 	for i, row := range rows {

@@ -78,6 +78,72 @@ const (
 	MigrationReadMigrationStatus
 	MigrationSchemaVersionIsUnavailable
 	MigrationDatabaseMigrationIsRequired
+	LedgerAccountExistence
+	LedgerAccountInsert
+	LedgerAccountLock
+	LedgerAccountUpdate
+	LedgerAccountUpdateRowsAffected
+	LedgerAccountUpdateInvariant
+	LedgerAccountSnapshotQuery
+	LedgerActiveAccountQuery
+	LedgerTransactionBegin
+	LedgerTransactionCommit
+	LedgerExpenseBegin
+	LedgerExpenseReplayRollback
+	LedgerExpenseCommit
+	LedgerFormPreferenceQuery
+	LedgerIncomeBegin
+	LedgerIncomeReplayRollback
+	LedgerIncomeCommit
+	LedgerOnboardingOwnerLock
+	LedgerDefaultCategoryPreparation
+	LedgerRecentTransactionQuery
+	LedgerIncomeCategoryQuery
+	LedgerExpenseCategoryQuery
+	LedgerSchemaQuery
+	LedgerSchemaClose
+	LedgerTransactionIDAllocation
+	LedgerTransactionBalanceRangeQuery
+	LedgerIncomeCategoryLock
+	LedgerExpenseCategoryLock
+	LedgerIncomeInsert
+	LedgerExpenseInsert
+	LedgerIncomeAccountUsageMarker
+	LedgerExpenseAccountUsageMarker
+	LedgerIncomeCategoryUsageMarker
+	LedgerExpenseCategoryUsageMarker
+	LedgerTransactionEditBegin
+	LedgerTransactionEditCommit
+	LedgerTransactionDetailQuery
+	LedgerEditCategoryLock
+	LedgerTransactionEditWrite
+	LedgerTransactionEditRowsAffected
+	LedgerTransactionLifecycleBegin
+	LedgerTransactionLifecycleCommit
+	LedgerTransactionLifecycleQuery
+	LedgerTransactionClockQuery
+	LedgerTransactionDelete
+	LedgerTransactionRestore
+	LedgerTransactionCleanup
+	LedgerTransactionDeleteRowsAffected
+	LedgerTransactionRestoreRowsAffected
+	LedgerTransactionCleanupRowsAffected
+	LedgerTransactionListBegin
+	LedgerTransactionListCount
+	LedgerTransactionListPage
+	LedgerTransactionListCommit
+	LedgerTransactionFilterBegin
+	LedgerTransactionFilterQuery
+	LedgerTransactionFilterCommit
+	IdempotencyClaim
+	IdempotencyReplayUnavailable
+	IdempotencyRead
+	IdempotencyReplayState
+	IdempotencyComplete
+	IdempotencyCompleteRowsAffected
+	IdempotencyCompleteInvariant
+	IdempotencySchemaQuery
+	IdempotencySchemaClose
 )
 
 type operationSpec struct{ name, message, category string }
@@ -158,6 +224,72 @@ var operations = [...]operationSpec{
 	MigrationReadMigrationStatus:           {"migration.read_migration_status", "could not read migration status", "database"},
 	MigrationSchemaVersionIsUnavailable:    {"migration.schema_version_is_unavailable", "schema version is unavailable", "database"},
 	MigrationDatabaseMigrationIsRequired:   {"migration.database_migration_is_required", "database migration is required", "database"},
+	LedgerAccountExistence:                 {"ledger.account_existence", "account existence check failed", "database"},
+	LedgerAccountInsert:                    {"ledger.account_insert", "account insert failed", "database"},
+	LedgerAccountLock:                      {"ledger.account_lock", "account lock failed", "database"},
+	LedgerAccountUpdate:                    {"ledger.account_update", "account update failed", "database"},
+	LedgerAccountUpdateRowsAffected:        {"ledger.account_update_rows_affected", "account update failed", "database"},
+	LedgerAccountUpdateInvariant:           {"ledger.account_update_invariant", "account update failed", "internal"},
+	LedgerAccountSnapshotQuery:             {"ledger.account_snapshot_query", "account snapshot query failed", "database"},
+	LedgerActiveAccountQuery:               {"ledger.active_account_query", "active account query failed", "database"},
+	LedgerTransactionBegin:                 {"ledger.transaction_begin", "ledger transaction failed", "database"},
+	LedgerTransactionCommit:                {"ledger.transaction_commit", "ledger commit failed", "database"},
+	LedgerExpenseBegin:                     {"ledger.expense_begin", "expense transaction failed", "database"},
+	LedgerExpenseReplayRollback:            {"ledger.expense_replay_rollback", "expense replay rollback failed", "database"},
+	LedgerExpenseCommit:                    {"ledger.expense_commit", "expense commit failed", "database"},
+	LedgerFormPreferenceQuery:              {"ledger.form_preference_query", "form preference query failed", "database"},
+	LedgerIncomeBegin:                      {"ledger.income_begin", "income transaction failed", "database"},
+	LedgerIncomeReplayRollback:             {"ledger.income_replay_rollback", "income replay rollback failed", "database"},
+	LedgerIncomeCommit:                     {"ledger.income_commit", "income commit failed", "database"},
+	LedgerOnboardingOwnerLock:              {"ledger.onboarding_owner_lock", "onboarding owner lock failed", "database"},
+	LedgerDefaultCategoryPreparation:       {"ledger.default_category_preparation", "default category preparation failed", "database"},
+	LedgerRecentTransactionQuery:           {"ledger.recent_transaction_query", "recent transaction query failed", "database"},
+	LedgerIncomeCategoryQuery:              {"ledger.income_category_query", "income category query failed", "database"},
+	LedgerExpenseCategoryQuery:             {"ledger.expense_category_query", "expense category query failed", "database"},
+	LedgerSchemaQuery:                      {"ledger.schema_query", "ledger schema columns are unavailable", "database"},
+	LedgerSchemaClose:                      {"ledger.schema_close", "ledger schema query close failed", "database"},
+	LedgerTransactionIDAllocation:          {"ledger.transaction_id_allocation", "transaction ID allocation failed", "database"},
+	LedgerTransactionBalanceRangeQuery:     {"ledger.transaction_balance_range_query", "transaction balance range query failed", "database"},
+	LedgerIncomeCategoryLock:               {"ledger.income_category_lock", "income category lock failed", "database"},
+	LedgerExpenseCategoryLock:              {"ledger.expense_category_lock", "expense category lock failed", "database"},
+	LedgerIncomeInsert:                     {"ledger.income_insert", "income insert failed", "database"},
+	LedgerExpenseInsert:                    {"ledger.expense_insert", "expense insert failed", "database"},
+	LedgerIncomeAccountUsageMarker:         {"ledger.income_account_usage_marker", "income account usage marker failed", "database"},
+	LedgerExpenseAccountUsageMarker:        {"ledger.expense_account_usage_marker", "expense account usage marker failed", "database"},
+	LedgerIncomeCategoryUsageMarker:        {"ledger.income_category_usage_marker", "income category usage marker failed", "database"},
+	LedgerExpenseCategoryUsageMarker:       {"ledger.expense_category_usage_marker", "expense category usage marker failed", "database"},
+	LedgerTransactionEditBegin:             {"ledger.transaction_edit_begin", "transaction edit begin failed", "database"},
+	LedgerTransactionEditCommit:            {"ledger.transaction_edit_commit", "transaction edit commit failed", "database"},
+	LedgerTransactionDetailQuery:           {"ledger.transaction_detail_query", "transaction detail query failed", "database"},
+	LedgerEditCategoryLock:                 {"ledger.edit_category_lock", "edit category lock failed", "database"},
+	LedgerTransactionEditWrite:             {"ledger.transaction_edit_write", "transaction edit write failed", "database"},
+	LedgerTransactionEditRowsAffected:      {"ledger.transaction_edit_rows_affected", "transaction edit result failed", "database"},
+	LedgerTransactionLifecycleBegin:        {"ledger.transaction_lifecycle_begin", "transaction lifecycle begin failed", "database"},
+	LedgerTransactionLifecycleCommit:       {"ledger.transaction_lifecycle_commit", "transaction lifecycle commit failed", "database"},
+	LedgerTransactionLifecycleQuery:        {"ledger.transaction_lifecycle_query", "transaction lifecycle query failed", "database"},
+	LedgerTransactionClockQuery:            {"ledger.transaction_clock_query", "transaction clock query failed", "database"},
+	LedgerTransactionDelete:                {"ledger.transaction_delete", "transaction delete failed", "database"},
+	LedgerTransactionRestore:               {"ledger.transaction_restore", "transaction restore failed", "database"},
+	LedgerTransactionCleanup:               {"ledger.transaction_cleanup", "transaction cleanup failed", "database"},
+	LedgerTransactionDeleteRowsAffected:    {"ledger.transaction_delete_rows_affected", "transaction delete result failed", "database"},
+	LedgerTransactionRestoreRowsAffected:   {"ledger.transaction_restore_rows_affected", "transaction restore result failed", "database"},
+	LedgerTransactionCleanupRowsAffected:   {"ledger.transaction_cleanup_rows_affected", "transaction cleanup result failed", "database"},
+	LedgerTransactionListBegin:             {"ledger.transaction_list_begin", "transaction list snapshot failed", "database"},
+	LedgerTransactionListCount:             {"ledger.transaction_list_count", "transaction list count failed", "database"},
+	LedgerTransactionListPage:              {"ledger.transaction_list_page", "transaction list page failed", "database"},
+	LedgerTransactionListCommit:            {"ledger.transaction_list_commit", "transaction list snapshot completion failed", "database"},
+	LedgerTransactionFilterBegin:           {"ledger.transaction_filter_begin", "transaction filter snapshot failed", "database"},
+	LedgerTransactionFilterQuery:           {"ledger.transaction_filter_query", "transaction filter options query failed", "database"},
+	LedgerTransactionFilterCommit:          {"ledger.transaction_filter_commit", "transaction filter snapshot completion failed", "database"},
+	IdempotencyClaim:                       {"idempotency.claim", "idempotency claim failed", "database"},
+	IdempotencyReplayUnavailable:           {"idempotency.replay_unavailable", "idempotency replay unavailable", "internal"},
+	IdempotencyRead:                        {"idempotency.read", "idempotency replay unavailable", "database"},
+	IdempotencyReplayState:                 {"idempotency.replay_state", "idempotency replay unavailable", "internal"},
+	IdempotencyComplete:                    {"idempotency.complete", "idempotency completion failed", "database"},
+	IdempotencyCompleteRowsAffected:        {"idempotency.complete_rows_affected", "idempotency completion failed", "database"},
+	IdempotencyCompleteInvariant:           {"idempotency.complete_invariant", "idempotency completion failed", "internal"},
+	IdempotencySchemaQuery:                 {"idempotency.schema_query", "idempotency schema columns are unavailable", "database"},
+	IdempotencySchemaClose:                 {"idempotency.schema_close", "idempotency schema query close failed", "database"},
 }
 
 func normalize(operation Operation) Operation {

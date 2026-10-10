@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 // Both account state and balance use one statement snapshot. PostgreSQL sums as
@@ -29,7 +30,7 @@ func (t *ledgerTransaction) ReadAccount(ctx context.Context, owner domain.UserID
 		return application.AccountResult{}, application.ErrAccountNotFound
 	}
 	if err != nil {
-		return application.AccountResult{}, errors.New("account snapshot query failed")
+		return application.AccountResult{}, diagnostics.Failure(diagnostics.LedgerAccountSnapshotQuery, err)
 	}
 	return row.result(), nil
 }
@@ -40,7 +41,7 @@ func (r *Repository) ListActiveAccounts(
 ) ([]application.AccountResult, error) {
 	rows := make([]accountRow, 0)
 	if err := r.db.SelectContext(ctx, &rows, accountSnapshotQuery+` ORDER BY a.created_at, a.id`, ownerID); err != nil {
-		return nil, errors.New("active account query failed")
+		return nil, diagnostics.Failure(diagnostics.LedgerActiveAccountQuery, err)
 	}
 	results := make([]application.AccountResult, len(rows))
 	for index := range rows {

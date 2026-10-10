@@ -1,5 +1,7 @@
 # Backend
 
+FIX-07 เชื่อม Ledger/PostgreSQL, Platform Idempotency และ cleanup worker กับ safe diagnostics โดยเก็บ cause ภายในและแสดงเฉพาะ fixed operation/category ดู [ผล checks, fault/retry evidence และ owner checklist](../../docs/product/fix-07-validation.md)
+
 FIX-05 แยก lifecycle SQL ของ Delete/Undo จาก detail query โดยคง owner scope, token lookup และ transaction locks ดู [ผล validation และ owner checklist](../../docs/product/fix-05-validation.md)
 
 FT-14 เพิ่ม Delete/Undo สำหรับ Transaction ทั้งสี่ประเภทที่จัดเก็บอยู่ และ cleanup worker ใน Go API แล้ว ดู [ผล validation และข้อจำกัด](../../docs/product/ft-14-validation.md) ซึ่งแยกจาก owner acceptance
@@ -250,7 +252,7 @@ Error responses ใช้ข้อความทั่วไปโดยไม�
 
 JSON log `http_request` คง `requestId`, route template จาก allowlist เดิม, `status` และ `durationMs` Success และ business errors คง fields เดิม ส่วน internal failure และ readiness failure เพิ่ม group `diagnostic` ที่มีเฉพาะ `operation` กับ `category` จาก [Platform diagnostics](internal/platform/diagnostics/diagnostics.go) เช่น `auth.current_session_query` กับ `timeout` หรือ `http.panic` กับ `panic` ไม่บันทึก raw URL, query, headers, driver strings, connection string หรือ panic payload และไม่เพิ่ม diagnostic ใน public response
 
-Auth PostgreSQL และ Platform health/PostgreSQL/migrations เก็บ cause ภายใน safe error เพื่อให้ `errors.Is/As` ตรวจ cancellation/deadline และ typed driver errors ได้ ข้อความ `Error()`, `fmt` และ `slog` ของ wrapper ใช้ค่าคงที่เท่านั้น `Inspect` เดิน unwrap สูงสุด 64 nodes และคืน safe summary ที่ไม่ถือ cause; operation ที่ไม่รู้จักใช้ `unknown` Categories ที่ใช้คือ `internal`, `configuration`, `database`, `database_connection`, `canceled`, `timeout` และ `panic` ไม่มี SQLSTATE field ใน logs API startup ใช้ summary ใน `api_stopped` และ migration CLI เพิ่ม JSON diagnostic `migration_failed` บน stderr โดยคง safe reason, stdout และ exit status เดิม
+Auth/Ledger PostgreSQL, Platform Idempotency และ Platform health/PostgreSQL/migrations เก็บ cause ภายใน safe error เพื่อให้ `errors.Is/As` ตรวจ cancellation/deadline และ typed driver errors ได้ ข้อความ `Error()`, `fmt` และ `slog` ของ wrapper ใช้ค่าคงที่เท่านั้น `Inspect` เดิน unwrap สูงสุด 64 nodes และคืน safe summary ที่ไม่ถือ cause; operation ที่ไม่รู้จักใช้ `unknown` Categories ที่ใช้คือ `internal`, `configuration`, `database`, `database_connection`, `deadlock`, `lock_unavailable`, `query_canceled`, `canceled`, `timeout` และ `panic` ไม่มี SQLSTATE field ใน logs PostgreSQL `57014` เพียงอย่างเดียวใช้ `query_canceled` โดยไม่เดาจาก driver text API startup ใช้ summary ใน `api_stopped` และ migration CLI เพิ่ม JSON diagnostic `migration_failed` บน stderr โดยคง safe reason, stdout และ exit status เดิม
 
 Public status/code/field errors, cookie behavior, committed responses และ precedence ของ Auth security-event failure คงเดิม เมื่อ recording ล้มเหลวต้องคืน infrastructure failure 500 ต่อไป Auth application ไม่ import diagnostics; Ledger/idempotency/workers อยู่นอกขอบเขต FIX-06 ผลตรวจ HTTP/PostgreSQL และ checklist เจ้าของอยู่ใน [FIX-06 validation](../../docs/product/fix-06-validation.md) เมื่อได้รับ interrupt/SIGTERM API จะหยุดรับ request ใหม่และรอ request ที่กำลังทำงานไม่เกิน shutdown timeout
 

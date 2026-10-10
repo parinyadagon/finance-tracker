@@ -2,17 +2,17 @@ package postgres
 
 import (
 	"context"
-	"errors"
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 func (t *ledgerTransaction) LockOwner(ctx context.Context, ownerID domain.UserID) error {
 	if _, err := t.tx.ExecContext(ctx,
 		`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
 		"ledger:onboarding:"+string(ownerID)); err != nil {
-		return errors.New("onboarding owner lock failed")
+		return diagnostics.Failure(diagnostics.LedgerOnboardingOwnerLock, err)
 	}
 	return nil
 }
@@ -36,7 +36,7 @@ func (t *ledgerTransaction) EnsureCategories(
 			category.Icon,
 			category.SystemDefault,
 		); err != nil {
-			return errors.New("default category preparation failed")
+			return diagnostics.Failure(diagnostics.LedgerDefaultCategoryPreparation, err)
 		}
 	}
 	return nil

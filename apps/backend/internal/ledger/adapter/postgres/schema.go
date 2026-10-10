@@ -3,7 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 type Queryer interface {
@@ -36,7 +36,10 @@ func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
 		LEFT JOIN transactions AS t ON false
 		WHERE false`)
 	if err != nil {
-		return errors.New("ledger schema columns are unavailable")
+		return diagnostics.Failure(diagnostics.LedgerSchemaQuery, err)
 	}
-	return rows.Close()
+	if err := rows.Close(); err != nil {
+		return diagnostics.Failure(diagnostics.LedgerSchemaClose, err)
+	}
+	return nil
 }

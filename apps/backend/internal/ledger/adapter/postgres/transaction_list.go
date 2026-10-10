@@ -9,6 +9,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 var _ application.TransactionListReader = (*Repository)(nil)
@@ -52,12 +53,12 @@ func (r *Repository) ListTransactions(ctx context.Context, owner domain.UserID, 
 	// Count and page share a repeatable-read snapshot without locking ledger rows.
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return application.TransactionPageResult{}, errors.New("transaction list snapshot failed")
+		return application.TransactionPageResult{}, diagnostics.Failure(diagnostics.LedgerTransactionListBegin, err)
 	}
 	defer tx.Rollback()
 	page := application.TransactionPageResult{Page: q.Page, PageSize: q.PageSize}
 	if err := tx.GetContext(ctx, &page.Total, "SELECT count(*) FROM transactions t WHERE "+where, args...); err != nil {
-		return application.TransactionPageResult{}, errors.New("transaction list count failed")
+		return application.TransactionPageResult{}, diagnostics.Failure(diagnostics.LedgerTransactionListCount, err)
 	}
 	limit := parameter(q.PageSize)
 	offset := parameter((int64(q.Page) - 1) * int64(q.PageSize))
@@ -70,14 +71,14 @@ func (r *Repository) ListTransactions(ctx context.Context, owner domain.UserID, 
  LEFT JOIN accounts d ON d.user_id=t.user_id AND d.id=t.destination_account_id
  LEFT JOIN categories c ON c.user_id=t.user_id AND c.id=t.category_id
  WHERE `+where+" ORDER BY "+order+" LIMIT "+limit+" OFFSET "+offset, args...); err != nil {
-		return application.TransactionPageResult{}, errors.New("transaction list page failed")
+		return application.TransactionPageResult{}, diagnostics.Failure(diagnostics.LedgerTransactionListPage, err)
 	}
 	page.Items = make([]application.TransactionResult, len(rows))
 	for i, row := range rows {
 		page.Items[i] = row.result()
 	}
 	if err := tx.Commit(); err != nil {
-		return application.TransactionPageResult{}, errors.New("transaction list snapshot completion failed")
+		return application.TransactionPageResult{}, diagnostics.Failure(diagnostics.LedgerTransactionListCommit, err)
 	}
 	return page, nil
 }
@@ -85,7 +86,7 @@ func (r *Repository) ListTransactions(ctx context.Context, owner domain.UserID, 
 func (r *Repository) ReadFilterOptions(ctx context.Context, owner domain.UserID) (application.TransactionFilterOptionsResult, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return application.TransactionFilterOptionsResult{}, errors.New("transaction filter snapshot failed")
+		return application.TransactionFilterOptionsResult{}, diagnostics.Failure(diagnostics.LedgerTransactionFilterBegin, err)
 	}
 	defer tx.Rollback()
 	type optionRow struct {
@@ -98,7 +99,7 @@ func (r *Repository) ReadFilterOptions(ctx context.Context, owner domain.UserID)
 		// table is a caller-owned constant, never a query parameter.
 		var rows []optionRow
 		if err := tx.SelectContext(ctx, &rows, "SELECT id::text,name,type,archived_at IS NOT NULL AS archived FROM "+table+" WHERE user_id=$1 ORDER BY name_normalized,id", owner); err != nil {
-			return nil, errors.New("transaction filter options query failed")
+			return nil, diagnostics.Failure(diagnostics.LedgerTransactionFilterQuery, err)
 		}
 		result := make([]application.TransactionFilterOption, len(rows))
 		for i, o := range rows {
@@ -115,7 +116,7 @@ func (r *Repository) ReadFilterOptions(ctx context.Context, owner domain.UserID)
 		return application.TransactionFilterOptionsResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return application.TransactionFilterOptionsResult{}, errors.New("transaction filter snapshot completion failed")
+		return application.TransactionFilterOptionsResult{}, diagnostics.Failure(diagnostics.LedgerTransactionFilterCommit, err)
 	}
 	return application.TransactionFilterOptionsResult{Accounts: accounts, Categories: categories}, nil
 }
