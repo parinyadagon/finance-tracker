@@ -2,6 +2,8 @@
 
 งาน [FIX-04 / PAR-206](https://linear.app/parinyadagon/issue/PAR-206) แก้การแสดง Adjustment ลดเงินในรายการล่าสุดและใช้ presentation helper ร่วมกับรายการเต็ม ขอบเขตอ้างอิง [PRD](prd-thai.md), [Frontend Architecture](../architecture/frontend-architecture.md), [Frontend README](../../apps/frontend/README.md) และ [Local Development](../../infra/README.md)
 
+ส่งมอบใน [PR #41](https://github.com/parinyadagon/finance-tracker/pull/41) เข้า `main` สถานะ OPEN และไม่เป็น draft; implementation/tests/docs commit `583a69d` หยุดก่อน merge และยังไม่ปิด Task หรือ parent ระหว่างรอ owner acceptance
+
 อ่าน description และ comments ของ PAR-206, parent PAR-201, related PAR-222 และ downstream PAR-130 แล้ว ทั้งสี่ issue ไม่มี comments ในรอบอ่านนี้ PAR-222 แยกงาน schema migration และไม่เพิ่ม dependency ให้ FIX-04
 
 ## สาเหตุและ implementation
@@ -40,7 +42,7 @@ Browser ใช้ Vite SSR โหลด production components ทั้งสอ
 | ข้อ | ผลรอบนี้ | หลักฐานหรือข้อจำกัด |
 |---|---|---|
 | ส่งผลใน scope พร้อม behavior/regression tests | ผ่าน | focused 4 files / 61 tests; Browser 8 ชุดและ independent SSR/presentation 44 tests |
-| PR มี implementation/tests/generated output ที่ได้รับผล/docs ใน logical change เดียว | กำลังดำเนินการ | ไม่มี contract change; generated output ไม่ได้รับผล |
+| PR มี implementation/tests/generated output ที่ได้รับผล/docs ใน logical change เดียว | ผ่าน | PR #41 มีครบใน commit `583a69d`; ไม่มี contract change หรือ generated output ที่ได้รับผล |
 | checks ตาม README พร้อมผ่าน/ไม่ผ่าน/ข้าม/ยังไม่ได้รันและหลักฐาน | ผ่าน | `bash infra/app.sh check` exit 0; รายละเอียดสิ่งที่ข้าม/ยังไม่ได้รันอยู่ด้านล่าง |
 | owner review ยืนยันผลและ limitations ก่อนปิด Task; parent รอ acceptance ผลรวม | ยังไม่ได้ตรวจรับ | Agent review และ tests ไม่แทนเจ้าของ; ไม่ปิด Task หรือ parent |
 
@@ -48,7 +50,7 @@ Browser ใช้ Vite SSR โหลด production components ทั้งสอ
 
 | ข้อ | ผลรอบนี้ | หลักฐานหรือข้อจำกัด |
 |---|---|---|
-| หนึ่ง PR สำหรับ Task นี้ เข้า main และอ้าง FIX-04 | กำลังดำเนินการ | จะเปิด ready PR และหยุดก่อน merge ตามคำขอ |
+| หนึ่ง PR สำหรับ Task นี้ เข้า main และอ้าง FIX-04 | ผ่าน | PR #41 OPEN, draft false, base main, head codex/par-206-adjustment-sign; ไม่ merge |
 | อ่าน source/README และใช้ checks ที่ repository รองรับ | ผ่าน | อ่าน Frontend/Backend/infra README และ installed Next.js docs ก่อนแก้; `bash infra/app.sh check` exit 0 |
 | รักษา Container/Presentational, feature API boundaries, user-scoped lifetime | ผ่าน | เปลี่ยน pure presentation และ View callers เท่านั้น; independent diff review ยืนยันไม่มี state/transport changes |
 | ปรับ workflow README/Mermaid/styled HTML เมื่อเปลี่ยน workflow | ไม่ได้รับผล | คง flow เดิมและแก้การแสดงผลให้ตรง PRD |
@@ -60,11 +62,14 @@ Browser ใช้ Vite SSR โหลด production components ทั้งสอ
 | การตรวจ | ผลรอบนี้ |
 |---|---|
 | Focused component/SSR/presentation tests | ผ่าน 4 files / 61 tests; `.audit/fix-04-focused.log` |
-| `bash infra/app.sh check` | ผ่าน exit 0; Go formatting/architecture/deprecation/vet/tests/builds, tygo contract drift, Frontend zero-warning lint/typecheck, 175 static + 546 UI/API = 721 tests, Next.js production/standalone build; `.audit/fix-04-check.log` |
+| `bash infra/app.sh check` | ผ่าน exit 0 บน baseline `7775d7f` พร้อม FIX-04 ก่อน rebase; Go formatting/architecture/deprecation/vet/tests/builds, tygo contract drift, Frontend zero-warning lint/typecheck, 175 static + 546 UI/API = 721 tests, Next.js production/standalone build; `.audit/fix-04-check.log` |
+| หลัง rebase บน main `417a687` ที่รับ FIX-05 | focused 4 files / 61 tests และ `go test ./...` ผ่าน exit 0; `.audit/fix-04-post-rebase-focused.log`, `.audit/fix-04-post-rebase-go.log` ตรวจ conflict สารบัญและเก็บลิงก์ FIX-04/FIX-05 ทั้งคู่; task code ไม่เปลี่ยนและไม่ได้รัน full check ซ้ำ |
 | Browser ทั้งสอง View, 390px/1440px, light/dark | ผ่าน 8 ชุด; `.audit/fix-04-browser-after.log` และ screenshots |
 | PostgreSQL integration | ข้ามตาม fixture เพราะไม่ได้กำหนด test database environment; scoped `TestAccountBalancesUseAllLedgerSignsAndBangkokTrackingBoundary` ยืนยัน SKIP; `.audit/fix-04-postgres-skip.log` |
 | HTTPS Preview/full Auth journey/Adjustment API mutation | ยังไม่ได้รันในงานนี้; Browser evidence ใช้ controlled props ของ production components และไม่แก้ backend หรือ mutation |
 | Independent review | code review ผ่าน และ reviewer รัน SSR/presentation ผ่าน 2 files / 44 tests; reviewer แยกจากผู้ทำงานใช้ `gpt-6.1-sol high` โมเดลเดียวกันตาม AGENTS.md |
 | Comment review และ diff/link checks | ผ่าน; ไม่มี comment หรือ suppression ใหม่, `git diff --check` และ relative Markdown targets ผ่าน |
 | Owner review และ parent acceptance | ยังไม่ได้ตรวจรับ |
-| GitHub Actions ของ PR นี้ | ยังไม่ได้รัน ณ snapshot ก่อนเปิด PR; local results ไม่แทน CI |
+| GitHub Actions ของ PR นี้ | เริ่มรันแล้ว ณ snapshot หลังเปิด PR; Go/Frontend Ubuntu และ Windows IN_PROGRESS, PostgreSQL/Playwright/Docker HTTPS QUEUED ยังไม่มีผลสำเร็จ; ดูผลล่าสุดใน PR #41 |
+
+GitHub connector สร้าง PR คืน `404 Not Found` จึงตรวจว่าไม่มี PR ซ้ำและใช้ `gh` ที่ยืนยันสิทธิ์ ADMIN ของ repository นี้สร้างแทน จากนั้นอ่านสถานะและ diff กลับและแนบ PR ในแชตแล้ว
