@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { AccountSummaryResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import { formatTransactionInstant, formatTransactionMoney } from "./presentation";
+import { formatTransactionAmount, formatTransactionInstant, formatTransactionMoney } from "./presentation";
 
 const typeLabels: Record<string, string> = { income: "รายรับ", expense: "รายจ่าย", transfer: "โอนเงิน", adjustment: "ปรับยอด" };
 
@@ -35,7 +35,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
               <CardDescription><time dateTime={transaction.occurredAt}>{formatTransactionInstant(transaction.occurredAt)}</time> (Asia/Bangkok)</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <p className="tabular-nums">{transaction.type === "income" || (transaction.type === "adjustment" && BigInt(transaction.amountMinor) > BigInt(0)) ? "+" : transaction.type === "expense" ? "−" : ""}{formatTransactionMoney(transaction.amountMinor)}</p>
+              <p className="tabular-nums">{formatTransactionAmount(transaction)}</p>
               <p className="break-words">{[transaction.sourceAccountName, transaction.destinationAccountName].filter(Boolean).join(" → ")}</p>
               {transaction.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{transaction.note}</p>}
             </CardContent>

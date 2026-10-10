@@ -1,30 +1,30 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import { transaction } from "@/features/transactions/model/fixtures.test-support";
+import { account, transaction } from "@/features/transactions/model/fixtures.test-support";
 import { RecentTransactions } from "./recent-transactions";
 
 describe("RecentTransactions", () => {
   it.each([
-    ["income", "รายรับ", "125075", "+฿1,250.75"],
-    ["expense", "รายจ่าย", "125075", "−฿1,250.75"],
-    ["transfer", "โอนเงิน", "125075", "฿1,250.75"],
-    ["adjustment", "ปรับยอด", "100", "+฿1.00"],
-    ["adjustment", "ปรับยอด", "-100", "−฿1.00"],
-  ] as const)("renders %s with its exact signed amount %s", (type, label, amountMinor, expected) => {
-    render(<RecentTransactions transactions={[{ ...transaction, type, amountMinor }]} />);
+    { row: transaction, heading: "รายรับ · เงินเดือน", expected: "+฿1,250.75" },
+    { row: { ...transaction, type: "expense", sourceAccountId: account.id, sourceAccountName: account.name, destinationAccountId: null, destinationAccountName: null, categoryId: "55555555-5555-4555-8555-555555555555", categoryName: "อาหาร" }, heading: "รายจ่าย · อาหาร", expected: "−฿1,250.75" },
+    { row: { ...transaction, type: "transfer", sourceAccountId: "44444444-4444-4444-8444-444444444444", sourceAccountName: "ธนาคาร", categoryId: null, categoryName: null }, heading: "โอนเงิน · ไม่มีหมวดหมู่", expected: "฿1,250.75" },
+    { row: { ...transaction, type: "adjustment", amountMinor: "100", categoryId: null, categoryName: null, note: "ตรวจนับเพิ่ม" }, heading: "ปรับยอด · ไม่มีหมวดหมู่", expected: "+฿1.00" },
+    { row: { ...transaction, type: "adjustment", amountMinor: "100", sourceAccountId: account.id, sourceAccountName: account.name, destinationAccountId: null, destinationAccountName: null, categoryId: null, categoryName: null, note: "ตรวจนับลด" }, heading: "ปรับยอด · ไม่มีหมวดหมู่", expected: "−฿1.00" },
+  ])("renders $heading with its exact amount $expected", ({ row: transactionRow, heading, expected }) => {
+    render(<RecentTransactions transactions={[transactionRow]} />);
     const row = screen.getByRole("listitem");
-    expect(within(row).getByRole("heading", { level: 3 })).toHaveTextContent(`${label} · เงินเดือน`);
+    expect(within(row).getByRole("heading", { level: 3 })).toHaveTextContent(heading);
     expect(within(row).getByText(expected, { exact: true })).toBeVisible();
   });
 
   it("keeps archived reference labels from the history response without requiring active options", () => {
     render(<RecentTransactions transactions={[{
-      ...transaction, type: "transfer", categoryId: "archived-category",
-      categoryName: "หมวดเก็บถาวร", sourceAccountId: "archived-source",
+      ...transaction, type: "transfer", categoryId: null,
+      categoryName: null, sourceAccountId: "44444444-4444-4444-8444-444444444444",
       sourceAccountName: "บัญชีเก็บถาวร", destinationAccountName: "บัญชีปลายทางเก็บถาวร",
     }]} />);
-    expect(screen.getByRole("heading", { name: "โอนเงิน · หมวดเก็บถาวร" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "โอนเงิน · ไม่มีหมวดหมู่" })).toBeVisible();
     expect(screen.getByText("บัญชีเก็บถาวร → บัญชีปลายทางเก็บถาวร", { exact: true })).toBeVisible();
   });
 
@@ -32,7 +32,7 @@ describe("RecentTransactions", () => {
     render(<RecentTransactions transactions={[{
       ...transaction, categoryId: null, categoryName: null,
       sourceAccountId: null, sourceAccountName: null,
-      destinationAccountId: null, destinationAccountName: null, note: null,
+      destinationAccountName: null, note: null,
     }]} />);
     expect(screen.getByRole("heading", { name: "รายรับ · ไม่มีหมวดหมู่" })).toBeVisible();
     expect(screen.getByRole("listitem")).not.toHaveTextContent(/null|undefined|→/);

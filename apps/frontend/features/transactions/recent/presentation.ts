@@ -1,3 +1,13 @@
+import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
+
+type TransactionAmountInput = Pick<TransactionSummaryResponse, "type" | "amountMinor" | "sourceAccountId" | "destinationAccountId">;
+
+export function formatTransactionAmount(transaction: TransactionAmountInput): string {
+  const negative = transaction.type === "expense" || (transaction.type === "adjustment" && transaction.sourceAccountId !== null);
+  const positive = transaction.type === "income" || (transaction.type === "adjustment" && transaction.destinationAccountId !== null);
+  return `${negative ? "−" : positive ? "+" : ""}${formatTransactionMoney(transaction.amountMinor)}`;
+}
+
 export function formatTransactionMoney(minor: string): string {
   const amount = BigInt(minor);
   const magnitude = amount < BigInt(0) ? -amount : amount;

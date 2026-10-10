@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
+import { formatTransactionAmount, formatTransactionInstant } from "@/features/transactions/recent/presentation";
 import type { TransactionFilterOptionResponse, TransactionSummaryResponse } from "@/lib/api/generated/ledger";
 import type { TransactionControlValues, TransactionQueryField } from "./query";
 import type { TransactionListState } from "./transaction-list-state";
@@ -117,8 +117,6 @@ export function TransactionListView({ query = "", values, onDelete, onChange, on
 type TransactionRowProps = { item: TransactionSummaryResponse; query: string; onDelete?: (item: TransactionSummaryResponse) => void; archivedAccounts: string[]; archivedCategories: string[] };
 
 function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCategories }: TransactionRowProps) {
-  const negative = item.type === "expense" || (item.type === "adjustment" && item.sourceAccountId !== null);
-  const positive = item.type === "income" || (item.type === "adjustment" && item.destinationAccountId !== null);
   function account(name: string | null, id: string | null) { return name ? `${name}${id && archivedAccounts.includes(id) ? " (เก็บถาวร)" : ""}` : null; }
   return <li className="flex min-w-0 flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
     <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -127,7 +125,7 @@ function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCateg
       <p className="text-xs text-muted-foreground"><time dateTime={item.occurredAt}>{formatTransactionInstant(item.occurredAt)}</time> (Asia/Bangkok)</p>
       {item.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.note}</p>}
     </div>
-    <div className="flex shrink-0 flex-col items-end gap-2"><p className="text-right tabular-nums">{negative ? "−" : positive ? "+" : ""}{formatTransactionMoney(item.amountMinor)}</p>
+    <div className="flex shrink-0 flex-col items-end gap-2"><p className="text-right tabular-nums">{formatTransactionAmount(item)}</p>
       {["income", "expense"].includes(item.type) && <Link href={transactionEditHref(item.id, query)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`แก้ไขรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>แก้ไข</Link>}
       {onDelete && <Button variant="destructive" size="sm" onClick={() => onDelete(item)} aria-label={`ลบรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>ลบ</Button>}
     </div>
