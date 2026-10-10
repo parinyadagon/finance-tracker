@@ -52,6 +52,17 @@ func (r *LoginRepository) Authenticate(ctx context.Context, success application.
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	currentHash, err := lockAuthUser(ctx, tx, success.Account.UserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, application.ErrLoginFailed
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	if currentHash != success.Account.PasswordHash {
+		return time.Time{}, application.ErrLoginFailed
+	}
+
 	if success.PreviousSessionTokenHash != nil {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1`,
 			success.PreviousSessionTokenHash[:]); err != nil {

@@ -48,17 +48,24 @@ sequenceDiagram
 
     U->>W: เปิด Dialog จาก Settings และส่ง new password
     W->>A: Change-password request
-    A->>A: Authenticate session และ validate 12–128 ตัวอักษร
+    A->>A: Validate 12–128 ตัวอักษรและ Hash ด้วย Argon2id นอก transaction
     A->>D: BEGIN
-    A->>D: Update Argon2id password hash
-    A->>D: Invalidate sessions ทั้งหมด
-    A->>D: บันทึก security event
-    alt Write หรือ commit failure
-        A->>D: ROLLBACK ทั้งหมด
-        A-->>W: Safe error ไม่แจ้ง success
-    else ทุก write สำเร็จ
-        A->>D: COMMIT สำเร็จ
-        A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
+    A->>D: อ่าน session owner โดยไม่ lock เพื่อเลือก user
+    A->>D: Lock user ด้วย FOR NO KEY UPDATE ก่อน lock session ของ owner นั้น
+    A->>D: Statement ใหม่ตรวจ ownership และ active session หลังได้ทั้งสอง locks
+    alt Session หาย ถูก revoke หรือหมดอายุระหว่างรอ
+        A->>D: บันทึก failure event ที่ไม่มี user แล้ว COMMIT โดยไม่เปลี่ยน password
+        A-->>W: Unauthenticated ล้าง cookie แล้วกลับ Login
+    else Session ยังใช้ได้
+        A->>D: Update Argon2id password hash
+        A->>D: Invalidate sessions ทั้งหมดของ user และบันทึก security event
+        alt Write หรือ commit failure
+            A->>D: ROLLBACK ทั้งหมด
+            A-->>W: Safe error ไม่แจ้ง success
+        else ทุก write สำเร็จ
+            A->>D: COMMIT สำเร็จ
+            A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
+        end
     end
 ```
 
@@ -76,6 +83,8 @@ sequenceDiagram
 - Validation failure ต้องไม่เปลี่ยน password หรือ session state
 - Transaction failure ต้อง rollback password update, session invalidation และ security event พร้อมกัน
 - Raw password และ hash ห้ามปรากฏใน application/CI logs
+- User lock ใช้ protocol เดียวกับ Login และต้องมาก่อน session lock สองคำขอจาก user เดียวกันจึงไม่ถือ session คนละแถวขณะรอ user
+- ตรวจเวลา session ด้วย statement ใหม่หลังรอ user และ session locks ทั้งหมด ไม่ใช้ authentication decision หรือเวลาที่อ่านก่อนรอ
 
 ## Postconditions
 
@@ -88,6 +97,8 @@ sequenceDiagram
 - [ ] Unicode และช่องว่างผ่าน validation ภายในช่วงความยาวที่กำหนด
 - [ ] Validation หรือ transaction failure ไม่สร้าง partial update
 - [ ] Change password สำเร็จยกเลิก session เดิมทุกตัวและบังคับ Login ใหม่
+- [ ] Change Password พร้อมกันจาก session เดียวหรือคนละ session ของ user เดียวกันได้หนึ่ง success และหนึ่ง unauthenticated โดยไม่มี deadlock
+- [ ] Session ที่ถูก revoke หรือหมดอายุระหว่างรอ user/session lock ไม่เปลี่ยน password และบันทึก safe failure event
 - [ ] ไม่มีหน้า endpoint, token table หรือ CLI สำหรับ password reset/recovery
 - [ ] Rollback ไม่ผ่านเส้นทาง Success; network error ไม่ยืนยันว่า server ไม่ได้ commit
 

@@ -107,10 +107,18 @@ sequenceDiagram
             A-->>W: [Error] generic login failure
         else Credentials ถูกต้อง
             A->>A: สุ่ม Session ID อย่างน้อย 32 bytes
-            A->>D: Rotate session เก็บ SHA-256 hash, expiry state และ success event
-            A->>D: ตรวจว่ามีบัญชีการเงินของ User หรือยัง
-            A-->>W: Set Secure HttpOnly SameSite=Strict cookie
-            W-->>U: ไม่มีบัญชีการเงินเปิด Onboarding / มีแล้วเปิด Dashboard
+            A->>D: BEGIN แล้ว lock user ด้วย FOR NO KEY UPDATE และอ่าน hash ปัจจุบัน
+            alt Hash เปลี่ยนหลัง Verify
+                A->>D: ROLLBACK โดยไม่ rotate หรือสร้าง session
+                A->>D: บันทึก failure event และ finalize reservations เป็น failure
+                A-->>W: [Error] generic login failure + progressive delay
+            else Hash ยังตรงกับที่ Verify
+                A->>D: Rotate session เก็บ SHA-256 hash, expiry state และ success event
+                A->>D: Finalize reservations เป็น success แล้ว COMMIT
+                A-->>W: Set Secure HttpOnly SameSite=Strict cookie
+                W->>A: ตรวจว่ามีบัญชีการเงินของ User หรือยัง
+                W-->>U: ไม่มีบัญชีการเงินเปิด Onboarding / มีแล้วเปิด Dashboard
+            end
         end
     end
 
@@ -141,6 +149,8 @@ sequenceDiagram
 - Password, password hash, session ID และ cookie ห้ามปรากฏใน logs
 - Email ยังไม่ verified และห้ามใช้เป็นหลักฐานยืนยันตัวตน
 - ไม่มี password reset/recovery ใน MVP; การเปลี่ยน password จะยกเลิกทุก session ตาม workflow 03
+- Hash ที่ verify แล้วหมดสิทธิ์เมื่อ Change Password commit ก่อน Login ได้ user lock ต้องใช้ generic failure เดียวกับ credentials ที่ผิด และไม่ rotate presented token แม้เป็นของผู้ใช้อื่น
+- Login ถือ user lock จน commit แต่ไม่ทำ Argon2id ระหว่างถือ lock หาก Login commit ก่อน Change Password session ที่เพิ่งสร้างจะถูก revoke พร้อม sessions อื่น
 
 ## Postconditions
 
@@ -156,6 +166,8 @@ sequenceDiagram
 - [x] Sign Up failure ไม่มี user หรือ session บางส่วน และ duplicate error ชี้ field ที่ถูกต้อง
 - [x] Login success rotate Session ID และส่ง cookie ที่ตั้ง Secure, HttpOnly และ SameSite=Strict
 - [x] Login ด้วย email หรือ username ได้ และ failure/rate limit ไม่เปิดเผย account existence
+- [ ] Login ที่ verify hash เก่าก่อน Change Password commit ไม่สร้าง session และคืน generic failure พร้อม delay, failure event และ reservation finalization
+- [ ] Login ที่ commit ก่อน Change Password ถูก revoke พร้อม session เดิมทั้งหมด ส่วน Login ด้วย credential ปัจจุบันยัง rotate presented token ตาม contract เดิม
 - [x] Sign Up/Login success, failure และ rate-limit rejection บันทึก security event โดยไม่ log credentials
 - [x] Idle และ absolute expiry ถูกตรวจทุก authenticated request
 - [x] Logout ยกเลิก session ปัจจุบันและล้าง cookie

@@ -184,7 +184,7 @@ Update และ delete ของ mutable aggregate ต้องตรวจ ver
 
 Auth application เป็นเจ้าของ credential normalization/validation, password hash/verify ports, shared errors, session token generation/hash และ session policy ส่วน `auth/adapter/password` เป็นเจ้าของ Argon2id implementation, encoded hash parsing และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ผ่าน ports โดย application ไม่ import concrete adapter รายละเอียดและ source links อยู่ใน [Backend README](../../apps/backend/README.md#http-endpoints-และ-configuration)
 
-Session creation/rotation ยังคง database clock และ transaction sequence เดิม PostgreSQL แปลง policy เป็น calendar-day intervals และคืน `expires_at` ที่บันทึกจริงหลัง commit ผ่าน internal application result; HTTP ใช้ค่านั้นตั้ง cookie โดย transport DTOs ไม่เพิ่ม expiry field Session lookup และ password-change mutation ใช้ policy เดียวกัน พร้อมเงื่อนไข expiry/touch และ session locks เดิม
+Session creation/rotation ใช้ database clock PostgreSQL แปลง policy เป็น calendar-day intervals และคืน `expires_at` ที่บันทึกจริงหลัง commit ผ่าน internal application result; HTTP ใช้ค่านั้นตั้ง cookie โดย transport DTOs ไม่เพิ่ม expiry field Session lookup และ password-change mutation ใช้ policy เดียวกัน Login และ Change Password จัดลำดับที่ user row ก่อน session locks โดยไม่ถือ lock ระหว่าง Argon2id และตรวจ credential/session authority หลังรอ locks ตาม [protocol ที่ implement แล้ว](../../apps/backend/README.md#http-endpoints-และ-configuration) User lock ใช้ `FOR NO KEY UPDATE` เพื่อให้ FK key-share ของ Logout security event ผ่านได้
 
 ## Target Directory Blueprint
 

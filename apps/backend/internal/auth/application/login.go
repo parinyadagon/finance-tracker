@@ -165,6 +165,9 @@ func (s *LoginService) Login(ctx context.Context, command LoginCommand) (LoginRe
 		Reservations: reservations, RequestID: command.RequestID,
 	})
 	if err != nil {
+		if errors.Is(err, ErrLoginFailed) {
+			err = &LoginFailureError{Delay: delay}
+		}
 		return LoginResult{}, s.recordFailure(ctx, reservations, command.RequestID, account.UserID, err)
 	}
 	return LoginResult{

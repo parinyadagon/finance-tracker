@@ -42,7 +42,7 @@ func TestLoginRepositoryRotatesPresentedSessionAcrossAccountsAtomically(t *testi
 	newHash := application.HashSessionToken("new-session")
 
 	expiresAt, err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
-		Account:          application.LoginAccount{UserID: authenticatedUserID, Username: "bob", Email: "Bob@example.com"},
+		Account:          application.LoginAccount{UserID: authenticatedUserID, Username: "bob", Email: "Bob@example.com", PasswordHash: "stored-hash"},
 		SessionTokenHash: newHash, PreviousSessionTokenHash: &oldHash,
 		Reservations: reservations, RequestID: "login-success",
 	})
@@ -74,7 +74,7 @@ func TestLoginRepositoryRollsBackRotationWhenRateLimitFinalizationFails(t *testi
 	insertLoginSession(t, migrator, userID, oldHash)
 
 	expiresAt, err := authpostgres.NewLoginRepository(runtime).Authenticate(context.Background(), application.LoginSuccess{
-		Account: application.LoginAccount{UserID: userID}, SessionTokenHash: newHash,
+		Account: application.LoginAccount{UserID: userID, PasswordHash: "stored-hash"}, SessionTokenHash: newHash,
 		PreviousSessionTokenHash: &oldHash,
 		Reservations:             application.LoginReservations{IP: "00000000-0000-0000-0000-000000000001"},
 		RequestID:                "login-rollback",

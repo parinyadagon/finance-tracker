@@ -239,3 +239,46 @@ func TestLoginDoesNotReturnTokenOrExpiryWhenSessionCommitFails(t *testing.T) {
 		t.Fatalf("failed commit returned result/error/failures = %#v/%v/%#v", result, err, store.failures)
 	}
 }
+
+func TestLoginMapsStalePasswordFailureAndPreservesFailureRecordingErrors(t *testing.T) {
+	recordErr := errors.New("failure recording unavailable")
+	for _, tt := range []struct {
+		name      string
+		recordErr error
+	}{
+		{name: "generic delayed failure"},
+		{name: "failure recording error", recordErr: recordErr},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &loginStoreStub{
+				account:         LoginAccount{UserID: "user-1", PasswordHash: "verified-hash"},
+				authenticateErr: ErrLoginFailed, recordErr: tt.recordErr,
+			}
+			result, err := newLoginTestService(allowedLoginLimiter(), store, &passwordVerifierStub{matched: true}).Login(
+				context.Background(), LoginCommand{Identifier: "alice", Password: "password1234", RequestID: "stale-password"})
+			if result != (LoginResult{}) {
+				t.Fatal("stale password returned a nonempty login result")
+			}
+			var failure *LoginFailureError
+			if tt.recordErr != nil {
+				if !errors.Is(err, tt.recordErr) || errors.As(err, &failure) {
+					t.Fatalf("login error = %v; want failure recording error", err)
+				}
+			} else if !errors.As(err, &failure) || failure.Delay != time.Second || !errors.Is(err, ErrLoginFailed) {
+				t.Fatalf("login error = %v; want one-second generic failure", err)
+			}
+			if len(store.failures) != 1 {
+				t.Fatalf("failure records = %d; want 1", len(store.failures))
+			}
+			if got := store.failures[0]; got != (LoginFailure{
+				UserID: "user-1", Reservations: LoginReservations{IP: "ip-reservation", Account: "account-reservation"},
+				RequestID: "stale-password", Outcome: "failure",
+			}) {
+				t.Fatalf("failure record = %#v; want account failure with both reservations", got)
+			}
+			if store.success.Account.PasswordHash != "verified-hash" {
+				t.Fatal("authenticate did not receive the verified password hash")
+			}
+		})
+	}
+}

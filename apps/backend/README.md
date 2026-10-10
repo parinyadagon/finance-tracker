@@ -168,7 +168,9 @@ Ledger routes ใช้ session ที่ตรวจ PostgreSQL ทุกคร
 
 เมื่อ `APP_ACCESS_MODE=maintenance` ทุก API route นอกจาก `/api/health/live` และ `/api/health/ready` ตอบ `503 SERVICE_MAINTENANCE` โดยใช้ error envelope เดิม และ Sign Up ถูกบังคับปิดแม้ `AUTH_SIGNUP_ENABLED=true` เพื่อไม่ให้ maintenance mode เปิดรับผู้ใช้โดย configuration ขัดกัน
 
-Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Repository lock session ที่ใช้ร้องขอแล้วอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
+Login verify Argon2id นอก transaction แล้ว `Authenticate` ล็อกแถว user ด้วย `FOR NO KEY UPDATE` และเทียบ password hash ปัจจุบันกับ snapshot ที่ verify ผ่านก่อน rotate หรือสร้าง session หาก hash เปลี่ยนแล้วต้อง rollback และใช้ generic Login failure พร้อม progressive delay, failure event และ reservation finalization เดิม Login ที่สำเร็จยัง revoke presented session token ได้แม้เป็นของผู้ใช้อื่น
+
+Change Password ตรวจรหัสผ่านใหม่ 12–128 Unicode code points โดยไม่ trim และไม่รับ current/confirm password Hashing ยังอยู่นอก transaction Repository อ่าน session owner เพื่อเลือก user ที่ต้องล็อก แล้วล็อก user ด้วย protocol เดียวกับ Login ก่อนล็อก session ที่ใช้ร้องขอ ตรวจ ownership และ active session ด้วย statement ใหม่หลังได้ทั้งสอง locks เพื่อใช้ snapshot และเวลาหลังรอ ก่อนอัปเดต `password_hash`, ลบทุก session ของผู้ใช้ และเขียน `password_change/success` ใน transaction เดียว Session ที่หายหรือหมดอายุระหว่างรอใช้ failure event และ `ErrUnauthenticated` โดยไม่เปลี่ยนรหัสผ่าน Failure events ที่บันทึกได้ใช้ metadata ว่างและไม่เก็บ password, hash หรือ session token ขอบเขต MVP ไม่มี password reset/recovery endpoint, token table หรือ CLI
 
 Configuration ที่ผิดรูปแบบทำให้เริ่มระบบไม่สำเร็จ แต่หาก configuration ถูกต้องและฐานข้อมูลติดต่อไม่ได้ process ยังทำงาน หาก PostgreSQL ติดต่อได้แต่ migration version 7 หรือ Auth/Ledger/Platform idempotency columns ที่ต้องใช้หาย readiness ยังตอบ `503` และจะฟื้นเมื่อ schema พร้อม
 
