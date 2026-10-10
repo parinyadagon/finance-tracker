@@ -34,6 +34,9 @@ func (s *ChangePasswordService) ChangePassword(ctx context.Context, command Chan
 			FieldErrors: map[string][]string{"password": {"invalid"}},
 		})
 	}
+	if err := s.store.CheckActiveSession(ctx, command.SessionTokenHash); err != nil {
+		return s.recordFailure(ctx, command, err)
+	}
 	passwordHash, err := s.passwords.Hash(ctx, command.Password)
 	if err != nil {
 		return s.recordFailure(ctx, command, err)
