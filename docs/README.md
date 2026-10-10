@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FIX-05 validation](product/fix-05-validation.md) บันทึก lifecycle SQL refactor, PostgreSQL/HTTP tests, detail-query mutation proof และผลตรวจรับของ PAR-207 โดยแยก owner acceptance
+
 [FT-14 validation](product/ft-14-validation.md) บันทึก Delete/Undo, cleanup worker, PostgreSQL และ browser checks พร้อม checklist เจ้าของ; implementation และผลอัตโนมัติแยกจากการตรวจรับ
 
 [Backend refactor validation](product/backend-refactor-validation.md) รวมผลตรวจ BE-R01–R04, PostgreSQL/contracts/UI และ checklist เจ้าของของ PAR-200/PAR-195; ผลอัตโนมัติไม่แทน owner acceptance

@@ -6,13 +6,25 @@ import (
 	"errors"
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
-	"strings"
 	"time"
 )
 
 var _ application.TransactionLifecycleTransaction = (*ledgerTransaction)(nil)
 var _ application.TransactionLifecycleUnitOfWork = (*Repository)(nil)
 var _ application.TransactionCleanupStore = (*Repository)(nil)
+
+const transactionLifecycleQuery = `SELECT t.id::text,t.type,t.amount_minor,t.source_account_id::text,
+ s.name AS source_account_name,t.destination_account_id::text,d.name AS destination_account_name,
+ t.category_id::text,c.name AS category_name,t.note,t.occurred_at,t.version,
+ t.deleted_at,t.undo_expires_at,t.undo_token_hash,
+ (s.archived_at IS NOT NULL) AS source_account_archived,
+ (d.archived_at IS NOT NULL) AS destination_account_archived,
+ (c.archived_at IS NOT NULL) AS category_archived
+ FROM transactions t
+ LEFT JOIN accounts s ON s.user_id=t.user_id AND s.id=t.source_account_id
+ LEFT JOIN accounts d ON d.user_id=t.user_id AND d.id=t.destination_account_id
+ LEFT JOIN categories c ON c.user_id=t.user_id AND c.id=t.category_id
+ WHERE t.user_id=$1 AND `
 
 func (r *Repository) WithinTransactionLifecycle(ctx context.Context, fn func(application.TransactionLifecycleTransaction) error) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -30,8 +42,7 @@ func (r *Repository) WithinTransactionLifecycle(ctx context.Context, fn func(app
 }
 
 func (t *ledgerTransaction) lifecycleSnapshot(ctx context.Context, owner domain.UserID, predicate string, value any, lock bool) (application.TransactionLifecycleSnapshot, error) {
-	query := strings.Replace(transactionDetailQuery, "t.version,", "t.version,t.deleted_at,t.undo_expires_at,t.undo_token_hash,", 1)
-	query = strings.Replace(query, "t.id=$2 AND t.deleted_at IS NULL", predicate, 1)
+	query := transactionLifecycleQuery + predicate
 	if lock {
 		query += ` FOR UPDATE OF t`
 	}

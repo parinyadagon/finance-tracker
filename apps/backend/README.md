@@ -1,5 +1,7 @@
 # Backend
 
+FIX-05 แยก lifecycle SQL ของ Delete/Undo จาก detail query โดยคง owner scope, token lookup และ transaction locks ดู [ผล validation และ owner checklist](../../docs/product/fix-05-validation.md)
+
 FT-14 เพิ่ม Delete/Undo สำหรับ Transaction ทั้งสี่ประเภทที่จัดเก็บอยู่ และ cleanup worker ใน Go API แล้ว ดู [ผล validation และข้อจำกัด](../../docs/product/ft-14-validation.md) ซึ่งแยกจาก owner acceptance
 
 ผลตรวจรวมโครงสร้าง Ledger/Auth, JSON decoding และ Transaction route logging ของ BE-R01–R04 อยู่ใน [Backend refactor validation](../../docs/product/backend-refactor-validation.md) พร้อม checklist เจ้าของของ PAR-200/PAR-195
