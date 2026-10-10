@@ -14,6 +14,7 @@ const rows: TransactionSummaryResponse[] = [
   { id: "fixture-income", type: "income", amountMinor: "99999999999999", sourceAccountId: null, sourceAccountName: null, destinationAccountId: "archived-account", destinationAccountName: "A".repeat(80), categoryId: "archived-category", categoryName: "ก".repeat(50), note: "n".repeat(500), occurredAt: "2025-12-31T17:00:00Z", version: 1 },
   { id: "fixture-transfer", type: "transfer", amountMinor: "125075", sourceAccountId: "archived-source", sourceAccountName: "บัญชีเก็บถาวร", destinationAccountId: "archived-destination", destinationAccountName: "บัญชีปลายทางเก็บถาวร", categoryId: null, categoryName: null, note: "หมายเหตุหลายบรรทัด\nข้อความภาษาไทยยาวที่ยังต้องอ่านได้ทั้งหมด", occurredAt: "2026-09-29T03:00:00Z", version: 1 },
   { id: "fixture-adjustment", type: "adjustment", amountMinor: "100", sourceAccountId: null, sourceAccountName: null, destinationAccountId: "archived-destination", destinationAccountName: "บัญชีปลายทางเก็บถาวร", categoryId: null, categoryName: null, note: "ปรับยอดจากการตรวจนับ", occurredAt: "2026-09-29T03:00:00Z", version: 1 },
+  { id: "fixture-adjustment-decrease", type: "adjustment", amountMinor: "100", sourceAccountId: "archived-source", sourceAccountName: "บัญชีเก็บถาวร", destinationAccountId: null, destinationAccountName: null, categoryId: null, categoryName: null, note: "ปรับยอดลดจากการตรวจนับ", occurredAt: "2026-09-29T03:00:00Z", version: 1 },
 ];
 
 export async function verifyRecentTransactionStressPresentation(page: Page, info: TestInfo) {

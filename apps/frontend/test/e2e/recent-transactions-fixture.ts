@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { TransactionSummaryResponse } from "@/lib/api/generated/ledger";
-import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
+import { formatTransactionInstant } from "@/features/transactions/recent/presentation";
 
 const labels: Record<string, string> = { income: "รายรับ", expense: "รายจ่าย", transfer: "โอนเงิน", adjustment: "ปรับยอด" };
 const viewports = [
@@ -36,9 +36,12 @@ export async function expectRecentHistory(page: Page, transactions: TransactionS
     const row = rows.nth(index);
     await expect(row.getByRole("heading", { level: 3 })).toHaveText(`${labels[transaction.type]} · ${transaction.categoryName ?? "ไม่มีหมวดหมู่"}`);
     const content = row.locator('[data-slot="card-content"]');
-    const sign = transaction.type === "income" || (transaction.type === "adjustment" && BigInt(transaction.amountMinor) > BigInt(0))
-      ? "+" : transaction.type === "expense" ? "−" : "";
-    await expect(content.locator("p").nth(0)).toHaveText(`${sign}${formatTransactionMoney(transaction.amountMinor)}`);
+    const sign = transaction.type === "expense" || (transaction.type === "adjustment" && transaction.sourceAccountId !== null)
+      ? "−" : transaction.type === "income" || (transaction.type === "adjustment" && transaction.destinationAccountId !== null) ? "+" : "";
+    const minor = BigInt(transaction.amountMinor);
+    const whole = (minor / BigInt(100)).toLocaleString("th-TH", { numberingSystem: "latn" });
+    const fraction = (minor % BigInt(100)).toString().padStart(2, "0");
+    await expect(content.locator("p").nth(0)).toHaveText(`${sign}฿${whole}.${fraction}`);
     await expect(content.locator("p").nth(1)).toHaveText([transaction.sourceAccountName, transaction.destinationAccountName].filter(Boolean).join(" → "));
     await expect(content.locator("p")).toHaveCount(transaction.note ? 3 : 2);
     if (transaction.note) {

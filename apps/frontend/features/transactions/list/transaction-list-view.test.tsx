@@ -58,6 +58,7 @@ describe("Transaction list presentation", () => {
       state={{ kind: "ready", options: listOptions, page: { items: [plus, minus, transfer], total: "3", page: 1, pageSize: 20, hasNextPage: false } }} />);
     expect(screen.getByText("+฿1.00")).toBeVisible();
     expect(screen.getByText("−฿2.00")).toBeVisible();
+    expect(screen.getByText("฿2.00", { exact: true })).toBeVisible();
     expect(screen.getByText("เงินสดเดิม (เก็บถาวร) → ปลายทาง")).toBeVisible();
     expect(screen.getByText("ตรวจนับลด")).toBeVisible();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);

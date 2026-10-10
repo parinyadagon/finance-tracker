@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FIX-04 validation](product/fix-04-validation.md) บันทึกการแก้เครื่องหมาย Adjustment ใน recent/full list, regression และหลักฐาน render จริงของ PAR-206 พร้อมสถานะ owner acceptance
+
 [FIX-05 validation](product/fix-05-validation.md) บันทึก lifecycle SQL refactor, PostgreSQL/HTTP tests, detail-query mutation proof และผลตรวจรับของ PAR-207 โดยแยก owner acceptance
 
 [FT-14 validation](product/ft-14-validation.md) บันทึก Delete/Undo, cleanup worker, PostgreSQL และ browser checks พร้อม checklist เจ้าของ; implementation และผลอัตโนมัติแยกจากการตรวจรับ
