@@ -20,6 +20,14 @@ func NewPasswordChangeRepository(db *sqlx.DB) *PasswordChangeRepository {
 	return &PasswordChangeRepository{db: db}
 }
 
+func (r *PasswordChangeRepository) CheckActiveSession(ctx context.Context, tokenHash application.TokenHash) error {
+	_, err := activePasswordChangeUser(ctx, r.db, tokenHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return application.ErrUnauthenticated
+	}
+	return err
+}
+
 func (r *PasswordChangeRepository) Change(ctx context.Context, change application.PasswordChange) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -116,11 +124,11 @@ func lockActivePasswordChangeSession(
 
 func activePasswordChangeUser(
 	ctx context.Context,
-	tx *sqlx.Tx,
+	queryer sqlx.QueryerContext,
 	tokenHash application.TokenHash,
 ) (string, error) {
 	var userID string
-	err := tx.GetContext(ctx, &userID, `SELECT s.user_id
+	err := sqlx.GetContext(ctx, queryer, &userID, `SELECT s.user_id
 		FROM sessions AS s
 		WHERE s.token_hash = $1
 		  AND s.expires_at > statement_timestamp()

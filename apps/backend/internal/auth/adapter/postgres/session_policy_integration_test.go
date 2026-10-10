@@ -47,10 +47,13 @@ func TestSessionPolicyExactExpiryAndTouchBoundaries(t *testing.T) {
 	}{
 		{name: "just before absolute expiry", age: application.SessionAbsoluteLifetime - time.Microsecond, idle: time.Hour, remaining: time.Hour, valid: true, touched: true},
 		{name: "at absolute expiry", age: application.SessionAbsoluteLifetime, idle: time.Hour, remaining: time.Hour},
+		{name: "just after absolute expiry", age: application.SessionAbsoluteLifetime + time.Microsecond, idle: time.Hour, remaining: time.Hour},
 		{name: "just before idle expiry", age: 10 * 24 * time.Hour, idle: application.SessionIdleTimeout - time.Microsecond, remaining: time.Hour, valid: true, touched: true},
 		{name: "at idle expiry", age: 10 * 24 * time.Hour, idle: application.SessionIdleTimeout, remaining: time.Hour},
+		{name: "just after idle expiry", age: 10 * 24 * time.Hour, idle: application.SessionIdleTimeout + time.Microsecond, remaining: time.Hour},
 		{name: "just before explicit expiry", age: 24 * time.Hour, idle: time.Hour, remaining: time.Microsecond, valid: true, touched: true},
 		{name: "at explicit expiry", age: 24 * time.Hour, idle: time.Hour},
+		{name: "just after explicit expiry", age: 24 * time.Hour, idle: time.Hour, remaining: -time.Microsecond},
 		{name: "just before touch threshold", age: 24 * time.Hour, idle: application.SessionTouchInterval - time.Microsecond, remaining: time.Hour, valid: true},
 		{name: "at touch threshold", age: 24 * time.Hour, idle: application.SessionTouchInterval, remaining: time.Hour, valid: true, touched: true},
 	} {
@@ -61,6 +64,23 @@ func TestSessionPolicyExactExpiryAndTouchBoundaries(t *testing.T) {
 				VALUES ($1, $2, $3, $4, $5)`, hash[:], userID, clock.Add(-test.age), before, clock.Add(test.remaining)); err != nil {
 				t.Fatal(err)
 			}
+			repository := authpostgres.NewPasswordChangeRepository(runtime)
+			snapshot := admissionPersistedState(t, migrator)
+			err := repository.CheckActiveSession(context.Background(), hash)
+			if test.valid && err != nil || !test.valid && !errors.Is(err, application.ErrUnauthenticated) {
+				t.Fatalf("admission policy validity=%v, error=%v", test.valid, err)
+			}
+			if admissionPersistedState(t, migrator) != snapshot {
+				t.Fatal("boundary admission touched persisted state")
+			}
+			failureID := "admission-attribution-" + test.name
+			if err := repository.RecordFailure(context.Background(), application.PasswordChangeFailure{
+				SessionTokenHash: hash, RequestID: failureID,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			assertPasswordChangeEvent(t, migrator, failureID, "failure", test.valid)
+			assertAdmissionEventCount(t, migrator, failureID, 1)
 			current, err := authpostgres.NewSessionRepository(runtime).Current(context.Background(), hash)
 			if test.valid {
 				if err != nil || current.UserID != userID {

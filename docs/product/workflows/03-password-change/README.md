@@ -48,23 +48,29 @@ sequenceDiagram
 
     U->>W: เปิด Dialog จาก Settings และส่ง new password
     W->>A: Change-password request
-    A->>A: Validate 12–128 ตัวอักษรและ Hash ด้วย Argon2id นอก transaction
-    A->>D: BEGIN
-    A->>D: อ่าน session owner โดยไม่ lock เพื่อเลือก user
-    A->>D: Lock user ด้วย FOR NO KEY UPDATE ก่อน lock session ของ owner นั้น
-    A->>D: Statement ใหม่ตรวจ ownership และ active session หลังได้ทั้งสอง locks
-    alt Session หาย ถูก revoke หรือหมดอายุระหว่างรอ
-        A->>D: บันทึก failure event ที่ไม่มี user แล้ว COMMIT โดยไม่เปลี่ยน password
-        A-->>W: Unauthenticated ล้าง cookie แล้วกลับ Login
-    else Session ยังใช้ได้
-        A->>D: Update Argon2id password hash
-        A->>D: Invalidate sessions ทั้งหมดของ user และบันทึก security event
-        alt Write หรือ commit failure
-            A->>D: ROLLBACK ทั้งหมด
-            A-->>W: Safe error ไม่แจ้ง success
-        else ทุก write สำเร็จ
-            A->>D: COMMIT สำเร็จ
-            A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
+    A->>A: Validate 12–128 ตัวอักษรตาม contract เดิม
+    A->>D: Precheck active session โดยไม่ lock หรือ touch last_seen_at
+    alt Precheck ไม่ผ่าน
+        A->>D: บันทึก safe failure event โดยไม่เปลี่ยน password/session
+        A-->>W: Inactive คืน Unauthenticated; storage failure คืน safe error
+    else Precheck ผ่าน
+        A->>A: Hash ด้วย Argon2id นอก transaction
+        A->>D: BEGIN และอ่าน session owner โดยไม่ lock เพื่อเลือก user
+        A->>D: Lock user ด้วย FOR NO KEY UPDATE ก่อน lock session ของ owner นั้น
+        A->>D: Statement ใหม่ตรวจ ownership และ active session หลังได้ทั้งสอง locks
+        alt Session หาย ถูก revoke หรือหมดอายุระหว่างรอ
+            A->>D: บันทึก failure event ที่ไม่มี user แล้ว COMMIT โดยไม่เปลี่ยน password
+            A-->>W: Unauthenticated ล้าง cookie แล้วกลับ Login
+        else Session ยังใช้ได้
+            A->>D: Update Argon2id password hash
+            A->>D: Invalidate sessions ทั้งหมดของ user และบันทึก security event
+            alt Write หรือ commit failure
+                A->>D: ROLLBACK ทั้งหมด
+                A-->>W: Safe error ไม่แจ้ง success
+            else ทุก write สำเร็จ
+                A->>D: COMMIT สำเร็จ
+                A-->>W: Success ล้าง cookie แล้วบังคับ Login ใหม่
+            end
         end
     end
 ```
@@ -81,6 +87,9 @@ sequenceDiagram
 
 - User ที่ไม่มี valid session ไม่มีเส้นทางเปลี่ยนหรือกู้ password ใน MVP
 - Validation failure ต้องไม่เปลี่ยน password หรือ session state
+- หลัง validation ผ่าน ต้องตรวจ active session ก่อน Hash โดยไม่ touch `last_seen_at`; token ปลอม ถูก revoke หรือหมดอายุต้องไม่ใช้ Argon2
+- Precheck เป็น admission เท่านั้น Session ที่ผ่านอาจหมดอายุหรือถูก revoke ระหว่าง hashing จึงยังต้องตรวจซ้ำใน mutation transaction
+- Validation, precheck และ hashing failure ใช้ safe failure recording เดิม หากบันทึกไม่ได้คืน storage error ไม่เปลี่ยนเป็น success หรือ unauthenticated
 - Transaction failure ต้อง rollback password update, session invalidation และ security event พร้อมกัน
 - Raw password และ hash ห้ามปรากฏใน application/CI logs
 - User lock ใช้ protocol เดียวกับ Login และต้องมาก่อน session lock สองคำขอจาก user เดียวกันจึงไม่ถือ session คนละแถวขณะรอ user
@@ -97,6 +106,8 @@ sequenceDiagram
 - [ ] Unicode และช่องว่างผ่าน validation ภายในช่วงความยาวที่กำหนด
 - [ ] Validation หรือ transaction failure ไม่สร้าง partial update
 - [ ] Change password สำเร็จยกเลิก session เดิมทุกตัวและบังคับ Login ใหม่
+- [ ] Token ปลอม ถูก revoke หรือหมดอายุแบบ explicit/absolute/idle พร้อม password ที่ valid ถูกปฏิเสธโดยไม่เรียก hasher
+- [ ] Precheck ไม่ต่ออายุ session และ validation/storage/hash failure รักษา error, cookies และ safe event ตาม contract เดิม
 - [ ] Change Password พร้อมกันจาก session เดียวหรือคนละ session ของ user เดียวกันได้หนึ่ง success และหนึ่ง unauthenticated โดยไม่มี deadlock
 - [ ] Session ที่ถูก revoke หรือหมดอายุระหว่างรอ user/session lock ไม่เปลี่ยน password และบันทึก safe failure event
 - [ ] ไม่มีหน้า endpoint, token table หรือ CLI สำหรับ password reset/recovery
