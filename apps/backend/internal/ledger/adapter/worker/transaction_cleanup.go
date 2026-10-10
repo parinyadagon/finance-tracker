@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"finance-tracker/apps/api/internal/ledger/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"log/slog"
 	"time"
 )
@@ -24,7 +25,7 @@ func RunTransactionCleanup(ctx context.Context, store application.TransactionCle
 			return
 		}
 		if err != nil {
-			logger.Error("transaction_cleanup_failed", "durationMs", time.Since(started).Milliseconds())
+			logger.Error("transaction_cleanup_failed", "durationMs", time.Since(started).Milliseconds(), "diagnostic", diagnostics.Inspect(err, diagnostics.LedgerTransactionCleanup))
 		} else if count > 0 {
 			logger.Info("transaction_cleanup_complete", "deletedCount", count, "durationMs", time.Since(started).Milliseconds())
 		}

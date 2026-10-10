@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"finance-tracker/apps/api/internal/platform/idempotency"
 )
 
@@ -16,7 +17,7 @@ var _ application.IncomeTransaction = (*incomeTransaction)(nil)
 func (r *Repository) WithinIncomeTransaction(ctx context.Context, operation func(application.IncomeTransaction) (bool, error)) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("income transaction failed")
+		return diagnostics.Failure(diagnostics.LedgerIncomeBegin, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	commit, err := operation(&incomeTransaction{ledgerTransaction: &ledgerTransaction{tx: tx}, Store: idempotency.NewPostgresStore(tx)})
@@ -25,12 +26,12 @@ func (r *Repository) WithinIncomeTransaction(ctx context.Context, operation func
 	}
 	if !commit {
 		if err := tx.Rollback(); err != nil {
-			return errors.New("income replay rollback failed")
+			return diagnostics.Failure(diagnostics.LedgerIncomeReplayRollback, err)
 		}
 		return nil
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("income commit failed")
+		return diagnostics.Failure(diagnostics.LedgerIncomeCommit, err)
 	}
 	return nil
 }

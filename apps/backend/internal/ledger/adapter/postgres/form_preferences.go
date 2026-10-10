@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 var _ application.FormPreferencesReader = (*Repository)(nil)
@@ -28,7 +29,7 @@ func (r *Repository) ReadFormPreferences(ctx context.Context, owner domain.UserI
    c.name_normalized,c.id)
    FROM categories c WHERE c.user_id=$1 AND c.type=$2 AND c.archived_at IS NULL),'[]')::text AS category_ids`, owner, kind)
 	if err != nil {
-		return application.FormPreferencesResult{}, errors.New("form preference query failed")
+		return application.FormPreferencesResult{}, diagnostics.Failure(diagnostics.LedgerFormPreferenceQuery, err)
 	}
 	ids := make([]string, 0)
 	if err := json.Unmarshal([]byte(row.CategoryIDs), &ids); err != nil {

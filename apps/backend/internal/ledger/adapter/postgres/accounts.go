@@ -6,6 +6,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -14,7 +15,7 @@ func (t *ledgerTransaction) HasAnyAccount(ctx context.Context, ownerID domain.Us
 	var exists bool
 	if err := t.tx.GetContext(ctx, &exists,
 		`SELECT EXISTS (SELECT 1 FROM accounts WHERE user_id = $1)`, ownerID); err != nil {
-		return false, errors.New("account existence check failed")
+		return false, diagnostics.Failure(diagnostics.LedgerAccountExistence, err)
 	}
 	return exists, nil
 }
@@ -41,7 +42,7 @@ func (t *ledgerTransaction) InsertAccount(
 		if errors.As(err, &pgError) && pgError.ConstraintName == "accounts_active_name_key" {
 			return application.AccountResult{}, application.ErrAccountNameConflict
 		}
-		return application.AccountResult{}, errors.New("account insert failed")
+		return application.AccountResult{}, diagnostics.Failure(diagnostics.LedgerAccountInsert, err)
 	}
 	return row.result(), nil
 }

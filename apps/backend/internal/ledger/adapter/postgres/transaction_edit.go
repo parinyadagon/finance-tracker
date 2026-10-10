@@ -8,6 +8,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -18,14 +19,14 @@ var _ application.TransactionEditTransaction = (*ledgerTransaction)(nil)
 func (r *Repository) WithinTransactionEdit(ctx context.Context, operation func(application.TransactionEditTransaction) error) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("transaction edit begin failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionEditBegin, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := operation(&ledgerTransaction{tx: tx}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("transaction edit commit failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionEditCommit, err)
 	}
 	return nil
 }
@@ -58,7 +59,7 @@ func readTransactionDetail(ctx context.Context, q sqlx.QueryerContext, owner dom
 		return application.TransactionDetailResult{}, application.ErrTransactionNotFound
 	}
 	if err != nil {
-		return application.TransactionDetailResult{}, errors.New("transaction detail query failed")
+		return application.TransactionDetailResult{}, diagnostics.Failure(diagnostics.LedgerTransactionDetailQuery, err)
 	}
 	return application.TransactionDetailResult{TransactionResult: row.result(), SourceAccountArchived: row.SourceAccountArchived, DestinationAccountArchived: row.DestinationAccountArchived, CategoryArchived: row.CategoryArchived}, nil
 }
@@ -92,7 +93,7 @@ func (t *ledgerTransaction) LockEditCategory(ctx context.Context, owner domain.U
 		return domain.Category{}, application.ErrCategoryNotFound
 	}
 	if err != nil {
-		return domain.Category{}, errors.New("edit category lock failed")
+		return domain.Category{}, diagnostics.Failure(diagnostics.LedgerEditCategoryLock, err)
 	}
 	name, err := domain.NewCategoryName(row.Name)
 	if err != nil {
@@ -126,11 +127,11 @@ func (t *ledgerTransaction) UpdateTransaction(ctx context.Context, transaction d
  category_id=$7,note=$8,occurred_at=$9,version=version+1,updated_at=clock_timestamp()
  WHERE user_id=$1 AND id=$2 AND version=$10 AND deleted_at IS NULL`, transaction.OwnerID(), transaction.ID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, transaction.CategoryID(), note, transaction.OccurredAt(), int32(transaction.Version())-1)
 	if err != nil {
-		return false, errors.New("transaction edit write failed")
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionEditWrite, err)
 	}
 	n, err := result.RowsAffected()
 	if err != nil {
-		return false, errors.New("transaction edit result failed")
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionEditRowsAffected, err)
 	}
 	return n == 1, nil
 }

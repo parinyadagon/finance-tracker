@@ -3,7 +3,7 @@ package idempotency
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 type Queryer interface {
@@ -20,7 +20,10 @@ func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
 		request_hash, resource_id, response_metadata, created_at, expires_at
 		FROM idempotency_records WHERE false`)
 	if err != nil {
-		return errors.New("idempotency schema columns are unavailable")
+		return diagnostics.Failure(diagnostics.IdempotencySchemaQuery, err)
 	}
-	return rows.Close()
+	if err := rows.Close(); err != nil {
+		return diagnostics.Failure(diagnostics.IdempotencySchemaClose, err)
+	}
+	return nil
 }

@@ -8,12 +8,13 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 func (t *ledgerTransaction) NextTransactionID(ctx context.Context) (domain.TransactionID, error) {
 	var id string
 	if err := t.tx.GetContext(ctx, &id, `SELECT gen_random_uuid()::text`); err != nil {
-		return "", errors.New("transaction ID allocation failed")
+		return "", diagnostics.Failure(diagnostics.LedgerTransactionIDAllocation, err)
 	}
 	return domain.NewTransactionID(id)
 }
@@ -38,7 +39,7 @@ func (t *ledgerTransaction) AccountBalancesWithinRange(ctx context.Context, owne
 SELECT NOT EXISTS (SELECT 1 FROM balances
   WHERE balance < '-9223372036854775808'::numeric OR balance > '9223372036854775807'::numeric)`, owner, id)
 	if err != nil {
-		return false, errors.New("transaction balance range query failed")
+		return false, diagnostics.Failure(diagnostics.LedgerTransactionBalanceRangeQuery, err)
 	}
 	return withinRange, nil
 }
@@ -59,7 +60,14 @@ func (t *ledgerTransaction) lockCategory(ctx context.Context, owner domain.UserI
 		return domain.Category{}, application.ErrCategoryNotFound
 	}
 	if err != nil {
-		return domain.Category{}, errors.New(string(kind) + " category lock failed")
+		operation := diagnostics.Unknown
+		switch kind {
+		case domain.CategoryTypeIncome:
+			operation = diagnostics.LedgerIncomeCategoryLock
+		case domain.CategoryTypeExpense:
+			operation = diagnostics.LedgerExpenseCategoryLock
+		}
+		return domain.Category{}, diagnostics.Failure(operation, err)
 	}
 	name, err := domain.NewCategoryName(row.Name)
 	if err != nil {
@@ -92,7 +100,14 @@ func (t *ledgerTransaction) insertCategorizedTransaction(ctx context.Context, tr
  (id,user_id,type,amount_minor,source_account_id,destination_account_id,category_id,note,occurred_at,version)
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, transaction.ID(), transaction.OwnerID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, transaction.CategoryID(), note, transaction.OccurredAt(), int32(transaction.Version()))
 	if err != nil {
-		return errors.New(string(transaction.Type()) + " insert failed")
+		operation := diagnostics.Unknown
+		switch transaction.Type() {
+		case domain.TransactionTypeIncome:
+			operation = diagnostics.LedgerIncomeInsert
+		case domain.TransactionTypeExpense:
+			operation = diagnostics.LedgerExpenseInsert
+		}
+		return diagnostics.Failure(operation, err)
 	}
 	return nil
 }
@@ -100,11 +115,25 @@ func (t *ledgerTransaction) insertCategorizedTransaction(ctx context.Context, tr
 func (t *ledgerTransaction) markTransactionReferencesUsed(ctx context.Context, transaction domain.Transaction, account domain.AccountID) error {
 	if _, err := t.tx.ExecContext(ctx, `UPDATE accounts SET first_used_at=clock_timestamp()
   WHERE user_id=$1 AND id=$2 AND first_used_at IS NULL`, transaction.OwnerID(), account); err != nil {
-		return errors.New(string(transaction.Type()) + " account usage marker failed")
+		operation := diagnostics.Unknown
+		switch transaction.Type() {
+		case domain.TransactionTypeIncome:
+			operation = diagnostics.LedgerIncomeAccountUsageMarker
+		case domain.TransactionTypeExpense:
+			operation = diagnostics.LedgerExpenseAccountUsageMarker
+		}
+		return diagnostics.Failure(operation, err)
 	}
 	if _, err := t.tx.ExecContext(ctx, `UPDATE categories SET first_used_at=clock_timestamp()
   WHERE user_id=$1 AND id=$2 AND first_used_at IS NULL`, transaction.OwnerID(), transaction.CategoryID()); err != nil {
-		return errors.New(string(transaction.Type()) + " category usage marker failed")
+		operation := diagnostics.Unknown
+		switch transaction.Type() {
+		case domain.TransactionTypeIncome:
+			operation = diagnostics.LedgerIncomeCategoryUsageMarker
+		case domain.TransactionTypeExpense:
+			operation = diagnostics.LedgerExpenseCategoryUsageMarker
+		}
+		return diagnostics.Failure(operation, err)
 	}
 	return nil
 }

@@ -3,9 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"finance-tracker/apps/api/internal/ledger/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -22,7 +22,7 @@ func (r *Repository) WithinTransaction(
 ) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("ledger transaction failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionBegin, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -30,7 +30,7 @@ func (r *Repository) WithinTransaction(
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("ledger commit failed")
+		return diagnostics.Failure(diagnostics.LedgerTransactionCommit, err)
 	}
 	return nil
 }

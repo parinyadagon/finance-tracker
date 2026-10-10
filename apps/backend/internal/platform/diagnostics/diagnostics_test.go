@@ -112,3 +112,45 @@ func TestNetworkFailureRequiresDatabaseEvidence(t *testing.T) {
 		t.Fatalf("DB network failure classified as %v", summary)
 	}
 }
+
+func TestFinancialCauseEvidenceHasOrderIndependentPriority(t *testing.T) {
+	if got := Inspect(context.DeadlineExceeded, HTTPPanic); got.category != "panic" {
+		t.Fatalf("panic fallback = %v", got)
+	}
+	causes := []error{
+		Failure(HTTPPanic, hostileError{}), context.DeadlineExceeded, context.Canceled,
+		&pgconn.PgError{Code: "08006"}, &pgconn.PgError{Code: "40P01"},
+		&pgconn.PgError{Code: "55P03"}, &pgconn.PgError{Code: "57014", Message: "statement timeout SECRET"},
+		&pgconn.PgError{Code: "23505"}, hostileError{},
+	}
+	categories := []string{"panic", "timeout", "canceled", "database_connection", "deadlock", "lock_unavailable", "query_canceled", "database", "database"}
+	for i, cause := range causes {
+		for j := i; j < len(causes); j++ {
+			for _, joined := range []error{errors.Join(cause, causes[j]), errors.Join(causes[j], cause)} {
+				summary := Inspect(Failure(LedgerIncomeCommit, joined), HTTPRequest)
+				if summary.category != categories[i] {
+					t.Fatalf("evidence indices %d/%d = %v", i, j, summary)
+				}
+			}
+		}
+	}
+	network := &net.OpError{Op: "write", Net: "tcp", Err: hostileError{}}
+	for _, cause := range []error{errors.Join(network, &pgconn.PgError{Code: "23505"}), errors.Join(&pgconn.PgError{Code: "23505"}, network)} {
+		if summary := Inspect(cause, HTTPRequest); summary.category != "database_connection" {
+			t.Fatalf("joined database evidence = %v", summary)
+		}
+	}
+}
+
+func TestConnectionSQLSTATEAllowlistIsExact(t *testing.T) {
+	for _, code := range []string{"08000", "08001", "08003", "08004", "08006", "08007", "08P01", "57P01", "57P02", "57P03"} {
+		if got := Inspect(&pgconn.PgError{Code: code}, HTTPRequest); got.category != "database_connection" {
+			t.Fatalf("allowed %s = %v", code, got)
+		}
+	}
+	for _, code := range []string{"08002", "08005", "08P02", "57P04", "08006SECRET", " 08006", "08006 ", "57", ""} {
+		if got := Inspect(&pgconn.PgError{Code: code}, HTTPRequest); got.category != "database" {
+			t.Fatalf("unlisted %q = %v", code, got)
+		}
+	}
+}

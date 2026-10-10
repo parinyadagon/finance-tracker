@@ -7,6 +7,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"finance-tracker/apps/api/internal/platform/idempotency"
 )
 
@@ -16,7 +17,7 @@ var _ application.ExpenseTransaction = (*expenseTransaction)(nil)
 func (r *Repository) WithinExpenseTransaction(ctx context.Context, operation func(application.ExpenseTransaction) (bool, error)) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("expense transaction failed")
+		return diagnostics.Failure(diagnostics.LedgerExpenseBegin, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	commit, err := operation(&expenseTransaction{ledgerTransaction: &ledgerTransaction{tx: tx}, Store: idempotency.NewPostgresStore(tx)})
@@ -25,12 +26,12 @@ func (r *Repository) WithinExpenseTransaction(ctx context.Context, operation fun
 	}
 	if !commit {
 		if err := tx.Rollback(); err != nil {
-			return errors.New("expense replay rollback failed")
+			return diagnostics.Failure(diagnostics.LedgerExpenseReplayRollback, err)
 		}
 		return nil
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("expense commit failed")
+		return diagnostics.Failure(diagnostics.LedgerExpenseCommit, err)
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/ledger/domain"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -41,7 +42,7 @@ func (t *ledgerTransaction) lockAccount(ctx context.Context, ownerID domain.User
 		return domain.FinancialAccount{}, application.ErrAccountNotFound
 	}
 	if err != nil {
-		return domain.FinancialAccount{}, errors.New("account lock failed")
+		return domain.FinancialAccount{}, diagnostics.Failure(diagnostics.LedgerAccountLock, err)
 	}
 	name, nameErr := domain.NewAccountName(row.Name)
 	accountType, typeErr := domain.ParseAccountType(row.AccountType)
@@ -83,11 +84,14 @@ func (t *ledgerTransaction) UpdateAccount(
 		if errors.As(err, &pgError) && pgError.ConstraintName == "accounts_active_name_key" {
 			return application.ErrAccountNameConflict
 		}
-		return errors.New("account update failed")
+		return diagnostics.Failure(diagnostics.LedgerAccountUpdate, err)
 	}
 	changed, err := result.RowsAffected()
-	if err != nil || changed != 1 {
-		return errors.New("account update failed")
+	if err != nil {
+		return diagnostics.Failure(diagnostics.LedgerAccountUpdateRowsAffected, err)
+	}
+	if changed != 1 {
+		return diagnostics.Failure(diagnostics.LedgerAccountUpdateInvariant, nil)
 	}
 	return nil
 }

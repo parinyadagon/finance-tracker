@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 type DBTX interface {
@@ -26,7 +27,7 @@ func (s *PostgresStore) Claim(ctx context.Context, r Request) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, errors.New("idempotency claim failed")
+		return false, diagnostics.Failure(diagnostics.IdempotencyClaim, err)
 	}
 	return claimed, nil
 }
@@ -37,8 +38,14 @@ func (s *PostgresStore) Read(ctx context.Context, r Request) (Record, error) {
 	var resource sql.NullString
 	err := s.tx.QueryRowContext(ctx, `SELECT request_hash,resource_id::text,response_metadata FROM idempotency_records
   WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3`, r.UserID, r.Operation, r.Key).Scan(&hash, &resource, &metadata)
-	if err != nil || len(hash) != 32 {
-		return Record{}, errors.New("idempotency replay unavailable")
+	if errors.Is(err, sql.ErrNoRows) {
+		return Record{}, diagnostics.Failure(diagnostics.IdempotencyReplayUnavailable, err)
+	}
+	if err != nil {
+		return Record{}, diagnostics.Failure(diagnostics.IdempotencyRead, err)
+	}
+	if len(hash) != 32 {
+		return Record{}, diagnostics.Failure(diagnostics.IdempotencyReplayState, nil)
 	}
 	record := Record{ResourceID: resource.String, Metadata: metadata}
 	copy(record.Hash[:], hash)
@@ -51,11 +58,14 @@ func (s *PostgresStore) Complete(ctx context.Context, r Request, record Record) 
   WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$4 AND resource_id IS NULL`,
 		r.UserID, r.Operation, r.Key, r.Hash[:], record.ResourceID, string(record.Metadata))
 	if err != nil {
-		return errors.New("idempotency completion failed")
+		return diagnostics.Failure(diagnostics.IdempotencyComplete, err)
 	}
 	count, err := result.RowsAffected()
-	if err != nil || count != 1 {
-		return errors.New("idempotency completion failed")
+	if err != nil {
+		return diagnostics.Failure(diagnostics.IdempotencyCompleteRowsAffected, err)
+	}
+	if count != 1 {
+		return diagnostics.Failure(diagnostics.IdempotencyCompleteInvariant, nil)
 	}
 	return nil
 }
