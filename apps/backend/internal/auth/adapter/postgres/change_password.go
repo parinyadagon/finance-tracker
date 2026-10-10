@@ -87,16 +87,31 @@ func (r *PasswordChangeRepository) RecordFailure(
 	return nil
 }
 
-type passwordChangeQueryer interface {
-	GetContext(context.Context, any, string, ...any) error
-}
-
 func lockActivePasswordChangeSession(
 	ctx context.Context,
 	tx *sqlx.Tx,
 	tokenHash application.TokenHash,
 ) (string, error) {
-	return queryActivePasswordChangeUser(ctx, tx, tokenHash, " FOR UPDATE OF s")
+	var userID string
+	err := tx.GetContext(ctx, &userID, `SELECT user_id FROM sessions WHERE token_hash = $1`, tokenHash[:])
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+		return "", errors.New("password change session owner query failed")
+	}
+	if _, err := lockAuthUser(ctx, tx, userID); err != nil {
+		return "", err
+	}
+	if err := tx.GetContext(ctx, &userID, `SELECT user_id FROM sessions
+		WHERE token_hash = $1 AND user_id = $2 FOR UPDATE`, tokenHash[:], userID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+		return "", errors.New("password change session lock failed")
+	}
+	// A separate statement checks session activity with a fresh clock after both lock waits.
+	return activePasswordChangeUser(ctx, tx, tokenHash)
 }
 
 func activePasswordChangeUser(
@@ -104,22 +119,13 @@ func activePasswordChangeUser(
 	tx *sqlx.Tx,
 	tokenHash application.TokenHash,
 ) (string, error) {
-	return queryActivePasswordChangeUser(ctx, tx, tokenHash, "")
-}
-
-func queryActivePasswordChangeUser(
-	ctx context.Context,
-	queryer passwordChangeQueryer,
-	tokenHash application.TokenHash,
-	lockingClause string,
-) (string, error) {
 	var userID string
-	err := queryer.GetContext(ctx, &userID, `SELECT s.user_id
+	err := tx.GetContext(ctx, &userID, `SELECT s.user_id
 		FROM sessions AS s
 		WHERE s.token_hash = $1
 		  AND s.expires_at > statement_timestamp()
 		  AND s.created_at > statement_timestamp() - make_interval(days => $2)
-		  AND s.last_seen_at > statement_timestamp() - make_interval(days => $3)`+lockingClause, tokenHash[:], sessionAbsoluteDays, sessionIdleDays)
+		  AND s.last_seen_at > statement_timestamp() - make_interval(days => $3)`, tokenHash[:], sessionAbsoluteDays, sessionIdleDays)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", errors.New("password change session query failed")
 	}
