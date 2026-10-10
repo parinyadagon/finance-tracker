@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"finance-tracker/apps/api/internal/platform/config"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	platformmigrations "finance-tracker/apps/api/internal/platform/migrations"
 	"finance-tracker/apps/api/internal/platform/postgres"
 )
@@ -17,7 +20,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Getenv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		writeFailure(os.Stderr, err)
 		os.Exit(1)
 	}
 }
@@ -52,4 +55,9 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		fmt.Printf("%05d %s\n", status.Version, status.State)
 	}
 	return nil
+}
+
+func writeFailure(output io.Writer, err error) {
+	fmt.Fprintln(output, err)
+	slog.New(slog.NewJSONHandler(output, nil)).Error("migration_failed", "diagnostic", diagnostics.Inspect(err, diagnostics.MigrateCommand))
 }

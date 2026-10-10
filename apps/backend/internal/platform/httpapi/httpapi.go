@@ -5,10 +5,13 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/webcookie"
 
@@ -25,11 +28,16 @@ type PublicError struct {
 	status      int
 	code        string
 	fieldErrors map[string][]string
+	cause       error
 }
 
 func NewPublicError(status int, code string, fieldErrors map[string][]string) PublicError {
 	return PublicError{status: status, code: code, fieldErrors: fieldErrors}
 }
+
+func (e PublicError) Unwrap() error { return e.cause }
+
+func (e PublicError) Format(state fmt.State, verb rune) { _, _ = io.WriteString(state, e.code) }
 
 func (e PublicError) Error() string       { return e.code }
 func (e PublicError) HTTPStatusCode() int { return e.status }
@@ -73,7 +81,6 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				status = http.StatusInternalServerError
 			}
 		}
-		// Never serialize error strings from drivers, handlers or recovered panics.
 		_ = c.JSON(status, ErrorResponse{
 			Code: code, Message: http.StatusText(status),
 			FieldErrors: fieldErrors,
@@ -91,8 +98,9 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 			start := time.Now()
 			defer func() {
 				if recover() != nil {
-					err = echo.ErrInternalServerError
+					err = diagnostics.Failure(diagnostics.HTTPPanic, nil)
 				}
+				failure := err
 				if err != nil {
 					e.HTTPErrorHandler(c, err)
 					err = nil
@@ -102,8 +110,18 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session", "/api/auth/sign-up", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/api/onboarding/prepare", "/api/onboarding/complete", "/api/accounts", "/api/accounts/:id", "/api/transactions/income", "/api/categories/income", "/api/transactions/expense", "/api/categories/expense", "/api/transactions/recent", "/api/transactions/form-preferences", "/api/transactions", "/api/transactions/filter-options", "/api/transactions/:id", "/api/transactions/undo":
 					route = c.RouteInfo().Path
 				}
-				logger.Info("http_request", "requestId", requestID, "route", route,
-					"status", response.Status, "durationMs", time.Since(start).Milliseconds())
+				attrs := []slog.Attr{slog.String("requestId", requestID), slog.String("route", route),
+					slog.Int("status", response.Status), slog.Int64("durationMs", time.Since(start).Milliseconds())}
+				var publicError PublicError
+				failureStatus := echo.StatusCode(failure)
+				internal := failure != nil && (failureStatus == 0 || failureStatus >= http.StatusInternalServerError || response.Status >= http.StatusInternalServerError)
+				if errors.As(failure, &publicError) {
+					internal = publicError.cause != nil || publicError.status == http.StatusInternalServerError
+				}
+				if internal {
+					attrs = append(attrs, slog.Any("diagnostic", diagnostics.Inspect(failure, diagnostics.HTTPRequest)))
+				}
+				logger.LogAttrs(c.Request().Context(), slog.LevelInfo, "http_request", attrs...)
 			}()
 			return next(c)
 		}
@@ -147,7 +165,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 	})
 	e.GET("/api/health/ready", func(c *echo.Context) error {
 		if err := checker.Ready(c.Request().Context()); err != nil {
-			return echo.ErrServiceUnavailable
+			return PublicError{status: http.StatusServiceUnavailable, code: "SERVICE_NOT_READY", cause: diagnostics.Failure(diagnostics.HealthReady, err)}
 		}
 		return c.JSON(http.StatusOK, HealthResponse{Status: "ok"})
 	})
@@ -158,7 +176,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 		}
 		tokenBytes := make([]byte, 32)
 		if _, err := rand.Read(tokenBytes); err != nil {
-			return echo.ErrInternalServerError
+			return diagnostics.Failure(diagnostics.CSRFGenerate, err)
 		}
 		token := base64.RawURLEncoding.EncodeToString(tokenBytes)
 		c.SetCookie(&http.Cookie{

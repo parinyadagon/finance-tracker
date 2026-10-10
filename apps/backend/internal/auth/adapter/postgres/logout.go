@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"finance-tracker/apps/api/internal/auth/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -27,7 +28,7 @@ func (r *LogoutRepository) Revoke(
 ) (bool, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return false, errors.New("logout transaction failed")
+		return false, diagnostics.Failure(diagnostics.AuthLogoutTransaction, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -35,7 +36,7 @@ func (r *LogoutRepository) Revoke(
 	err = tx.GetContext(ctx, &userID, `DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id`, tokenHash[:])
 	revoked := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return false, errors.New("logout session revocation failed")
+		return false, diagnostics.Failure(diagnostics.AuthLogoutSessionRevocation, err)
 	}
 	var eventUserID any
 	outcome := "failure"
@@ -46,10 +47,10 @@ func (r *LogoutRepository) Revoke(
 	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
 		(user_id, event_type, outcome, request_id)
 		VALUES ($1, 'logout', $2, $3)`, eventUserID, outcome, requestID); err != nil {
-		return false, errors.New("logout event insert failed")
+		return false, diagnostics.Failure(diagnostics.AuthLogoutEventInsert, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return false, errors.New("logout commit failed")
+		return false, diagnostics.Failure(diagnostics.AuthLogoutCommit, err)
 	}
 	return revoked, nil
 }

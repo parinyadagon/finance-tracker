@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"finance-tracker/apps/api/internal/auth/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -51,7 +52,7 @@ func (r *SessionRepository) Current(ctx context.Context, tokenHash application.T
 		if errors.Is(err, sql.ErrNoRows) {
 			return application.CurrentSession{}, application.ErrUnauthenticated
 		}
-		return application.CurrentSession{}, errors.New("current session query failed")
+		return application.CurrentSession{}, diagnostics.Failure(diagnostics.AuthCurrentSessionQuery, err)
 	}
 	return application.CurrentSession{UserID: row.UserID, Username: row.Username, Email: row.Email}, nil
 }
