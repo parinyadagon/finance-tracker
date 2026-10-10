@@ -6,7 +6,7 @@ export function isTransactionID(value: unknown): value is string { return typeof
 export function isTransactionDetail(value: unknown): value is TransactionDetailResponse {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
-  if (!isTransactionID(item.id) || !["income", "expense", "transfer", "adjustment"].includes(String(item.type)) ||
+  if (!isTransactionID(item.id) || typeof item.type !== "string" || !["income", "expense", "transfer", "adjustment"].includes(item.type) ||
     !Number.isInteger(item.version) || Number(item.version) < 1 || Number(item.version) > 2147483647 ||
     typeof item.amountMinor !== "string" || !/^\d{1,14}$/.test(item.amountMinor) || BigInt(item.amountMinor) < BigInt(1) || BigInt(item.amountMinor) > BigInt("99999999999999") ||
     typeof item.occurredAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(item.occurredAt) || !Number.isFinite(Date.parse(item.occurredAt)) ||

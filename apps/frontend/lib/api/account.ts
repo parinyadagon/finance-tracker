@@ -6,7 +6,7 @@ export function isAccountSummary(value: unknown): value is AccountSummaryRespons
   return typeof account.id === "string" && account.id.length > 0 &&
     typeof account.hasBeenUsed === "boolean" &&
     typeof account.name === "string" && account.name.length > 0 &&
-    ["cash", "bank", "e_wallet"].includes(String(account.type)) &&
+    typeof account.type === "string" && ["cash", "bank", "e_wallet"].includes(account.type) &&
     typeof account.openingBalanceMinor === "string" && /^-?\d+$/.test(account.openingBalanceMinor) &&
     typeof account.balanceMinor === "string" && /^-?\d+$/.test(account.balanceMinor) &&
     typeof account.trackingStartDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(account.trackingStartDate) &&

@@ -20,7 +20,7 @@ export function isRecentTransactionList(value: unknown): value is TransactionSum
 
 function isTransactionSummaryList(value: unknown): value is TransactionSummaryResponse[] {
   return Array.isArray(value) && value.every((item) => record(item) &&
-    text(item.id) && ["income", "expense", "transfer", "adjustment"].includes(String(item.type)) && version(item.version) &&
+    text(item.id) && typeof item.type === "string" && ["income", "expense", "transfer", "adjustment"].includes(item.type) && version(item.version) &&
     typeof item.amountMinor === "string" && /^-?\d+$/.test(item.amountMinor) &&
     typeof item.occurredAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(item.occurredAt) && Number.isFinite(Date.parse(item.occurredAt)) &&
     ["sourceAccountId", "sourceAccountName", "destinationAccountId", "destinationAccountName", "categoryId", "categoryName", "note"].every((key) => item[key] === null || typeof item[key] === "string"));
@@ -46,7 +46,7 @@ export function isTransactionFilterOptions(value: unknown): value is Transaction
   if (!record(value)) return false;
   return (["accounts", "categories"] as const).every((key) => Array.isArray(value[key]) && value[key].every((item) =>
     record(item) && text(item.id) && text(item.name) && typeof item.archived === "boolean" &&
-    (key === "accounts" ? ["cash", "bank", "e_wallet"] : ["income", "expense"]).includes(String(item.type))) &&
+    typeof item.type === "string" && (key === "accounts" ? ["cash", "bank", "e_wallet"] : ["income", "expense"]).includes(item.type)) &&
     new Set(value[key].map((item: FilterOptionIdentity) => item.id)).size === value[key].length);
 }
 
