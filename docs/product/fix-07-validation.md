@@ -81,6 +81,24 @@ Backend gate log อยู่ใน `.audit/par-209-backend-gates.txt` และ
 
 ระหว่างเพิ่ม tests พบ fixture setup ส่ง multiple commands พร้อม bind args ซึ่ง pgx ปฏิเสธ จึงแยก commands อีกสองจุดเป็น count-helper allowlist และการถอน SELECT ทั้งตารางที่ทำให้ Claim ล้มก่อน Read แก้ fixture ให้ตรงจุดโดยไม่เปลี่ยน production SQL ผลผ่านด้านบนเป็นรอบหลังแก้แล้ว
 
+## การแก้ CI หลังเปิด PR
+
+[CI รอบแรกของ PR #43](https://github.com/parinyadagon/finance-tracker/actions/runs/38074222813) ผ่าน Ubuntu checks แต่ integration ล้มที่ `operator_cancel` และ Windows ล้มที่ Income navigation test เดิมด้วย timeout 5 วินาที ผล local ด้านบนเป็นการตรวจครั้งแรกและไม่แทนผล CI
+
+ทดสอบซ้ำบน PostgreSQL 18.6 ด้วย migrator/runtime ที่เป็น `NOSUPERUSER` และไม่มี role membership ระหว่างกัน พบว่า `pg_locks` ตรวจพบ waiter ได้ แต่ migrator เรียก `pg_cancel_backend` ของ runtime แล้วได้ `42501` ก่อน context หมดเวลา Local fixture ครั้งแรกใช้ superuser เป็น migrator จึงไม่พบข้อจำกัดนี้ หลักฐาน red และ typed probe อยู่ใน `.audit/par-209-ci-role-red.txt` กับ `.audit/par-209-ci-role-diagnosis.txt`
+
+แก้ test หนึ่งบรรทัดให้ runtime connection ยกเลิก waiter ของ runtime role เดียวกัน ไม่เพิ่ม database privileges และไม่เปลี่ยน assertions, timeouts หรือ production code คำสั่งด้านล่างผ่านทั้ง `lock_timeout`, `statement_timeout` และ `operator_cancel` ด้วย restricted roles หลักฐานอยู่ใน `.audit/par-209-ci-role-green.txt`
+
+```powershell
+go test -count=1 -v ./internal/ledger/adapter/postgres -run '^TestFIX07ServerLockTimeoutAndQueryCancellation$'
+```
+
+รัน full Backend suite ใน Linux container `golang:1.27.1-bookworm` ด้วย `CGO_ENABLED=1 go test -race -json -count=1 ./...` บน PostgreSQL และ restricted roles ชุดเดียวกัน ผ่าน 366 top-level tests รวม tests/subtests 1,164 ข้อ, fail 0, test skips 0 และ race reports 0 มี 5 packages ไม่มี test files หลักฐานอยู่ใน `.audit/par-209-ci-linux-race.jsonl` และ `.audit/par-209-ci-linux-race-summary.json`
+
+Independent correctness/comment reviewer ตรวจ caller ใหม่, pool capacity และ assertions แล้วไม่พบ findings หรือ comment deletions ใช้ `gpt-6.1-sol` แยกจากผู้เขียนตาม AGENTS.md จึงไม่มี model diversity หลักฐานอยู่ใน `.audit/par-209-ci-review.md` Formatting, Markdown links และ `git diff --check` ผ่าน
+
+Windows failure อยู่ใน Frontend ที่ไม่มี diff ใน FIX-07 และฐาน `main` ไม่เปลี่ยน จึงตรวจจาก fresh CI build ของ commit ที่แก้ test แทนการเพิ่ม timeout หรือเปลี่ยน Frontend โดยไม่มีหลักฐาน ผล CI รอบใหม่นี้ยังรอการรัน ไม่ถือว่า green จาก focused tests
+
 ## เกณฑ์ตรวจรับและวิธีส่งมอบทุกข้อ
 
 | ข้อกำหนดของ FIX-07 | สถานะและหลักฐาน |
@@ -101,7 +119,7 @@ Backend gate log อยู่ใน `.audit/par-209-backend-gates.txt` และ
 - Raw cause อยู่ภายใน error สำหรับ Go inspection Consumer ต้อง serialize safe Summary เท่านั้น Unwrap ลึก/กว้างเกิน 64 nodes อาจไม่พบ cause ที่อยู่นอก budget
 - Server-only `57014` แยก statement timeout จาก operator cancellation ไม่ได้โดยไม่อ่าน driver text จึงรายงาน `query_canceled` ตามหลักฐาน
 - PostgreSQL fault matrix ตรวจตัวแทนของ failure stages ไม่ได้ induce ทุก operation ใน registry แยกกัน ไม่สร้าง explicit replay rollback failure ขึ้นมาเพื่ออ้างเป็น PostgreSQL evidence
-- ไม่ได้รัน Frontend lint/tests/build, browser/HTTPS Preview, full infrastructure `check`, Linux/race หรือ production deployment ใน local validation นี้ Scope ไม่แก้ Frontend/API contracts หรือ infrastructure GitHub CI แยกจาก local results
+- Local validation ครั้งแรกไม่ได้รัน Frontend lint/tests/build, browser/HTTPS Preview, full infrastructure `check`, Linux/race หรือ production deployment ผลรอบแก้ CI แยกไว้ด้านบน Scope ไม่แก้ Frontend/API contracts หรือ infrastructure
 - Independent reviews ใช้ agent แยกจากผู้เขียน แต่ใช้ `gpt-6.1-sol` high โมเดลเดียวกันตาม AGENTS.md จึงไม่มี model diversity
 - วันที่ใน trail บางแถวแรกใช้ Thai calendar formatting หรือ approximate timestamp มี append-only correction แล้ว ผล tests อ้างอิง machine JSON timestamps และ committed tests
 

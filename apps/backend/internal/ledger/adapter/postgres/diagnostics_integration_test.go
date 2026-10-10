@@ -302,7 +302,7 @@ func TestFIX07ServerLockTimeoutAndQueryCancellation(t *testing.T) {
 			if test.setup == "" {
 				waitForIncomeLock(t, f.migrator, "idempotency_records")
 				var canceled bool
-				if err := f.migrator.Get(&canceled, `SELECT pg_cancel_backend($1)`, pid); err != nil || !canceled {
+				if err := f.runtime.Get(&canceled, `SELECT pg_cancel_backend($1)`, pid); err != nil || !canceled {
 					t.Fatal("server cancellation failed")
 				}
 			}
