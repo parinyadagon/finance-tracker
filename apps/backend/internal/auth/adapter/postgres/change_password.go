@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"finance-tracker/apps/api/internal/auth/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -31,7 +32,7 @@ func (r *PasswordChangeRepository) CheckActiveSession(ctx context.Context, token
 func (r *PasswordChangeRepository) Change(ctx context.Context, change application.PasswordChange) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("password change transaction failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeTransaction, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -41,7 +42,7 @@ func (r *PasswordChangeRepository) Change(ctx context.Context, change applicatio
 			return err
 		}
 		if err := tx.Commit(); err != nil {
-			return errors.New("password change failure commit failed")
+			return diagnostics.Failure(diagnostics.AuthPasswordChangeFailureCommit, err)
 		}
 		return application.ErrUnauthenticated
 	}
@@ -51,20 +52,23 @@ func (r *PasswordChangeRepository) Change(ctx context.Context, change applicatio
 
 	result, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = $1 WHERE id = $2`, change.PasswordHash, userID)
 	if err != nil {
-		return errors.New("password change user update failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeUserUpdate, err)
 	}
 	updated, err := result.RowsAffected()
-	if err != nil || updated != 1 {
-		return errors.New("password change user is unavailable")
+	if err != nil {
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeRowsAffected, err)
+	}
+	if updated != 1 {
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeUserIsUnavailable, nil)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
-		return errors.New("password change session revocation failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeSessionRevocation, err)
 	}
 	if err := insertPasswordChangeEvent(ctx, tx, &userID, "success", change.RequestID); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("password change commit failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeCommit, err)
 	}
 	return nil
 }
@@ -75,7 +79,7 @@ func (r *PasswordChangeRepository) RecordFailure(
 ) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("password change failure transaction failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeFailureTransaction, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -90,7 +94,7 @@ func (r *PasswordChangeRepository) RecordFailure(
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.New("password change failure commit failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeFailureCommit, err)
 	}
 	return nil
 }
@@ -106,7 +110,7 @@ func lockActivePasswordChangeSession(
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", err
 		}
-		return "", errors.New("password change session owner query failed")
+		return "", diagnostics.Failure(diagnostics.AuthPasswordChangeSessionOwnerQuery, err)
 	}
 	if _, err := lockAuthUser(ctx, tx, userID); err != nil {
 		return "", err
@@ -116,7 +120,7 @@ func lockActivePasswordChangeSession(
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", err
 		}
-		return "", errors.New("password change session lock failed")
+		return "", diagnostics.Failure(diagnostics.AuthPasswordChangeSessionLock, err)
 	}
 	// A separate statement checks session activity with a fresh clock after both lock waits.
 	return activePasswordChangeUser(ctx, tx, tokenHash)
@@ -135,7 +139,7 @@ func activePasswordChangeUser(
 		  AND s.created_at > statement_timestamp() - make_interval(days => $2)
 		  AND s.last_seen_at > statement_timestamp() - make_interval(days => $3)`, tokenHash[:], sessionAbsoluteDays, sessionIdleDays)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", errors.New("password change session query failed")
+		return "", diagnostics.Failure(diagnostics.AuthPasswordChangeSessionQuery, err)
 	}
 	return userID, err
 }
@@ -150,7 +154,7 @@ func insertPasswordChangeEvent(
 	if _, err := tx.ExecContext(ctx, `INSERT INTO security_events
 		(user_id, event_type, outcome, request_id)
 		VALUES ($1, 'password_change', $2, $3)`, userID, outcome, requestID); err != nil {
-		return errors.New("password change event insert failed")
+		return diagnostics.Failure(diagnostics.AuthPasswordChangeEventInsert, err)
 	}
 	return nil
 }

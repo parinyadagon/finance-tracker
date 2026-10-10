@@ -20,6 +20,7 @@ import (
 	ledgerworker "finance-tracker/apps/api/internal/ledger/adapter/worker"
 	ledgerapplication "finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/platform/config"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	"finance-tracker/apps/api/internal/platform/health"
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/idempotency"
@@ -36,8 +37,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, logger); err != nil {
-		// run returns only sanitized errors.
-		logger.Error("api_stopped", "reason", err.Error())
+		logger.Error("api_stopped", "reason", err.Error(), "diagnostic", diagnostics.Inspect(err, diagnostics.APIStopped))
 		os.Exit(1)
 	}
 }

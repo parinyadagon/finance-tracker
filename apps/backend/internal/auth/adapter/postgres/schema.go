@@ -3,14 +3,14 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"errors"
+
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
 type Queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-// SchemaChecker owns the Auth-specific side of the Platform readiness boundary.
 type SchemaChecker struct {
 	db Queryer
 }
@@ -31,7 +31,10 @@ func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
 		LEFT JOIN auth_rate_limit_attempts AS a ON false
 		WHERE false`)
 	if err != nil {
-		return errors.New("auth schema columns are unavailable")
+		return diagnostics.Failure(diagnostics.AuthSchemaQuery, err)
 	}
-	return rows.Close()
+	if err := rows.Close(); err != nil {
+		return diagnostics.Failure(diagnostics.AuthSchemaClose, err)
+	}
+	return nil
 }

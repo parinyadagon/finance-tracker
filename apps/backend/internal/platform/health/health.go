@@ -3,10 +3,10 @@ package health
 import (
 	"context"
 	"time"
+
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
 
-// Pinger is the small, consumer-owned boundary required by infrastructure readiness.
-// It is implemented by sqlx.DB and does not introduce a business repository.
 type Pinger interface {
 	PingContext(context.Context) error
 }
@@ -29,7 +29,7 @@ func (c *Checker) Ready(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	if err := c.db.PingContext(ctx); err != nil {
-		return err
+		return diagnostics.Failure(diagnostics.HealthPing, err)
 	}
 	return c.schema.CheckSchema(ctx)
 }

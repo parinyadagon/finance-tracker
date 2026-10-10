@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FIX-06 validation](product/fix-06-validation.md) บันทึก Platform/Auth safe diagnostics, HTTP/PostgreSQL fault tests และ checklist เจ้าของของ PAR-208; owner acceptance ยังรอการยืนยัน
+
 [FIX-04 validation](product/fix-04-validation.md) บันทึกการแก้เครื่องหมาย Adjustment ใน recent/full list, regression และหลักฐาน render จริงของ PAR-206 พร้อมสถานะ owner acceptance
 
 [FIX-05 validation](product/fix-05-validation.md) บันทึก lifecycle SQL refactor, PostgreSQL/HTTP tests, detail-query mutation proof และผลตรวจรับของ PAR-207 โดยแยก owner acceptance

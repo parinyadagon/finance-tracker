@@ -238,6 +238,15 @@ func assertTransactionRouteLog(t *testing.T, logs *bytes.Buffer, request *http.R
 	if err := json.Unmarshal(logs.Bytes(), &event); err != nil {
 		t.Fatalf("want exactly one JSON request log: %v", err)
 	}
+	if response.Code == http.StatusInternalServerError {
+		diagnostic, ok := event["diagnostic"].(map[string]any)
+		if !ok || len(diagnostic) != 2 || diagnostic["operation"] != "http.request" || diagnostic["category"] != "internal" {
+			t.Fatalf("unexpected internal diagnostic: %#v", event["diagnostic"])
+		}
+		delete(event, "diagnostic")
+	} else if _, ok := event["diagnostic"]; ok {
+		t.Fatalf("unexpected public diagnostic: %#v", event["diagnostic"])
+	}
 	requestID := response.Header().Get("X-Request-ID")
 	duration, hasDuration := event["durationMs"].(float64)
 	if len(event) != 7 || event["msg"] != "http_request" || event["level"] != "INFO" || event["time"] == nil ||

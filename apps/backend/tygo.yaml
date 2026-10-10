@@ -6,6 +6,7 @@ packages:
     exclude_files:
       - "httpapi.go"
       - "httpapi_test.go"
+      - "diagnostics_test.go"
   - path: "finance-tracker/apps/api/internal/auth/adapter/http"
     output_path: "../frontend/lib/api/generated/auth.ts"
     frontmatter: |

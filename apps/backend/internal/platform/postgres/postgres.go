@@ -1,8 +1,9 @@
 package postgres
 
 import (
-	"errors"
 	"time"
+
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -14,7 +15,7 @@ import (
 func Open(databaseURL string) (*sqlx.DB, error) {
 	cfg, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, errors.New("invalid PostgreSQL configuration")
+		return nil, diagnostics.Failure(diagnostics.PostgreSQLParseConfig, err)
 	}
 	db := sqlx.NewDb(stdlib.OpenDB(*cfg), "pgx")
 	db.SetMaxOpenConns(10)

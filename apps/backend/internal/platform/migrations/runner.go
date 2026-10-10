@@ -3,9 +3,9 @@ package migrations
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	embedded "finance-tracker/apps/api/migrations"
 
 	"github.com/jackc/pgx/v5"
@@ -30,15 +30,15 @@ func New(db *sql.DB, runtimeRole string) *Runner {
 func (r *Runner) Up(ctx context.Context) (int, error) {
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
-		return 0, errors.New("could not initialize migration lock")
+		return 0, diagnostics.Failure(diagnostics.MigrationInitializeMigrationLock, err)
 	}
 	conn, err := r.db.Conn(ctx)
 	if err != nil {
-		return 0, errors.New("could not acquire migration connection")
+		return 0, diagnostics.Failure(diagnostics.MigrationAcquireMigrationConnection, err)
 	}
 	defer conn.Close()
 	if err := locker.SessionLock(ctx, conn); err != nil {
-		return 0, errors.New("could not acquire migration lock")
+		return 0, diagnostics.Failure(diagnostics.MigrationAcquireMigrationLock, err)
 	}
 	count, runErr := r.upLocked(ctx)
 	unlockErr := locker.SessionUnlock(ctx, conn)
@@ -46,25 +46,25 @@ func (r *Runner) Up(ctx context.Context) (int, error) {
 		return 0, runErr
 	}
 	if unlockErr != nil {
-		return 0, errors.New("could not release migration lock")
+		return 0, diagnostics.Failure(diagnostics.MigrationReleaseMigrationLock, unlockErr)
 	}
 	return count, nil
 }
 
 func (r *Runner) upLocked(ctx context.Context) (int, error) {
 	if err := r.preparePrivileges(ctx); err != nil {
-		return 0, errors.New("could not prepare migration privileges")
+		return 0, diagnostics.Failure(diagnostics.MigrationPrepareMigrationPrivileges, err)
 	}
 	provider, err := r.provider()
 	if err != nil {
-		return 0, errors.New("could not initialize migration provider")
+		return 0, diagnostics.Failure(diagnostics.MigrationInitializeMigrationProvider, err)
 	}
 	results, err := provider.Up(ctx)
 	if err != nil {
-		return 0, errors.New("database migration failed")
+		return 0, diagnostics.Failure(diagnostics.MigrationDatabaseMigration, err)
 	}
 	if err := r.applyRuntimeGrants(ctx); err != nil {
-		return 0, errors.New("could not apply runtime database grants")
+		return 0, diagnostics.Failure(diagnostics.MigrationApplyRuntimeDatabaseGrants, err)
 	}
 	return len(results), nil
 }
@@ -72,11 +72,11 @@ func (r *Runner) upLocked(ctx context.Context) (int, error) {
 func (r *Runner) Status(ctx context.Context) ([]Status, error) {
 	provider, err := r.provider()
 	if err != nil {
-		return nil, errors.New("could not initialize migration provider")
+		return nil, diagnostics.Failure(diagnostics.MigrationInitializeMigrationProvider, err)
 	}
 	items, err := provider.Status(ctx)
 	if err != nil {
-		return nil, errors.New("could not read migration status")
+		return nil, diagnostics.Failure(diagnostics.MigrationReadMigrationStatus, err)
 	}
 	statuses := make([]Status, 0, len(items))
 	for _, item := range items {
@@ -129,8 +129,11 @@ func (r *Runner) applyRuntimeGrants(ctx context.Context) error {
 
 func (r *Runner) quotedNames(ctx context.Context) (string, string, error) {
 	var schema string
-	if err := r.db.QueryRowContext(ctx, `SELECT current_schema()`).Scan(&schema); err != nil || schema == "" {
-		return "", "", errors.New("current schema is unavailable")
+	if err := r.db.QueryRowContext(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
+		return "", "", diagnostics.Failure(diagnostics.MigrationCurrentSchemaQuery, err)
+	}
+	if schema == "" {
+		return "", "", diagnostics.Failure(diagnostics.MigrationCurrentSchemaMissing, nil)
 	}
 	return pgx.Identifier{schema}.Sanitize(), pgx.Identifier{r.runtimeRole}.Sanitize(), nil
 }

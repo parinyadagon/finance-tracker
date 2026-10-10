@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"finance-tracker/apps/api/internal/auth/application"
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -33,13 +34,13 @@ func (r *RateLimitRepository) Reserve(
 
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return application.RateLimitDecision{}, errors.New("rate limit transaction failed")
+		return application.RateLimitDecision{}, diagnostics.Failure(diagnostics.AuthRateLimitTransaction, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	lockKey := int64(binary.BigEndian.Uint64(request.KeyHash[:8]))
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, lockKey); err != nil {
-		return application.RateLimitDecision{}, errors.New("rate limit lock failed")
+		return application.RateLimitDecision{}, diagnostics.Failure(diagnostics.AuthRateLimitLock, err)
 	}
 
 	const query = `
@@ -95,10 +96,10 @@ func (r *RateLimitRepository) Reserve(
 		windowMicroseconds,
 		request.CountSuccess,
 	); err != nil {
-		return application.RateLimitDecision{}, errors.New("rate limit reservation failed")
+		return application.RateLimitDecision{}, diagnostics.Failure(diagnostics.AuthRateLimitReservation, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return application.RateLimitDecision{}, errors.New("rate limit commit failed")
+		return application.RateLimitDecision{}, diagnostics.Failure(diagnostics.AuthRateLimitCommit, err)
 	}
 	return application.RateLimitDecision{
 		ReservationID:  application.RateLimitReservationID(row.ReservationID),
@@ -115,7 +116,7 @@ func (r *RateLimitRepository) Complete(
 ) error {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return errors.New("rate limit completion transaction failed")
+		return diagnostics.Failure(diagnostics.AuthRateLimitCompletionTransaction, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -125,23 +126,22 @@ func (r *RateLimitRepository) Complete(
 		if errors.Is(err, sql.ErrNoRows) {
 			return application.ErrRateLimitReservationMissing
 		}
-		return errors.New("rate limit completion lookup failed")
+		return diagnostics.Failure(diagnostics.AuthRateLimitCompletionLookup, err)
 	}
 
 	switch existing {
 	case outcome:
-		// Repeating the same completion is idempotent and does not rewrite the row.
 	case "pending":
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE auth_rate_limit_attempts SET outcome = $2 WHERE id = $1`, reservationID, outcome); err != nil {
-			return errors.New("rate limit completion update failed")
+			return diagnostics.Failure(diagnostics.AuthRateLimitCompletionUpdate, err)
 		}
 	default:
 		return application.ErrRateLimitReservationConflict
 	}
 
 	if err := tx.Commit(); err != nil {
-		return errors.New("rate limit completion commit failed")
+		return diagnostics.Failure(diagnostics.AuthRateLimitCompletionCommit, err)
 	}
 	return nil
 }

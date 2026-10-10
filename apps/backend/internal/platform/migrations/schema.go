@@ -3,8 +3,8 @@ package migrations
 import (
 	"context"
 	"database/sql"
-	"errors"
 
+	"finance-tracker/apps/api/internal/platform/diagnostics"
 	embedded "finance-tracker/apps/api/migrations"
 )
 
@@ -12,7 +12,6 @@ type VersionQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-// SchemaChecker owns the technical migration-version readiness check.
 type SchemaChecker struct {
 	db VersionQueryer
 }
@@ -27,10 +26,10 @@ func (c *SchemaChecker) CheckSchema(ctx context.Context) error {
 		`SELECT EXISTS (
 			SELECT 1 FROM goose_db_version WHERE version_id = $1 AND is_applied
 		)`, embedded.LatestVersion).Scan(&current); err != nil {
-		return errors.New("schema version is unavailable")
+		return diagnostics.Failure(diagnostics.MigrationSchemaVersionIsUnavailable, err)
 	}
 	if !current {
-		return errors.New("database migration is required")
+		return diagnostics.Failure(diagnostics.MigrationDatabaseMigrationIsRequired, nil)
 	}
 	return nil
 }
