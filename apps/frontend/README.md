@@ -170,6 +170,10 @@ bash infra/app.sh generate-contracts
 
 คำสั่ง `check` generate ซ้ำ ตรวจ drift ของ Platform/Auth/Ledger contracts แล้วรัน Frontend test/lint/build
 
+Ledger runtime guards ตรวจ `type` จากค่าต้นฉบับว่าเป็น primitive string ก่อนตรวจ enum ใน [Account summary](lib/api/account.ts), [Transaction detail](lib/api/transaction.ts) และ [Transaction summary/filter options](features/transactions/api/contract.ts) ไม่แปลง array หรือ object เป็น string เพื่อยอมรับ DTO ข้อมูล success ที่ไม่ผ่าน guard เป็น protocol error ทั้ง server/browser transports ส่วน conflict ที่มี envelope ถูกต้องยังเป็น safe HTTP error โดยตัด snapshot ที่ไม่ผ่าน guard ออก และคง field allowlist ของ snapshot ที่ถูกต้องตามเดิม
+
+Transaction list guards แยกการตรวจ summary แต่ละรายการออกจาก list wrapper แล้วตรวจ page และ filter groups เป็นลำดับขั้น คง signed decimal amount, timestamp, nullable references, BigInt pagination และ uniqueness ของ IDs ตาม contract เดิม
+
 `API_INTERNAL_URL` เป็น server-only environment และห้ามใช้ prefix `NEXT_PUBLIC_` ค่า Dev เริ่มต้นคือ `http://127.0.0.1:8080` ส่วน Preview กำหนด `http://api-preview:8080` ใน Compose `APP_ACCESS_MODE=maintenance` ทำให้ document routes ยกเว้น `/system-status` ตอบหน้า Maintenance ภาษาไทยด้วย `503`, `Retry-After` และ `no-store`; ค่าที่ไม่กำหนดใช้ `live` และค่าอื่นถูกปฏิเสธ
 
 ## Theme, shells และ route boundary
