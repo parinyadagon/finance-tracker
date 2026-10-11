@@ -1,6 +1,6 @@
 # Schema generation compatibility pilot
 
-[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse` โดย production callers, guards และ safe snapshot projection ยังใช้เส้นทางเดิม การย้าย callers อยู่ PAR-222 เป็นต้นไป [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) ยังเป็น `proposed`
+[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse` โดย production callers, guards และ safe snapshot projection ยังใช้เส้นทางเดิม การย้าย callers อยู่ PAR-222 เป็นต้นไป [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) เป็น `accepted` หลังเจ้าของยืนยันวันที่ 11 ตุลาคม 2026 โดยคงหยุดก่อน merge
 
 ## Source และ artifacts
 
@@ -76,7 +76,7 @@ PAR-222 ใช้ Detail ส่วน PAR-224 เพิ่ม Account entry/over
 | Full infrastructure check/Next production build | ก่อนแก้ review ผ่าน `bash infra/app.sh check` exit 0 รวม static 175 tests ใน 4 files และ runtime 1,098 tests ใน 85 files พร้อม Next production build; หลังแก้ review ผ่าน targeted checks ข้างบนและ production proof/final ordinary build exit 0 |
 | Production Next browser/server/CSP proof | Root รัน `node tools/schema-pilot-proof.mjs` จริงบน Node 24.21.0/Chromium 153.0.8010.12: 222 fixtures (213 JSON + 9 direct JS) ตรง baseline ทั้งสอง host ไม่มี page error, CSP เดิมบล็อก Function และ actual client chunk มี emitted validator ไม่มี compiler/Node fs; ปิด browser/server ลบ route แล้ว final ordinary build ผ่าน |
 | Overhead/profile | Profile แยกจาก unprofiled run ผ่าน exit 0: 40 samples/12.52 ล้าน calls, accepted/rejected/checksums ตรงกันและ 0 exceptions; adoption verdict inconclusive ตามข้อจำกัดด้านล่าง |
-| GitHub Actions/Linux/database integrations/owner acceptance | ก่อนเปิด PR ยังไม่ได้รัน remote CI; ผล final commit ติดตามใน PR/issue ไม่อ้างว่า local database integrations ผ่านเมื่อไม่มี prerequisites; owner confirmation ยังรอ |
+| GitHub Actions/Linux/database integrations/owner acceptance | ก่อนเปิด PR ยังไม่ได้รัน remote CI; ผล final commit ติดตามใน PR/issue ไม่อ้างว่า local database integrations ผ่านเมื่อไม่มี prerequisites; owner ยืนยัน DEC-0010 แล้ว; PR/parent owner acceptance ยังรอ |
 
 [Proof tool](../../apps/frontend/tools/schema-pilot-proof.mjs) สร้าง disposable Server Page กับ Client Component เพื่อ import validator จริงบน production Next ภายใต้ CSP เดิม เทียบ corpus ทั้งสอง host และให้ Client Component ลอง Function เพื่อยืนยัน CSP หลังรันปิด browser/server ลบ route และ regenerate route types ภาพ/report/logs เป็น ignored local artifacts
 
@@ -99,4 +99,4 @@ node --cpu-prof --cpu-prof-dir=../../infra/.state --cpu-prof-name=par-221-overhe
 node tools/schema-pilot-overhead.mjs
 ```
 
-หลักฐานรอบปัจจุบันแนบที่ [PAR-221](https://linear.app/parinyadagon/issue/PAR-221) ก่อนส่งตรวจ ได้แก่ archive ของ logs/reports/profile/screenshot และ independent review พร้อม inventory/checksums ไม่มีหลักฐานการรันใน commit DEC-0010 รอเจ้าของยืนยัน และ parent PAR-220 ยังต้องตรวจรับ migration ผลรวม
+หลักฐานรอบปัจจุบันแนบที่ [PAR-221](https://linear.app/parinyadagon/issue/PAR-221) ก่อนส่งตรวจ ได้แก่ archive ของ logs/reports/profile/screenshot และ independent review พร้อม inventory/checksums ไม่มีหลักฐานการรันใน commit DEC-0010 accepted หลังเจ้าของยืนยัน; PR ยังหยุดก่อน merge และ parent PAR-220 ยังต้องตรวจรับ migration ผลรวม

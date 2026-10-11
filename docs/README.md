@@ -71,4 +71,4 @@ Transaction list UI/URL state, TDG และผลตรวจของ PAR-190 
 7. อ่าน [Database Design: MVP v1](database/database-design.md) และ [ERD](database/erd/README.md) สำหรับการแปลง Aggregate เป็น persistence model
 8. ใช้ [แผนพัฒนา MVP](product/development-plan.md) สำหรับลำดับ milestone, งานย่อย, dependencies และเกณฑ์ตรวจรับถึง 30 กันยายน 2026
 
-PAR-221 เพิ่ม [Schema generation pilot](architecture/schema-generation-pilot.md) และ [DEC-0010 proposed](decisions/0010-generated-schema-compatibility-pilot.md) สำหรับ build-only endpoint overlays และ compatibility ก่อนย้าย production callers ดูผลตรวจรอบปัจจุบันและสถานะหลักฐานในเอกสาร pilot
+PAR-221 เพิ่ม [Schema generation pilot](architecture/schema-generation-pilot.md) และ [DEC-0010 accepted](decisions/0010-generated-schema-compatibility-pilot.md) สำหรับ build-only endpoint overlays และ compatibility ก่อนย้าย production callers ดูผลตรวจรอบปัจจุบันและสถานะหลักฐานในเอกสาร pilot

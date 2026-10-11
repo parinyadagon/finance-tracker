@@ -1,12 +1,12 @@
 # DEC-0010 — ทดลอง runtime schema จาก Go DTO โดยรักษา compatibility
 
 - ID: `DEC-0010`
-- Status: `proposed`
+- Status: `accepted`
 - Date: `2026-10-11`
 - Category: `architecture`
 - Source: [PRD §12.4](../product/prd-thai.md#124-api-contract), [DEC-0005](0005-go-dtos-as-api-contract.md), [Schema generation pilot](../architecture/schema-generation-pilot.md)
 
-PAR-221 เพิ่มเส้นทาง Go HTTP DTO → JSON Schema Draft 2020-12 → standalone Ajv validator สำหรับ compatibility pilot ของ `TransactionDetailResponse` โดยยังไม่ย้าย production callers การตัดสินใจนี้เสนอวิธีเก็บ endpoint constraints และสร้าง runtime artifacts ซึ่งมีต้นทุนเปลี่ยนแปลงเมื่อย้าย guards ต่อไป ต้องรอเจ้าของยืนยันก่อนเปลี่ยนเป็น `accepted`
+PAR-221 เพิ่มเส้นทาง Go HTTP DTO → JSON Schema Draft 2020-12 → standalone Ajv validator สำหรับ compatibility pilot ของ `TransactionDetailResponse` โดยยังไม่ย้าย production callers การตัดสินใจนี้เสนอวิธีเก็บ endpoint constraints และสร้าง runtime artifacts ซึ่งมีต้นทุนเปลี่ยนแปลงเมื่อย้าย guards ต่อไป เจ้าของยืนยันแนวทางนี้วันที่ 11 ตุลาคม 2026 ใน chat สำหรับ [PR #50](https://github.com/parinyadagon/finance-tracker/pull/50) โดยคงคำสั่งหยุดก่อน merge
 
 ใช้ `invopop/jsonschema v0.14.0` reflect DTO จริงผ่าน build-only endpoint registry `For[T](name, refine)` ซึ่ง derive DTO symbol และ Go package จาก actual type Shape, JSON field names, embedded fields และ required มาจาก DTO เดิม; platform renderer derive pointer nullability แล้วเรียก overlay ใน Ledger HTTP contracts subpackage เฉพาะ Detail Production HTTP packages ไม่ import schema tooling และไม่มี JSONSchemaExtend method บน DTO Summary/filter ที่ใช้ struct ร่วมกันจึงไม่ได้รับ Detail constraints
 
@@ -35,4 +35,4 @@ PAR-221 เพิ่มเส้นทาง Go HTTP DTO → JSON Schema Draft 2
 - Machine output ของ Ajv มี unused universal parameters/branch locals จึงยกเว้นเฉพาะ `@typescript-eslint/no-unused-vars` ใน `generated/validators/*.mjs` โดยคง import/runtime/deprecation checks ใช้ typed parser project แยกเพื่อวิเคราะห์ JS ที่มี declaration ข้างเคียง
 - Regeneration เตรียม outputs ทั้งหมดก่อน publish แต่การเขียนหลายไฟล์ไม่ atomic; ไม่มี schema migration, production dual-validator หรือ approval ให้เปลี่ยน timestamp semantics จาก pilot นี้
 
-ผลตรวจและสถานะหลักฐานรอบปัจจุบันอยู่ใน [Schema generation pilot](../architecture/schema-generation-pilot.md) ไม่ใช้ผลทดลองที่ยกเลิกก่อนหน้าเป็นหลักฐานการส่งมอบ DEC-0010 ยังคง proposed จนเจ้าของยืนยัน
+ผลตรวจและสถานะหลักฐานรอบปัจจุบันอยู่ใน [Schema generation pilot](../architecture/schema-generation-pilot.md) ไม่ใช้ผลทดลองที่ยกเลิกก่อนหน้าเป็นหลักฐานการส่งมอบ เจ้าของยืนยัน DEC-0010 แล้ว; สถานะ accepted ไม่ใช่การอนุญาต merge หรือการตรวจรับ migration ผลรวมของ PAR-220
