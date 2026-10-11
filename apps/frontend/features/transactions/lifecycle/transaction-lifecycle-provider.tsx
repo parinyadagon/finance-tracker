@@ -12,10 +12,10 @@ import { deleteTransaction, undoTransaction } from "@/features/transactions/api/
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
 import { transactionReturnTo } from "@/features/transactions/edit/navigation";
 import { formatTransactionMoney } from "@/features/transactions/recent/presentation";
-import { TransactionDeleteView, type DeleteDialogState } from "./transaction-delete-view";
+import { TransactionDeleteView } from "./transaction-delete-view";
 import { UndoNotificationView } from "./undo-notification-view";
+import { expireUndo, settleUndo, type DeleteDialogState, type UndoEntry } from "./lifecycle-state";
 
-type Entry = { id: string; summary: string; token: string; expires: number; version: number; pending?: boolean; checking?: boolean; failure?: string };
 type Controller = { revision: number; deletedIDs: string[]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
 const Context = createContext<Controller | undefined>(undefined);
 export function useTransactionLifecycle() { return useContext(Context); }
@@ -30,7 +30,7 @@ type TransactionLifecycleProviderProps = {
 export function TransactionLifecycleProvider({ children, remove = deleteTransaction, restore = undoTransaction, read = readTransactionDetail, invalidate = invalidateTransactionViews, clock = monotonicNow }: TransactionLifecycleProviderProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<DeleteDialogState>();
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [entries, setEntries] = useState<UndoEntry[]>([]);
   const [revision, setRevision] = useState(0);
   const [deletedIDs, setDeletedIDs] = useState<string[]>([]);
   const [now, setNow] = useState(clock);
@@ -60,8 +60,10 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     if (entries.length === 0) return;
     const timer = setInterval(() => {
       const instant = clock(); setNow(instant);
-      setEntries((items) => items.filter((item) => item.pending || item.checking || item.expires > instant)
-        .map((item) => item.expires <= instant ? { ...item, token: "" } : item));
+      setEntries((items) => items.flatMap((item) => {
+        const next = expireUndo(item, instant);
+        return next ? [next] : [];
+      }));
     }, 250);
     return () => clearInterval(timer);
   }, [entries.length, clock]);
@@ -78,17 +80,19 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     }
   }
 
-  function patchEntry(id: string, patch: Partial<Entry>) { setEntries((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item)); }
+  function changeEntry(id: string, change: (item: UndoEntry) => UndoEntry) { setEntries((items) => items.map((item) => item.id === id ? change(item) : item)); }
   function removeEntry(id: string) { setEntries((items) => items.filter((item) => item.id !== id)); }
   function restoredEntry(id: string) { removeEntry(id); setDeletedIDs((ids) => ids.filter((value) => value !== id)); setRevision((value) => value + 1); }
 
-  async function attemptUndo(entry: Entry, checking = false) {
+  async function attemptUndo(entry: UndoEntry, operation: "undo" | "read") {
     if (ended.current || undoLocks.current.has(entry.id)) return;
-    if (!checking && (clock() >= entry.expires || !entry.token)) { removeEntry(entry.id); return; }
-    undoLocks.current.add(entry.id); patchEntry(entry.id, { pending: true, failure: undefined });
+    if (operation === "read" ? entry.phase !== "needs-read" : entry.phase !== "ready") return;
+    if (operation === "undo" && (clock() >= entry.expires || entry.capability.kind === "expired")) { removeEntry(entry.id); return; }
+    undoLocks.current.add(entry.id);
+    changeEntry(entry.id, (item) => ({ ...item, phase: operation === "read" ? "reading" : "undoing", failure: undefined }));
     const generation = epoch.current, controller = new AbortController(); aborts.current.add(controller);
     try {
-      if (checking) {
+      if (operation === "read") {
         try {
           const latest = await read(entry.id, controller.signal);
           if (generation !== epoch.current) return;
@@ -97,28 +101,32 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
         } catch (error) {
           if (generation !== epoch.current) return;
           if (isAPIError(error) && error.kind === "http" && error.status === 404) {
-            if (clock() < entry.expires) patchEntry(entry.id, { pending: false, checking: false, failure: "รายการยังไม่กลับมา สามารถลอง Undo อีกครั้งได้" });
+            if (clock() < entry.expires) changeEntry(entry.id, (item) => settleUndo(item, "ready", "รายการยังไม่กลับมา สามารถลอง Undo อีกครั้งได้", clock()));
             else { removeEntry(entry.id); toast.add({ title: "ไม่พบรายการที่ใช้งานได้ และช่วง Undo สิ้นสุดแล้ว", type: "info" }); void refresh(generation); }
             return;
           }
           throw error;
         }
       }
-      const latest = await restore(entry.token, controller.signal);
+      if (entry.capability.kind !== "live") return;
+      const latest = await restore(entry.capability.token, controller.signal);
       if (generation !== epoch.current) return;
       if (latest.id !== entry.id || latest.version !== entry.version + 2) throw new Error("unexpected restored representation");
       restoredEntry(entry.id); toast.add({ title: "Undo สำเร็จ", type: "success" }); void refresh(generation);
     } catch (error) {
       if (generation !== epoch.current) return;
       if (isAPIError(error) && error.kind === "http" && error.status === 410) { removeEntry(entry.id); setDeletedIDs((ids) => ids.filter((id) => id !== entry.id)); setRevision((value) => value + 1); toast.add({ title: "Undo ใช้ไม่ได้แล้ว กรุณาตรวจรายการล่าสุด", type: "info" }); void refresh(generation); }
-      else patchEntry(entry.id, { pending: false, checking: checking || unknownMutation(error), failure: checking || unknownMutation(error) ? "ยังยืนยันผล Undo ไม่ได้ กรุณาตรวจข้อมูลล่าสุดก่อนส่งอีกครั้ง" : presentAPIError(error).message });
+      else {
+        const needsRead = operation === "read" || unknownMutation(error);
+        changeEntry(entry.id, (item) => settleUndo(item, needsRead ? "needs-read" : "ready", needsRead ? "ยังยืนยันผล Undo ไม่ได้ กรุณาตรวจข้อมูลล่าสุดก่อนส่งอีกครั้ง" : presentAPIError(error).message, clock()));
+      }
     } finally { aborts.current.delete(controller); if (generation === epoch.current) undoLocks.current.delete(entry.id); }
   }
 
   async function confirmDelete() {
     const current = liveDialog.current;
-    if (!current || current.needsRead || current.gone || deleteLock.current || ended.current) return;
-    deleteLock.current = true; setDialog({ ...current, pending: true, message: undefined });
+    if (current?.phase !== "ready" || deleteLock.current || ended.current) return;
+    deleteLock.current = true; setDialog({ ...current, phase: "deleting", message: undefined });
     const generation = epoch.current, controller = new AbortController(); aborts.current.add(controller);
     try {
       const deleted = await remove(current.transaction.id, current.transaction.version, controller.signal);
@@ -126,7 +134,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       const instant = clock(); setNow(instant);
       const item = current.transaction;
       const summary = `${item.categoryName ?? "ไม่มีหมวดหมู่"} · ${formatTransactionMoney(item.amountMinor)}${item.note ? ` · ${item.note}` : ""}`;
-      setEntries((items) => [...items.filter((entry) => entry.id !== item.id), { id: item.id, summary, token: deleted.undoToken, expires: instant + Math.max(0, Math.min(10000, Date.parse(deleted.undoExpiresAt) - Date.parse(deleted.serverTime))), version: item.version }]);
+      setEntries((items) => [...items.filter((entry) => entry.id !== item.id), { id: item.id, summary, phase: "ready", capability: { kind: "live", token: deleted.undoToken }, expires: instant + Math.max(0, Math.min(10000, Date.parse(deleted.undoExpiresAt) - Date.parse(deleted.serverTime))), version: item.version }]);
       setDeletedIDs((ids) => [...ids.filter((id) => id !== current.transaction.id), current.transaction.id]); setRevision((value) => value + 1);
       setDialog(undefined); void refresh(generation, current.returnTo, current.transaction.id);
     } catch (error) {
@@ -134,23 +142,23 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       const conflict = isAPIError(error) && error.kind === "http" && error.status === 409;
       const gone = isAPIError(error) && error.kind === "http" && error.status === 404;
       const failure = presentAPIError(error);
-      setDialog({ ...current, pending: false, needsRead: conflict || unknownMutation(error), gone, requestId: failure.requestId,
+      setDialog({ ...current, phase: gone ? "gone" : conflict || unknownMutation(error) ? "needs-read" : "ready", requestId: failure.requestId,
         message: gone ? "ไม่พบรายการที่ใช้งานได้ กรุณาตรวจรายการล่าสุด" : conflict ? "ข้อมูลถูกแก้จากอุปกรณ์อื่น โหลดรายการล่าสุดและยืนยันใหม่ก่อนลบ" : unknownMutation(error) ? "ยังยืนยันผลการลบไม่ได้ กรุณาโหลดข้อมูลล่าสุดก่อนส่งอีกครั้ง" : failure.message });
     } finally { aborts.current.delete(controller); if (generation === epoch.current) deleteLock.current = false; }
   }
 
   async function readLatest() {
     const current = liveDialog.current;
-    if (!current || deleteLock.current || ended.current) return;
-    deleteLock.current = true; setDialog({ ...current, pending: true });
+    if (current?.phase !== "needs-read" || deleteLock.current || ended.current) return;
+    deleteLock.current = true; setDialog({ ...current, phase: "reading" });
     const generation = epoch.current, controller = new AbortController(); aborts.current.add(controller);
     try {
       const latest = await read(current.transaction.id, controller.signal);
-      if (generation === epoch.current) setDialog({ transaction: latest, returnTo: current.returnTo, message: "โหลดข้อมูลล่าสุดแล้ว กรุณาตรวจรายการและยืนยันลบอีกครั้ง" });
+      if (generation === epoch.current) setDialog({ phase: "ready", transaction: latest, returnTo: current.returnTo, message: "โหลดข้อมูลล่าสุดแล้ว กรุณาตรวจรายการและยืนยันลบอีกครั้ง" });
     } catch (error) {
       if (generation !== epoch.current) return;
       const gone = isAPIError(error) && error.kind === "http" && error.status === 404;
-      setDialog({ ...current, pending: false, needsRead: !gone, gone, message: gone ? "รายการนี้ถูกลบหรือไม่สามารถเข้าถึงได้ หากไม่ได้รับ Undo token จะกู้ Undo จากคำขอนี้ไม่ได้" : "โหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้ง" });
+      setDialog({ ...current, phase: gone ? "gone" : "needs-read", message: gone ? "รายการนี้ถูกลบหรือไม่สามารถเข้าถึงได้ หากไม่ได้รับ Undo token จะกู้ Undo จากคำขอนี้ไม่ได้" : "โหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้ง" });
       if (gone) void refresh(generation);
     } finally { aborts.current.delete(controller); if (generation === epoch.current) deleteLock.current = false; }
   }
@@ -158,10 +166,10 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   const controller: Controller = { revision, deletedIDs, requestDelete: (transaction, returnTo) => {
     if (ended.current || deleteLock.current || liveDialog.current) return;
     sourceFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setDialog({ transaction: { ...transaction }, returnTo });
+    setDialog({ phase: "ready", transaction: { ...transaction }, returnTo });
   } };
-  return <Context.Provider value={controller}>{children}<Toaster protectedNotifications={entries.map((item) => ({ id: noticeID(item.id), content: <UndoNotificationView id={item.id} summary={item.summary} seconds={Math.max(0, Math.ceil((item.expires - now) / 1000))} pending={Boolean(item.pending)} checking={Boolean(item.checking)} failure={item.failure}
-      onUndo={() => { void attemptUndo(item); }} onCheck={() => { void attemptUndo(item, true); }} /> }))} />
+  return <Context.Provider value={controller}>{children}<Toaster protectedNotifications={entries.map((item) => ({ id: noticeID(item.id), content: <UndoNotificationView id={item.id} summary={item.summary} seconds={Math.max(0, Math.ceil((item.expires - now) / 1000))} phase={item.phase} failure={item.failure}
+      onUndo={() => { void attemptUndo(item, "undo"); }} onCheck={() => { void attemptUndo(item, "read"); }} /> }))} />
     <TransactionDeleteView state={dialog} onCancel={() => { if (!deleteLock.current) setDialog(undefined); }} onConfirm={() => { void confirmDelete(); }} onRead={() => { void readLatest(); }}
       onReturn={() => { const current = liveDialog.current; setDialog(undefined); if (current) void refresh(epoch.current, current.returnTo, current.transaction.id); }}
       finalFocus={() => sourceFocus.current?.isConnected ? sourceFocus.current : document.querySelector<HTMLElement>("#txn-results-title")} />

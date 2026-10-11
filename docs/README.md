@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[REF-03 validation](product/ref-03-validation.md) บันทึก Delete/Undo phases, recovery/expiry/session tests และ Browser/API evidence ของ PAR-212 พร้อมสถานะ owner acceptance
+
 [REF-01 validation](product/ref-01-validation.md) บันทึก phase union ของ Income/Expense intent, characterization, browser/API evidence และเกณฑ์ตรวจรับ PAR-210 พร้อมสถานะ owner review
 
 [FIX-07 validation](product/fix-07-validation.md) บันทึก Ledger/Idempotency/worker safe diagnostics, PostgreSQL/TCP/worker fault และ retry evidence พร้อมเกณฑ์ตรวจรับทุกข้อของ PAR-209; owner acceptance ยังรอการยืนยัน

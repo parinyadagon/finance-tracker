@@ -297,6 +297,8 @@ pnpm dlx shadcn@latest add @shadcn/card
 
 ## Delete/Undo — FT-14
 
+[REF-03 lifecycle model](features/transactions/lifecycle/lifecycle-state.ts) ใช้ phase สำหรับ Delete dialog และ Undo operation แยก live/expired capability ที่เก็บ token เฉพาะ memory Provider ใช้ current entry ใน functional settlement เพื่อไม่คืน token หลัง expiry Views รับ phase ผ่าน props และ derive disabled/labels ผล characterization, checks และ Browser/API evidence อยู่ใน [REF-03 validation](../../docs/product/ref-03-validation.md)
+
 List และหน้าแก้ Income/Expense ส่ง saved representation ไปยัง `TransactionLifecycleProvider` ใต้ authenticated layout เพื่อยืนยันลบ ไม่ใช้ค่าฟอร์มที่ยังไม่บันทึก Dialog และ Undo notification เป็น Presentational Components รับ props ส่วน Provider เรียก feature API และเป็นเจ้าของ mutation/recovery/refresh
 
 [shadcn Base UI Toast](components/ui/toast.tsx) แสดง Undo แยกต่อรายการและคงอยู่ระหว่าง client navigation ใช้ CSS ที่ build กับแอปภายใต้ CSP เดิม Undo ไม่มีปุ่มปิด/swipe dismissal และ Escape ไม่ปิด notification; Provider เดิมเป็นเจ้าของเวลาและ recovery เก็บ raw token เฉพาะ memory ไม่ persist และล้างเมื่อสำเร็จ/หมดเวลา/session reset/unmount ดังนั้น refresh จะทำให้ Undo หาย คำนวณเวลาคงเหลือจาก `undoExpiresAt - serverTime` จำกัดช่วง 0–10,000 ms แล้วใช้ deadline บน `performance.now()` ร่วมกันทั้ง notification, timer, Undo handler และ recovery จึงไม่ขึ้นกับนาฬิกาเครื่องผู้ใช้และไม่ยืดเมื่อ hover/focus ไม่มี fallback ไป `Date.now()`; API ยังตัดสิน expiry จริง รวมกรณี response เดินทางมาช้า ปุ่มมีขนาดอย่างน้อย 44px และ mobile notification อยู่เหนือ Bottom Dock
