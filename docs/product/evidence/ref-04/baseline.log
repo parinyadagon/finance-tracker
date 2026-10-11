@@ -1,0 +1,8 @@
+
+ RUN  v4.1.11 C:/Users/Parinya/.codex/worktrees/ref-04-form-orchestration/finance-tracker/apps/frontend
+
+
+ Test Files  10 passed (10)
+      Tests  67 passed (67)
+   Start at  18:13:16
+   Duration  70.86s (transform 2.47s, setup 7.91s, import 51.80s, tests 63.58s, environment 13.81s)

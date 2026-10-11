@@ -341,6 +341,7 @@ Client form
 - Network error อาจเกิดหลัง commit จึงแสดงสถานะ “ยังยืนยันผลไม่ได้” ไม่แสดงว่า mutation ล้มเหลวแน่นอน
 - Retry mutation ทำเมื่อผู้ใช้สั่งและต้องใช้ payload กับ idempotency key เดิม
 - IncomePageContent เป็น Client Container ของ React Hook Form, validation/error mapping และ derived reads; IncomeFormView รับ field bindings, สถานะและ callbacks ผ่าน props โดยไม่เรียก API หรือเป็นเจ้าของ retry state ซึ่งยังอยู่ใน Provider ใต้ layout
+- Income/Expense Containers ใช้ `useTransactionFormOrchestration` ร่วมกันสำหรับ deferred outcome consumption, synchronous read lock, reset, local feedback และ focus ตาม REF-04 Containers คง RHF/schema, views, operation API, field mapping และ copy; hook derive state/outcome จาก intent factory และไม่รวมสอง contexts ดู [ผลตรวจ REF-04](../product/ref-04-validation.md)
 - IncomeIntentProvider อยู่ต่อเมื่อเปลี่ยนหน้าภายใน App routes และเป็นเจ้าของ pending request ขณะ form unmount ผล success/rejection ที่จบขณะอยู่หน้าอื่นส่งกลับให้ form แสดงครั้งเดียว เมื่อมี unresolved intent ใช้ `beforeunload` เตือนก่อนทิ้ง document; ไม่ persist ข้อมูลเพื่อกู้คืนหลัง refresh และคำเตือนขึ้นกับ Browser support
 - หากผู้ใช้เปลี่ยน payload ให้ถือเป็น intent ใหม่และห้าม reuse key เดิม
 - ไม่อัปเดต Transaction, Balance, Budget หรือ Account/Category lifecycle แบบ optimistic รอ success หลัง commit ก่อน

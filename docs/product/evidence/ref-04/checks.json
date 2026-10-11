@@ -1,0 +1,33 @@
+{
+  "issue": "PAR-213 / REF-04",
+  "recordedAtUTC": "2026-10-11T11:41:02Z",
+  "base": "741113e3e208c77541c31048968869f92417ca5b",
+  "branch": "codex/par-213-form-orchestration",
+  "hookSHA256": "bdf168df9834b3bfd884b611a12949eb1d1527fac915c41c96b7588d2a042077",
+  "preview": {
+    "origin": "https://preview.finance-tracker.localhost",
+    "composeWorkingDirectory": "C:/Users/Parinya/.codex/worktrees/ref-04-form-orchestration/finance-tracker/infra",
+    "webImage": "sha256:01e890d8d258bff70973978a7f3a9ff23c476ec5cdb8cb757691c669e3e005f3",
+    "apiImage": "sha256:1255ecdb4678bd52dc164ae85dad513dcc7f475c4f29d27eed37b0dec12ca9c7",
+    "database": "PostgreSQL local Preview, existing volume retained",
+    "browser": "Playwright Chromium, viewport 390x844 for REF-04"
+  },
+  "checks": [
+    { "command": "corepack pnpm lint", "exitCode": 0, "evidence": "frontend-lint-final.log" },
+    { "command": "corepack pnpm typecheck", "exitCode": 0, "evidence": "frontend-typecheck-final.log" },
+    { "command": "corepack pnpm test", "exitCode": 0, "staticFiles": 4, "staticTests": 175, "runtimeFiles": 81, "runtimeTests": 617, "totalTests": 792, "evidence": "frontend-test-final.log" },
+    { "command": "corepack pnpm build", "exitCode": 0, "evidence": "frontend-build-final.log" },
+    { "command": "corepack pnpm exec playwright test --list", "exitCode": 0, "discoveredTests": 34, "files": 6, "execution": false },
+    { "command": "bash infra/app.sh preview", "exitCode": 0, "rebuildFromBranchWorktree": true },
+    { "command": "bash infra/app.sh smoke --mode preview", "exitCode": 0, "evidence": "preview-smoke.log" },
+    { "command": "REF04_E2E=1 REF01_E2E=1 corepack pnpm exec playwright test test/e2e/transaction-form-orchestration.spec.ts test/e2e/transaction-intent.spec.ts --workers=1 --reporter=list,json", "exitCode": 1, "passed": ["transaction-intent.spec.ts"], "failed": ["transaction-form-orchestration.spec.ts: category text assertion includes icon"], "evidence": "browser-first.log" },
+    { "command": "REF04_E2E=1 corepack pnpm exec playwright test test/e2e/transaction-form-orchestration.spec.ts --workers=1 --reporter=list,json", "exitCode": 1, "failure": "account text assertion includes icon", "evidence": "browser-second.log" },
+    { "command": "REF04_E2E=1 corepack pnpm exec playwright test test/e2e/transaction-form-orchestration.spec.ts --workers=1 --reporter=list,json", "exitCode": 0, "tests": 1, "durationSeconds": 6.4, "scenarioRecords": 18, "evidence": "browser-ref04.log" },
+    { "command": "corepack pnpm exec eslint test/e2e/transaction-form-orchestration.spec.ts --max-warnings 0", "exitCode": 0, "phase": "after final browser assertions" },
+    { "command": "corepack pnpm typecheck", "exitCode": 0, "phase": "after final browser assertions", "evidence": "final-fixture-typecheck.log" }
+  ],
+  "notRun": ["backend full/unit/race suites", "Linux", "Safari", "physical mobile device", "owner acceptance"],
+  "ci": "See latest PR and Linear status; local results do not assert CI success",
+  "reviews": { "model": "gpt-6.1-sol", "effort": "high", "separateReviewers": true, "sameModelAsImplementer": true, "actionableFindings": 0 },
+  "merge": "Explicitly stop before merge"
+}

@@ -1,0 +1,48 @@
+[
+  {
+    "scenario": "explicit replay after committed response loss",
+    "type": "income",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "sameKey": true,
+    "sameBody": true,
+    "sameResult": true
+  },
+  {
+    "scenario": "explicit replay after committed response loss",
+    "type": "expense",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "sameKey": true,
+    "sameBody": true,
+    "sameResult": true
+  },
+  {
+    "scenario": "one ledger row and exact balance after settled reload",
+    "type": "income",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "rows": 1,
+    "balanceMinor": "200050"
+  },
+  {
+    "scenario": "one ledger row and exact balance after settled reload",
+    "type": "expense",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "rows": 1,
+    "balanceMinor": "200050"
+  }
+]

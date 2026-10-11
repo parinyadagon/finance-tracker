@@ -1,0 +1,37 @@
+
+Running 1 test using 1 worker
+
+(node:22796) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense (9.3s)
+
+
+  1) test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByLabel('บัญชีปลายทาง', { exact: true })
+    Expected: "บัญชี REF-04 mv3r1q07"
+    Received: "บัญชี REF-04 mv3r1q07▼"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByLabel('บัญชีปลายทาง', { exact: true }) with timeout 5000ms
+      - waiting for getByLabel('บัญชีปลายทาง', { exact: true })
+        14 × locator resolved to <button tabindex="0" type="button" role="combobox" id="income-account" data-size="default" aria-invalid="false" aria-expanded="false" aria-haspopup="listbox" data-slot="select-trigger" name="destinationAccountId" aria-describedby="income-account-error" class="focus-control flex min-h-control min-w-0 items-center justify-between gap-1.5 rounded-field border border-input bg-card px-3 py-1.5 text-field select-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-de…>…</button>
+           - unexpected value "บัญชี REF-04 mv3r1q07▼"
+
+
+      195 |           await expect(page.getByLabel(names[type].category, { exact: true })).toHaveAttribute("data-placeholder", "");
+      196 |           await expect(page.getByLabel(names[type].category, { exact: true })).toContainText(`เลือก${names[type].category}`);
+    > 197 |           await expect(page.getByLabel(names[type].account, { exact: true })).toHaveText(draft.account);
+          |                                                                               ^
+      198 |           await expect(page.getByLabel(timeLabel, { exact: true })).toHaveValue(/^\d{2}:\d{2}(?::\d{2})?$/);
+      199 |           const [first, retry] = attempts;
+      200 |           if (!first || !retry) throw new Error("Explicit replay missing");
+        at C:\Users\Parinya\.codex\worktrees\ref-04-form-orchestration\finance-tracker\apps\frontend\test\e2e\transaction-form-orchestration.spec.ts:197:79
+
+    Error Context: test-results\transaction-form-orchestra-4b4e7-very-for-Income-and-Expense\error-context.md
+
+  1 failed
+    test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense
