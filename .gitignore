@@ -1,4 +1,6 @@
 # Local configuration and generated runtime state
+.audit/
+/docs/product/evidence/
 infra/.env.local
 infra/.state/
 infra/production/.runtime.env

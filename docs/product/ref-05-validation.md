@@ -2,6 +2,10 @@
 
 งาน [PAR-214 / REF-05](https://linear.app/parinyadagon/issue/PAR-214) เพิ่ม authoritative reconciliation ของ deleted IDs ใน Transactions frontend โดยใช้ transitions จาก REF-03. ผลอัตโนมัติแยกจาก owner acceptance; หยุดก่อน merge ตามคำขอเจ้าของ.
 
+ไฟล์ `.log` และ `.png` เดิมใน `docs/product/evidence/ref-05` ย้ายไป attachment `ref-05-run-evidence.zip` ใน [PAR-214](https://linear.app/parinyadagon/issue/PAR-214) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+
+ไฟล์ JSON และ TXT เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+
 ## Protocol ที่มี implementation
 
 `TransactionLifecycleProvider` ใต้ authenticated layout ถือ read-admission revision, session identity และ `ReadonlySet<string>` ของ pending deletions. List และ Income/Expense Containers ถือ snapshot แบบ `initial` หรือ `browser` ที่มี stamp ของตัวเอง. Presentational Components รับ props เท่านั้น; form draft, schema, frozen intent และ retry ยังมีเจ้าของและ lifetime เดิม.
@@ -40,28 +44,28 @@ Tests ที่ตรวจ internal Set และ cross-consumer stamps ไม�
 
 Baseline ก่อนแก้ผ่าน 4 files / 45 tests. Focused implementation รอบแรกผ่าน 6 files / 108 tests; หลังรวม refresh invalidation และเพิ่มสอง 404 cases รอบ Provider/integration ผ่าน 2 files / 39 tests. Typecheck, lint และ diff check ผ่านในรอบ delegate. รอบเพิ่ม tests ครั้งแรกมี locator ไม่เฉพาะเจาะจงหนึ่งข้อ แก้ test locator แล้วผ่าน ไม่ใช่หลักฐาน production defect.
 
-Temporary mutants สองแบบทำให้ tests ไม่ผ่านตามคาด ได้แก่ [รับ initial หลัง fence เปลี่ยน](evidence/ref-05/mutation-initial-admission.log) และ [ไม่ clear Set หลัง acknowledgment](evidence/ref-05/mutation-set-retirement.log). แต่ละรอบเลือก test เดียว อีก 6 tests จึง skipped ตาม filter. Restore source กลับครบก่อน final green checks. หลัก Test Behavior, Not Implementation ทำให้ตรวจทั้งการปฏิเสธข้อมูลเก่าและ retirement ไม่ใช้ assertion ของ shape อย่างเดียว.
+Temporary mutants สองแบบทำให้ tests ไม่ผ่านตามคาด ได้แก่ [รับ initial หลัง fence เปลี่ยน ใน `mutation-initial-admission.log`](https://linear.app/parinyadagon/issue/PAR-214) และ [ไม่ clear Set หลัง acknowledgment ใน `mutation-set-retirement.log`](https://linear.app/parinyadagon/issue/PAR-214). แต่ละรอบเลือก test เดียว อีก 6 tests จึง skipped ตาม filter. Restore source กลับครบก่อน final green checks. หลัก Test Behavior, Not Implementation ทำให้ตรวจทั้งการปฏิเสธข้อมูลเก่าและ retirement ไม่ใช้ assertion ของ shape อย่างเดียว.
 
 | คำสั่ง/การตรวจ | ผลจริง | หลักฐาน |
 |---|---|---|
-| `corepack pnpm test` | ผ่าน static 4 files / 175 tests และ runtime 83 files / 636 tests รวม 811 tests; เพิ่ม 19 behavior tests | [log](evidence/ref-05/frontend-test.log) |
-| `corepack pnpm typecheck` | ผ่าน exit 0 | [log](evidence/ref-05/frontend-typecheck.log) |
-| `corepack pnpm lint` | ผ่าน zero-warning และ deprecated API/package gates; ESLint 9 dependency exception เดิม | [log](evidence/ref-05/frontend-lint.log) |
-| `corepack pnpm build` | ผ่าน Next.js 16.3.4 production build exit 0 | [log](evidence/ref-05/frontend-build.log) |
-| `bash infra/app.sh preview` | Linux container rebuild/start ผ่านจาก worktree REF-05 | [log](evidence/ref-05/preview-build.log), [image record](evidence/ref-05/checks.json) |
-| `bash infra/app.sh smoke --mode preview` | ผ่าน TLS/web/assets/liveness/readiness/routing/error envelope | [log](evidence/ref-05/preview-smoke.log) |
-| Playwright REF-05 และ existing REF-03 specs, `--workers=1` | ผ่าน 2/2 tests รอบแรก 48.2s; รอบเก็บ JSON attachments ผ่านซ้ำ 47.5s | [final log](evidence/ref-05/browser.log), [REF-05 7 scenarios](evidence/ref-05/ref05-browser-evidence.json), [REF-03 regression](evidence/ref-05/ref03-regression-evidence.json) |
+| `corepack pnpm test` | ผ่าน static 4 files / 175 tests และ runtime 83 files / 636 tests รวม 811 tests; เพิ่ม 19 behavior tests | [log ใน `frontend-test.log`](https://linear.app/parinyadagon/issue/PAR-214) |
+| `corepack pnpm typecheck` | ผ่าน exit 0 | [log ใน `frontend-typecheck.log`](https://linear.app/parinyadagon/issue/PAR-214) |
+| `corepack pnpm lint` | ผ่าน zero-warning และ deprecated API/package gates; ESLint 9 dependency exception เดิม | [log ใน `frontend-lint.log`](https://linear.app/parinyadagon/issue/PAR-214) |
+| `corepack pnpm build` | ผ่าน Next.js 16.3.4 production build exit 0 | [log ใน `frontend-build.log`](https://linear.app/parinyadagon/issue/PAR-214) |
+| `bash infra/app.sh preview` | Linux container rebuild/start ผ่านจาก worktree REF-05 | [log ใน `preview-build.log`](https://linear.app/parinyadagon/issue/PAR-214), [image record](evidence/ref-05/checks.json) |
+| `bash infra/app.sh smoke --mode preview` | ผ่าน TLS/web/assets/liveness/readiness/routing/error envelope | [log ใน `preview-smoke.log`](https://linear.app/parinyadagon/issue/PAR-214) |
+| Playwright REF-05 และ existing REF-03 specs, `--workers=1` | ผ่าน 2/2 tests รอบแรก 48.2s; รอบเก็บ JSON attachments ผ่านซ้ำ 47.5s | [final log ใน `browser.log`](https://linear.app/parinyadagon/issue/PAR-214), [REF-05 7 scenarios](evidence/ref-05/ref05-browser-evidence.json), [REF-03 regression](evidence/ref-05/ref03-regression-evidence.json) |
 
-รัน Frontend จาก `apps/frontend` บน Windows และ infrastructure ผ่าน Git Bash. Browser ใช้ Chromium กับ HTTPS Preview, Go API และ PostgreSQL จริง; REF-05 ใช้ viewport 390×844. Opt-in `REF05_E2E=1` และ credentials ของ dedicated local fixture ผ่าน environment; REF-03 regression ใช้ fixture เดียวกันผ่าน environment ของตนเอง. ไม่ export credentials, tokens, cookies, IDs, raw RSC หรือ financial payloads. RSC replay เป็น payload จริงที่จับก่อน target Delete และใช้ matching query/router tree. Fault injection อีกแบบ abort browser list read; ไม่มี fabricated success response. ปิด auth trace/video/screenshots; [ภาพหลักฐาน](evidence/ref-05/results-heading.png) ตัดเฉพาะหัวข้อ results.
+รัน Frontend จาก `apps/frontend` บน Windows และ infrastructure ผ่าน Git Bash. Browser ใช้ Chromium กับ HTTPS Preview, Go API และ PostgreSQL จริง; REF-05 ใช้ viewport 390×844. Opt-in `REF05_E2E=1` และ credentials ของ dedicated local fixture ผ่าน environment; REF-03 regression ใช้ fixture เดียวกันผ่าน environment ของตนเอง. ไม่ export credentials, tokens, cookies, IDs, raw RSC หรือ financial payloads. RSC replay เป็น payload จริงที่จับก่อน target Delete และใช้ matching query/router tree. Fault injection อีกแบบ abort browser list read; ไม่มี fabricated success response. ปิด auth trace/video/screenshots; [ภาพหลักฐาน ใน `results-heading.png`](https://linear.app/parinyadagon/issue/PAR-214) ตัดเฉพาะหัวข้อ results.
 
-Root ทำ deslop/diff check, อ่าน Markdown และเทียบ TXN-09/10/25–28 กับ PRD. ตรวจ relative targets และ render styled HTML ทั้งสอง workflows ที่ 390/1440px; prose/footer ที่เพิ่มไม่ล้น viewport และ SVG ใช้ scroll container เดิมบนจอแคบ. Checker รอบแรกจับ link ที่มี parentheses ผิด แก้ parser แล้วตรวจผ่านโดยไม่แก้ source link. Log artifacts ตัด trailing whitespace และแทน local worktree path; คงผลคำสั่งจริงไว้.
+Root ทำ deslop/diff check, อ่าน Markdown และเทียบ TXN-09/10/25–28 กับ PRD. ตรวจ relative targets และ render styled HTML ทั้งสอง workflows ที่ 390/1440px; prose/footer ที่เพิ่มไม่ล้น viewport และ SVG ใช้ scroll container เดิมบนจอแคบ. Checker รอบแรกจับ link ที่มี parentheses ผิด แก้ parser แล้วตรวจผ่านโดยไม่แก้ source link. ก่อนส่ง PR เดิม Log artifacts ตัด trailing whitespace และแทน local worktree path; คงผลคำสั่งจริงไว้.
 
 ข้อจำกัด: ไม่รัน backend full/unit/database/race suites เพราะ backend ไม่เปลี่ยน; ไม่รัน Safari หรือ physical mobile device. Linux Preview build/browser ผ่าน แต่ไม่ใช้แทน GitHub Actions; ผล CI ล่าสุดอยู่ใน PR/Linear. Owner acceptance ยังไม่ได้เกิดขึ้น.
 
 ## เกณฑ์ตรวจรับ
 
 - [x] ส่งมอบ scoped implementation และ regression tests พร้อมหลักฐานจริงครบ.
-- [x] ส่ง implementation/tests/docs/evidence ชุดเดียวในหนึ่ง PR ที่อ้างอิงจาก Linear; generated output ไม่ได้รับผล.
+- [x] ส่ง implementation/tests/docs/evidence ชุดเดียวใน PR เดิมที่อ้างอิงจาก Linear; ปัจจุบัน logs/ภาพอยู่ใน attachment ของ PAR-214; generated output ไม่ได้รับผล.
 - [x] Checks ที่ตรง scope ผ่านและแยกผ่าน/ไม่ผ่าน/ข้าม/ยังไม่ได้รันตามจริง.
 - [ ] Owner ยืนยันผลและ limitations ก่อนปิด Task; parent ยังรอ owner acceptance ผลรวม.
 

@@ -2,6 +2,10 @@
 
 ผลตรวจ [PAR-211](https://linear.app/parinyadagon/issue/PAR-211) วันที่ 11 ตุลาคม 2026 บน `codex/par-211-edit-recovery` เริ่มจาก `origin/main` ที่ `96795a9` แล้ว rebase บน `829bc7d` ซึ่งรวม PAR-210 ก่อนตรวจรอบสุดท้าย Source ของ Edit ในสอง base เหมือนกัน งานนี้รักษาพฤติกรรมเดิมตาม [PRD CON-02–05](prd-thai.md) และ [Edit workflow](workflows/09-edit-transaction/README.md)
 
+ภาพ `.png` เดิมใน `docs/product/evidence/ref-02` ย้ายไป attachment `ref-02-run-evidence.zip` ใน [PAR-211](https://linear.app/parinyadagon/issue/PAR-211) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+
+ไฟล์ JSON เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+
 ## Implementation
 
 [Container](../../apps/frontend/features/transactions/edit/transaction-edit-content.tsx) ใช้ [recovery reducer](../../apps/frontend/features/transactions/edit/edit-recovery.ts) แทน recovery setters เก้าตัว โดยแยก `unloaded`, `ready`, `read-required`, `comparing`, `reading`, `updating`, `saved`, `returning` และ `session-ended` ข้อมูลที่จำเป็นอยู่กับ phase นั้น ส่วน View props derive จาก state
@@ -61,11 +65,11 @@ Scenario สร้าง test user/account ของตนเอง ใช้ fi
 
 Final browser ใช้ build ID `2bH2vhD7mF5GEv52G8ncV` จาก source หลัง rebase มี source/server hashes ใน `.audit/par-211-final-artifact.json` และ startup log ของ standalone port 3100 ภาพ `saved-refresh-failure.png` แสดง draft 2.50, fields/submit ที่ disabled และปุ่ม retry; `saved-refresh-recovered.png` เป็น list หลัง retry ภาพ Light/Dark แปดภาพจากสี่ขนาดหน้าจอตรวจ keyboard/focus และ clipping อัตโนมัติ อ่านภาพ saved failure และ Dark 320 ด้วยตาแล้ว
 
-[Browser evidence JSON](evidence/ref-02/browser.json) คัดจาก `ref02-redacted-evidence` attachment ของ run ที่ผ่าน มี allowlist เฉพาะ timestamp, fixture completion, draft, counts, persisted version/amount, return path และ page error count ไม่มี user ID, cookie, CSRF, password, command หรือ raw response ภาพ main จาก run เดียวกันแสดง [saved refresh failure](evidence/ref-02/saved-refresh-failure.png) และ [list หลัง retry](evidence/ref-02/saved-refresh-recovered.png)
+[Browser evidence JSON](evidence/ref-02/browser.json) คัดจาก `ref02-redacted-evidence` attachment ของ run ที่ผ่าน มี allowlist เฉพาะ timestamp, fixture completion, draft, counts, persisted version/amount, return path และ page error count ไม่มี user ID, cookie, CSRF, password, command หรือ raw response ภาพ main จาก run เดียวกันแสดง [saved refresh failure ใน `saved-refresh-failure.png`](https://linear.app/parinyadagon/issue/PAR-211) และ [list หลัง retry ใน `saved-refresh-recovered.png`](https://linear.app/parinyadagon/issue/PAR-211)
 
 Browser plugin ไม่อยู่ใน skills ของ session จึงใช้ Playwright ที่ repository มีอยู่ Baseline Preview ไม่ผ่านขั้นสร้าง test user เพราะ HTTP 429 จึงเปลี่ยนไป Dev โดยไม่ reset quota/ข้อมูลเดิม ไม่ถือ Preview รอบนั้นเป็น Edit regression รอบ lint ที่รันพร้อม static probes หยุดด้วย ENOENT ของไฟล์ชั่วคราว แล้วรันใหม่หลัง probes จบผ่านโดยไม่แก้ source Package gate แสดง known exception ของ ESLint 9.39.5 ตาม policy เดิม ไม่เพิ่มข้อยกเว้น
 
-Local logs อยู่ใน `.audit/par-211-*.log` และ screenshots/traces ใน ignored `apps/frontend/test-results/par-211-*` Component tests ใช้ injected promises ควบคุม error/race paths ไม่อ้างว่าเป็น full-stack mutation ทุกกรณี
+ในรอบตรวจเดิม Local logs เก็บที่ `.audit/par-211-*.log` และ screenshots/traces เก็บที่ ignored `apps/frontend/test-results/par-211-*` Component tests ใช้ injected promises ควบคุม error/race paths ไม่อ้างว่าเป็น full-stack mutation ทุกกรณี
 
 Runtime รอบแรกไม่ผ่านสอง timeout 5 วินาทีและหนึ่ง amount assertion ใน Income suite รัน Income suite เดิมแยกผ่าน 14/14 และ runtime ทั้งชุดผ่าน 585/585 โดยไม่แก้ source/assertions/timeouts ไม่สรุปสาเหตุจากผลนี้เพียงอย่างเดียว Browser implementation รอบแรกผ่าน fixture หลักแต่ฟอร์มกรณีเพิ่มมี invalid amount `1.002.50` จึงไม่ถึง mutation อาการชี้ให้ตรวจ readiness ของ bindings หลัง navigation แก้ harness ให้รอผล same-version read ผ่าน UI และตรวจค่า `2.50` ก่อน submit แล้วรันผ่าน Typecheck และ ESLint ของ spec ผ่านหลังปรับ รอบ lint ที่เรียกจาก root ผ่าน `pnpm --dir` ถูก package-manager version gate ปฏิเสธก่อน ESLint จึงใช้ Frontend cwd ตาม README แล้วผ่าน ไม่เปลี่ยน package-manager version
 
@@ -74,7 +78,7 @@ Runtime รอบแรกไม่ผ่านสอง timeout 5 วินา�
 | เกณฑ์ | ผล |
 |---|---|
 | Scope พร้อม behavior tests ที่จับ regression | ผ่าน component/schema ก่อนและหลัง refactor และ final browser จาก production build |
-| หนึ่ง PR รวม implementation/tests/docs | ครบใน change นี้ รวม browser evidence; generated output ไม่ได้รับผล |
+| หนึ่ง PR รวม implementation/tests/docs | ครบใน change เดิม รวม browser evidence; ปัจจุบันภาพอยู่ใน attachment ของ PAR-211; generated output ไม่ได้รับผล |
 | Checks ตรง scope และผลผ่าน/ไม่ผ่าน/ข้ามพร้อมหลักฐาน | ผ่าน local checks ตามตาราง พร้อมบันทึกรอบไม่ผ่านและ suites ที่ไม่ได้รัน |
 | Owner review ยืนยันผล/limitations ก่อนปิด Task | **รอเจ้าของตรวจรับ** Automated และ independent review ไม่แทนคำยืนยันเจ้าของ |
 

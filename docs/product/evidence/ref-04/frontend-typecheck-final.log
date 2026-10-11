@@ -1,6 +1,0 @@
-
-> frontend@0.1.0 typecheck C:\Users\Parinya\.codex\worktrees\ref-04-form-orchestration\finance-tracker\apps\frontend
-> next typegen && tsc --noEmit
-
-Generating route types...
-✓ Types generated successfully

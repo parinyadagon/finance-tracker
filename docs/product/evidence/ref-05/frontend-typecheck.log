@@ -1,6 +1,0 @@
-
-> frontend@0.1.0 typecheck <worktree>\apps\frontend
-> next typegen && tsc --noEmit
-
-Generating route types...
-✓ Types generated successfully
