@@ -13,6 +13,124 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@/features/transactions/api/revalidate", () => ({ invalidateTransactionViews: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 
+it("keeps an ordinary reload failure editable without discarding the draft", async () => {
+  const read = vi.fn().mockRejectedValue(APIError.network());
+  const update = vi.fn().mockResolvedValue({ ...detail, version: 2, amountMinor: "15025" });
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} read={read} update={update} invalidate={vi.fn().mockResolvedValue(undefined)} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText(/อ่านข้อมูลล่าสุดไม่ได้/);
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("150.25");
+  expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/transactions"));
+  expect(update.mock.calls[0][1]).toMatchObject({ version: 1, amountMinor: "15025" });
+});
+
+it("keeps a conflict comparison and its blocker when a fresh read fails", async () => {
+  const latest = { ...detail, version: 2, note: "latest note" };
+  const update = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT", {}, undefined, undefined, latest));
+  const read = vi.fn().mockRejectedValue(APIError.network());
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} read={read} update={update} />);
+  fireEvent.change(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), { target: { value: "draft note" } });
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await screen.findByText(/ข้อมูลถูกแก้จากอุปกรณ์อื่น/);
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  await screen.findByText(/อ่านข้อมูลล่าสุดไม่ได้/);
+  expect(screen.getByText("latest note")).toBeVisible();
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("draft note");
+  expect(screen.getByRole("button", { name: "บันทึกการแก้ไข" })).toBeDisabled();
+  expect(update).toHaveBeenCalledOnce();
+});
+
+it("retains the accepted latest comparison after refresh failure and retries only navigation", async () => {
+  const update = vi.fn().mockRejectedValue(APIError.network());
+  const read = vi.fn().mockResolvedValue({ ...snapshot, transaction: { ...detail, version: 2, amountMinor: "15025" } });
+  const invalidate = vi.fn().mockRejectedValueOnce(new Error("refresh failed")).mockResolvedValue(undefined);
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions?page=2" initialNow={now} update={update} read={read} invalidate={invalidate} />);
+  fireEvent.change(screen.getByLabelText("จำนวนเงิน (บาท)"), { target: { value: "150.25" } });
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/);
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" }));
+  fireEvent.click(await screen.findByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ" }));
+  await screen.findByText(/บันทึกสำเร็จ แต่โหลดรายการล่าสุดไม่ได้/);
+  expect(screen.getByText(/ข้อมูลล่าสุดจากระบบ · Version 2/)).toBeVisible();
+  expect(screen.getByLabelText("จำนวนเงิน (บาท)")).toHaveValue("150.25");
+  expect(screen.queryByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "ลองกลับรายการอีกครั้ง" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/transactions?page=2"));
+  expect(update).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledOnce();
+  expect(invalidate).toHaveBeenCalledTimes(2);
+});
+
+it("locks repeated submissions and reads before a pending update settles", async () => {
+  const update = vi.fn().mockReturnValue(new Promise(() => {}));
+  const read = vi.fn();
+  const { container } = render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} read={read} />);
+  const form = container.querySelector("form")!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole("button", { name: /ตรวจผล \/ โหลดข้อมูลล่าสุด/ }));
+  expect(read).not.toHaveBeenCalled();
+  expect(update.mock.calls[0][1]).toMatchObject({ version: 1, amountMinor: "125075" });
+  expect(screen.getByRole("button", { name: /บันทึกการแก้ไข/ })).toBeDisabled();
+});
+
+it.each(["read", "update"] as const)("aborts a pending %s when a route replaces the keyed edit container", async (operation) => {
+  let resolve!: (value: typeof snapshot & typeof detail) => void;
+  const pending = new Promise<typeof snapshot & typeof detail>((done) => { resolve = done; });
+  const read = vi.fn().mockReturnValue(pending), update = vi.fn().mockReturnValue(pending);
+  const props = { initial: { snapshot }, returnTo: "/transactions", initialNow: now, read, update };
+  const { rerender } = render(<TransactionEditContent key={detail.id} id={detail.id} {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: operation === "read" ? "ตรวจผล / โหลดข้อมูลล่าสุด" : "บันทึกการแก้ไข" }));
+  const request = operation === "read" ? read : update;
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  const signal: AbortSignal = request.mock.calls[0][operation === "read" ? 1 : 2];
+  const next = { ...detail, id: "55555555-5555-4555-8555-555555555555", note: "next route" };
+  rerender(<TransactionEditContent key={next.id} id={next.id} {...props} initial={{ snapshot: { ...snapshot, transaction: next } }} />);
+  expect(signal.aborted).toBe(true);
+  await act(async () => resolve({ ...snapshot, ...detail, version: 2, note: "OLD RESPONSE" }));
+  expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toHaveValue("next route");
+  expect(screen.queryByText("OLD RESPONSE")).not.toBeInTheDocument();
+  expect(replace).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it.each(["resolve", "reject"] as const)("ignores a late invalidation %s after session reset", async (outcome) => {
+  let resolve!: () => void, reject!: (error: Error) => void;
+  const pending = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
+  const update = vi.fn().mockResolvedValue({ ...detail, version: 2 });
+  const invalidate = vi.fn().mockReturnValue(pending);
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} invalidate={invalidate} />);
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledOnce());
+  act(() => clearBrowserSessionState());
+  await act(async () => { if (outcome === "resolve") resolve(); else reject(new Error("LATE PRIVATE")); });
+  expect(screen.getByText(/เซสชันสิ้นสุดแล้ว/)).toBeVisible();
+  expect(screen.queryByLabelText("จำนวนเงิน (บาท)")).not.toBeInTheDocument();
+  expect(screen.queryByText(/บันทึกสำเร็จ แต่โหลดรายการล่าสุดไม่ได้|LATE PRIVATE/)).not.toBeInTheDocument();
+  expect(replace).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledOnce();
+});
+
+it.each(["read", "update"] as const)("ignores a late rejected %s after session reset", async (operation) => {
+  let reject!: (error: Error) => void;
+  const pending = new Promise<never>((_, fail) => { reject = fail; });
+  const read = vi.fn().mockReturnValue(pending), update = vi.fn().mockReturnValue(pending);
+  render(<TransactionEditContent id={detail.id} initial={{ snapshot }} returnTo="/transactions" initialNow={now} update={update} read={read} />);
+  fireEvent.click(screen.getByRole("button", { name: operation === "read" ? "ตรวจผล / โหลดข้อมูลล่าสุด" : "บันทึกการแก้ไข" }));
+  await waitFor(() => expect(operation === "read" ? read : update).toHaveBeenCalledOnce());
+  act(() => clearBrowserSessionState());
+  await act(async () => reject(new Error("LATE PRIVATE")));
+  expect(screen.getByText(/เซสชันสิ้นสุดแล้ว/)).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(replace).not.toHaveBeenCalled();
+});
+
 it("warns about the selected account's negative balance without blocking an Income edit or losing its return query", async () => {
   const update = vi.fn().mockResolvedValue({ ...detail, version: 2 });
   const returnTo = "/transactions?search=salary&type=income";
