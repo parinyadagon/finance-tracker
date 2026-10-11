@@ -25,6 +25,7 @@ import { changePassword } from "./password-change-fixture";
 import { resolveAPIRequestTarget } from "./request-target";
 import { verifyBackendRefactor, verifyPersistedSessionExpiry } from "./backend-refactor-validation-fixture";
 import { verifyTransactionLifecycle } from "./transaction-lifecycle-fixture";
+import { verifyTransactionLifecycleState, verifyLifecycleSessionReset } from "./transaction-lifecycle-state-fixture";
 
 test.describe.configure({ mode: "serial" });
 
@@ -596,6 +597,16 @@ test.describe("enabled public Sign Up", () => {
       await verifyBackendRefactor(page, anonymousPage, info);
     } finally { await context.close(); await anonymous.close(); }
   });
+  test("verifies lifecycle phases, duplicate events and Undo recovery", async ({ browser }, info) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/transactions");
+      await verifyTransactionLifecycleState(page, info);
+    } finally { await context.close(); }
+  });
   test("verifies Delete, Undo, conflicts, recovery and automatic cleanup", async ({ browser }, info) => {
     test.skip(process.env.FT14_E2E_DATABASE_FIXTURES !== "1", "FT-14 requires explicit local Preview database fixture opt-in");
     test.setTimeout(180_000);
@@ -619,6 +630,19 @@ test.describe("enabled public Sign Up", () => {
       await page.goto("/transactions"); await foreignPage.goto("/transactions");
       await verifyTransactionListFullStack(page, foreignPage);
     } finally { await context.close(); await foreignContext.close(); }
+  });
+  test("resets lifecycle after all shared-session scenarios", async ({ browser }, info) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ baseURL: transactionListSession!.baseURL, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/login");
+      expect((await login(page, `e2e_${suffix}`, changedPassword)).status()).toBe(200);
+      await expect(page).toHaveURL(/\/$/);
+      await page.goto("/transactions");
+      await verifyLifecycleSessionReset(page, info);
+    } finally { await context.close(); }
   });
 });
 

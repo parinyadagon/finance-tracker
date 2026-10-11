@@ -7,6 +7,8 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import { APIError } from "@/lib/api/error";
 import { clearBrowserSessionState } from "@/lib/api/browser";
 import { detail } from "@/features/transactions/edit/fixtures.test-support";
+import type { readTransactionDetail } from "@/features/transactions/api/browser";
+import type { undoTransaction } from "@/features/transactions/api/lifecycle";
 import { TransactionLifecycleProvider, useTransactionLifecycle } from "./transaction-lifecycle-provider";
 
 const { refresh, replace } = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
@@ -36,6 +38,11 @@ function setup(options: Partial<Parameters<typeof TransactionLifecycleProvider>[
   return { ...result, user: userEvent.setup(), ...props };
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>) { await user.click(screen.getByRole("button", { name: "ลบ" })); await user.click(screen.getByRole("button", { name: "ยืนยันลบ" })); }
+function deferred<T>() {
+  let complete: (value: T) => void = () => { throw new Error("Deferred promise not initialized"); };
+  const promise = new Promise<T>((resolve) => { complete = resolve; });
+  return { promise, complete };
+}
 beforeEach(() => { refresh.mockClear(); replace.mockClear(); window.history.replaceState(null, "", "/transactions"); });
 afterEach(() => { toast.close(); vi.restoreAllMocks(); });
 
@@ -59,6 +66,79 @@ it("requires a fresh read and new confirmation after version conflict", async ()
   expect(await screen.findByText("ข้อมูลล่าสุด")).toBeVisible(); expect(remove).toHaveBeenCalledOnce();
   await s.user.click(screen.getByRole("button", { name: "ยืนยันลบ" }));
   await waitFor(() => expect(remove).toHaveBeenCalledTimes(2)); expect(remove.mock.calls[1][1]).toBe(7);
+});
+
+it("locks duplicate Delete and Undo events before the next render", async () => {
+  const deletion = deferred<typeof deleted>(), restoration = deferred<typeof detail>();
+  const remove = vi.fn(() => deletion.promise), restore = vi.fn(() => restoration.promise);
+  const s = setup({ remove, restore });
+  await s.user.click(screen.getByRole("button", { name: "ลบ" }));
+  const confirmButton = screen.getByRole("button", { name: "ยืนยันลบ" });
+  act(() => { fireEvent.click(confirmButton); fireEvent.click(confirmButton); });
+  expect(remove).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "กำลังลบ…" })).toBeDisabled();
+  await act(async () => deletion.complete(deleted));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  act(() => { fireEvent.click(undo); fireEvent.click(undo); });
+  expect(restore).toHaveBeenCalledOnce();
+  expect(restore.mock.calls[0]).toEqual([token, expect.any(AbortSignal)]);
+  await act(async () => restoration.complete({ ...detail, version: 3 }));
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+
+it("allows Undo retry only after a missing latest read and explicit user action", async () => {
+  const restore = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValue({ ...detail, version: 3 });
+  const read = vi.fn().mockRejectedValue(APIError.http(404, "NOT_FOUND"));
+  const s = setup({ restore, read });
+  await confirm(s.user);
+  await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  const check = await screen.findByRole("button", { name: "ตรวจข้อมูลล่าสุด" });
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  await s.user.click(check);
+  expect(await screen.findByText("รายการยังไม่กลับมา สามารถลอง Undo อีกครั้งได้")).toBeVisible();
+  expect(read).toHaveBeenCalledWith(detail.id, expect.any(AbortSignal));
+  expect(restore).toHaveBeenCalledOnce();
+  await s.user.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+  expect(restore).toHaveBeenCalledTimes(2);
+  expect(restore.mock.calls[1][0]).toBe(token);
+});
+
+it.each(["reset", "unmount"])("aborts a pending Delete recovery read on %s and ignores its late result", async (end) => {
+  const latest = deferred<typeof detail>();
+  const read = vi.fn<typeof readTransactionDetail>(() => latest.promise);
+  const remove = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT"));
+  const s = setup({ read, remove });
+  await confirm(s.user);
+  await s.user.click(await screen.findByRole("button", { name: "โหลดข้อมูลล่าสุด" }));
+  const signal = read.mock.calls[0][1];
+  expect(signal?.aborted).toBe(false);
+  if (end === "reset") act(() => clearBrowserSessionState());
+  else s.unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => latest.complete({ ...detail, version: 7, note: "late read" }));
+  expect(screen.queryByText("late read")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(s.invalidate).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it.each(["reset", "unmount"])("aborts a pending Undo on %s and ignores its late success", async (end) => {
+  const latest = deferred<typeof detail>();
+  const restore = vi.fn<typeof undoTransaction>(() => latest.promise);
+  const s = setup({ restore });
+  await confirm(s.user);
+  await waitFor(() => expect(s.invalidate).toHaveBeenCalledOnce());
+  await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  const signal = restore.mock.calls[0][1];
+  if (end === "reset") act(() => clearBrowserSessionState());
+  else s.unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => latest.complete({ ...detail, version: 3 }));
+  expect(screen.queryByText("Undo สำเร็จ")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  expect(s.invalidate).toHaveBeenCalledOnce();
 });
 
 it("keeps Undo usable while refresh fails and retries only invalidation", async () => {
@@ -146,6 +226,43 @@ it("retains read recovery after the monotonic deadline without reusing a token",
   await waitFor(() => expect(screen.getByText("Undo ได้อีก 0 วินาที")).toBeVisible());
   await s.user.click(screen.getByRole("button", { name: "ตรวจข้อมูลล่าสุด" }));
   await waitFor(() => expect(read).toHaveBeenCalledOnce()); expect(restore).toHaveBeenCalledOnce();
+});
+
+it("keeps expired in-flight Undo recovery read-only after a late unknown result", async () => {
+  let elapsed = 0;
+  const response = deferred<typeof detail>();
+  const restore = vi.fn(() => response.promise.then(() => { throw APIError.network(); }));
+  const read = vi.fn().mockRejectedValue(APIError.http(404, "NOT_FOUND"));
+  const s = setup({ restore, read, clock: () => elapsed });
+  await confirm(s.user);
+  await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  elapsed = 10000;
+  await waitFor(() => expect(screen.getByText("Undo ได้อีก 0 วินาที")).toBeVisible());
+  expect(screen.getByRole("button", { name: "กำลังตรวจ…" })).toBeDisabled();
+  await act(async () => response.complete(detail));
+  await s.user.click(await screen.findByRole("button", { name: "ตรวจข้อมูลล่าสุด" }));
+  expect(await screen.findByText("ไม่พบรายการที่ใช้งานได้ และช่วง Undo สิ้นสุดแล้ว")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  expect(restore).toHaveBeenCalledOnce();
+});
+
+it.each(["reset", "unmount"])("aborts a pending Undo recovery read on %s and ignores its late result", async (end) => {
+  const latest = deferred<typeof detail>();
+  const read = vi.fn<typeof readTransactionDetail>(() => latest.promise);
+  const restore = vi.fn().mockRejectedValue(APIError.network());
+  const s = setup({ read, restore });
+  await confirm(s.user);
+  await s.user.click(await screen.findByRole("button", { name: "Undo" }));
+  await s.user.click(await screen.findByRole("button", { name: "ตรวจข้อมูลล่าสุด" }));
+  const signal = read.mock.calls[0][1];
+  if (end === "reset") act(() => clearBrowserSessionState());
+  else s.unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => latest.complete({ ...detail, version: 3 }));
+  expect(screen.queryByText("ตรวจแล้วรายการกลับมาใช้งานได้")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "ตรวจข้อมูลล่าสุด" })).not.toBeInTheDocument();
+  expect(s.invalidate).toHaveBeenCalledOnce();
+  expect(restore).toHaveBeenCalledOnce();
 });
 
 it("returns to the page after the last Undo succeeds through direct Tab entry", async () => {
