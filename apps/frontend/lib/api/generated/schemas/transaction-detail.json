@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/transaction-detail",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "income"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sourceAccountId": {
+            "type": "null"
+          },
+          "destinationAccountId": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "expense"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "destinationAccountId": {
+            "type": "null"
+          },
+          "sourceAccountId": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "income",
+        "expense",
+        "transfer",
+        "adjustment"
+      ]
+    },
+    "amountMinor": {
+      "not": {
+        "pattern": "^0+$"
+      },
+      "type": "string",
+      "pattern": "^[0-9]{1,14}$"
+    },
+    "sourceAccountId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sourceAccountName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "destinationAccountId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "destinationAccountName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "categoryId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "categoryName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+      "x-ecmascript-date-parse": true
+    },
+    "version": {
+      "type": "integer",
+      "maximum": 2147483647,
+      "minimum": 1
+    },
+    "sourceAccountArchived": {
+      "type": "boolean"
+    },
+    "destinationAccountArchived": {
+      "type": "boolean"
+    },
+    "categoryArchived": {
+      "type": "boolean"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "amountMinor",
+    "sourceAccountId",
+    "sourceAccountName",
+    "destinationAccountId",
+    "destinationAccountName",
+    "categoryId",
+    "categoryName",
+    "note",
+    "occurredAt",
+    "version",
+    "sourceAccountArchived",
+    "destinationAccountArchived",
+    "categoryArchived"
+  ]
+}

@@ -141,6 +141,11 @@ const eslintConfig = defineConfig([
       ...importRules([parentRelativeImport, generatedImports]),
     },
   },
+  {
+    // Pinned Ajv standalone output retains universal parameters and branch locals.
+    files: ["lib/api/generated/validators/*.mjs"],
+    rules: { "@typescript-eslint/no-unused-vars": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

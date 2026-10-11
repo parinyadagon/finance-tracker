@@ -176,7 +176,9 @@ pnpm dev
 bash infra/app.sh generate-contracts
 ```
 
-คำสั่ง `check` generate ซ้ำ ตรวจ drift ของ Platform/Auth/Ledger contracts แล้วรัน Frontend test/lint/build
+คำสั่ง `check` install จาก frozen lockfile แล้ว generate ลง temporary tree ตรวจ inventory/manifest/bytes ของ Platform/Auth/Ledger contracts, JSON Schema และ standalone validators โดยไม่แก้ tracked outputs ก่อนรัน Frontend test/lint/typecheck/build
+
+PAR-221 มี [TransactionDetail schema pilot](lib/api/schema-pilot/transaction-detail.ts) ที่ import standalone Ajv output โดยไม่ compile schema ใน browser/server Production callers ยังใช้ guards เดิม Dependencies ของ build tool pin Ajv 8.20.0 และ `schema-ajv-formats` alias ของ ajv-formats 3.0.1 โดยคง optional formats 2.1.1 ของ form resolver เดิม ดู [compatibility matrix/validation](../../docs/architecture/schema-generation-pilot.md) และ [proposed DEC-0010](../../docs/decisions/0010-generated-schema-compatibility-pilot.md)
 
 Ledger runtime guards ตรวจ `type` จากค่าต้นฉบับว่าเป็น primitive string ก่อนตรวจ enum ใน [Account summary](lib/api/account.ts), [Transaction detail](lib/api/transaction.ts) และ [Transaction summary/filter options](features/transactions/api/contract.ts) ไม่แปลง array หรือ object เป็น string เพื่อยอมรับ DTO ข้อมูล success ที่ไม่ผ่าน guard เป็น protocol error ทั้ง server/browser transports ส่วน conflict ที่มี envelope ถูกต้องยังเป็น safe HTTP error โดยตัด snapshot ที่ไม่ผ่าน guard ออก และคง field allowlist ของ snapshot ที่ถูกต้องตามเดิม
 

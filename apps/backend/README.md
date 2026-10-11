@@ -1,5 +1,7 @@
 # Backend
 
+PAR-221 เพิ่ม [build-only endpoint overlay](internal/ledger/adapter/http/contracts/transaction_detail.go), [platform schema renderer](internal/platform/contractschema/schema.go) และ [CLI catalog](cmd/contractschema/registry.go) เพื่อ generate JSON Schema จาก actual Go DTO โดยไม่เพิ่ม schema hooks/dependencies ใน production HTTP package Wire fields และ tygo outputs เดิมคงเดิม ดู [pipeline/compatibility/status](../../docs/architecture/schema-generation-pilot.md) และ [proposed DEC-0010](../../docs/decisions/0010-generated-schema-compatibility-pilot.md)
+
 FIX-07 เชื่อม Ledger/PostgreSQL, Platform Idempotency และ cleanup worker กับ safe diagnostics โดยเก็บ cause ภายในและแสดงเฉพาะ fixed operation/category ดู [ผล checks, fault/retry evidence และ owner checklist](../../docs/product/fix-07-validation.md)
 
 FIX-05 แยก lifecycle SQL ของ Delete/Undo จาก detail query โดยคง owner scope, token lookup และ transaction locks ดู [ผล validation และ owner checklist](../../docs/product/fix-05-validation.md)

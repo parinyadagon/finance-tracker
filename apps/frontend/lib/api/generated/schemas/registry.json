@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "name": "transaction-detail",
+      "dto": "TransactionDetailResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    }
+  ]
+}
