@@ -1,0 +1,277 @@
+ Container finance-tracker-backend-caddy-1 Recreate
+ Container finance-tracker-backend-caddy-1 Recreated
+ Container finance-tracker-backend-caddy-1 Starting
+ Container finance-tracker-backend-caddy-1 Started
+ Image finance-tracker-backend-web-preview Building
+ Image finance-tracker-backend-migrate-preview Building
+ Image finance-tracker-backend-api-preview Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.94kB done
+#1 DONE 0.0s
+
+#2 [web-preview internal] load build definition from Dockerfile
+#2 transferring dockerfile: 907B done
+#2 DONE 0.1s
+
+#3 [api-preview internal] load build definition from Dockerfile
+#3 transferring dockerfile: 569B 0.0s done
+#3 DONE 0.1s
+
+#4 [api-preview internal] load metadata for docker.io/library/golang:1.27.1-bookworm
+#4 DONE 0.1s
+
+#5 [migrate-preview internal] load .dockerignore
+#5 transferring context: 124B 0.0s done
+#5 DONE 0.0s
+
+#6 [migrate-preview internal] load build context
+#6 DONE 0.0s
+
+#7 [migrate-preview build 1/8] FROM docker.io/library/golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b
+#7 resolve docker.io/library/golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b 0.1s done
+#7 DONE 0.1s
+
+#8 [web-preview internal] load metadata for docker.io/library/node:22.17.0-bookworm-slim
+#8 ...
+
+#7 [api-preview build 1/8] FROM docker.io/library/golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b
+#7 resolve docker.io/library/golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b 0.1s done
+#7 DONE 0.1s
+
+#6 [api-preview internal] load build context
+#6 transferring context: 16.88kB 0.1s done
+#6 DONE 0.2s
+
+#8 [web-preview internal] load metadata for docker.io/library/node:22.17.0-bookworm-slim
+#8 ...
+
+#6 [migrate-preview internal] load build context
+#6 DONE 0.2s
+
+#9 [migrate-preview build 3/8] COPY go.mod go.sum ./
+#9 CACHED
+
+#10 [migrate-preview build 6/8] COPY internal ./internal
+#10 CACHED
+
+#11 [migrate-preview stage-1 1/3] COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+#11 CACHED
+
+#12 [migrate-preview build 4/8] RUN go mod download
+#12 CACHED
+
+#13 [migrate-preview build 5/8] COPY cmd ./cmd
+#13 CACHED
+
+#14 [migrate-preview build 8/8] RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api &&     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
+#14 CACHED
+
+#15 [migrate-preview stage-1 2/3] COPY --from=build /out/api /api
+#15 CACHED
+
+#16 [migrate-preview build 7/8] COPY migrations ./migrations
+#16 CACHED
+
+#17 [migrate-preview build 2/8] WORKDIR /src
+#17 CACHED
+
+#18 [migrate-preview stage-1 3/3] COPY --from=build /out/migrate /migrate
+#18 CACHED
+
+#13 [api-preview build 5/8] COPY cmd ./cmd
+#13 CACHED
+
+#16 [api-preview build 7/8] COPY migrations ./migrations
+#16 CACHED
+
+#14 [api-preview build 8/8] RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api &&     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
+#14 CACHED
+
+#10 [api-preview build 6/8] COPY internal ./internal
+#10 CACHED
+
+#9 [api-preview build 3/8] COPY go.mod go.sum ./
+#9 CACHED
+
+#11 [api-preview stage-1 1/3] COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+#11 CACHED
+
+#15 [api-preview stage-1 2/3] COPY --from=build /out/api /api
+#15 CACHED
+
+#17 [api-preview build 2/8] WORKDIR /src
+#17 CACHED
+
+#12 [api-preview build 4/8] RUN go mod download
+#12 CACHED
+
+#18 [api-preview stage-1 3/3] COPY --from=build /out/migrate /migrate
+#18 CACHED
+
+#19 [migrate-preview] exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:da7410c898b0acf692d2b565031942172e93d307d750eafa311dce02703fa842 done
+#19 exporting config sha256:91614690b5f03f4d84bc09205be064210aa4e023166328136ff8067767455b51 done
+#19 exporting attestation manifest sha256:b34f4001c55b4d1625fcf9021244353729703f0ded326118cf9250c85c3f2eb0
+#19 exporting attestation manifest sha256:b34f4001c55b4d1625fcf9021244353729703f0ded326118cf9250c85c3f2eb0 0.1s done
+#19 exporting manifest list sha256:cf4dd40893fec53fadc6131d5a3fc4c7417e756c783083fe856b6b276591351b
+#19 exporting manifest list sha256:cf4dd40893fec53fadc6131d5a3fc4c7417e756c783083fe856b6b276591351b 0.1s done
+#19 naming to docker.io/library/finance-tracker-backend-migrate-preview:latest 0.0s done
+#19 unpacking to docker.io/library/finance-tracker-backend-migrate-preview:latest
+#19 unpacking to docker.io/library/finance-tracker-backend-migrate-preview:latest 0.0s done
+#19 DONE 0.4s
+
+#20 [api-preview] exporting to image
+#20 exporting layers done
+#20 exporting manifest sha256:d0c430e67815c1260632d26af5e2b977e860c71372ef22e0c5a07261d0be3997 done
+#20 exporting config sha256:190235246b78a9eab3be1ac7556b46b8071504bdc7588bec9180edb54664a125 done
+#20 exporting attestation manifest sha256:976a84dacf47a7b2f72f81215bb1be2e94e845fcfbd223e410e88a0e99881015 0.1s done
+#20 exporting manifest list sha256:c5b8291eaf7452d8ba3cf1674e185f0aeea40ccab101598ce2c2d7f064f16530 0.1s done
+#20 naming to docker.io/library/finance-tracker-backend-api-preview:latest done
+#20 unpacking to docker.io/library/finance-tracker-backend-api-preview:latest 0.0s done
+#20 DONE 0.4s
+
+#8 [web-preview internal] load metadata for docker.io/library/node:22.17.0-bookworm-slim
+#8 ...
+
+#21 [api-preview] resolving provenance for metadata file
+#21 DONE 0.0s
+
+#22 [migrate-preview] resolving provenance for metadata file
+#22 DONE 0.0s
+
+#8 [web-preview internal] load metadata for docker.io/library/node:22.17.0-bookworm-slim
+#8 DONE 2.0s
+
+#23 [web-preview internal] load .dockerignore
+#23 transferring context: 122B done
+#23 DONE 0.0s
+
+#24 [web-preview base 1/3] FROM docker.io/library/node:22.17.0-bookworm-slim@sha256:b04ce4ae4e95b522112c2e5c52f781471a5cbc3b594527bcddedee9bc48c03a0
+#24 resolve docker.io/library/node:22.17.0-bookworm-slim@sha256:b04ce4ae4e95b522112c2e5c52f781471a5cbc3b594527bcddedee9bc48c03a0 0.0s done
+#24 DONE 0.0s
+
+#25 [web-preview internal] load build context
+#25 transferring context: 732.16kB 0.1s done
+#25 DONE 0.1s
+
+#26 [web-preview dependencies 2/2] RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+#26 CACHED
+
+#27 [web-preview dependencies 1/2] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#27 CACHED
+
+#28 [web-preview base 2/3] RUN corepack enable && corepack prepare pnpm@10.30.3 --activate
+#28 CACHED
+
+#29 [web-preview base 3/3] WORKDIR /app
+#29 CACHED
+
+#30 [web-preview build 1/3] COPY --from=dependencies /app/node_modules ./node_modules
+#30 CACHED
+
+#31 [web-preview build 2/3] COPY . .
+#31 DONE 0.3s
+
+#32 [web-preview build 3/3] RUN pnpm build
+#32 1.501
+#32 1.501 > frontend@0.1.0 build /app
+#32 1.501 > next build
+#32 1.501
+#32 2.537 ▲ Next.js 16.3.4 (Turbopack)
+#32 2.762 ✓ Running next.config.ts took 224ms
+#32 2.791
+#32 2.856   Creating an optimized production build ...
+#32 17.79 ✓ Compiled successfully in 14.5s
+#32 17.80   Running TypeScript ...
+#32 34.03   Finished TypeScript in 16.1s ...
+#32 34.03   Collecting page data using 11 workers ...
+#32 36.48   Generating static pages using 11 workers (0/12) ...
+#32 37.07   Generating static pages using 11 workers (3/12)
+#32 37.14   Generating static pages using 11 workers (6/12)
+#32 37.32   Generating static pages using 11 workers (9/12)
+#32 37.35 ✓ Generating static pages using 11 workers (12/12) in 864ms
+#32 37.36   Finalizing page optimization ...
+#32 38.25
+#32 38.26 Route (app)
+#32 38.26 ┌ ƒ /
+#32 38.26 ├ ƒ /_not-found
+#32 38.26 ├ ƒ /login
+#32 38.26 ├ ƒ /onboarding
+#32 38.26 ├ ƒ /settings
+#32 38.26 ├ ƒ /settings/accounts
+#32 38.26 ├ ƒ /sign-up
+#32 38.26 ├ ƒ /system-status
+#32 38.26 ├ ƒ /transactions
+#32 38.26 ├ ƒ /transactions/[id]/edit
+#32 38.26 └ ƒ /transactions/new
+#32 38.26
+#32 38.26
+#32 38.26 ƒ Proxy (Middleware)
+#32 38.26
+#32 38.26 ƒ  (Dynamic)  server-rendered on demand
+#32 38.26
+#32 DONE 38.7s
+
+#33 [web-preview runtime 2/5] WORKDIR /app
+#33 CACHED
+
+#34 [web-preview runtime 3/5] COPY --from=build --chown=node:node /app/public ./public
+#34 CACHED
+
+#35 [web-preview runtime 4/5] COPY --from=build --chown=node:node /app/.next/standalone ./
+#35 DONE 1.0s
+
+#36 [web-preview runtime 5/5] COPY --from=build --chown=node:node /app/.next/static ./.next/static
+#36 DONE 0.1s
+
+#37 [web-preview] exporting to image
+#37 exporting layers
+#37 exporting layers 2.0s done
+#37 exporting manifest sha256:646d8000586f9b21229fb16ecc72de39d1c1e14924cdfd464da11ac008dcf475 0.0s done
+#37 exporting config sha256:e5702ea1fd9fe1a6dfd4fe57f484e7607aef7971eba01f45c256fc4ea35e74cf 0.0s done
+#37 exporting attestation manifest sha256:4e9fadf51b0cb9867620a027fbf170a39d4e3fbe38e623ef2c7f2d2125bfa8c4 0.0s done
+#37 exporting manifest list sha256:ff087813064392b06f29591a140cfea7d943809b27e343fbd310474690420ccd
+#37 exporting manifest list sha256:ff087813064392b06f29591a140cfea7d943809b27e343fbd310474690420ccd 0.0s done
+#37 naming to docker.io/library/finance-tracker-backend-web-preview:latest done
+#37 unpacking to docker.io/library/finance-tracker-backend-web-preview:latest
+#37 unpacking to docker.io/library/finance-tracker-backend-web-preview:latest 1.2s done
+#37 DONE 3.5s
+
+#38 [web-preview] resolving provenance for metadata file
+#38 DONE 0.0s
+ Image finance-tracker-backend-web-preview Built
+ Image finance-tracker-backend-migrate-preview Built
+ Image finance-tracker-backend-api-preview Built
+ Container finance-tracker-backend-postgres-preview-1 Running
+ Container finance-tracker-backend-migrate-preview-1 Recreate
+ Container finance-tracker-backend-migrate-preview-1 Recreated
+ Container finance-tracker-backend-api-preview-1 Recreate
+ Container finance-tracker-backend-api-preview-1 Recreated
+ Container finance-tracker-backend-web-preview-1 Recreate
+ Container finance-tracker-backend-web-preview-1 Recreated
+ Container finance-tracker-backend-postgres-preview-1 Waiting
+ Container finance-tracker-backend-postgres-preview-1 Healthy
+ Container finance-tracker-backend-db-provision-preview-1 Starting
+ Container finance-tracker-backend-db-provision-preview-1 Started
+ Container finance-tracker-backend-db-provision-preview-1 Waiting
+ Container finance-tracker-backend-db-provision-preview-1 Exited
+ Container finance-tracker-backend-migrate-preview-1 Starting
+ Container finance-tracker-backend-migrate-preview-1 Started
+ Container finance-tracker-backend-migrate-preview-1 Waiting
+ Container finance-tracker-backend-migrate-preview-1 Exited
+ Container finance-tracker-backend-api-preview-1 Starting
+ Container finance-tracker-backend-api-preview-1 Started
+ Container finance-tracker-backend-web-preview-1 Starting
+ Container finance-tracker-backend-web-preview-1 Started
+ Container finance-tracker-backend-api-preview-1 Waiting
+ Container finance-tracker-backend-web-preview-1 Waiting
+ Container finance-tracker-backend-db-provision-preview-1 Waiting
+ Container finance-tracker-backend-migrate-preview-1 Waiting
+ Container finance-tracker-backend-postgres-preview-1 Waiting
+ Container finance-tracker-backend-db-provision-preview-1 Exited
+ Container finance-tracker-backend-postgres-preview-1 Healthy
+ Container finance-tracker-backend-api-preview-1 Healthy
+ Container finance-tracker-backend-migrate-preview-1 Exited
+ Container finance-tracker-backend-web-preview-1 Healthy
+[preview] https://preview.finance-tracker.localhost/system-status

@@ -1,0 +1,32 @@
+
+ RUN  v4.1.11 <worktree>/apps/frontend
+
+ ❯ features/transactions/lifecycle/transaction-read-state.test.ts (7 tests | 1 failed | 6 skipped) 44ms
+     × retires accumulated IDs after a fresh filtered read without reviving either initial or mounted browser data 38ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  features/transactions/lifecycle/transaction-read-state.test.ts > causal transaction read admission > retires accumulated IDs after a fresh filtered read without reviving either initial or mounted browser data
+AssertionError: expected 1000 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1000
+
+ ❯ features/transactions/lifecycle/transaction-read-state.test.ts:23:35
+     21|     let fresh: TransactionSnapshot<string[]> = initial;
+     22|     await state.reconcile({ signal: new AbortController().signal, read…
+     23|     expect(state.deletedIDs.size).toBe(0);
+       |                                   ^
+     24|     expect(state.revision).toBe(1000);
+     25|     expect(state.current(fresh)).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
+   Start at  20:17:09
+   Duration  1.87s (transform 81ms, setup 509ms, import 74ms, tests 44ms, environment 941ms)

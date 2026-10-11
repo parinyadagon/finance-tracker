@@ -11,6 +11,7 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import type { TransactionViewsStatus } from "@/features/transactions/model/use-transaction-views";
 import type { IncomeViews } from "@/features/transactions/api/browser";
 import type { IncomeFormInput } from "./income-schema";
 import type { classifyTransactionFailure } from "@/features/transactions/model/transaction-failure";
@@ -23,6 +24,7 @@ type IncomeFormViewProps = {
   fields: IncomeFieldBindings;
   errors: FieldErrors<IncomeFormInput>;
   views: IncomeViews;
+  viewsStatus: TransactionViewsStatus;
   options: Pick<IncomeViews, "accounts" | "categories">;
   locked: boolean;
   pending: boolean;
@@ -37,7 +39,7 @@ type IncomeFormViewProps = {
   onTypeChange: (type: "income" | "expense") => void;
 };
 
-export function IncomeFormView({ fields, errors, views, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload, onTypeChange }: IncomeFormViewProps) {
+export function IncomeFormView({ fields, errors, views, viewsStatus, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload, onTypeChange }: IncomeFormViewProps) {
   return <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
     <header><h1 className="text-page-title font-semibold">เพิ่มรายรับ</h1><p className="text-sm text-muted-foreground">บันทึกเงินที่ได้รับเข้าบัญชีการเงิน</p></header>
     <TransactionTypeNavigation type="income" onTypeChange={onTypeChange}>
@@ -96,11 +98,13 @@ export function IncomeFormView({ fields, errors, views, options, locked, pending
       </CardContent>
     </Card>
     {readFailure && <Alert variant="destructive"><AlertTitle>{notice ? "บันทึกสำเร็จ แต่โหลดรายการและยอดใหม่ไม่ได้" : "โหลดข้อมูลล่าสุดไม่ได้"}</AlertTitle><AlertDescription>
-      <p>ข้อมูลด้านล่างอาจยังไม่เป็นปัจจุบัน กรุณาโหลดข้อมูลอีกครั้ง</p>
+      <p>กรุณาโหลดรายการและยอดล่าสุดอีกครั้ง</p>
       <Button type="button" variant="outline" disabled={busy} onClick={onReload}>โหลดข้อมูลอีกครั้ง</Button>
     </AlertDescription></Alert>}
-    <AccountBalances accounts={views.accounts} />
-    <RecentTransactions transactions={views.recent} />
+    {viewsStatus === "ready" ? <>
+      <AccountBalances accounts={views.accounts} />
+      <RecentTransactions transactions={views.recent} />
+    </> : viewsStatus === "loading" ? <p role="status">กำลังโหลดรายการและยอดล่าสุด…</p> : null}
     </TransactionTypeNavigation>
   </section>;
 }

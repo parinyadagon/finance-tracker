@@ -487,3 +487,13 @@ Follow-up จาก R02 บน `codex/auth-application-ports-consistency` ต่
 หลักฐาน local อยู่ใน ignored `infra/.state/par-205-baseline.log`, `par-205-red.log`, `par-205-green.log`, `par-205-focused.log`, `par-205-final-regressions.log`, `par-205-frontend-test.log`, `par-205-frontend-lint.log`, `par-205-frontend-typecheck.log`, `par-205-frontend-typecheck-final.log`, `par-205-frontend-build.log`, `par-205-contracts.log` และ decision trail `.audit/par-205.tsv` ไม่ stage/commit/push/PR ตามคำขอของรอบนี้
 
 ยังไม่ได้รัน Backend regression/database checks, full infrastructure check, HTTPS Preview E2E, Linux/GitHub Actions หรือ owner acceptance ในรอบนี้ การตรวจ transports ใช้ MSW แทน Go API Parent ยังรอการทดลองใช้ critical journeys และ owner acceptance ผลรวม ไม่ปิด Task หรือ parent จาก local validation นี้
+
+## REF-05 authoritative reconciliation validation — 11 ตุลาคม 2026
+
+[PAR-214 / REF-05](https://linear.app/parinyadagon/issue/PAR-214) เพิ่ม client read admission และ retirement ของ deleted IDs โดยคง authenticated Provider lifetime. [ผลตรวจรายข้อและหลักฐาน](../docs/product/ref-05-validation.md) แยก private Set tests จาก actual browser behavior และ owner acceptance.
+
+- Frontend static/runtime รวม 811 tests, typecheck, lint และ production build ผ่าน; มี ESLint 9 package exception เดิม
+- `bash infra/app.sh preview` rebuild Linux images จาก REF-05 worktree และ `bash infra/app.sh smoke --mode preview` ผ่าน TLS/web/assets/liveness/readiness/routing/error envelope
+- Chromium บน HTTPS Preview กับ Go API/PostgreSQL จริงผ่าน REF-05 และ existing REF-03 browser specs 2/2 ทั้งรอบแรกและรอบเก็บ redacted attachments ครอบคลุม stale real RSC replay, Undo version 3, read abort/retry, total, Income/Expense navigation, real 410 และ logout/401 session reset
+
+ไม่รัน backend full/unit/database/race suites ของ backend ที่ไม่เปลี่ยน หรือ Safari/physical mobile device. ผล GitHub Actions ดูที่ PR/Linear แยกจาก local checks. Owner acceptance ยังรอและหยุดก่อน merge; ไม่ปิด parent จากผล REF-05 เพียงงานเดียว.

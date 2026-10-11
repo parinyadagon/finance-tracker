@@ -1,0 +1,1 @@
+Real logout revoked session during pending recovery read; API 401 triggered document reset; no stale Undo/recovery/success remains.
