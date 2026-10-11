@@ -1,0 +1,164 @@
+[
+  {
+    "scenario": "hydrated mobile amount focus and no horizontal overflow",
+    "type": "income",
+    "requests": 0,
+    "statuses": [],
+    "passed": true
+  },
+  {
+    "scenario": "real server destinationAccountId validation maps focus and leaves ledger unchanged",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server categoryId validation maps focus and leaves ledger unchanged",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server amountMinor validation maps focus and leaves ledger unchanged",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server occurredAt validation maps focus and leaves ledger unchanged",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server note validation maps focus and leaves ledger unchanged",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "failed unresolved read preserves frozen references and draft without mutation",
+    "type": "income",
+    "requests": 1,
+    "statuses": [
+      201
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "explicit replay retains key body and result then resets fields",
+    "type": "income",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "read-only success recovery shows recent row and server balance without extra POST",
+    "type": "income",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "hydrated mobile amount focus and no horizontal overflow",
+    "type": "expense",
+    "requests": 0,
+    "statuses": [],
+    "passed": true
+  },
+  {
+    "scenario": "real server sourceAccountId validation maps focus and leaves ledger unchanged",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server categoryId validation maps focus and leaves ledger unchanged",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server amountMinor validation maps focus and leaves ledger unchanged",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server occurredAt validation maps focus and leaves ledger unchanged",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "real server note validation maps focus and leaves ledger unchanged",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      422
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "failed unresolved read preserves frozen references and draft without mutation",
+    "type": "expense",
+    "requests": 1,
+    "statuses": [
+      201
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "explicit replay retains key body and result then resets fields",
+    "type": "expense",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "read-only success recovery shows recent row and server balance without extra POST",
+    "type": "expense",
+    "requests": 2,
+    "statuses": [
+      201,
+      201
+    ],
+    "passed": true
+  }
+]

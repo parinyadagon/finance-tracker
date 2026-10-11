@@ -1,5 +1,7 @@
 # Frontend
 
+REF-04 ให้ Income/Expense Containers ใช้ [useTransactionFormOrchestration](features/transactions/model/use-transaction-form-orchestration.ts) ร่วมกันสำหรับ consume outcome, reload/read lock, reset และ focus โดยยังถือ RHF/schema, views, API, account-field mapping และข้อความของ operation เดิม Providers สอง contexts และ lifetime ใต้ authenticated layout คงเดิม ดู [ผลตรวจและ owner checklist](../../docs/product/ref-04-validation.md)
+
 FT-14 เพิ่มการยืนยันลบจากรายการ/หน้าแก้ Income/Expense และ Undo notification ผ่าน `TransactionLifecycleProvider` ใต้ authenticated layout แล้ว ดู [ผล validation](../../docs/product/ft-14-validation.md)
 
 Next.js Web ใช้ App Router, TypeScript, ESLint, Tailwind CSS และ shadcn/ui ปัจจุบันมี vertical slice แรกที่หน้า `/system-status` สำหรับตรวจเส้นทาง `Browser → Next.js → Go API → PostgreSQL` หน้า `/` เป็น Dashboard เริ่มต้นที่แสดงยอดคงเหลือของ active accounts

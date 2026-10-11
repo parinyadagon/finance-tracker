@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[REF-04 validation](product/ref-04-validation.md) บันทึก common Income/Expense form orchestration, characterization และหลักฐานตรวจรับ PAR-213 โดยแยก owner review
+
 [REF-03 validation](product/ref-03-validation.md) บันทึก Delete/Undo phases, recovery/expiry/session tests และ Browser/API evidence ของ PAR-212 พร้อมสถานะ owner acceptance
 
 [REF-01 validation](product/ref-01-validation.md) บันทึก phase union ของ Income/Expense intent, characterization, browser/API evidence และเกณฑ์ตรวจรับ PAR-210 พร้อมสถานะ owner review

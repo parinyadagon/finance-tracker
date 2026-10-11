@@ -1,0 +1,41 @@
+
+Running 2 tests using 1 worker
+
+(node:24552) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense (10.0s)
+(node:34544) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 2 test\e2e\transaction-intent.spec.ts:162:7 › PAR-210 transaction intent on real Preview › preserves both intent contexts, explicit replay, validation and session reset (22.1s)
+
+
+  1) test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByLabel('หมวดรายรับ', { exact: true })
+    Expected: "เลือกหมวดรายรับ"
+    Received: "เลือกหมวดรายรับ▼"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByLabel('หมวดรายรับ', { exact: true }) with timeout 5000ms
+      - waiting for getByLabel('หมวดรายรับ', { exact: true })
+        14 × locator resolved to <button tabindex="0" type="button" role="combobox" name="categoryId" data-size="default" data-placeholder="" id="income-category" aria-invalid="false" aria-expanded="false" aria-haspopup="listbox" data-slot="select-trigger" aria-describedby="income-category-error" class="focus-control flex min-h-control min-w-0 items-center justify-between gap-1.5 rounded-field border border-input bg-card px-3 py-1.5 text-field select-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-inval…>…</button>
+           - unexpected value "เลือกหมวดรายรับ▼"
+
+
+      193 |           await expect(page.getByLabel(amountLabel, { exact: true })).toHaveValue("");
+      194 |           await expect(page.getByLabel(noteLabel, { exact: true })).toHaveValue("");
+    > 195 |           await expect(page.getByLabel(names[type].category, { exact: true })).toHaveText(`เลือก${names[type].category}`);
+          |                                                                                ^
+      196 |           await expect(page.getByLabel(names[type].account, { exact: true })).toHaveText(draft.account);
+      197 |           await expect(page.getByLabel(timeLabel, { exact: true })).toHaveValue(/^\d{2}:\d{2}(?::\d{2})?$/);
+      198 |           const [first, retry] = attempts;
+        at C:\Users\Parinya\.codex\worktrees\ref-04-form-orchestration\finance-tracker\apps\frontend\test\e2e\transaction-form-orchestration.spec.ts:195:80
+
+    Error Context: test-results\transaction-form-orchestra-4b4e7-very-for-Income-and-Expense\error-context.md
+
+  1 failed
+    test\e2e\transaction-form-orchestration.spec.ts:91:7 › REF-04 form orchestration on real HTTPS Preview › keeps mapped focus, frozen drafts and read recovery for Income and Expense
+  1 passed (34.6s)
