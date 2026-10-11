@@ -95,7 +95,7 @@
 
 ## การจัดเก็บหลักฐานการรัน
 
-- เก็บ logs, screenshots, videos, traces, JSON reports, receipts และ archives ที่ได้จากการรัน checks เป็น local artifacts ใน `.audit/` หรือ output directory ที่ Git ignore ไว้ ห้าม commit หลักฐานการรันเหล่านี้ รวมถึงไฟล์ที่ redact แล้ว และห้ามใช้ `git add -f` เพื่อข้าม ignore rules
+- เก็บ logs, screenshots, videos, traces, JSON reports, TXT reports, receipts และ archives ที่ได้จากการรัน checks เป็น local artifacts ใน `.audit/` หรือ output directory ที่ Git ignore ไว้ ห้าม commit หลักฐานการรันไม่ว่านามสกุลใด รวมถึงไฟล์ที่ redact แล้ว และห้ามใช้ `git add -f` เพื่อข้าม ignore rules
 - ก่อนส่งตรวจ ให้คัดและ redact หลักฐานที่จำเป็น แล้วแนบใน Linear issue หรือ PR ของงานนั้น ตรวจว่า attachment เปิดได้จริงก่อนอ้างว่าบันทึกหลักฐานครบ หากแนบหลายไฟล์เป็น archive ให้ระบุชื่อ archive และชื่อไฟล์ที่รองรับแต่ละผลตรวจ
 - เอกสาร validation ใน repository เก็บขอบเขต คำสั่งที่รัน ผลผ่าน/ไม่ผ่าน/ข้าม/ยังไม่ได้รัน ข้อจำกัด และลิงก์ไป Linear issue หรือ PR ที่มี attachment ห้ามลิงก์ไป local artifacts ที่ผู้ตรวจเข้าถึงไม่ได้ หรือใช้ signed download URL ที่หมดอายุเป็นลิงก์ถาวร
 - หากอัปโหลดไม่สำเร็จ ให้เก็บไฟล์ไว้ local และระบุว่าหลักฐานยังไม่ได้แนบ ห้ามอ้างว่าแนบแล้วหรือแก้ปัญหาด้วยการ commit artifacts เมื่ออัปโหลดสำเร็จให้อ่านกลับและเปลี่ยนลิงก์ที่เกี่ยวข้องก่อนนำไฟล์ออกจาก Git

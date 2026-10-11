@@ -2,9 +2,9 @@
 
 ผลตรวจ [PAR-211](https://linear.app/parinyadagon/issue/PAR-211) วันที่ 11 ตุลาคม 2026 บน `codex/par-211-edit-recovery` เริ่มจาก `origin/main` ที่ `96795a9` แล้ว rebase บน `829bc7d` ซึ่งรวม PAR-210 ก่อนตรวจรอบสุดท้าย Source ของ Edit ในสอง base เหมือนกัน งานนี้รักษาพฤติกรรมเดิมตาม [PRD CON-02–05](prd-thai.md) และ [Edit workflow](workflows/09-edit-transaction/README.md)
 
-ภาพ `.png` เดิมใน `docs/product/evidence/ref-02` ย้ายไป attachment `ref-02-run-evidence.zip` ใน [PAR-211](https://linear.app/parinyadagon/issue/PAR-211) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+หลักฐานการรันเดิมทั้งหมดใน `docs/product/evidence/ref-02` ได้แก่ JSON และ PNG ย้ายไป attachment `ref-02-run-evidence-complete.zip` ใน [PAR-211](https://linear.app/parinyadagon/issue/PAR-211) แล้ว ลิงก์หลักฐานด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
 
-ไฟล์ JSON เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
 
 ## Implementation
 
@@ -65,7 +65,7 @@ Scenario สร้าง test user/account ของตนเอง ใช้ fi
 
 Final browser ใช้ build ID `2bH2vhD7mF5GEv52G8ncV` จาก source หลัง rebase มี source/server hashes ใน `.audit/par-211-final-artifact.json` และ startup log ของ standalone port 3100 ภาพ `saved-refresh-failure.png` แสดง draft 2.50, fields/submit ที่ disabled และปุ่ม retry; `saved-refresh-recovered.png` เป็น list หลัง retry ภาพ Light/Dark แปดภาพจากสี่ขนาดหน้าจอตรวจ keyboard/focus และ clipping อัตโนมัติ อ่านภาพ saved failure และ Dark 320 ด้วยตาแล้ว
 
-[Browser evidence JSON](evidence/ref-02/browser.json) คัดจาก `ref02-redacted-evidence` attachment ของ run ที่ผ่าน มี allowlist เฉพาะ timestamp, fixture completion, draft, counts, persisted version/amount, return path และ page error count ไม่มี user ID, cookie, CSRF, password, command หรือ raw response ภาพ main จาก run เดียวกันแสดง [saved refresh failure ใน `saved-refresh-failure.png`](https://linear.app/parinyadagon/issue/PAR-211) และ [list หลัง retry ใน `saved-refresh-recovered.png`](https://linear.app/parinyadagon/issue/PAR-211)
+[Browser evidence JSON ใน `browser.json`](https://linear.app/parinyadagon/issue/PAR-211) คัดจาก `ref02-redacted-evidence` attachment ของ run ที่ผ่าน มี allowlist เฉพาะ timestamp, fixture completion, draft, counts, persisted version/amount, return path และ page error count ไม่มี user ID, cookie, CSRF, password, command หรือ raw response ภาพ main จาก run เดียวกันแสดง [saved refresh failure ใน `saved-refresh-failure.png`](https://linear.app/parinyadagon/issue/PAR-211) และ [list หลัง retry ใน `saved-refresh-recovered.png`](https://linear.app/parinyadagon/issue/PAR-211)
 
 Browser plugin ไม่อยู่ใน skills ของ session จึงใช้ Playwright ที่ repository มีอยู่ Baseline Preview ไม่ผ่านขั้นสร้าง test user เพราะ HTTP 429 จึงเปลี่ยนไป Dev โดยไม่ reset quota/ข้อมูลเดิม ไม่ถือ Preview รอบนั้นเป็น Edit regression รอบ lint ที่รันพร้อม static probes หยุดด้วย ENOENT ของไฟล์ชั่วคราว แล้วรันใหม่หลัง probes จบผ่านโดยไม่แก้ source Package gate แสดง known exception ของ ESLint 9.39.5 ตาม policy เดิม ไม่เพิ่มข้อยกเว้น
 
@@ -78,7 +78,7 @@ Runtime รอบแรกไม่ผ่านสอง timeout 5 วินา�
 | เกณฑ์ | ผล |
 |---|---|
 | Scope พร้อม behavior tests ที่จับ regression | ผ่าน component/schema ก่อนและหลัง refactor และ final browser จาก production build |
-| หนึ่ง PR รวม implementation/tests/docs | ครบใน change เดิม รวม browser evidence; ปัจจุบันภาพอยู่ใน attachment ของ PAR-211; generated output ไม่ได้รับผล |
+| หนึ่ง PR รวม implementation/tests/docs | ครบใน change เดิม รวม browser evidence; ปัจจุบันหลักฐานเดิมจาก `docs/product/evidence/ref-02` ทั้งหมดอยู่ใน attachment ของ PAR-211; generated output ไม่ได้รับผล |
 | Checks ตรง scope และผลผ่าน/ไม่ผ่าน/ข้ามพร้อมหลักฐาน | ผ่าน local checks ตามตาราง พร้อมบันทึกรอบไม่ผ่านและ suites ที่ไม่ได้รัน |
 | Owner review ยืนยันผล/limitations ก่อนปิด Task | **รอเจ้าของตรวจรับ** Automated และ independent review ไม่แทนคำยืนยันเจ้าของ |
 

@@ -2,9 +2,9 @@
 
 งาน [PAR-214 / REF-05](https://linear.app/parinyadagon/issue/PAR-214) เพิ่ม authoritative reconciliation ของ deleted IDs ใน Transactions frontend โดยใช้ transitions จาก REF-03. ผลอัตโนมัติแยกจาก owner acceptance; หยุดก่อน merge ตามคำขอเจ้าของ.
 
-ไฟล์ `.log` และ `.png` เดิมใน `docs/product/evidence/ref-05` ย้ายไป attachment `ref-05-run-evidence.zip` ใน [PAR-214](https://linear.app/parinyadagon/issue/PAR-214) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+หลักฐานการรันเดิมทั้งหมดใน `docs/product/evidence/ref-05` ได้แก่ JSON, LOG, PNG และ TXT ย้ายไป attachment `ref-05-run-evidence-complete.zip` ใน [PAR-214](https://linear.app/parinyadagon/issue/PAR-214) แล้ว ลิงก์หลักฐานด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
 
-ไฟล์ JSON และ TXT เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
 
 ## Protocol ที่มี implementation
 
@@ -23,7 +23,7 @@
 
 เลือก scalar fence กับ stamped local snapshots หลังเทียบสามแบบกับ per-ID probes และ reader leases. Probes เพิ่ม reads ตามจำนวน deletions และยังต้องกัน stale RSC; leases เพิ่ม registry/unmount semantics ที่ scope นี้ไม่ต้องใช้. ใช้หลัก Model the Domain เพื่อรวม Set/fence/snapshot admission, Type System Discipline เพื่อแยก initial/browser และ Laziness Protocol เพื่อเลี่ยง cache/registry. หลัก Prove It Works ให้ตรวจ actual HTTPS Preview และ mutation sensitivity ของ tests.
 
-Independent reviewers เป็น agent แยกจากผู้ implement แต่ใช้ `gpt-6.1-sol` high โมเดลเดียวกันตาม AGENTS.md. Review พบ refresh notification ที่ขาดใน 410/404 recovery แล้วแก้ที่ Provider refresh entry เดียว. Final correctness review ผ่าน ไม่มี P1/P2 ค้าง. No-comments ลบ comment ใหม่หนึ่งบรรทัด; final scan 13 source/test files ไม่มี comments หรือ suppressions ใหม่. Root ตรวจ source hashes ตรงกับ reviewer ก่อน final checks ดู [check record](evidence/ref-05/checks.json).
+Independent reviewers เป็น agent แยกจากผู้ implement แต่ใช้ `gpt-6.1-sol` high โมเดลเดียวกันตาม AGENTS.md. Review พบ refresh notification ที่ขาดใน 410/404 recovery แล้วแก้ที่ Provider refresh entry เดียว. Final correctness review ผ่าน ไม่มี P1/P2 ค้าง. No-comments ลบ comment ใหม่หนึ่งบรรทัด; final scan 13 source/test files ไม่มี comments หรือ suppressions ใหม่. Root ตรวจ source hashes ตรงกับ reviewer ก่อน final checks ดู [check record ใน `checks.json`](https://linear.app/parinyadagon/issue/PAR-214).
 
 Throughput checkpoint เริ่มจากอ่าน source/issue/dependencies และ baseline ก่อน fan-out. ใช้สาม design agents และ independent cross-judge แบบ read-only; ให้หนึ่ง writer ถือ exclusive branch เพราะ Provider protocol กับ consumers ต้องเปลี่ยนพร้อมกัน. ไม่แยก writers ที่เขียน shared state เดียวกันตามหลัก Separate Before Serializing Shared State. หลัง writer คืน branch และหยุดแล้ว root รัน suites, browser, docs และ delivery. ไม่มี product decision ค้าง; Architect Agree ไม่ได้ร้องขอ และ design ไม่ contested จึงไม่เรียก interrogate.
 
@@ -31,12 +31,12 @@ Throughput checkpoint เริ่มจากอ่าน source/issue/dependen
 
 | Test case | ผลปัจจุบัน | หลักฐาน |
 |---|---|---|
-| Delete แล้ว stale initial/RSC ไม่คืนรายการ | ผ่าน | Provider/List integration ก่อนและหลัง prune; [actual same-query RSC replay](evidence/ref-05/ref05-browser-evidence.json) และ filter draft คงอยู่ |
+| Delete แล้ว stale initial/RSC ไม่คืนรายการ | ผ่าน | Provider/List integration ก่อนและหลัง prune; [actual same-query RSC replay ใน `ref05-browser-evidence.json`](https://linear.app/parinyadagon/issue/PAR-214) และ filter draft คงอยู่ |
 | Authoritative fresh snapshot อนุญาต prune | ผ่าน | [Read-state tests](../../apps/frontend/features/transactions/lifecycle/transaction-read-state.test.ts) จับ stamp ก่อนเริ่ม read และตรวจ Set จาก 1,000 IDs เป็น 0; browser แสดง fresh server page |
-| Refresh failure/delay คง tombstone | ผ่าน | Tests ตรวจ failure/abort/pre-Delete/Undo/redelete response/invalidation retry; [actual abort และ explicit retry](evidence/ref-05/ref05-browser-evidence.json) โดย stale row ไม่คืน |
+| Refresh failure/delay คง tombstone | ผ่าน | Tests ตรวจ failure/abort/pre-Delete/Undo/redelete response/invalidation retry; [actual abort และ explicit retry ใน `ref05-browser-evidence.json`](https://linear.app/parinyadagon/issue/PAR-214) โดย stale row ไม่คืน |
 | Undo success คืนรายการและล้าง ID | ผ่าน | Tests ตรวจ Set โดยตรงและ 410 external-restore/404 recovery ทั้ง live/expired; browser Undo อ่าน API version 3 จริง |
-| หลาย deletions ไม่คง state เกิน lifetime จำเป็น | ผ่าน | Tests ตรวจ 1,000 pending IDs retire หลัง fresh read โดย revision ยังอยู่; [actual independent capabilities](evidence/ref-05/ref03-regression-evidence.json) ของสอง deletions |
-| Reset ล้าง IDs และ total ไม่ถูกหักซ้ำ | ผ่าน | Provider tests ตรวจ Set/late response; [actual logout 204/read 401/document reset](evidence/ref-05/session-reset-evidence.txt); browser total ตรงกับ raw API |
+| หลาย deletions ไม่คง state เกิน lifetime จำเป็น | ผ่าน | Tests ตรวจ 1,000 pending IDs retire หลัง fresh read โดย revision ยังอยู่; [actual independent capabilities ใน `ref03-regression-evidence.json`](https://linear.app/parinyadagon/issue/PAR-214) ของสอง deletions |
+| Reset ล้าง IDs และ total ไม่ถูกหักซ้ำ | ผ่าน | Provider tests ตรวจ Set/late response; [actual logout 204/read 401/document reset ใน `session-reset-evidence.txt`](https://linear.app/parinyadagon/issue/PAR-214); browser total ตรงกับ raw API |
 
 Tests ที่ตรวจ internal Set และ cross-consumer stamps ไม่ใช้ DOM absence แทนหลักฐาน prune. Browser ตรวจ behavior กับ server จริง; ไม่อ้างว่า browser อ่าน private Set ได้. Late successful response หลัง reset และ spent-token 410 จาก external restore ตรวจใน component tests; browser regression ตรวจ logout/401 และ real expired-token 410 แยกกัน.
 
@@ -52,9 +52,9 @@ Temporary mutants สองแบบทำให้ tests ไม่ผ่าน�
 | `corepack pnpm typecheck` | ผ่าน exit 0 | [log ใน `frontend-typecheck.log`](https://linear.app/parinyadagon/issue/PAR-214) |
 | `corepack pnpm lint` | ผ่าน zero-warning และ deprecated API/package gates; ESLint 9 dependency exception เดิม | [log ใน `frontend-lint.log`](https://linear.app/parinyadagon/issue/PAR-214) |
 | `corepack pnpm build` | ผ่าน Next.js 16.3.4 production build exit 0 | [log ใน `frontend-build.log`](https://linear.app/parinyadagon/issue/PAR-214) |
-| `bash infra/app.sh preview` | Linux container rebuild/start ผ่านจาก worktree REF-05 | [log ใน `preview-build.log`](https://linear.app/parinyadagon/issue/PAR-214), [image record](evidence/ref-05/checks.json) |
+| `bash infra/app.sh preview` | Linux container rebuild/start ผ่านจาก worktree REF-05 | [log ใน `preview-build.log`](https://linear.app/parinyadagon/issue/PAR-214), [image record ใน `checks.json`](https://linear.app/parinyadagon/issue/PAR-214) |
 | `bash infra/app.sh smoke --mode preview` | ผ่าน TLS/web/assets/liveness/readiness/routing/error envelope | [log ใน `preview-smoke.log`](https://linear.app/parinyadagon/issue/PAR-214) |
-| Playwright REF-05 และ existing REF-03 specs, `--workers=1` | ผ่าน 2/2 tests รอบแรก 48.2s; รอบเก็บ JSON attachments ผ่านซ้ำ 47.5s | [final log ใน `browser.log`](https://linear.app/parinyadagon/issue/PAR-214), [REF-05 7 scenarios](evidence/ref-05/ref05-browser-evidence.json), [REF-03 regression](evidence/ref-05/ref03-regression-evidence.json) |
+| Playwright REF-05 และ existing REF-03 specs, `--workers=1` | ผ่าน 2/2 tests รอบแรก 48.2s; รอบเก็บ JSON attachments ผ่านซ้ำ 47.5s | [final log ใน `browser.log`](https://linear.app/parinyadagon/issue/PAR-214), [REF-05 7 scenarios ใน `ref05-browser-evidence.json`](https://linear.app/parinyadagon/issue/PAR-214), [REF-03 regression ใน `ref03-regression-evidence.json`](https://linear.app/parinyadagon/issue/PAR-214) |
 
 รัน Frontend จาก `apps/frontend` บน Windows และ infrastructure ผ่าน Git Bash. Browser ใช้ Chromium กับ HTTPS Preview, Go API และ PostgreSQL จริง; REF-05 ใช้ viewport 390×844. Opt-in `REF05_E2E=1` และ credentials ของ dedicated local fixture ผ่าน environment; REF-03 regression ใช้ fixture เดียวกันผ่าน environment ของตนเอง. ไม่ export credentials, tokens, cookies, IDs, raw RSC หรือ financial payloads. RSC replay เป็น payload จริงที่จับก่อน target Delete และใช้ matching query/router tree. Fault injection อีกแบบ abort browser list read; ไม่มี fabricated success response. ปิด auth trace/video/screenshots; [ภาพหลักฐาน ใน `results-heading.png`](https://linear.app/parinyadagon/issue/PAR-214) ตัดเฉพาะหัวข้อ results.
 
@@ -65,7 +65,7 @@ Root ทำ deslop/diff check, อ่าน Markdown และเทียบ TX
 ## เกณฑ์ตรวจรับ
 
 - [x] ส่งมอบ scoped implementation และ regression tests พร้อมหลักฐานจริงครบ.
-- [x] ส่ง implementation/tests/docs/evidence ชุดเดียวใน PR เดิมที่อ้างอิงจาก Linear; ปัจจุบัน logs/ภาพอยู่ใน attachment ของ PAR-214; generated output ไม่ได้รับผล.
+- [x] ส่ง implementation/tests/docs/evidence ชุดเดียวใน PR เดิมที่อ้างอิงจาก Linear; ปัจจุบันหลักฐานเดิมจาก `docs/product/evidence/ref-05` ทั้งหมดอยู่ใน attachment ของ PAR-214; generated output ไม่ได้รับผล.
 - [x] Checks ที่ตรง scope ผ่านและแยกผ่าน/ไม่ผ่าน/ข้าม/ยังไม่ได้รันตามจริง.
 - [ ] Owner ยืนยันผลและ limitations ก่อนปิด Task; parent ยังรอ owner acceptance ผลรวม.
 

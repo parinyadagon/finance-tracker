@@ -2,9 +2,9 @@
 
 ผลของ [PAR-213 REF-04](https://linear.app/parinyadagon/issue/PAR-213) วันที่ 11 ตุลาคม 2026 บน `codex/par-213-form-orchestration` จาก `main` ที่ `741113e` อ่าน description, comments และ relations ของ Task, [parent PAR-202](https://linear.app/parinyadagon/issue/PAR-202) และ [prerequisite PAR-210](https://linear.app/parinyadagon/issue/PAR-210) ก่อนแก้ production code REF-01 merge และ Done แล้ว ส่วน REF-04 ไม่มี comments เดิมในรอบที่เริ่มอ่าน
 
-ไฟล์ `.log` และ `.png` เดิมใน `docs/product/evidence/ref-04` ย้ายไป attachment `ref-04-run-evidence.zip` ใน [PAR-213](https://linear.app/parinyadagon/issue/PAR-213) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+หลักฐานการรันเดิมทั้งหมดใน `docs/product/evidence/ref-04` ได้แก่ JSON, LOG และ PNG ย้ายไป attachment `ref-04-run-evidence-complete.zip` ใน [PAR-213](https://linear.app/parinyadagon/issue/PAR-213) แล้ว ลิงก์หลักฐานด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
 
-ไฟล์ JSON เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
 
 ## Implementation และขอบเขต
 
@@ -31,11 +31,11 @@ API, schema/generated contracts, PRD และ workflow behavior ไม่เป
 | Test case | สถานะ | หลักฐาน |
 |---|---|---|
 | Income/Expense success reset fields และ refresh views เดิม | ผ่าน | pin clock/account และ browser replay/reset/read recovery; [ภาพ Income ใน `income-mobile-settled.png`](https://linear.app/parinyadagon/issue/PAR-213), [ภาพ Expense ใน `expense-mobile-settled.png`](https://linear.app/parinyadagon/issue/PAR-213) |
-| Validation map account/amount/date/note และ focus ถูก field | ผ่าน | Go API ตอบ 422 จริงครบ account/category/amount/occurredAt/note ต่อ operation; focus และ raw draft ถูกต้อง และ ledger ไม่เปลี่ยน; [browser matrix](evidence/ref-04/ref04-redacted-evidence.json) |
-| Unknown/retry ใช้ frozen intent และ key เดิม | ผ่าน | commit สำเร็จก่อนทำ response loss แล้ว explicit replay ได้ key/body/id เดิมและ 201 ทั้งสองครั้ง มี ledger row เดียว; [replay evidence](evidence/ref-04/ref01-replay-redacted-evidence.json) |
-| Reload failure แสดง recovery โดยไม่เปลี่ยน intent/options | ผ่าน | browser abort read ขณะ unresolved แล้ว draft/options ยังล็อก; หลัง replay สำเร็จ read failure recovery โหลด row/balance ได้โดยไม่มี POST เพิ่ม; [browser matrix](evidence/ref-04/ref04-redacted-evidence.json) |
-| เปลี่ยน type/navigation รักษา operation intent แยกกัน | ผ่าน | existing real-Preview intent test ตรวจสอง unresolved contexts, client navigation, explicit replay, full reload และ session reset; [ผลรัน ใน `browser-first.log`](https://linear.app/parinyadagon/issue/PAR-213), [ledger/session evidence](evidence/ref-04/ref01-redacted-evidence.json) |
-| Mobile amount focus และ Container/Presentational ไม่ regression | ผ่าน | Chromium viewport 390×844 focus amount หลัง hydration ทั้งสอง operation ไม่มี horizontal overflow; [browser matrix](evidence/ref-04/ref04-redacted-evidence.json), static boundaries ผ่านใน [test log ใน `frontend-test-final.log`](https://linear.app/parinyadagon/issue/PAR-213) |
+| Validation map account/amount/date/note และ focus ถูก field | ผ่าน | Go API ตอบ 422 จริงครบ account/category/amount/occurredAt/note ต่อ operation; focus และ raw draft ถูกต้อง และ ledger ไม่เปลี่ยน; [browser matrix ใน `ref04-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| Unknown/retry ใช้ frozen intent และ key เดิม | ผ่าน | commit สำเร็จก่อนทำ response loss แล้ว explicit replay ได้ key/body/id เดิมและ 201 ทั้งสองครั้ง มี ledger row เดียว; [replay evidence ใน `ref01-replay-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| Reload failure แสดง recovery โดยไม่เปลี่ยน intent/options | ผ่าน | browser abort read ขณะ unresolved แล้ว draft/options ยังล็อก; หลัง replay สำเร็จ read failure recovery โหลด row/balance ได้โดยไม่มี POST เพิ่ม; [browser matrix ใน `ref04-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| เปลี่ยน type/navigation รักษา operation intent แยกกัน | ผ่าน | existing real-Preview intent test ตรวจสอง unresolved contexts, client navigation, explicit replay, full reload และ session reset; [ผลรัน ใน `browser-first.log`](https://linear.app/parinyadagon/issue/PAR-213), [ledger/session evidence ใน `ref01-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| Mobile amount focus และ Container/Presentational ไม่ regression | ผ่าน | Chromium viewport 390×844 focus amount หลัง hydration ทั้งสอง operation ไม่มี horizontal overflow; [browser matrix ใน `ref04-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213), static boundaries ผ่านใน [test log ใน `frontend-test-final.log`](https://linear.app/parinyadagon/issue/PAR-213) |
 
 ## Checks และหลักฐาน
 
@@ -47,12 +47,12 @@ API, schema/generated contracts, PRD และ workflow behavior ไม่เป
 | `pnpm typecheck` | ผ่าน exit 0 | [log ใน `frontend-typecheck-final.log`](https://linear.app/parinyadagon/issue/PAR-213) |
 | `pnpm test` | ผ่าน static 4 files / 175 tests และ runtime 81 files / 617 tests รวม 792 tests | [log ใน `frontend-test-final.log`](https://linear.app/parinyadagon/issue/PAR-213) |
 | `pnpm build` | ผ่าน exit 0, Next.js 16.3.4 production build | [log ใน `frontend-build-final.log`](https://linear.app/parinyadagon/issue/PAR-213) |
-| `pnpm exec playwright test --list` | พบ 34 tests / 6 files; discovery เท่านั้น | [check record](evidence/ref-04/checks.json) |
-| `bash infra/app.sh preview` | rebuild/start ผ่าน exit 0 จาก worktree REF-04 | [image/context record](evidence/ref-04/checks.json) |
+| `pnpm exec playwright test --list` | พบ 34 tests / 6 files; discovery เท่านั้น | [check record ใน `checks.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| `bash infra/app.sh preview` | rebuild/start ผ่าน exit 0 จาก worktree REF-04 | [image/context record ใน `checks.json`](https://linear.app/parinyadagon/issue/PAR-213) |
 | `bash infra/app.sh smoke --mode preview` | ผ่าน TLS/web/assets/liveness/readiness/routing/error envelope | [log ใน `preview-smoke.log`](https://linear.app/parinyadagon/issue/PAR-213) |
 | Playwright `transaction-intent.spec.ts` พร้อม `REF01_E2E=1` | ผ่าน 1 test / 22.1s ในรอบแรก | [log ใน `browser-first.log`](https://linear.app/parinyadagon/issue/PAR-213) |
-| Playwright `transaction-form-orchestration.spec.ts` พร้อม `REF04_E2E=1` | รอบสุดท้ายผ่าน 1 test / 6.4s; 18 scenario records ผ่าน | [log ใน `browser-ref04.log`](https://linear.app/parinyadagon/issue/PAR-213), [matrix](evidence/ref-04/ref04-redacted-evidence.json) |
-| หลังแก้ browser assertions: scoped ESLint และ `pnpm typecheck` | ผ่าน exit 0 ทั้งคู่ | [check record](evidence/ref-04/checks.json), [typecheck log ใน `final-fixture-typecheck.log`](https://linear.app/parinyadagon/issue/PAR-213) |
+| Playwright `transaction-form-orchestration.spec.ts` พร้อม `REF04_E2E=1` | รอบสุดท้ายผ่าน 1 test / 6.4s; 18 scenario records ผ่าน | [log ใน `browser-ref04.log`](https://linear.app/parinyadagon/issue/PAR-213), [matrix ใน `ref04-redacted-evidence.json`](https://linear.app/parinyadagon/issue/PAR-213) |
+| หลังแก้ browser assertions: scoped ESLint และ `pnpm typecheck` | ผ่าน exit 0 ทั้งคู่ | [check record ใน `checks.json`](https://linear.app/parinyadagon/issue/PAR-213), [typecheck log ใน `final-fixture-typecheck.log`](https://linear.app/parinyadagon/issue/PAR-213) |
 
 รันคำสั่ง Frontend จาก `apps/frontend` ผ่าน `corepack pnpm` และ infrastructure ผ่าน Git Bash บน Windows ใช้ Chromium, HTTPS Preview, Go API และ PostgreSQL จริง Route interception ส่ง payload ที่ผิดไป API เพื่อรับ validation จริง และทำ response loss หลัง API commit แล้ว ไม่มี fabricated success/error response เก็บเฉพาะ redacted evidence ไม่บันทึก credentials, cookies, raw idempotency keys หรือ payloads
 
@@ -71,7 +71,7 @@ Independent correctness และ comment review ใช้ reviewer แยกจ
 | เกณฑ์จาก issue | สถานะ |
 |---|---|
 | ผลในขอบเขตพร้อม behavioral regression tests | ผ่าน; test cases 6/6 พร้อม browser/ledger evidence ด้านบน |
-| หนึ่ง PR ครบ implementation/tests/generated ที่ได้รับผล/docs | การส่งมอบเดิมครบใน PR เดียวที่อ้างอิงจาก Linear; ปัจจุบัน logs/ภาพอยู่ใน attachment ของ PAR-213; generated contracts ไม่ได้รับผล รวม AGENTS.md ของเจ้าของเป็น commit แยกในรอบเดิม |
+| หนึ่ง PR ครบ implementation/tests/generated ที่ได้รับผล/docs | การส่งมอบเดิมครบใน PR เดียวที่อ้างอิงจาก Linear; ปัจจุบันหลักฐานเดิมจาก `docs/product/evidence/ref-04` ทั้งหมดอยู่ใน attachment ของ PAR-213; generated contracts ไม่ได้รับผล รวม AGENTS.md ของเจ้าของเป็น commit แยกในรอบเดิม |
 | Checks ตรงขอบเขตพร้อมผลและหลักฐาน | ผ่าน checks ที่รันจริงตามตาราง; ข้าม/ยังไม่ได้รันตามข้อจำกัด |
 | Owner review ยืนยันผลและ limitations ก่อนปิด Task/parent | รอเจ้าของยืนยัน; agent review ไม่แทน owner acceptance |
 

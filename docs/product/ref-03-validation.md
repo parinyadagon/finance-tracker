@@ -2,9 +2,9 @@
 
 ผลของ [PAR-212](https://linear.app/parinyadagon/issue/PAR-212) วันที่ 11 ตุลาคม 2026 บน `codex/par-212-lifecycle-state` จาก main `829bc7d`. อ่าน description, comments และ relations ของ PAR-212, [parent PAR-202](https://linear.app/parinyadagon/issue/PAR-202) และ [PAR-214](https://linear.app/parinyadagon/issue/PAR-214) ก่อน implement. ทั้งสาม issue ไม่มี comments ในรอบที่อ่าน. PAR-212 ไม่มี prerequisite และเป็น dependency ของ PAR-214.
 
-ภาพ `.png` เดิมใน `docs/product/evidence/ref-03` ย้ายไป attachment `ref-03-run-evidence.zip` ใน [PAR-212](https://linear.app/parinyadagon/issue/PAR-212) แล้ว ลิงก์ไฟล์ที่ย้ายด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
+หลักฐานการรันเดิมทั้งหมดใน `docs/product/evidence/ref-03` ได้แก่ JSON และ PNG ย้ายไป attachment `ref-03-run-evidence-complete.zip` ใน [PAR-212](https://linear.app/parinyadagon/issue/PAR-212) แล้ว ลิงก์หลักฐานด้านล่างเปิด issue นี้และระบุชื่อไฟล์ที่ต้องค้นใน archive ผลตรวจเดิมไม่เปลี่ยนและไม่มีการรันตรวจซ้ำในการย้ายนี้
 
-ไฟล์ JSON เดิมยังอยู่ใน Git ตามขอบเขตการปรับครั้งนี้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../../AGENTS.md#การจัดเก็บหลักฐานการรัน)
 
 ## Implementation และขอบเขต
 
@@ -66,7 +66,7 @@ corepack pnpm exec playwright test test/e2e/transaction-lifecycle-state.spec.ts 
 
 Spec สร้างเฉพาะ transactions ที่มี note marker `REF03-<UUID>`, soft-delete fixture ที่ยัง active ผ่าน API ใน finally และปล่อย cleanup worker เดิม purge. Scenario reset จบด้วย logout. [Auth suite](../../apps/frontend/test/e2e/sign-up.spec.ts) เรียก lifecycle checks ก่อน existing scenarios และใช้ context ว่างที่ login สร้าง backend session ใหม่สำหรับ destructive reset หลัง shared-session scenarios.
 
-[Browser evidence](evidence/ref-03/browser.json) คัดเฉพาะชื่อผล assertion จาก Playwright attachments ของ run ที่ผ่าน ไม่มี credentials, tokens, raw payload หรือ cookies. ภาพจาก run เดียวกันแสดง [unknown committed Undo ใน `undo-unknown-committed.png`](https://linear.app/parinyadagon/issue/PAR-212), [unsent Undo ใน `undo-unknown-not-sent.png`](https://linear.app/parinyadagon/issue/PAR-212) และ [session reset ใน `session-reset.png`](https://linear.app/parinyadagon/issue/PAR-212).
+[Browser evidence ใน `browser.json`](https://linear.app/parinyadagon/issue/PAR-212) คัดเฉพาะชื่อผล assertion จาก Playwright attachments ของ run ที่ผ่าน ไม่มี credentials, tokens, raw payload หรือ cookies. ภาพจาก run เดียวกันแสดง [unknown committed Undo ใน `undo-unknown-committed.png`](https://linear.app/parinyadagon/issue/PAR-212), [unsent Undo ใน `undo-unknown-not-sent.png`](https://linear.app/parinyadagon/issue/PAR-212) และ [session reset ใน `session-reset.png`](https://linear.app/parinyadagon/issue/PAR-212).
 
 Independent reviewer แยกจาก implementer ใช้ gpt-6.1-sol โมเดลเดียวกันตาม AGENTS.md. พบ shared-session logout ordering ใน Browser suite. การย้าย reset ไปท้ายอย่างเดียวยังไม่พอเพราะ FT-12 เดิม logout ก่อนหน้า จึงแก้ให้ reset login จาก context ว่างและใช้ backend session ใหม่. Comment review ไม่มี suppression หรือ comment ที่ต้องลบ; คง Pointer Capture explanation เดิมเพราะ JSDOM ไม่มี API นี้. Direct phase replacements ลดการอ่าน boolean combinations โดยไม่เพิ่ม reducer/event/store framework.
 
@@ -77,7 +77,7 @@ Independent reviewer แยกจาก implementer ใช้ gpt-6.1-sol โม
 | เกณฑ์จาก issue | สถานะและหลักฐาน |
 |---|---|
 | Implementation พร้อม behavioral regression tests | ผ่านตาม test-case matrix และ Browser evidence |
-| หนึ่ง PR ครบ source/tests/generated ที่ได้รับผล/docs | ครบใน change เดิม; source/tests/docs/evidence ส่งใน logical change เดียว; ปัจจุบันภาพอยู่ใน attachment ของ PAR-212; generated contracts ไม่ได้รับผล |
+| หนึ่ง PR ครบ source/tests/generated ที่ได้รับผล/docs | ครบใน change เดิม; source/tests/docs/evidence ส่งใน logical change เดียว; ปัจจุบันหลักฐานเดิมจาก `docs/product/evidence/ref-03` ทั้งหมดอยู่ใน attachment ของ PAR-212; generated contracts ไม่ได้รับผล |
 | Checks ที่ตรงขอบเขตพร้อมผลจริงและ limitations | ผ่าน local checks ตามตาราง พร้อมรอบที่ไม่ผ่านและสิ่งที่ยังไม่ได้รัน |
 | Owner review ก่อนปิด Task และ parent | รอเจ้าของยืนยัน; agent review ไม่แทน owner acceptance จึงยังไม่ปิด PAR-212/PAR-202 |
 
