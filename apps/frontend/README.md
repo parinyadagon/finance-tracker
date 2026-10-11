@@ -49,6 +49,8 @@ Server Page ส่ง snapshot ใหม่โดยคง component identity �
 
 ## Edit Income/Expense และ conflict recovery (FT-13B)
 
+PAR-211 ใช้ recovery reducer แยก phase และข้อมูลที่จำเป็นใน `edit/edit-recovery.ts` โดย RHF, API orchestration, synchronous locks และ session/route lifetime ยังอยู่ใน Container เดิม ดู [REF-02 validation](../../docs/product/ref-02-validation.md) สำหรับผล checks และเกณฑ์ตรวจรับที่ยังรอเจ้าของ
+
 หน้า `/transactions/[id]/edit` ใช้ [Server Page](app/(app)/transactions/[id]/edit/page.tsx) อ่านรายละเอียด/version และ references ผ่าน transactions feature แล้วส่งให้ [Client Container](features/transactions/edit/transaction-edit-content.tsx) ซึ่งดูแลฟอร์ม/schema, submit, conflict และ read/retry ส่วน [View](features/transactions/edit/transaction-edit-view.tsx) รับ fields/status/callbacks ผ่าน props ใช้ controls และ exact money/Bangkok date adapters เดิม Transaction list มีลิงก์แก้เฉพาะ Income/Expense พร้อม query เดิม ใช้ generated detail/update/conflict contracts ของ [FT-13A](../backend/README.md#edit-incomeexpense-backendapi-ft-13a)
 
 Validation และ 409 ไม่ล้าง draft; conflict แสดงข้อมูลล่าสุดทุก field และการแทนค่าฟอร์มต้องยืนยัน Network/protocol/5xx บล็อกการส่งใหม่จนอ่านสถานะล่าสุดได้ ถ้า version ยังเดิม retry ได้โดยผู้ใช้ ถ้า latest ตรงกับ command และ draft ผู้ใช้กลับรายการได้โดยไม่ PATCH ซ้ำ หาก mutation สำเร็จแล้วแต่ invalidation ล้มเหลว retry เฉพาะการโหลด/กลับรายการ Session reset ล้างข้อมูลและ ignore late responses
