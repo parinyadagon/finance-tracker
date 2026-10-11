@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+หลักฐานการรันทุกประเภทของ REF-01 ถึง REF-05 ได้แก่ JSON, LOG, PNG และ TXT อยู่ใน ZIP attachments ของ Linear issues ที่รายงาน validation เชื่อมไว้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../AGENTS.md#การจัดเก็บหลักฐานการรัน)
+
 [REF-05 validation](product/ref-05-validation.md) บันทึก deleted-ID acknowledgment, stale snapshot admission และหลักฐานรายข้อของ PAR-214 โดยแยก owner acceptance
 
 [REF-04 validation](product/ref-04-validation.md) บันทึก common Income/Expense form orchestration, characterization และหลักฐานตรวจรับ PAR-213 โดยแยก owner review
