@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useController, useForm } from "react-hook-form";
 import { createExpense, readExpenseViews, type ExpenseViews } from "@/features/transactions/api/browser";
 import { expenseFormSchema, type ExpenseFormInput, type ExpenseFormValues } from "./expense-schema";
-import { classifyTransactionFailure } from "@/features/transactions/model/transaction-failure";
+import type { TerminalTransactionFailure } from "@/features/transactions/model/transaction-failure";
 import { useExpenseIntent } from "./expense-intent-provider";
 import { ExpenseFormView } from "./expense-form-view";
 
@@ -38,28 +38,29 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const { state, start, retry, takeOutcome } = useExpenseIntent();
-  const { intent } = state;
-  const [rejection, setRejection] = useState<ReturnType<typeof classifyTransactionFailure>>();
-  const failure = state.failure ?? rejection;
+  const intent = state.phase === "pending" || state.phase === "unresolved" ? state.intent : undefined;
+  const outcome = state.phase === "settled" ? state.outcome : undefined;
+  const [rejection, setRejection] = useState<TerminalTransactionFailure>();
+  const failure = state.phase === "unresolved" ? state.failure : rejection;
   const [readFailure, setReadFailure] = useState(false);
   const [focusTarget, setFocusTarget] = useState<ExpenseFocusTarget>();
   const [notice, setNotice] = useState<string>();
   const prepared = prepareFormOptions(views);
   const { register, control, handleSubmit, getValues, reset, setError, setFocus, formState: { errors } } = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema(views.accounts, views.categories, clock)),
-    defaultValues: intent?.draft ?? (state.outcome?.kind === "rejected" ? state.outcome.draft : blankValues(new Date(initialNow), prepared.lastAccountId)),
+    defaultValues: intent?.draft ?? (outcome?.kind === "rejected" ? outcome.draft : blankValues(new Date(initialNow), prepared.lastAccountId)),
   });
   const accountField = useController({ name: "sourceAccountId", control }).field;
   const categoryField = useController({ name: "categoryId", control }).field;
   const timeField = useController({ name: "occurredAt", control }).field;
-  const locked = busy || state.pending || Boolean(intent);
+  const locked = busy || Boolean(intent);
   const options = intent?.options ?? prepared;
   const entered = useRef(false);
   useEffect(() => {
     if (entered.current) return;
     entered.current = true;
-    if (!locked && !state.outcome) setFocus("amount");
-  }, [locked, state.outcome, setFocus]);
+    if (!locked && !outcome) setFocus("amount");
+  }, [locked, outcome, setFocus]);
   useEffect(() => {
     if (!locked && focusTarget) setFocus(focusTarget.field);
   }, [locked, focusTarget, setFocus]);
@@ -107,7 +108,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
       }
     });
     return () => { mounted = false; };
-  }, [state.outcome, takeOutcome, clock, reset, setError, router, reloadViews, views.accounts]);
+  }, [outcome, takeOutcome, clock, reset, setError, router, reloadViews, views.accounts]);
 
   return <ExpenseFormView
     fields={{
@@ -118,7 +119,7 @@ export function ExpensePageContent({ initialViews, initialNow, clock = currentTi
       note: register("note"),
     }}
     errors={errors} views={views} options={options}
-    locked={locked} pending={state.pending} busy={busy} hasIntent={Boolean(intent)}
+    locked={locked} pending={state.phase === "pending"} busy={busy} hasIntent={Boolean(intent)}
     failure={failure} readFailure={readFailure} notice={notice}
     onSubmit={(event) => void handleSubmit(submit)(event)}
     onRetry={() => void retry(create)}

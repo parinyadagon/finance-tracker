@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[REF-01 validation](product/ref-01-validation.md) บันทึก phase union ของ Income/Expense intent, characterization, browser/API evidence และเกณฑ์ตรวจรับ PAR-210 พร้อมสถานะ owner review
+
 [FIX-07 validation](product/fix-07-validation.md) บันทึก Ledger/Idempotency/worker safe diagnostics, PostgreSQL/TCP/worker fault และ retry evidence พร้อมเกณฑ์ตรวจรับทุกข้อของ PAR-209; owner acceptance ยังรอการยืนยัน
 
 [FIX-06 validation](product/fix-06-validation.md) บันทึก Platform/Auth safe diagnostics, HTTP/PostgreSQL fault tests และ checklist เจ้าของของ PAR-208; owner acceptance ยังรอการยืนยัน
