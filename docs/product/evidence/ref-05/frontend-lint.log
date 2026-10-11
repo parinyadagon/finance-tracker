@@ -1,0 +1,13 @@
+
+> frontend@0.1.0 lint <worktree>\apps\frontend
+> eslint --max-warnings 0 && corepack pnpm lint:deprecated && corepack pnpm lint:packages
+
+
+> frontend@0.1.0 lint:deprecated <worktree>\apps\frontend
+> eslint --config eslint.deprecated.config.mjs --max-warnings 0
+
+
+> frontend@0.1.0 lint:packages <worktree>\apps\frontend
+> node tools/check-deprecated-packages.mjs
+
+[known exception] eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options. ESLint 9.39.5 remains unsupported; eslint-plugin-react 7.37.5 does not support ESLint 10. Upgrade when the compatible lint stack supports it.

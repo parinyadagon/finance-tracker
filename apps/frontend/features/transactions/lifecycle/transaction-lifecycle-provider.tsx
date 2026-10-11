@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast, Toaster } from "@/components/ui/toast";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
@@ -16,7 +16,10 @@ import { TransactionDeleteView } from "./transaction-delete-view";
 import { UndoNotificationView } from "./undo-notification-view";
 import { expireUndo, settleUndo, type DeleteDialogState, type UndoEntry } from "./lifecycle-state";
 
-type Controller = { revision: number; deletedIDs: string[]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
+import { createTransactionReadState } from "./transaction-read-state";
+
+type ReadState = ReturnType<typeof createTransactionReadState>;
+type Controller = { revision: number; deletedIDs: ReadonlySet<string>; reconcile: ReadState["reconcile"]; currentSnapshot: ReadState["current"]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
 const Context = createContext<Controller | undefined>(undefined);
 export function useTransactionLifecycle() { return useContext(Context); }
 const monotonicNow = () => performance.now();
@@ -32,7 +35,13 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   const [dialog, setDialog] = useState<DeleteDialogState>();
   const [entries, setEntries] = useState<UndoEntry[]>([]);
   const [revision, setRevision] = useState(0);
-  const [deletedIDs, setDeletedIDs] = useState<string[]>([]);
+  const [reads] = useState(createTransactionReadState);
+  const [deletedIDs, setDeletedIDs] = useState(reads.deletedIDs);
+  const reconcile = useCallback<ReadState["reconcile"]>(async (args) => {
+    const outcome = await reads.reconcile(args);
+    if (outcome === "accepted") setDeletedIDs(reads.deletedIDs);
+    return outcome;
+  }, [reads]);
   const [now, setNow] = useState(clock);
   const liveDialog = useRef(dialog);
   const epoch = useRef(0);
@@ -45,16 +54,16 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   useLayoutEffect(() => { liveDialog.current = dialog; }, [dialog]);
 
   useEffect(() => {
-    ended.current = false;
+    ended.current = false; reads.activate();
     const reset = () => {
-      epoch.current++; ended.current = true; deleteLock.current = false; undoLocks.current.clear();
+      epoch.current++; ended.current = true; reads.end(); deleteLock.current = false; undoLocks.current.clear();
       for (const controller of aborts.current) controller.abort();
       aborts.current.clear();
-      toast.close("ft14-refresh"); setDialog(undefined); setEntries([]); setDeletedIDs([]);
+      toast.close("ft14-refresh"); setDialog(undefined); setEntries([]); setDeletedIDs(reads.deletedIDs);
     };
     const unsubscribe = subscribeBrowserSessionReset(reset);
     return () => { unsubscribe(); reset(); };
-  }, []);
+  }, [reads]);
 
   useEffect(() => {
     if (entries.length === 0) return;
@@ -69,6 +78,8 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
   }, [entries.length, clock]);
 
   async function refresh(generation: number, returnTo?: string, id?: string) {
+    if (generation !== epoch.current || ended.current) return;
+    invalidateRead();
     try {
       await invalidate();
       if (generation !== epoch.current) return;
@@ -82,7 +93,8 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
 
   function changeEntry(id: string, change: (item: UndoEntry) => UndoEntry) { setEntries((items) => items.map((item) => item.id === id ? change(item) : item)); }
   function removeEntry(id: string) { setEntries((items) => items.filter((item) => item.id !== id)); }
-  function restoredEntry(id: string) { removeEntry(id); setDeletedIDs((ids) => ids.filter((value) => value !== id)); setRevision((value) => value + 1); }
+  function restoredEntry(id: string) { removeEntry(id); reads.restored(id); setDeletedIDs(reads.deletedIDs); setRevision(reads.revision); }
+  function invalidateRead() { reads.invalidated(); setRevision(reads.revision); }
 
   async function attemptUndo(entry: UndoEntry, operation: "undo" | "read") {
     if (ended.current || undoLocks.current.has(entry.id)) return;
@@ -101,7 +113,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
         } catch (error) {
           if (generation !== epoch.current) return;
           if (isAPIError(error) && error.kind === "http" && error.status === 404) {
-            if (clock() < entry.expires) changeEntry(entry.id, (item) => settleUndo(item, "ready", "รายการยังไม่กลับมา สามารถลอง Undo อีกครั้งได้", clock()));
+            if (clock() < entry.expires) { changeEntry(entry.id, (item) => settleUndo(item, "ready", "รายการยังไม่กลับมา สามารถลอง Undo อีกครั้งได้", clock())); void refresh(generation); }
             else { removeEntry(entry.id); toast.add({ title: "ไม่พบรายการที่ใช้งานได้ และช่วง Undo สิ้นสุดแล้ว", type: "info" }); void refresh(generation); }
             return;
           }
@@ -115,7 +127,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       restoredEntry(entry.id); toast.add({ title: "Undo สำเร็จ", type: "success" }); void refresh(generation);
     } catch (error) {
       if (generation !== epoch.current) return;
-      if (isAPIError(error) && error.kind === "http" && error.status === 410) { removeEntry(entry.id); setDeletedIDs((ids) => ids.filter((id) => id !== entry.id)); setRevision((value) => value + 1); toast.add({ title: "Undo ใช้ไม่ได้แล้ว กรุณาตรวจรายการล่าสุด", type: "info" }); void refresh(generation); }
+      if (isAPIError(error) && error.kind === "http" && error.status === 410) { removeEntry(entry.id); toast.add({ title: "Undo ใช้ไม่ได้แล้ว กรุณาตรวจรายการล่าสุด", type: "info" }); void refresh(generation); }
       else {
         const needsRead = operation === "read" || unknownMutation(error);
         changeEntry(entry.id, (item) => settleUndo(item, needsRead ? "needs-read" : "ready", needsRead ? "ยังยืนยันผล Undo ไม่ได้ กรุณาตรวจข้อมูลล่าสุดก่อนส่งอีกครั้ง" : presentAPIError(error).message, clock()));
@@ -135,12 +147,13 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
       const item = current.transaction;
       const summary = `${item.categoryName ?? "ไม่มีหมวดหมู่"} · ${formatTransactionMoney(item.amountMinor)}${item.note ? ` · ${item.note}` : ""}`;
       setEntries((items) => [...items.filter((entry) => entry.id !== item.id), { id: item.id, summary, phase: "ready", capability: { kind: "live", token: deleted.undoToken }, expires: instant + Math.max(0, Math.min(10000, Date.parse(deleted.undoExpiresAt) - Date.parse(deleted.serverTime))), version: item.version }]);
-      setDeletedIDs((ids) => [...ids.filter((id) => id !== current.transaction.id), current.transaction.id]); setRevision((value) => value + 1);
+      reads.deleted(current.transaction.id); setDeletedIDs(reads.deletedIDs); setRevision(reads.revision);
       setDialog(undefined); void refresh(generation, current.returnTo, current.transaction.id);
     } catch (error) {
       if (generation !== epoch.current) return;
       const conflict = isAPIError(error) && error.kind === "http" && error.status === 409;
       const gone = isAPIError(error) && error.kind === "http" && error.status === 404;
+      if (gone) void refresh(generation);
       const failure = presentAPIError(error);
       setDialog({ ...current, phase: gone ? "gone" : conflict || unknownMutation(error) ? "needs-read" : "ready", requestId: failure.requestId,
         message: gone ? "ไม่พบรายการที่ใช้งานได้ กรุณาตรวจรายการล่าสุด" : conflict ? "ข้อมูลถูกแก้จากอุปกรณ์อื่น โหลดรายการล่าสุดและยืนยันใหม่ก่อนลบ" : unknownMutation(error) ? "ยังยืนยันผลการลบไม่ได้ กรุณาโหลดข้อมูลล่าสุดก่อนส่งอีกครั้ง" : failure.message });
@@ -163,7 +176,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     } finally { aborts.current.delete(controller); if (generation === epoch.current) deleteLock.current = false; }
   }
 
-  const controller: Controller = { revision, deletedIDs, requestDelete: (transaction, returnTo) => {
+  const controller: Controller = { revision, deletedIDs, reconcile, currentSnapshot: reads.current, requestDelete: (transaction, returnTo) => {
     if (ended.current || deleteLock.current || liveDialog.current) return;
     sourceFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDialog({ phase: "ready", transaction: { ...transaction }, returnTo });

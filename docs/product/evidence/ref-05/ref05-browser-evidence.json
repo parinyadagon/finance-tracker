@@ -1,0 +1,33 @@
+[
+  {
+    "scenario": "earlier real same-query RSC cannot revive a deleted row after fresh browser read",
+    "passed": true,
+    "faultInjection": "replay earlier real RSC"
+  },
+  {
+    "scenario": "server pagination total is displayed without a second deduction",
+    "passed": true
+  },
+  {
+    "scenario": "Undo admits restored server representation",
+    "passed": true,
+    "version": 3
+  },
+  {
+    "scenario": "income navigation reads current recent transactions after prune and Undo",
+    "passed": true
+  },
+  {
+    "scenario": "expense navigation reads current recent transactions after prune and Undo",
+    "passed": true
+  },
+  {
+    "scenario": "failed read hides stale data and explicit retry admits fresh server page",
+    "passed": true,
+    "faultInjection": "abort browser read"
+  },
+  {
+    "scenario": "Undo expiry does not revive a deleted row",
+    "passed": true
+  }
+]

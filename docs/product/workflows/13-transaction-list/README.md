@@ -25,7 +25,8 @@ flowchart TD
     Query --> ApiValidate{Query valid หรือไม่}
     ApiValidate -- ไม่ผ่าน --> Error[แสดง validation error โดยไม่เปลี่ยน filter เดิม]
     ApiValidate -- ผ่าน --> Read[Go API query non-deleted transactions ของ User]
-    Read --> Result{พบรายการหรือไม่}
+    Read --> Admission[Next.js Web รับเฉพาะ snapshot ที่ผ่าน read admission]
+    Admission --> Result{พบรายการหรือไม่}
     Result -- ไม่พบ --> Empty[แสดง empty state และ action เพิ่มรายการ]
     Result -- พบ --> Render[แสดง list/table พร้อม account และ category labels]
     Render --> UserAction{User เลือก action}
@@ -44,6 +45,7 @@ flowchart TD
 
 ## Query และ Display Rules
 
+- หลัง local lifecycle fence เปลี่ยน List ต้องรับ authoritative browser snapshot ที่ stamp ตรงก่อนแสดง rows/total และไม่รับ stale RSC หลัง prune. ดู [REF-05 protocol และผลตรวจ](../../ref-05-validation.md).
 - Default sort คือรายการล่าสุดก่อน; เปลี่ยนเป็นเก่าสุดหรือจำนวนเงินมาก/น้อยได้
 - Search ทำกับข้อความในหมายเหตุ และใช้ร่วมกับ filters อื่นได้
 - Filter รองรับช่วงวันที่, transaction type, account และ category

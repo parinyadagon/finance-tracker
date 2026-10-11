@@ -11,6 +11,7 @@ import { parseTransactionQuery, transactionFilterQuery, transactionPageQuery, tr
 import { invalidTransactionQuery, type TransactionListInitial, type TransactionListState } from "./transaction-list-state";
 import { TransactionListView } from "./transaction-list-view";
 import { useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
+import type { TransactionSnapshot } from "@/features/transactions/lifecycle/transaction-read-state";
 
 type Readers = {
   readPage?: (query: string, signal?: AbortSignal) => Promise<TransactionPageResponse>;
@@ -39,10 +40,17 @@ export function TransactionListContent({ initial, ...readers }: TransactionListC
 }
 
 type TransactionQueryProps = { query: string; initial?: TransactionListInitial };
+type ReadyKind = { kind: "ready" };
+type ReadyList = Extract<TransactionListState, ReadyKind>;
+type ReadySnapshot = { kind: "ready"; snapshot: TransactionSnapshot<ReadyList> };
+type ListReadState = Exclude<TransactionListState, ReadyList> | ReadySnapshot;
 
 function TransactionQueryContent({ query, initial, readPage = readTransactionPage, readOptions = readTransactionFilterOptions, navigate = navigateQuery }: TransactionQueryProps & Readers) {
   const lifecycle = useTransactionLifecycle();
   const revision = lifecycle?.revision ?? 0;
+  const reconcile = lifecycle?.reconcile;
+  const currentSnapshot = lifecycle?.currentSnapshot;
+  const admittedInitial = revision === 0 ? initial : undefined;
   const [seenRevision, setSeenRevision] = useState(revision);
   const parsed = parseTransactionQuery(new URLSearchParams(query));
   const [values, setValues] = useState(parsed.values);
@@ -50,20 +58,20 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
   const [pending, startTransition] = useTransition();
   const resultRef = useRef<HTMLHeadingElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
-  const [loadedInitial, setLoadedInitial] = useState(initial);
-  const [state, setState] = useState<TransactionListState>(() => {
+  const [loadedInitial, setLoadedInitial] = useState(admittedInitial);
+  const [state, setState] = useState<ListReadState>(() => {
     if (!parsed.valid) return { kind: "error", failure: invalidTransactionQuery(parsed.invalidFields) };
-    if (initial?.failure) return { kind: "error", failure: initial.failure };
-    if (initial?.page && initial.options) return { kind: "ready", page: initial.page, options: initial.options };
+    if (admittedInitial?.failure) return { kind: "error", failure: admittedInitial.failure };
+    if (admittedInitial?.page && admittedInitial.options) return { kind: "ready", snapshot: { kind: "initial", value: { kind: "ready", page: admittedInitial.page, options: admittedInitial.options } } };
     return { kind: "loading" };
   });
   const previousKind = useRef(state.kind);
-  if (initial && loadedInitial !== initial) {
-    setLoadedInitial(initial);
+  if (admittedInitial && loadedInitial !== admittedInitial) {
+    setLoadedInitial(admittedInitial);
     setAttempt(0);
     if (!parsed.valid) setState({ kind: "error", failure: invalidTransactionQuery(parsed.invalidFields) });
-    else if (initial.failure) setState({ kind: "error", failure: initial.failure });
-    else if (initial.page && initial.options) setState({ kind: "ready", page: initial.page, options: initial.options });
+    else if (admittedInitial.failure) setState({ kind: "error", failure: admittedInitial.failure });
+    else if (admittedInitial.page && admittedInitial.options) setState({ kind: "ready", snapshot: { kind: "initial", value: { kind: "ready", page: admittedInitial.page, options: admittedInitial.options } } });
     else setState({ kind: "loading" });
   }
   // A confirmed lifecycle mutation invalidates the current read while keeping
@@ -77,19 +85,22 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
   }
 
   useEffect(() => {
-    if (!parsed.valid || (initial && attempt === 0)) return;
+    if (!parsed.valid || (admittedInitial && attempt === 0)) return;
     const controller = new AbortController();
-    Promise.all([readPage(parsed.query, controller.signal), readOptions(controller.signal)])
-      .then(([page, options]) => {
-        if (controller.signal.aborted) return;
-        if (page.page !== Number(parsed.values.page) || page.pageSize !== Number(parsed.values.pageSize)) throw APIError.protocol(200);
-        setState({ kind: "ready", page, options });
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setState({ kind: "error", failure: presentAPIError(error) });
-      });
+    const read = async (): Promise<ReadyList> => {
+      const [page, options] = await Promise.all([readPage(parsed.query, controller.signal), readOptions(controller.signal)]);
+      if (page.page !== Number(parsed.values.page) || page.pageSize !== Number(parsed.values.pageSize)) throw APIError.protocol(200);
+      return { kind: "ready", page, options };
+    };
+    const commit = (snapshot: TransactionSnapshot<ReadyList>) => setState({ kind: "ready", snapshot });
+    const request = reconcile ? reconcile({ signal: controller.signal, read, commit }) : read().then((value) => {
+      if (!controller.signal.aborted) commit({ kind: "initial", value });
+    });
+    void request.catch((error: unknown) => {
+      if (!controller.signal.aborted) setState({ kind: "error", failure: presentAPIError(error) });
+    });
     return () => controller.abort();
-  }, [query, parsed.query, parsed.valid, parsed.values.page, parsed.values.pageSize, attempt, initial, readPage, readOptions]);
+  }, [query, parsed.query, parsed.valid, parsed.values.page, parsed.values.pageSize, attempt, admittedInitial, readPage, readOptions, reconcile]);
 
   useEffect(() => {
     if (state.kind === "error") failureRef.current?.focus();
@@ -106,10 +117,9 @@ function TransactionQueryContent({ query, initial, readPage = readTransactionPag
     if (next === query) { retry(); return; }
     startTransition(() => navigate(next));
   }
-  const visibleState = state.kind === "ready" && lifecycle?.deletedIDs.length ? { ...state, page: { ...state.page,
-    items: state.page.items.filter((item) => !lifecycle.deletedIDs.includes(item.id)),
-    total: (BigInt(state.page.total) - BigInt(state.page.items.filter((item) => lifecycle.deletedIDs.includes(item.id)).length)).toString(),
-  } } : state;
+  const visibleState: TransactionListState = state.kind === "ready"
+    ? (currentSnapshot ? currentSnapshot(state.snapshot) : state.snapshot.value) ?? { kind: "loading" }
+    : state;
   return <TransactionListView query={query} values={values} onDelete={lifecycle?.requestDelete} onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
     onRangeChange={(range) => setValues((current) => ({ ...current, ...range }))}
     state={visibleState} pending={pending} canRetry={parsed.valid} resultRef={resultRef} failureRef={failureRef} invalidFields={state.kind === "error" ? Object.keys(state.failure.fieldErrors) : []}

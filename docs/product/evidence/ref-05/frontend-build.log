@@ -1,0 +1,36 @@
+
+> frontend@0.1.0 build <worktree>\apps\frontend
+> next build
+
+▲ Next.js 16.3.4 (Turbopack)
+✓ Running next.config.ts took 52ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.4s
+  Running TypeScript ...
+  Finished TypeScript in 7.1s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/12) ...
+  Generating static pages using 11 workers (3/12)
+  Generating static pages using 11 workers (6/12)
+  Generating static pages using 11 workers (9/12)
+✓ Generating static pages using 11 workers (12/12) in 567ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /login
+├ ƒ /_not-found
+├ ƒ /onboarding
+├ ƒ /settings
+├ ƒ /settings/accounts
+├ ƒ /sign-up
+├ ƒ /system-status
+├ ƒ /transactions
+├ ƒ /transactions/[id]/edit
+└ ƒ /transactions/new
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand

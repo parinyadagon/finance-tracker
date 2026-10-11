@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[REF-05 validation](product/ref-05-validation.md) บันทึก deleted-ID acknowledgment, stale snapshot admission และหลักฐานรายข้อของ PAR-214 โดยแยก owner acceptance
+
 [REF-04 validation](product/ref-04-validation.md) บันทึก common Income/Expense form orchestration, characterization และหลักฐานตรวจรับ PAR-213 โดยแยก owner review
 
 [REF-03 validation](product/ref-03-validation.md) บันทึก Delete/Undo phases, recovery/expiry/session tests และ Browser/API evidence ของ PAR-212 พร้อมสถานะ owner acceptance

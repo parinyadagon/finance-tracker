@@ -18,8 +18,7 @@ type FocusTarget<Draft extends FieldValues> = { field: FieldPath<Draft> };
 type OrchestrationArgs<Payload extends FieldValues, Draft extends FieldValues, Views extends ViewAccounts> = {
   controller: FormIntent<Payload, Draft>;
   views: Views;
-  setViews: (views: Views) => void;
-  read: () => Promise<Views>;
+  reload: () => Promise<void>;
   form: FormEffects<Draft, Payload>;
   clock: () => Date;
   blankValues: (date: Date, accountId?: string) => Draft;
@@ -32,7 +31,7 @@ type OrchestrationArgs<Payload extends FieldValues, Draft extends FieldValues, V
 };
 
 export function useTransactionFormOrchestration<Payload extends FieldValues, Draft extends FieldValues, Views extends ViewAccounts>({
-  controller: { state, takeOutcome }, views: { accounts }, setViews, read,
+  controller: { state, takeOutcome }, views: { accounts }, reload,
   form: { reset, setError, setFocus }, clock, blankValues, accountId,
   serverFields, fieldMessages, entryField, successNotice, refresh,
 }: OrchestrationArgs<Payload, Draft, Views>) {
@@ -61,10 +60,10 @@ export function useTransactionFormOrchestration<Payload extends FieldValues, Dra
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true);
     setReadFailure(false);
-    try { setViews(await read()); }
+    try { await reload(); }
     catch { setReadFailure(true); }
     finally { busyRef.current = false; setBusy(false); }
-  }, [read, setViews]);
+  }, [reload]);
 
   function prepareSubmit() {
     if (busyRef.current || intent) return false;

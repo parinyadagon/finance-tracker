@@ -4,7 +4,7 @@ import { toBangkokInput } from "@/features/transactions/model/transaction-form-v
 import { zodResolver } from "@hookform/resolvers/zod";
 import { prepareFormOptions } from "@/features/transactions/model/form-preferences";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useTransactionViews } from "@/features/transactions/model/use-transaction-views";
 import { useController, useForm } from "react-hook-form";
 import { createIncome, readIncomeViews, type IncomeViews } from "@/features/transactions/api/browser";
 import { incomeFormSchema, type IncomeFormInput, type IncomeFormValues } from "./income-schema";
@@ -33,7 +33,7 @@ type IncomePageContentProps = {
 
 export function IncomePageContent({ initialViews, initialNow, clock = currentTime, create = createIncome, read = readIncomeViews }: IncomePageContentProps) {
   const router = useRouter();
-  const [views, setViews] = useState(initialViews);
+  const { views, status: viewsStatus, reload } = useTransactionViews({ initialViews, read });
   const controller = useIncomeIntent();
   const { state, start, retry } = controller;
   const intent = state.phase === "pending" || state.phase === "unresolved" ? state.intent : undefined;
@@ -48,7 +48,7 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
   const categoryField = useController({ name: "categoryId", control }).field;
   const timeField = useController({ name: "occurredAt", control }).field;
   const { busy, locked, failure, readFailure, notice, reloadViews, prepareSubmit } = useTransactionFormOrchestration<IncomeFormValues, IncomeFormInput, IncomeViews>({
-    controller, views, setViews, read, form, clock, blankValues, accountId,
+    controller, views, reload, form, clock, blankValues, accountId,
     serverFields, fieldMessages, entryField: "amount", successNotice: "บันทึกรายรับแล้ว", refresh: router.refresh,
   });
   const options = intent?.options ?? prepared;
@@ -66,9 +66,9 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
       occurredAt: timeField,
       note: register("note"),
     }}
-    errors={errors} views={views} options={options}
+    errors={errors} views={views} viewsStatus={viewsStatus} options={options}
     locked={locked} pending={state.phase === "pending"} busy={busy} hasIntent={Boolean(intent)}
-    failure={failure} readFailure={readFailure} notice={notice}
+    failure={failure} readFailure={readFailure || viewsStatus === "error"} notice={notice}
     onSubmit={(event) => void handleSubmit(submit)(event)}
     onRetry={() => void retry(create)}
     onReload={() => void reloadViews()}

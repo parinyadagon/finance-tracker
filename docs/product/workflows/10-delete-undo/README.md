@@ -65,6 +65,7 @@ sequenceDiagram
         A->>D: COMMIT
         A-->>W: undoToken + undoExpiresAt
         W-->>U: ตัดรายการ/ตัวเลขออกทันทีและแสดง Undo 10 วินาที
+        Note over W: Invalidate read admission; fresh browser read ที่ stamp ตรงจึง retire client deleted IDs
     end
 
     opt User กด Undo
@@ -89,6 +90,7 @@ sequenceDiagram
 
 ## กฎและ Error Paths
 
+- Client read-admission/retirement ของ REF-05 อยู่ใน [protocol และผลตรวจ](../../ref-05-validation.md). Explicit refresh รวม 410/404 recovery ต้องเริ่ม fresh browser read; expiry อย่างเดียวไม่ retire IDs. Client IDs นี้เป็น memory protection แยกจาก database cleanup ที่ไม่เก็บ tombstone.
 - หลัง Delete commit รายการมี `deleted_at` และถูกตัดออกจาก balance, budget, Dashboard, Reports และ list ทันที
 - Undo token raw ส่งให้ client; PostgreSQL เก็บเฉพาะ hash
 - Delete ส่ง version ล่าสุดและตรวจ optimistic lock; Undo ส่ง raw token ให้ API ตรวจเทียบ hash พร้อม account lock โดยไม่ต้องส่ง version จาก client

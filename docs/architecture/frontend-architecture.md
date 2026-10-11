@@ -1,5 +1,7 @@
 # Frontend Architecture: MVP Target
 
+REF-05 เพิ่ม read-admission fence สำหรับ List และ Income/Expense Containers. Provider ถือ pending deleted IDs ส่วนแต่ละ Container ถือ stamped snapshot; authoritative browser read retire IDs ได้โดยไม่เปิดรับ stale RSC อีก ดู [protocol และผลตรวจ](../product/ref-05-validation.md)
+
 Delete/Undo มี implementation ใน FT-14 แล้ว: Container เป็นเจ้าของ dialog, capability ใน memory, read-before-retry และ invalidation ส่วน View รับ props เท่านั้น ดู [FT-14 validation](../product/ft-14-validation.md)
 
 เอกสารนี้กำหนด Target Architecture ของ Next.js Web สำหรับ Finance Tracker ครบขอบเขต MVP โดย [PRD ภาษาไทย](../product/prd-thai.md) ยังคงเป็น source of truth ของ requirements, business rules และ acceptance criteria ส่วน [คำศัพท์กลางของ Domain](../product/domain-glossary.md) เป็น source ของชื่อ actor และข้อมูลทางการเงิน
