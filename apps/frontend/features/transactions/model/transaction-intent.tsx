@@ -2,16 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
-import { classifyTransactionFailure } from "./transaction-failure";
+import { classifyTransactionFailure, type TerminalTransactionFailure } from "./transaction-failure";
 
 type Failure = ReturnType<typeof classifyTransactionFailure>;
-// Each operation gets an independent context with the same session/retry protocol.
 export function createTransactionIntent<Payload extends object, Draft extends object, Options>() {
   type IntentKey = { key: string };
 
   type SuccessfulOutcome = { kind: "success"; payload: Payload };
 
-  type RejectedOutcome = { kind: "rejected"; draft: Draft; failure: Failure };
+  type RejectedOutcome = { kind: "rejected"; draft: Draft; failure: TerminalTransactionFailure };
 
   type IntentProviderProps = { children: ReactNode };
 
@@ -19,16 +18,35 @@ export function createTransactionIntent<Payload extends object, Draft extends ob
   type Snapshot = { payload: Payload; draft: Draft; options: Options };
   type Intent = Snapshot & IntentKey;
   type Outcome = SuccessfulOutcome | RejectedOutcome;
-  type State = { pending: boolean; intent?: Intent; failure?: Failure; outcome?: Outcome };
+  type Idle = { phase: "idle" };
+  type Pending = { phase: "pending"; intent: Intent };
+  type UnresolvedFailureKind = { kind: "unknown" | "conflict" };
+  type Unresolved = { phase: "unresolved"; intent: Intent; failure: Extract<Failure, UnresolvedFailureKind> };
+  type Settled = { phase: "settled"; outcome: Outcome };
+  type State = Idle | Pending | Unresolved | Settled;
+  type SuccessfulAttempt = { kind: "success" };
+  type FailedAttempt = { kind: "failure"; failure: Failure };
+  type AttemptResult = SuccessfulAttempt | FailedAttempt;
   type Controller = {
     state: State;
     start: (snapshot: Snapshot, create: Create) => Promise<void>;
     retry: (create: Create) => Promise<void>;
     takeOutcome: () => Outcome | undefined;
   };
+  function beginIntent(snapshot: Snapshot, key: string): Pending {
+    return { phase: "pending", intent: { ...snapshot, payload: Object.freeze({ ...snapshot.payload }), draft: { ...snapshot.draft }, key } };
+  }
+  function completeAttempt({ intent }: Pending, result: AttemptResult): Settled | Unresolved {
+    if (result.kind === "success") return { phase: "settled", outcome: { kind: "success", payload: intent.payload } };
+    const { failure } = result;
+    if (failure.kind === "validation" || failure.kind === "rejected") {
+      return { phase: "settled", outcome: { kind: "rejected", draft: intent.draft, failure } };
+    }
+    return { phase: "unresolved", intent, failure };
+  }
   const Context = createContext<Controller | undefined>(undefined);
   function Provider({ children }: IntentProviderProps) {
-    const [state, setState] = useState<State>({ pending: false });
+    const [state, setState] = useState<State>({ phase: "idle" });
     const current = useRef(state);
     const generation = useRef(0);
     const invalidate = useCallback(() => { generation.current++; }, []);
@@ -36,48 +54,47 @@ export function createTransactionIntent<Payload extends object, Draft extends ob
     useEffect(() => {
       const unsubscribe = subscribeBrowserSessionReset(() => {
         invalidate();
-        update({ pending: false });
+        update({ phase: "idle" });
       });
       return () => { unsubscribe(); invalidate(); };
     }, [update, invalidate]);
-    const unresolved = Boolean(state.intent);
+    const unresolved = state.phase === "pending" || state.phase === "unresolved";
     useEffect(() => {
       if (!unresolved) return;
       const warn = (event: BeforeUnloadEvent) => {
-        if (!current.current.intent) return;
+        if (current.current.phase !== "pending" && current.current.phase !== "unresolved") return;
         event.preventDefault();
       };
       window.addEventListener("beforeunload", warn);
       return () => window.removeEventListener("beforeunload", warn);
     }, [unresolved]);
 
-    const attempt = useCallback(async (intent: Intent, create: Create, resolving: boolean) => {
+    const attempt = useCallback(async (pending: Pending, create: Create, resolving: boolean) => {
       const startedGeneration = generation.current;
-      update({ pending: true, intent });
+      update(pending);
+      const { intent } = pending;
       try {
         await create(intent.payload, intent.key);
         if (generation.current !== startedGeneration) return;
-        update({ pending: false, outcome: { kind: "success", payload: intent.payload } });
+        update(completeAttempt(pending, { kind: "success" }));
       } catch (error) {
         if (generation.current !== startedGeneration) return;
         const failure = classifyTransactionFailure(error, resolving);
-        if (failure.kind === "validation" || failure.kind === "rejected") {
-          update({ pending: false, outcome: { kind: "rejected", draft: intent.draft, failure } });
-        } else update({ pending: false, intent, failure });
+        update(completeAttempt(pending, { kind: "failure", failure }));
       }
     }, [update]);
     const start = useCallback(async (snapshot: Snapshot, create: Create) => {
-      if (current.current.pending || current.current.intent || current.current.outcome) return;
-      const intent = { ...snapshot, payload: Object.freeze({ ...snapshot.payload }), draft: { ...snapshot.draft }, key: crypto.randomUUID() };
-      await attempt(intent, create, false);
+      if (current.current.phase !== "idle") return;
+      await attempt(beginIntent(snapshot, crypto.randomUUID()), create, false);
     }, [attempt]);
     const retry = useCallback(async (create: Create) => {
-      if (current.current.pending || !current.current.intent) return;
-      await attempt(current.current.intent, create, true);
+      if (current.current.phase !== "unresolved") return;
+      await attempt({ phase: "pending", intent: current.current.intent }, create, true);
     }, [attempt]);
     const takeOutcome = useCallback(() => {
-      const outcome = current.current.outcome;
-      if (outcome) update({ pending: false });
+      if (current.current.phase !== "settled") return;
+      const { outcome } = current.current;
+      update({ phase: "idle" });
       return outcome;
     }, [update]);
     return <Context value={{ state, start, retry, takeOutcome }}>{children}</Context>;

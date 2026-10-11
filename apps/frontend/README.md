@@ -111,6 +111,8 @@ Transactions แยก `income/` และ `expense/` สำหรับ Contain
 
 ## Income form และ network retry (FT-10D)
 
+REF-01 ใช้ discriminated union ใน [transaction-intent.tsx](features/transactions/model/transaction-intent.tsx) สี่ phase คือ `idle`, `pending`, `unresolved` และ `settled` พร้อม pure transition functions ภายใน factory เดิม มี intent เฉพาะ pending/unresolved และมี outcome เฉพาะ settled; validation/rejected failure อยู่ใน rejected outcome ส่วน unknown/conflict อยู่ใน unresolved เท่านั้น Income/Expense ยังคงแยก contexts, synchronous ref lock, generation cancellation และ provider lifetime เดิม ผลตรวจรายข้อและสถานะ owner review อยู่ใน [REF-01 validation](../../docs/product/ref-01-validation.md)
+
 [หน้าเพิ่มรายรับ](app/(app)/transactions/new/page.tsx) อ่านบัญชี active, หมวดรายรับและรายการล่าสุดฝั่ง server แล้วส่งให้ [IncomePageContent](features/transactions/income/income-page-content.tsx) Container ดูแล React Hook Form/Zod, validation/error mapping และ derived reads แล้วส่ง field bindings, สถานะและ callbacks ให้ [IncomeFormView](features/transactions/income/income-form-view.tsx) แสดงผลจาก props ฟอร์มใช้จำนวนเงินบาทแบบ string → exact minor units, เวลาเริ่มต้น Asia/Bangkok และ optional Unicode NFC note การแปลง wall time ใช้ IANA zone ก่อนส่ง UTC instant; tracking boundary เปรียบเทียบ local date ส่วน API เป็น source of truth ของ validation และเวลา server
 
 - Browser mutation ใช้ transport เดิม พร้อม CSRF/session และ `Idempotency-Key` ที่สร้างด้วย `crypto.randomUUID()` ต่อ intent ไม่มี automatic mutation retry

@@ -1,6 +1,9 @@
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
+type TerminalFailureKind = { kind: "validation" | "rejected" };
+export type TerminalTransactionFailure = Extract<ReturnType<typeof classifyTransactionFailure>, TerminalFailureKind>;
+
 export function classifyTransactionFailure(error: unknown, resolving: boolean) {
   const presented = presentAPIError(error);
   if (isAPIError(error) && error.kind === "http" && error.status === 422 && error.code === "VALIDATION_ERROR") {
