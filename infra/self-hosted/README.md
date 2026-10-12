@@ -28,7 +28,7 @@ pwsh -NoProfile -File infra/self-hosted/runner.ps1 -Action Stop
 
 Registration token จาก `gh api` อยู่ในหน่วยความจำเท่านั้น Windows ส่งผ่าน environment ของ child process โดยใช้ `ACTIONS_RUNNER_INPUT_TOKEN` Linux ส่งผ่าน stdin ของ `docker compose run -T` แล้ว wrapper ส่งให้ official config process ด้วยตัวแปรเดียวกัน ไม่เขียน token ลง manifest, Compose environment file, logs หรือ process arguments ส่วน runner credentials ที่ GitHub สร้างเก็บใน config ของ runner แต่ละตัว
 
-`Start` ขอให้ hidden supervisor เริ่ม listener ทั้งสองตัว Supervisor เริ่ม Docker Desktop และรอ Linux engine พร้อมก่อนเริ่ม Compose ตรวจ listener จาก executable path เพื่อไม่เปิด Windows listener ซ้ำ และ recreate Linux runner เมื่อ DinD container เปลี่ยน เพราะ runner ต้องใช้ network namespace ของ DinD ตัวปัจจุบัน หาก process จบ Supervisor ตรวจและเริ่มใหม่ทุก 10 วินาที
+`Start` ขอให้ hidden supervisor เริ่ม listener ทั้งสองตัว Supervisor เริ่ม Docker Desktop และรอ Linux engine พร้อมก่อนเริ่ม Compose ตรวจ listener จาก executable path เพื่อไม่เปิด Windows listener ซ้ำ และ recreate Linux runner เมื่อ DinD container เปลี่ยนหรือเริ่มใหม่หลัง runner เพราะ runner ต้องใช้ network namespace ของ DinD รอบปัจจุบัน หาก process จบ Supervisor ตรวจและเริ่มใหม่ทุก 10 วินาที
 
 Windows listener ใช้ `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` และ `DOTNET_SYSTEM_GLOBALIZATION_PREDEFINEDCULTURESONLY=false` เฉพาะ process ของ runner และ children เพื่อหลีกเลี่ยง [upstream secret-masker crash กับ culture th-TH](https://github.com/actions/runner/issues/4686) ค่า locale ของ Windows ยังคงเดิม หากเพิ่ม .NET tests ที่ต้องตรวจ culture ให้ override `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0` ใน step นั้น งาน Go และ Node.js ใช้ runtime เดิม
 

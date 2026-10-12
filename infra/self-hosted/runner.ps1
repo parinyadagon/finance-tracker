@@ -229,8 +229,10 @@ function Watch-Runners {
                 $dindId = Invoke-Compose -Arguments @('ps', '-q', 'dind')
                 $runnerId = Invoke-Compose -Arguments @('ps', '-aq', 'runner')
                 $networkMode = if ($runnerId) { Invoke-Tool -File $Settings.dockerPath -Arguments @('inspect', '--format', '{{.HostConfig.NetworkMode}}', $runnerId) } else { '' }
+                $dindStartedAt = [datetimeoffset](Invoke-Tool -File $Settings.dockerPath -Arguments @('inspect', '--format', '{{.State.StartedAt}}', $dindId))
+                $runnerStartedAt = if ($runnerId) { [datetimeoffset](Invoke-Tool -File $Settings.dockerPath -Arguments @('inspect', '--format', '{{.State.StartedAt}}', $runnerId)) } else { [datetimeoffset]::MinValue }
                 $upArguments = @('up', '-d', '--no-deps')
-                if ($networkMode -ne "container:$dindId") { $upArguments += '--force-recreate' }
+                if ($networkMode -ne "container:$dindId" -or $runnerStartedAt -lt $dindStartedAt) { $upArguments += '--force-recreate' }
                 [void](Invoke-Compose -Arguments ($upArguments + 'runner'))
                 if (-not (Test-DesiredRunning)) { break }
                 $listeners = @(Get-WindowsListeners)
