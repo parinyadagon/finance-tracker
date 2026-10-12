@@ -48,6 +48,9 @@ Assert ($runner.network_mode -eq 'service:dind') 'Runner and DinD must share the
 Assert ($runner.user -eq '1000:1000' -and $runner.group_add[0] -eq '2375') 'Runner uid or socket gid drifted.'
 Assert ($runner.init -and $runner.shm_size -eq '1073741824') 'Runner needs init and 1 GiB Chromium shared memory.'
 Assert ($runner.environment.DOCKER_HOST -eq $manifest.dockerSocket) 'Runner must use the inner Docker socket.'
+foreach ($hook in @('ACTIONS_RUNNER_HOOK_JOB_STARTED', 'ACTIONS_RUNNER_HOOK_JOB_COMPLETED')) {
+    Assert ($runner.environment.$hook -match '^/.*\.(sh|ps1|js)$') 'GitHub job hooks require an absolute script path with a supported extension.'
+}
 foreach ($service in @($dind, $runner, $topology.services.'runner-init')) {
     foreach ($volume in $service.volumes) { Assert ($volume.type -eq 'volume') 'No host socket, home or source bind mount is allowed.' }
 }

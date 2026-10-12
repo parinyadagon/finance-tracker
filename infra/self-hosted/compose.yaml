@@ -61,8 +61,8 @@ services:
       DOCKER_HOST: unix:///run/finance-tracker-docker/docker.sock
       RUNNER_TOOL_CACHE: /opt/hostedtoolcache
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-      ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/bin/runner-cleanup
-      ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/runner-cleanup
+      ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/bin/runner-cleanup.sh
+      ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/runner-cleanup.sh
     restart: unless-stopped
     volumes:
       - linux-config:/opt/actions-runner

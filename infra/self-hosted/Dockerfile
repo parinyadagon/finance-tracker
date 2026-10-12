@@ -59,8 +59,8 @@ RUN mkdir -p /opt/runner-dist /opt/actions-runner /opt/hostedtoolcache \
 
 COPY runner-seed.sh /usr/local/bin/runner-seed
 COPY runner-entrypoint.sh /usr/local/bin/runner-entrypoint
-COPY runner-cleanup.sh /usr/local/bin/runner-cleanup
-RUN chmod 755 /usr/local/bin/runner-seed /usr/local/bin/runner-entrypoint /usr/local/bin/runner-cleanup
+COPY runner-cleanup.sh /usr/local/bin/runner-cleanup.sh
+RUN chmod 755 /usr/local/bin/runner-seed /usr/local/bin/runner-entrypoint /usr/local/bin/runner-cleanup.sh
 USER ci
 WORKDIR /opt/actions-runner
 ENTRYPOINT ["/usr/local/bin/runner-entrypoint"]
