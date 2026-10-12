@@ -32,6 +32,8 @@ Registration token จาก `gh api` อยู่ในหน่วยควา
 
 Windows listener ใช้ `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` และ `DOTNET_SYSTEM_GLOBALIZATION_PREDEFINEDCULTURESONLY=false` เฉพาะ process ของ runner และ children เพื่อหลีกเลี่ยง [upstream secret-masker crash กับ culture th-TH](https://github.com/actions/runner/issues/4686) ค่า locale ของ Windows ยังคงเดิม หากเพิ่ม .NET tests ที่ต้องตรวจ culture ให้ override `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0` ใน step นั้น งาน Go และ Node.js ใช้ runtime เดิม
 
+Windows listener กำหนด `GOPATH` และ `GOCACHE` ใต้ `runtime/windows/go` และ `runtime/windows/go-build` เฉพาะ child processes เพื่อแยกจาก Go cache ของผู้ใช้ CI ไม่ restore/upload GitHub Go cache บน Windows เพราะ cache ของ runner อยู่บนเครื่องต่อเนื่อง ส่วน Linux ยังใช้ cache ของ setup-go เดิม
+
 `Stop` เปลี่ยน desired state เป็น stopped, หยุดเฉพาะ Windows process ใน runtime นี้และ Compose services ของ runner แล้วรอ supervisor ปล่อย mutex ก่อนคืนผล หากยังไม่หยุดในเวลาที่กำหนด คำสั่งรายงาน failure และไม่อ้างว่าหยุดครบ `Stop` เก็บ registration, work, toolcache และ Docker data ไว้ การหยุดระหว่าง job จะตัด job ที่กำลังรัน
 
 Scheduled Task `Finance Tracker runners` ใช้ current-user `InteractiveToken`, trigger ตอน logon, `IgnoreNew` และ hidden PowerShell supervisor จึงต้องมี Windows session ที่ login อยู่ ไม่แก้การ sleep, wake, power plan หรือ Windows trust store ถ้า Windows ปฏิเสธการสร้าง task คำสั่งรายงานข้อจำกัดและ `Start` ใช้ hidden supervisor ที่เปิดเอง การเริ่มอัตโนมัติหลัง logon ต้องรอการติดตั้ง task สำเร็จ

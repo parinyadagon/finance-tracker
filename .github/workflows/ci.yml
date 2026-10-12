@@ -47,6 +47,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
+          cache: ${{ runner.os != 'Windows' }}
           cache-dependency-path: |
             apps/backend/go.sum
             apps/backend/tools/go.sum

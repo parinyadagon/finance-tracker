@@ -240,6 +240,8 @@ function Watch-Runners {
                 if ($listeners.Count -eq 0) {
                     $listenerEnvironment = @{
                         PATH = $Settings.windowsPath
+                        GOPATH = (Join-Path $WindowsRoot 'go')
+                        GOCACHE = (Join-Path $WindowsRoot 'go-build')
                         DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = '1'
                         DOTNET_SYSTEM_GLOBALIZATION_PREDEFINEDCULTURESONLY = 'false'
                     }
