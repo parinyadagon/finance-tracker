@@ -2,6 +2,11 @@
   "version": 1,
   "entries": [
     {
+      "name": "account-summary",
+      "dto": "AccountSummaryResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
       "name": "transaction-detail",
       "dto": "TransactionDetailResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"

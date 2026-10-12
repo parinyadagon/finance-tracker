@@ -87,13 +87,20 @@ describe("generated TransactionDetail compatibility pilot", () => {
     expect(output).toContain("Number.isFinite(Date.parse(");
     expect(output).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
   });
-  it("keeps the pilot and generated validator out of production imports", () => {
+  it("keeps Detail in the pilot and allows the Account validator only through the shared boundary", () => {
     function inspect(directory: string) {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
         if (path.includes("schema-pilot") || path.includes(join("api", "generated"))) continue;
         if (entry.isDirectory()) inspect(path);
-        else if (/\.(ts|tsx|js|mjs)$/.test(path)) expect(readFileSync(path, "utf8"), path).not.toMatch(/(?:from\s*|import\s*\()["'][^"']*(?:schema-pilot|generated\/validators)/);
+        else if (/\.(ts|tsx|js|mjs)$/.test(path)) {
+          const source = readFileSync(path, "utf8");
+          expect(source, path).not.toMatch(/(?:from\s*|import\s*\()["'][^"']*schema-pilot/);
+          for (const imported of source.matchAll(/(?:from\s*|import\s*\()["']([^"']*generated\/validators[^"']*)["']/g)) {
+            expect(path).toBe(resolve("lib/api/account.ts"));
+            expect(imported[1], path).toBe("@/lib/api/generated/validators/account-summary.mjs");
+          }
+        }
       }
     }
     for (const directory of ["app", "features", "providers", "components", "lib"]) inspect(resolve(directory));
