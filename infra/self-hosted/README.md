@@ -30,6 +30,8 @@ Registration token จาก `gh api` อยู่ในหน่วยควา
 
 `Start` ขอให้ hidden supervisor เริ่ม listener ทั้งสองตัว Supervisor เริ่ม Docker Desktop และรอ Linux engine พร้อมก่อนเริ่ม Compose ตรวจ listener จาก executable path เพื่อไม่เปิด Windows listener ซ้ำ และ recreate Linux runner เมื่อ DinD container เปลี่ยน เพราะ runner ต้องใช้ network namespace ของ DinD ตัวปัจจุบัน หาก process จบ Supervisor ตรวจและเริ่มใหม่ทุก 10 วินาที
 
+Windows listener ใช้ `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` และ `DOTNET_SYSTEM_GLOBALIZATION_PREDEFINEDCULTURESONLY=false` เฉพาะ process ของ runner และ children เพื่อหลีกเลี่ยง [upstream secret-masker crash กับ culture th-TH](https://github.com/actions/runner/issues/4686) ค่า locale ของ Windows ยังคงเดิม หากเพิ่ม .NET tests ที่ต้องตรวจ culture ให้ override `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0` ใน step นั้น งาน Go และ Node.js ใช้ runtime เดิม
+
 `Stop` เปลี่ยน desired state เป็น stopped, หยุดเฉพาะ Windows process ใน runtime นี้และ Compose services ของ runner แล้วรอ supervisor ปล่อย mutex ก่อนคืนผล หากยังไม่หยุดในเวลาที่กำหนด คำสั่งรายงาน failure และไม่อ้างว่าหยุดครบ `Stop` เก็บ registration, work, toolcache และ Docker data ไว้ การหยุดระหว่าง job จะตัด job ที่กำลังรัน
 
 Scheduled Task `Finance Tracker runners` ใช้ current-user `InteractiveToken`, trigger ตอน logon, `IgnoreNew` และ hidden PowerShell supervisor จึงต้องมี Windows session ที่ login อยู่ ไม่แก้การ sleep, wake, power plan หรือ Windows trust store ถ้า Windows ปฏิเสธการสร้าง task คำสั่งรายงานข้อจำกัดและ `Start` ใช้ hidden supervisor ที่เปิดเอง การเริ่มอัตโนมัติหลัง logon ต้องรอการติดตั้ง task สำเร็จ

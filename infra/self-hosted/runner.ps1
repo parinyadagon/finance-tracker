@@ -236,11 +236,21 @@ function Watch-Runners {
                 $listeners = @(Get-WindowsListeners)
                 if ($listeners.Count -gt 1) { throw 'Multiple Windows listeners share this runtime path.' }
                 if ($listeners.Count -eq 0) {
-                    $previousPath = $env:PATH
+                    $listenerEnvironment = @{
+                        PATH = $Settings.windowsPath
+                        DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = '1'
+                        DOTNET_SYSTEM_GLOBALIZATION_PREDEFINEDCULTURESONLY = 'false'
+                    }
+                    $previousEnvironment = @{}
                     try {
-                        $env:PATH = $Settings.windowsPath
+                        foreach ($key in $listenerEnvironment.Keys) {
+                            $previousEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+                            [Environment]::SetEnvironmentVariable($key, $listenerEnvironment[$key], 'Process')
+                        }
                         Start-Process -FilePath (Join-Path $WindowsRoot 'bin/Runner.Listener.exe') -ArgumentList 'run' -WorkingDirectory $WindowsRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $RuntimeRoot 'logs/windows-listener.log') -RedirectStandardError (Join-Path $RuntimeRoot 'logs/windows-listener-error.log') | Out-Null
-                    } finally { $env:PATH = $previousPath }
+                    } finally {
+                        foreach ($key in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($key, $previousEnvironment[$key], 'Process') }
+                    }
                 }
             } catch {
                 Add-Content -LiteralPath $logPath -Value "$(Get-Date -Format o) $($_.Exception.Message)"
