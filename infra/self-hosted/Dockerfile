@@ -47,7 +47,8 @@ RUN curl --fail --location --retry 3 "$NODE_URL" -o /tmp/node.tar.xz \
     && npm install --prefix /opt/playwright --ignore-scripts --no-audit --no-fund /tmp/playwright-core.tgz /tmp/playwright.tgz \
     && node /opt/playwright/node_modules/playwright/cli.js install-deps chromium \
     && rm /tmp/playwright*.tgz && rm -rf /var/lib/apt/lists/* \
-    && chmod -R a+rX /ms-playwright
+    && chmod -R a+rX /ms-playwright \
+    && chown -R ci:ci /ms-playwright
 
 RUN mkdir -p /opt/runner-dist /opt/actions-runner /opt/hostedtoolcache \
     && curl --fail --location --retry 3 "$RUNNER_URL" -o /tmp/runner.tar.gz \

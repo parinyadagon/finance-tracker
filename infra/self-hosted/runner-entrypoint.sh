@@ -14,4 +14,5 @@ if [[ "${1:-}" == configure ]]; then
 fi
 
 [[ -f .runner ]] || { printf 'Run Setup to register the Linux runner\n' >&2; exit 1; }
+[[ -w /ms-playwright ]] || { printf 'Playwright browser cache must be writable by ci\n' >&2; exit 1; }
 exec ./bin/Runner.Listener run
