@@ -17,7 +17,7 @@ for id in $containers; do
     name=$(docker inspect --format '{{.Name}}' "$id")
     if [[ "$project" =~ ^finance-tracker-ci-[0-9]+-[0-9]+$ ]] ||
        [[ "$name" =~ ^/finance-tracker-bootstrap-test-[0-9]+-[0-9]+-(postgres|caddy)$ ]]; then
-        docker rm -f "$id" >/dev/null
+        docker rm -fv "$id" >/dev/null
     fi
 done
 

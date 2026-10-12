@@ -35,7 +35,7 @@ case "$1 $2" in
             *)
                 case "$5" in bootstrap-edge) printf 'finance-tracker-edge\n' ;; bootstrap-data) printf 'finance-tracker-data\n' ;; *) printf 'user-network\n' ;; esac ;;
         esac ;;
-    'rm -f'|'volume rm'|'network rm')
+    'rm -fv'|'volume rm'|'network rm')
         if [[ "${FAKE_DELETE_FAILURE:-0}" == 1 ]]; then exit 9; fi ;;
     *) printf 'unexpected fake Docker command: %s\n' "$*" >&2; exit 1 ;;
 esac
@@ -52,10 +52,10 @@ export DOCKER_HOST=unix:///run/finance-tracker-docker/docker.sock
 export FAKE_ENGINE_LABELS='["finance-tracker-ci-dind-v1=true"]'
 
 bash "$script_dir/runner-cleanup.sh" > "$tmp/output"
-for expected in 'rm -f ci-container' 'rm -f bootstrap-postgres' 'rm -f bootstrap-caddy' 'volume rm ci-volume' 'network rm ci-network' 'network rm bootstrap-edge' 'network rm bootstrap-data'; do
+for expected in 'rm -fv ci-container' 'rm -fv bootstrap-postgres' 'rm -fv bootstrap-caddy' 'volume rm ci-volume' 'network rm ci-network' 'network rm bootstrap-edge' 'network rm bootstrap-data'; do
     grep -Fxq "$expected" "$FAKE_LOG"
 done
-if grep -Eq '^(rm -f|volume rm|network rm) user-' "$FAKE_LOG"; then
+if grep -Eq '^(rm -fv|volume rm|network rm) user-' "$FAKE_LOG"; then
     printf 'cleanup deleted a user resource\n' >&2; exit 1
 fi
 

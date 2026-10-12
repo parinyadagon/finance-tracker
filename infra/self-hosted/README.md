@@ -65,7 +65,7 @@ Routing เปลี่ยนเฉพาะ Full-stack CI ไม่เปลี
 
 Linux listener ใช้ [runner-cleanup.sh](runner-cleanup.sh) เป็นทั้ง job-started และ job-completed hook ก่อนลบทรัพยากรต้องตรงทั้ง Unix endpoint และ engine label `finance-tracker-ci-dind-v1=true` จึงไม่ cleanup Docker Desktop engine
 
-Hook ลบเฉพาะ containers, volumes และ networks ที่มี Compose project ตรง `finance-tracker-ci-<run-id>-<attempt>`, bootstrap containers ชื่อตรง `finance-tracker-bootstrap-test-<run-id>-<attempt>-postgres/caddy` และ bootstrap networks ชื่อตรง `finance-tracker-edge`/`finance-tracker-data` พร้อม owner label `production` ไม่มี global prune และไม่ซ่อน deletion failures
+Hook ลบเฉพาะ containers, volumes และ networks ที่มี Compose project ตรง `finance-tracker-ci-<run-id>-<attempt>`, bootstrap containers ชื่อตรง `finance-tracker-bootstrap-test-<run-id>-<attempt>-postgres/caddy` และ bootstrap networks ชื่อตรง `finance-tracker-edge`/`finance-tracker-data` พร้อม owner label `production` การลบ container รวม anonymous volumes ที่ติดกับ fixture นั้น ส่วน named volumes ตรวจ Compose project ก่อนลบ ไม่มี global prune และไม่ซ่อน deletion failures
 
 หาก cancellation หรือ process ถูก kill จน completed hook ไม่ทำงาน started hook ของ job ถัดไปจะคืน fixture ก่อนเข้า workflow ทำให้ production bootstrap integration ไม่ถูก skip เพราะ networks ของรอบก่อน ตรวจผล bootstrap จริงจาก log แยกจากการเห็นเพียง hook สำเร็จ
 

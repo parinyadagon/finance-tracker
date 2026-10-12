@@ -21,7 +21,7 @@ postgres_container="$test_id-postgres"
 caddy_container="$test_id-caddy"
 tmp=$(mktemp -d)
 cleanup() {
-    docker rm -f "$postgres_container" "$caddy_container" >/dev/null 2>&1 || true
+    docker rm -fv "$postgres_container" "$caddy_container" >/dev/null 2>&1 || true
     docker network rm finance-tracker-edge finance-tracker-data >/dev/null 2>&1 || true
     rm -rf -- "$tmp"
 }
