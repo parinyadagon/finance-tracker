@@ -26,6 +26,7 @@
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
 | [production/](production/README.md) | Production Compose, server bootstrap, restricted SSH และ automatic GHCR delivery contract |
+| [self-hosted/](self-hosted/README.md) | local-ci Windows/Linux CI runners, pinned manifest, isolated DinD และ PowerShell lifecycle |
 
 ## โหมดและ network
 

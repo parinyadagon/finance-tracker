@@ -24,12 +24,17 @@ concurrency:
 jobs:
   checks:
     name: Go and Frontend / ${{ matrix.os }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+        include:
+          - os: ubuntu-24.04
+            runs_on: [self-hosted, Linux, X64, finance-tracker-ci, local-ci]
+          - os: windows-2022
+            runs_on: [self-hosted, Windows, X64, finance-tracker-ci, local-ci]
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -58,13 +63,14 @@ jobs:
           git diff --exit-code -- go.mod go.sum tools/go.mod tools/go.sum
       - name: Validate Bash entrypoints
         run: |
-          for script in ../../infra/*.sh ../../infra/production/*.sh; do bash -n "$script"; done
+          for script in ../../infra/*.sh ../../infra/production/*.sh ../../infra/self-hosted/*.sh; do bash -n "$script"; done
           bash ../../infra/app.sh help
 
   integration:
     name: PostgreSQL, Playwright and Docker HTTPS
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, finance-tracker-ci, local-ci]
+    timeout-minutes: 60
     env:
       COMPOSE_PROJECT_NAME: finance-tracker-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -85,7 +91,7 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.30.3 --activate
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install chromium
       - name: Lint Bash scripts
         run: |
           docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
@@ -95,7 +101,9 @@ jobs:
             /infra/production/bootstrap_integration_test.sh \
             /infra/production/check.sh /infra/production/deploy.sh \
             /infra/production/deploy-ssh.sh /infra/production/deploy-ssh_test.sh \
-            /infra/production/deploy_test.sh
+            /infra/production/deploy_test.sh \
+            /infra/self-hosted/runner-entrypoint.sh /infra/self-hosted/runner-seed.sh \
+            /infra/self-hosted/runner-cleanup.sh
       - name: Validate production deployment contract
         run: |
           bash infra/production/check.sh --compose

@@ -1,0 +1,78 @@
+name: finance-tracker-runners
+
+x-runner-image: &runner-image
+  image: finance-tracker-runner:${RUNNER_VERSION:?Run Setup first}
+  build:
+    context: .
+    args:
+      UBUNTU_IMAGE: ${UBUNTU_IMAGE:?Run Setup first}
+      DOCKER_CLI_IMAGE: ${DOCKER_CLI_IMAGE:?Run Setup first}
+      PLAYWRIGHT_IMAGE: ${PLAYWRIGHT_IMAGE:?Run Setup first}
+      RUNNER_VERSION: ${RUNNER_VERSION}
+      RUNNER_URL: ${RUNNER_URL}
+      RUNNER_SHA256: ${RUNNER_SHA256}
+      NODE_URL: ${NODE_URL}
+      NODE_SHA256: ${NODE_SHA256}
+      PNPM_VERSION: ${PNPM_VERSION}
+      PNPM_SHA512: ${PNPM_SHA512}
+      PLAYWRIGHT_VERSION: ${PLAYWRIGHT_VERSION}
+      PLAYWRIGHT_SHA512: ${PLAYWRIGHT_SHA512}
+      PLAYWRIGHT_CORE_SHA512: ${PLAYWRIGHT_CORE_SHA512}
+
+services:
+  dind:
+    image: ${DIND_IMAGE:?Run Setup first}
+    privileged: true
+    command: [dockerd, --host=unix:///run/finance-tracker-docker/docker.sock, --group=2375, --label=finance-tracker-ci-dind-v1=true]
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    restart: unless-stopped
+    volumes:
+      - linux-docker-data:/var/lib/docker
+      - linux-docker-socket:/run/finance-tracker-docker
+      - linux-work:/opt/actions-runner/_work
+    healthcheck:
+      test: [CMD, docker, --host=unix:///run/finance-tracker-docker/docker.sock, info]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  runner-init:
+    <<: *runner-image
+    user: "0:0"
+    profiles: [setup]
+    entrypoint: [/usr/local/bin/runner-seed]
+    volumes:
+      - linux-config:/opt/actions-runner
+      - linux-work:/opt/actions-runner/_work
+      - linux-toolcache:/opt/hostedtoolcache
+
+  runner:
+    <<: *runner-image
+    user: "1000:1000"
+    group_add: ["2375"]
+    init: true
+    shm_size: 1gb
+    network_mode: service:dind
+    depends_on:
+      dind:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: unix:///run/finance-tracker-docker/docker.sock
+      RUNNER_TOOL_CACHE: /opt/hostedtoolcache
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/bin/runner-cleanup
+      ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/runner-cleanup
+    restart: unless-stopped
+    volumes:
+      - linux-config:/opt/actions-runner
+      - linux-work:/opt/actions-runner/_work
+      - linux-toolcache:/opt/hostedtoolcache
+      - linux-docker-socket:/run/finance-tracker-docker
+
+volumes:
+  linux-config:
+  linux-work:
+  linux-toolcache:
+  linux-docker-data:
+  linux-docker-socket:
