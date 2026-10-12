@@ -40,7 +40,7 @@ usage() {
 Usage: bash infra/app.sh <command> [options]
 
   init                  Create local database credentials without overwriting them
-  generate-contracts    Generate Frontend TypeScript contracts from Go DTOs
+  generate-contracts    Generate TypeScript, JSON Schema and standalone pilot validators
   infra                 Start Caddy and the development PostgreSQL container
   dev                   Start PostgreSQL, Caddy, Air and Next.js; Ctrl+C stops local runners
   preview               Build and start the production Frontend, API and preview database
@@ -178,9 +178,9 @@ start_infrastructure() {
 
 generate_contracts() {
     require go
-    local tygo
-    tygo=$(go_tool_path tygo)
-    (cd -- "$api_root" && "$tygo" --config tygo.yaml generate)
+    require node
+    require corepack
+    (cd -- "$web_root" && corepack pnpm install --frozen-lockfile && node tools/contracts.mjs generate)
 }
 
 process_start() {
@@ -474,7 +474,6 @@ checks() {
     require gofmt
     require node
     require corepack
-    require sha256sum
     bash "$infra_dir/production/check.sh"
     if "$database"; then
         initialize
@@ -485,8 +484,7 @@ checks() {
         export TEST_MIGRATION_DATABASE_URL="postgres://finance_dev_migrator:$DEV_DB_MIGRATOR_PASSWORD@127.0.0.1:5433/finance_dev?sslmode=disable"
         export TEST_DATABASE_RUNTIME_ROLE=finance_dev
     fi
-    local unformatted staticcheck suffix='' before_platform_contract after_platform_contract
-    local before_auth_contract after_auth_contract before_ledger_contract after_ledger_contract
+    local unformatted staticcheck suffix=''
     "$windows" && suffix=.exe
     cd -- "$api_root"
     unformatted=$(gofmt -l cmd internal migrations tools/cmd)
@@ -502,18 +500,9 @@ checks() {
     mkdir -p bin
     go build -trimpath -o "bin/api$suffix" ./cmd/api
     go build -trimpath -o "bin/migrate$suffix" ./cmd/migrate
-    before_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
-    before_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
-    before_ledger_contract=$(sha256sum "$web_root/lib/api/generated/ledger.ts")
-    generate_contracts
-    after_platform_contract=$(sha256sum "$web_root/lib/api/generated/platform.ts")
-    after_auth_contract=$(sha256sum "$web_root/lib/api/generated/auth.ts")
-    after_ledger_contract=$(sha256sum "$web_root/lib/api/generated/ledger.ts")
-    [[ "$before_platform_contract" == "$after_platform_contract" ]] || fail 'Generated Platform TypeScript contract drifted; commit the regenerated file.'
-    [[ "$before_auth_contract" == "$after_auth_contract" ]] || fail 'Generated Auth TypeScript contract drifted; commit the regenerated file.'
-    [[ "$before_ledger_contract" == "$after_ledger_contract" ]] || fail 'Generated Ledger TypeScript contract drifted; commit the regenerated file.'
     cd -- "$web_root"
     corepack pnpm install --frozen-lockfile
+    node tools/contracts.mjs check
     corepack pnpm lint
     corepack pnpm typecheck
     corepack pnpm test

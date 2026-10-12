@@ -75,7 +75,7 @@ bash infra/app.sh smoke
 |---|---|
 | `help` | แสดง commands/options ทั้งหมด |
 | `init` | เตรียม local credentials เท่านั้น |
-| `generate-contracts` | สร้าง TypeScript DTO จาก Go ด้วย tygo |
+| `generate-contracts` | Install frozen lockfile แล้วสร้าง tygo TypeScript, Go JSON Schema, standalone pilot validators และ manifest โดย compile ให้ครบก่อน publish |
 | `infra` | เริ่ม Caddy/PostgreSQL dev, provision roles และ migrate โดยไม่รัน Go/Next.js |
 | `dev` | เริ่ม Full Stack Dev และป้องกัน runner ซ้ำใน checkout เดียวกัน |
 | `preview` | build/start Caddy/PostgreSQL, one-shot role provisioning/migration แล้วจึงเปิด Preview API/Web |
@@ -102,6 +102,8 @@ bash infra/app.sh smoke
 Frontend `test` รัน architecture/deprecation probes ก่อน UI/HTTP tests ที่เหลือเพื่อลดการแย่ง CPU ระหว่าง ESLint/TypeScript initialization กับ UI ทุก tests ยังอยู่ในคำสั่งเดียวกัน และไม่ได้เพิ่ม business-test timeouts
 
 `check` ที่ไม่มี `--database` ไม่ใช่หลักฐานว่า PostgreSQL integration ผ่าน Tests ที่ต้องใช้ฐานข้อมูลจะ skip ตาม fixtures เดิม เช่นเดียวกับผล local ที่ไม่แทน GitHub Actions หรือ HTTPS/browser acceptance
+
+PAR-221 เพิ่ม contract drift gate ที่ regenerate ทั้งชุดลง temporary directory และเทียบ expected inventory/manifest/bytes โดยไม่แก้ tracked outputs จับ missing/changed/stale, DTO และ metadata-only drift ทั้ง schema/validator/declaration กับ tygo เดิม CI ใช้ `check` เดียวกัน ราย implementation, compatibility debt และหลักฐานอยู่ใน [Schema generation pilot](../docs/architecture/schema-generation-pilot.md)
 
 ## HTTPS และ local CA
 
