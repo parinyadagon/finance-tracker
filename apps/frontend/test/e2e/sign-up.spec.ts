@@ -521,7 +521,35 @@ test.describe("enabled public Sign Up", () => {
     foreignExpenseReferences = foreignExpense!.references;
   });
 
-  test("verifies Income, Expense and ownership regression using the existing two sessions", async ({ browser }, testInfo) => {
+  test("verifies Income regression using the existing session", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/");
+      await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
+        await verifyIncome(page, testInfo);
+      });
+      transactionListSession = { baseURL: new URL(page.url()).origin, storageState: await context.storageState() };
+    } finally { await context.close(); }
+  });
+
+  test("verifies Expense regression using the existing session", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(transactionListSession).toBeDefined();
+    const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
+    try {
+      const page = await context.newPage();
+      await page.goto("/");
+      await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
+        await verifyExpense(page, testInfo);
+      });
+      transactionListSession = { baseURL: new URL(page.url()).origin, storageState: await context.storageState() };
+    } finally { await context.close(); }
+  });
+
+  test("verifies ownership regression using the existing two sessions", async ({ browser }) => {
     test.setTimeout(120_000);
     expect(transactionListSession).toBeDefined(); expect(foreignListSession).toBeDefined(); expect(foreignExpenseReferences).toBeDefined();
     const context = await browser.newContext({ ...transactionListSession!, ignoreHTTPSErrors: true });
@@ -529,12 +557,6 @@ test.describe("enabled public Sign Up", () => {
     try {
       const page = await context.newPage(); const foreignPage = await foreignContext.newPage();
       await page.goto("/");
-      await test.step("verifies Income UI and lost-response replay using the existing session", async () => {
-        await verifyIncome(page, testInfo);
-      });
-      await test.step("verifies Expense UI, remembered selections and lost-response replay", async () => {
-        await verifyExpense(page, testInfo);
-      });
       await foreignPage.goto("/transactions/new?type=expense");
       await expect(foreignPage.getByRole("heading", { name: "เพิ่มรายจ่าย", exact: true })).toBeVisible();
       await verifyEstablishedAccountOwnership(page, foreignPage);
