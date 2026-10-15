@@ -24,12 +24,17 @@ concurrency:
 jobs:
   checks:
     name: Go and Frontend / ${{ matrix.os }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+        include:
+          - os: ubuntu-24.04
+            runs_on: [self-hosted, Linux, X64, finance-tracker-ci]
+          - os: windows-2022
+            runs_on: [self-hosted, Windows, X64, finance-tracker-ci]
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -42,6 +47,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
+          cache: ${{ runner.os != 'Windows' }}
           cache-dependency-path: |
             apps/backend/go.sum
             apps/backend/tools/go.sum
@@ -63,8 +69,9 @@ jobs:
 
   integration:
     name: PostgreSQL, Playwright and Docker HTTPS
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, finance-tracker-ci]
+    timeout-minutes: 60
     env:
       COMPOSE_PROJECT_NAME: finance-tracker-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -85,7 +92,7 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.30.3 --activate
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install chromium
       - name: Lint Bash scripts
         run: |
           docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
