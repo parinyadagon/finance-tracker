@@ -37,7 +37,7 @@ Rate-limit HMAC secret ใช้ active value เดียว การ rotate �
 
 ## GitHub Actions delivery
 
-[Full-stack CI](../../.github/workflows/ci.yml) รัน checks และ Preview integration สำหรับ branch/PR โดยไม่ publish image หรือเปลี่ยน production ส่วน [Production Delivery](../../.github/workflows/production.yml) มีสอง authorization paths:
+[Full-stack CI](../../.github/workflows/ci.yml) รัน checks และ Preview integration ผ่าน manual dispatch หรือเมื่อ Production Delivery เรียกสำหรับ release และ maintenance โดยไม่รันอัตโนมัติเมื่อ push หรือเปิด pull request Workflow นี้ไม่ publish image หรือเปลี่ยน production ส่วน [Production Delivery](../../.github/workflows/production.yml) มีสอง authorization paths:
 
 - การ Publish stable GitHub Release ใช้ tag ชื่อใดก็ได้เป็น Go-live authorization; draft, prerelease, การ push tag และการ push `main` ไม่ deploy
 - Manual dispatch จาก `main` พร้อมข้อความ `MAINTENANCE` deploy ได้เฉพาะ maintenance mode
