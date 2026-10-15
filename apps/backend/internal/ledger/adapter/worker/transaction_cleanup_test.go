@@ -27,9 +27,9 @@ func (s *cleanupStub) CleanupExpiredTransactions(ctx context.Context, limit int)
 		return 0, errors.New("SECRET_PAYLOAD")
 	}
 	if s.calls == 2 {
-		close(s.recovered)
 		return 1, nil
 	}
+	close(s.recovered)
 	<-ctx.Done()
 	return 0, ctx.Err()
 }
