@@ -1,12 +1,14 @@
 // @vitest-environment node
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import standalone from "ajv/dist/standalone/index.js";
+import ts from "typescript";
 import { isTransactionDetail, safeTransactionDetail } from "@/lib/api/transaction";
-import { isTransactionDetailPilot } from "@/lib/api/schema-pilot/transaction-detail";
+import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
 import { isRecentTransactionList, isTransactionFilterOptions } from "@/features/transactions/api/contract";
 import { readAPIError } from "@/lib/api/error";
 import { detail, directFixtures, jsonFixtures, timestamps } from "@/tools/schema-pilot-fixtures.mjs";
@@ -14,21 +16,31 @@ import { createCompiler } from "@/tools/schema-pilot-compiler.mjs";
 
 type StandaloneModule = { exports: unknown };
 
-describe("generated TransactionDetail compatibility pilot", () => {
+describe("generated TransactionDetail production compatibility", () => {
+  it("pins the independent original Git blob after LF normalization", () => {
+    const source = readFileSync(resolve("test/fixtures/transaction-detail-baseline.ts"), "utf8").replaceAll("\r\n", "\n");
+    const bytes = Buffer.from(source);
+    const hash = createHash("sha1").update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest("hex");
+    expect(hash).toBe("90c1a4cee9f6f540b10060b7688b944f718458a9");
+  });
   it.each([...jsonFixtures, ...directFixtures()])("matches original guard: $name", ({ value }) => {
-    expect(isTransactionDetailPilot(value)).toBe(isTransactionDetail(value));
+    expect(isTransactionDetail(value)).toBe(isTransactionDetailBaseline(value));
   });
   it.each(jsonFixtures)("does not mutate input: $name", ({ value }) => {
     const before = JSON.stringify(value);
-    isTransactionDetailPilot(value);
+    isTransactionDetail(value);
     expect(JSON.stringify(value)).toBe(before);
   });
   it("retains exact decimal strings and extras; safe projection remains the original boundary", () => {
     const value = { ...detail, amountMinor: "99999999999999", privateField: "secret" };
-    expect(isTransactionDetailPilot(value)).toBe(true);
+    expect(isTransactionDetail(value)).toBe(true);
     expect(value.amountMinor).toBe("99999999999999");
     expect(value.privateField).toBe("secret");
-    expect(safeTransactionDetail(value)).not.toHaveProperty("privateField");
+    const projected = safeTransactionDetail(value);
+    expect(projected).toEqual({ ...detail, amountMinor: "99999999999999" });
+    expect(projected).not.toBe(value);
+    expect(projected).not.toHaveProperty("privateField");
+    expect(value).toEqual({ ...detail, amountMinor: "99999999999999", privateField: "secret" });
   });
   it("keeps a valid error envelope when its conflict snapshot is malformed", async () => {
     const response = new Response(JSON.stringify({ code: "RESOURCE_CONFLICT", message: "conflict", fieldErrors: {}, requestId: "probe", currentVersion: 1, currentTransaction: { ...detail, version: [] } }), { status: 409, headers: { "Content-Type": "application/json", "X-Request-ID": "probe" } });
@@ -40,7 +52,7 @@ describe("generated TransactionDetail compatibility pilot", () => {
     if (value !== null && typeof value === "object") {
       const before = Object.getOwnPropertyDescriptors(value);
       const prototype = Object.getPrototypeOf(value);
-      isTransactionDetailPilot(value);
+      isTransactionDetail(value);
       expect(Object.getOwnPropertyDescriptors(value)).toEqual(before);
       expect(Object.getPrototypeOf(value)).toBe(prototype);
     }
@@ -57,7 +69,7 @@ describe("generated TransactionDetail compatibility pilot", () => {
   it("keeps Summary and filter endpoint acceptance separate from Detail", () => {
     const summary = { ...detail, id: "opaque-id", destinationAccountId: "opaque-account", amountMinor: "-10", version: Number.MAX_SAFE_INTEGER };
     expect(isRecentTransactionList([summary])).toBe(true);
-    expect(isTransactionDetailPilot(summary)).toBe(false);
+    expect(isTransactionDetail(summary)).toBe(false);
     const option = { id: "opaque-option", name: "Cash", archived: false };
     expect(isTransactionFilterOptions({ accounts: [{ ...option, type: "cash" }], categories: [{ ...option, type: "income" }] })).toBe(true);
     expect(isTransactionFilterOptions({ accounts: [{ ...option, type: "income" }], categories: [{ ...option, type: "cash" }] })).toBe(false);
@@ -87,22 +99,40 @@ describe("generated TransactionDetail compatibility pilot", () => {
     expect(output).toContain("Number.isFinite(Date.parse(");
     expect(output).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
   });
-  it("keeps Detail in the pilot and allows the Account validator only through the shared boundary", () => {
+  it("limits generated validator imports to their public Detail and Account boundaries", () => {
+    const owner = resolve("lib/api/transaction.ts");
+    const generatedDirectory = resolve("lib/api/generated/validators");
+    const owners = new Map([
+      [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
+      [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
+    ]);
+    const imports: string[] = [];
     function inspect(directory: string) {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
-        if (path.includes("schema-pilot") || path.includes(join("api", "generated"))) continue;
+        if (path.includes(join("api", "generated"))) continue;
         if (entry.isDirectory()) inspect(path);
         else if (/\.(ts|tsx|js|mjs)$/.test(path)) {
-          const source = readFileSync(path, "utf8");
-          expect(source, path).not.toMatch(/(?:from\s*|import\s*\()["'][^"']*schema-pilot/);
-          for (const imported of source.matchAll(/(?:from\s*|import\s*\()["']([^"']*generated\/validators[^"']*)["']/g)) {
-            expect(path).toBe(resolve("lib/api/account.ts"));
-            expect(imported[1], path).toBe("@/lib/api/generated/validators/account-summary.mjs");
+          const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+          function visit(node: ts.Node) {
+            const specifier = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ? node.moduleSpecifier :
+              ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
+            if (specifier && ts.isStringLiteralLike(specifier)) {
+              const target = resolve(specifier.text.startsWith("@/") ? specifier.text.slice(2) : join(dirname(path), specifier.text));
+              expect(target, path).not.toMatch(/transaction-detail-baseline|schema-pilot[\\/]transaction-detail|schema-pilot-compiler/);
+              if (target.startsWith(generatedDirectory + sep)) {
+                expect(owners.get(target), target).toBe(path);
+                imports.push(path);
+              }
+            }
+            ts.forEachChild(node, visit);
           }
+          visit(source);
         }
       }
     }
     for (const directory of ["app", "features", "providers", "components", "lib"]) inspect(resolve(directory));
+    expect(imports.sort()).toEqual([...owners.values()].sort());
+    expect(readFileSync(owner, "utf8")).not.toMatch(/\bas\s+Record|item\.(?:amountMinor|occurredAt|version)/);
   });
 });
