@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import standalone from "ajv/dist/standalone/index.js";
@@ -99,9 +99,13 @@ describe("generated TransactionDetail production compatibility", () => {
     expect(output).toContain("Number.isFinite(Date.parse(");
     expect(output).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
   });
-  it("gives only the public Detail boundary ownership of the generated Detail import", () => {
+  it("limits generated validator imports to their public Detail and Account boundaries", () => {
     const owner = resolve("lib/api/transaction.ts");
-    const generated = resolve("lib/api/generated/validators/transaction-detail.mjs");
+    const generatedDirectory = resolve("lib/api/generated/validators");
+    const owners = new Map([
+      [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
+      [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
+    ]);
     const imports: string[] = [];
     function inspect(directory: string) {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -116,8 +120,8 @@ describe("generated TransactionDetail production compatibility", () => {
             if (specifier && ts.isStringLiteralLike(specifier)) {
               const target = resolve(specifier.text.startsWith("@/") ? specifier.text.slice(2) : join(dirname(path), specifier.text));
               expect(target, path).not.toMatch(/transaction-detail-baseline|schema-pilot[\\/]transaction-detail|schema-pilot-compiler/);
-              if (target === generated) {
-                expect(path).toBe(owner);
+              if (target.startsWith(generatedDirectory + sep)) {
+                expect(owners.get(target), target).toBe(path);
                 imports.push(path);
               }
             }
@@ -128,7 +132,7 @@ describe("generated TransactionDetail production compatibility", () => {
       }
     }
     for (const directory of ["app", "features", "providers", "components", "lib"]) inspect(resolve(directory));
-    expect(imports).toEqual([owner]);
+    expect(imports.sort()).toEqual([...owners.values()].sort());
     expect(readFileSync(owner, "utf8")).not.toMatch(/\bas\s+Record|item\.(?:amountMinor|occurredAt|version)/);
   });
 });

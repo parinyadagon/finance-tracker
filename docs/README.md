@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[Account schema validation](product/account-schema-validation.md) ระบุ inventory และ compatibility ของ PAR-224 ที่ย้าย Account/Onboarding/conflict shape ไป generated Go DTO schema พร้อมผลตรวจและลิงก์หลักฐานใน Linear
+
 [Transaction Detail validation](architecture/transaction-detail-validation.md) บันทึก production generated validator adoption, inventory, independent baseline และผลตรวจ PAR-222 โดยแยก controlled transport tests จาก live HTTPS proof
 
 หลักฐานการรันทุกประเภทของ REF-01 ถึง REF-05 ได้แก่ JSON, LOG, PNG และ TXT อยู่ใน ZIP attachments ของ Linear issues ที่รายงาน validation เชื่อมไว้ หลักฐานจากการรันใหม่จัดเก็บตาม [กติกาหลักฐานการรัน](../AGENTS.md#การจัดเก็บหลักฐานการรัน)

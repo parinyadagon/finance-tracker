@@ -1,6 +1,6 @@
 # Schema generation compatibility pilot
 
-[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse`; [PAR-222](transaction-detail-validation.md) ย้าย production GET/PATCH/Undo/conflict ให้ใช้ standalone validator ผ่าน public predicate เดิมแล้ว โดยคง safe snapshot projection และ operation checks [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) เป็น `accepted` หลังเจ้าของยืนยันวันที่ 11 ตุลาคม 2026 โดยคงหยุดก่อน merge
+[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse`. [PAR-222](transaction-detail-validation.md) ย้าย production GET/PATCH/Undo/conflict ให้ใช้ standalone validator ผ่าน public predicate เดิมแล้ว โดยคง safe snapshot projection และ operation checks. [PAR-224](https://linear.app/parinyadagon/issue/PAR-224) เพิ่ม AccountSummary root และย้าย shared Account boundary ให้ใช้ generated validator ตาม [Account migration](../product/account-schema-validation.md). ผลของทั้งสอง migration แยกจากประวัติ pilot ด้านล่าง. [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) คงสถานะ `accepted` ตามคำยืนยันเจ้าของวันที่ 11 ตุลาคม 2026
 
 ## Source และ artifacts
 
@@ -9,6 +9,7 @@
 | [Go DTO](../../apps/backend/internal/ledger/adapter/http/contract.go) | Wire fields และ embedded Summary เดิม |
 | [Build renderer](../../apps/backend/internal/platform/contractschema/schema.go) | `For[T](name, refine)` ผูก actual type กับ callback; reflect fresh schema ต่อ root, derive flattened fields/pointer nullability |
 | [Detail overlay](../../apps/backend/internal/ledger/adapter/http/contracts/transaction_detail.go) | Endpoint constraints; checked lookup ปฏิเสธ target ที่หายหรือเปลี่ยน primitive |
+| [Account overlay](../../apps/backend/internal/ledger/adapter/http/contracts/account_summary.go) | Constraints ของ AccountSummary boundary เดิม แยกจาก Detail; ไม่เพิ่ม request/domain validation |
 | [CLI catalog](../../apps/backend/cmd/contractschema/registry.go) | Explicit entries; derive DTO symbol และ package จาก actual type ไม่กำหนด TS module ซ้ำ |
 | [Go CLI](../../apps/backend/cmd/contractschema/main.go) | Render ทุก root เรียงตาม artifact name และเขียน versioned registry |
 | [tygo config](../../apps/backend/tygo.yaml) | Existing package/output mapping ของ Platform/Auth/Ledger |
@@ -16,6 +17,7 @@
 | [Build compiler](../../apps/frontend/tools/schema-pilot-compiler.mjs) | Ajv2020 8.20.0, formats 3.0.1 ผ่าน alias และ finite Date.parse keyword |
 | [Manifest](../../apps/frontend/lib/api/generated/contracts-manifest.json) | Sorted source/output hashes และ pins/options ไม่มี timestamp, machine path หรือ self hash |
 | [Production Detail predicate](../../apps/frontend/lib/api/transaction.ts) | `unknown → TransactionDetailResponse` ผ่าน root-object policy และ emitted function เดียวกันใน browser/server; pilot wrapper ถูกลบใน PAR-222 |
+| [Account production predicate](../../apps/frontend/lib/api/account.ts) | Named alias ของ generated AccountSummary validator และ native list traversal; conflict projection อยู่ error parser เดิม |
 
 Schema เป็น Draft 2020-12 Shape ของ Detail มี 15 top-level fields ตาม DTO Required มาจาก JSON tags ส่วน pointer nullability มาจาก actual flattened fields Overlay ไม่สร้าง field inventory อีกชุด แต่ละ root มี schema tree ของตนเอง Production HTTP packages ไม่ import renderer/overlay และไม่มี DTO `JSONSchemaExtend` method
 
@@ -62,7 +64,7 @@ Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(valu
 
 เพิ่ม entry ใน CLI catalog โดยผูก actual DTO กับ overlay ของ boundary นั้น Renderer/Node emitter วนทุก entry และ resolve exact Go package กับ tygo config ไม่มี fallback ไป Ledger Missing/ambiguous owner หรือ path escape ทำให้ generation fail หลัง resolve owner แล้ว Node emitter ใช้ TypeScript AST ของไฟล์ที่ tygo สร้างใน temporary tree ตรวจว่ามี exported interface หรือ type alias ชื่อเดียวกับ registry DTO ก่อน emit validator/declaration หาก DTO อยู่ในไฟล์ที่ tygo exclude หรือไม่มี export generation จะ fail โดยไม่อาศัย `skipLibCheck`
 
-PAR-222 ย้าย Detail production boundary แล้ว ส่วน PAR-224 เพิ่ม Account entry/overlay งานละ worktree/branch เมื่อรวมสายแรกแล้วให้สายถัดไปนำ source ล่าสุดมารวมและ regenerate ผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch Summary/filter และ nested occurrence handling อยู่ในงานถัดไป ไม่เพิ่ม DSL/framework ก่อนมี caller
+PAR-222 และ PAR-224 ย้าย Detail กับ Account production boundaries แล้ว โดยใช้ entrypoints เดิมของแต่ละชนิด. เมื่อนำสองสายมารวมให้ regenerate และตรวจผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch. Transaction Summary/filter และ nested occurrence handling อยู่ในงานถัดไป ไม่เพิ่ม DSL/framework ก่อนมี caller
 
 ## Validation ของ PAR-221 และข้อจำกัด
 

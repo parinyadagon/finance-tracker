@@ -6,5 +6,5 @@ import (
 )
 
 func endpointRoots() []contractschema.Entry {
-	return []contractschema.Entry{ledgercontracts.TransactionDetail()}
+	return []contractschema.Entry{ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail()}
 }
