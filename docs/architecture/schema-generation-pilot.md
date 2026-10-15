@@ -1,6 +1,6 @@
 # Schema generation compatibility pilot
 
-[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse` โดย production callers, guards และ safe snapshot projection ยังใช้เส้นทางเดิม การย้าย callers อยู่ PAR-222 เป็นต้นไป [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) เป็น `accepted` หลังเจ้าของยืนยันวันที่ 11 ตุลาคม 2026 โดยคงหยุดก่อน merge
+[PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse`; [PAR-222](transaction-detail-validation.md) ย้าย production GET/PATCH/Undo/conflict ให้ใช้ standalone validator ผ่าน public predicate เดิมแล้ว โดยคง safe snapshot projection และ operation checks [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) เป็น `accepted` หลังเจ้าของยืนยันวันที่ 11 ตุลาคม 2026 โดยคงหยุดก่อน merge
 
 ## Source และ artifacts
 
@@ -15,7 +15,7 @@
 | [Generation tool](../../apps/frontend/tools/contracts.mjs) | Generate-to-temp, derive declaration imports จาก exact tygo package mapping, ตรวจ exported DTO จาก emitted TypeScript AST, compile, manifest และ complete inventory/byte comparison |
 | [Build compiler](../../apps/frontend/tools/schema-pilot-compiler.mjs) | Ajv2020 8.20.0, formats 3.0.1 ผ่าน alias และ finite Date.parse keyword |
 | [Manifest](../../apps/frontend/lib/api/generated/contracts-manifest.json) | Sorted source/output hashes และ pins/options ไม่มี timestamp, machine path หรือ self hash |
-| [Pilot predicate](../../apps/frontend/lib/api/schema-pilot/transaction-detail.ts) | `unknown → TransactionDetailResponse` ผ่าน emitted function เดียวกันใน browser/server |
+| [Production Detail predicate](../../apps/frontend/lib/api/transaction.ts) | `unknown → TransactionDetailResponse` ผ่าน root-object policy และ emitted function เดียวกันใน browser/server; pilot wrapper ถูกลบใน PAR-222 |
 
 Schema เป็น Draft 2020-12 Shape ของ Detail มี 15 top-level fields ตาม DTO Required มาจาก JSON tags ส่วน pointer nullability มาจาก actual flattened fields Overlay ไม่สร้าง field inventory อีกชุด แต่ละ root มี schema tree ของตนเอง Production HTTP packages ไม่ import renderer/overlay และไม่มี DTO `JSONSchemaExtend` method
 
@@ -38,7 +38,7 @@ Fingerprints รวม local Go CLI dependency closure จาก `go list`, non-
 
 ## Compatibility matrix
 
-[Fixtures](../../apps/frontend/tools/schema-pilot-fixtures.mjs) แยก JSON responses กับ direct JavaScript values [Tests](../../apps/frontend/test/schema-pilot.test.ts) เทียบ [baseline](../../apps/frontend/lib/api/transaction.ts) กับ pilot และตรวจ input immutability โดยไม่ผ่อน tests เดิม ตารางนี้ระบุ acceptance ที่ต้องรักษา ส่วนผล production proof อยู่ในหัวข้อ validation
+[Fixtures](../../apps/frontend/tools/schema-pilot-fixtures.mjs) แยก JSON responses กับ direct JavaScript values [Tests](../../apps/frontend/test/schema-pilot.test.ts) เทียบ [frozen historical baseline](../../apps/frontend/test/fixtures/transaction-detail-baseline.ts) กับ [production predicate](../../apps/frontend/lib/api/transaction.ts) และตรวจ input immutability โดยไม่ผ่อน tests เดิม ตารางนี้ระบุ acceptance ที่ต้องรักษา ส่วนผล production proof อยู่ในหัวข้อ validation
 
 | Boundary / กรณี | Acceptance ที่คงไว้ |
 |---|---|
@@ -54,7 +54,7 @@ Fingerprints รวม local Go CLI dependency closure จาก `go list`, non-
 | Summary/page | Baseline รับ opaque IDs, signed amount และ positive safe-integer version ห้าม inherit Detail constraints ยังไม่เป็น schema root ใน pilot |
 | Filter options | Accounts cash/bank/e_wallet; categories income/expense แม้ใช้ shared Go option struct ยังไม่ย้าย boundary นี้ |
 
-Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(value))` ผ่าน `x-ecmascript-date-parse` ไม่ใช้ strict date-time แทน Tests ใช้ pinned ajv-formats แยกและทดสอบ standalone format dependency integration จริง ตัวอย่าง `2026-02-30T12:00:00Z` และ `2025-02-29T12:00:00Z` ถูก baseline Date.parse normalize แต่ standard format ปฏิเสธ ส่วน lowercase t/z ไม่ผ่าน baseline lexical pattern แม้ standard format รับ ความต่างกับ [PRD §12.4](../product/prd-thai.md#124-api-contract) อยู่ [PAR-226](https://linear.app/parinyadagon/issue/PAR-226) ไม่มี semantic correction ใน PAR-221 Date.parse ขึ้นกับ ECMAScript host จึงต้องเทียบ baseline/pilot บน host เดียวกัน
+Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(value))` ผ่าน `x-ecmascript-date-parse` ไม่ใช้ strict date-time แทน Tests ใช้ pinned ajv-formats แยกและทดสอบ standalone format dependency integration จริง ตัวอย่าง `2026-02-30T12:00:00Z` และ `2025-02-29T12:00:00Z` ถูก baseline Date.parse normalize แต่ standard format ปฏิเสธ ส่วน lowercase t/z ไม่ผ่าน baseline lexical pattern แม้ standard format รับ ความต่างกับ [PRD §12.4](../product/prd-thai.md#124-api-contract) อยู่ [PAR-226](https://linear.app/parinyadagon/issue/PAR-226) ไม่มี semantic correction ใน PAR-221 Date.parse ขึ้นกับ ECMAScript host จึงต้องเทียบ frozen baseline/production บน host เดียวกัน
 
 ตรวจรอบสุดท้าย 72 Markdown files / 945 relative target paths ไม่มี target หาย และ `git diff --check` ผ่าน การตรวจนี้เป็น manual source validation แยกจาก browser proof ไม่ใช่การตรวจ anchors ทั้งหมด
 
@@ -62,11 +62,11 @@ Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(valu
 
 เพิ่ม entry ใน CLI catalog โดยผูก actual DTO กับ overlay ของ boundary นั้น Renderer/Node emitter วนทุก entry และ resolve exact Go package กับ tygo config ไม่มี fallback ไป Ledger Missing/ambiguous owner หรือ path escape ทำให้ generation fail หลัง resolve owner แล้ว Node emitter ใช้ TypeScript AST ของไฟล์ที่ tygo สร้างใน temporary tree ตรวจว่ามี exported interface หรือ type alias ชื่อเดียวกับ registry DTO ก่อน emit validator/declaration หาก DTO อยู่ในไฟล์ที่ tygo exclude หรือไม่มี export generation จะ fail โดยไม่อาศัย `skipLibCheck`
 
-PAR-222 ใช้ Detail ส่วน PAR-224 เพิ่ม Account entry/overlay งานละ worktree/branch เมื่อรวมสายแรกแล้วให้สายถัดไปนำ source ล่าสุดมารวมและ regenerate ผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch Summary/filter และ nested occurrence handling อยู่ในงานถัดไป ไม่เพิ่ม DSL/framework ก่อนมี caller
+PAR-222 ย้าย Detail production boundary แล้ว ส่วน PAR-224 เพิ่ม Account entry/overlay งานละ worktree/branch เมื่อรวมสายแรกแล้วให้สายถัดไปนำ source ล่าสุดมารวมและ regenerate ผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch Summary/filter และ nested occurrence handling อยู่ในงานถัดไป ไม่เพิ่ม DSL/framework ก่อนมี caller
 
-## Validation และข้อจำกัด
+## Validation ของ PAR-221 และข้อจำกัด
 
-วันที่ 11 ตุลาคม 2026 ตรวจ implementation รอบปัจจุบันตามตารางนี้ ผลรอบที่ยกเลิกวันที่ 10 ตุลาคมไม่ใช่หลักฐานของ source นี้
+วันที่ 11 ตุลาคม 2026 ตรวจ implementation ของ PAR-221 ตามตารางนี้; ผลหลัง production adoption อยู่ใน [PAR-222 validation](transaction-detail-validation.md) ผลรอบที่ยกเลิกวันที่ 10 ตุลาคมไม่ใช่หลักฐานของ source นี้
 
 | การตรวจ | สถานะรอบปัจจุบัน |
 |---|---|

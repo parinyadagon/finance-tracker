@@ -13,14 +13,14 @@ const evidence = resolve(frontend, "../../infra/.state");
 const next = join(frontend, "node_modules/next/dist/bin/next");
 const client = `"use client";
 import { useEffect, useState } from "react";
+import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
 import { isTransactionDetail } from "@/lib/api/transaction";
-import { isTransactionDetailPilot } from "@/lib/api/schema-pilot/transaction-detail";
 import { directFixtures, jsonFixtures } from "@/tools/schema-pilot-fixtures.mjs";
 export default function Probe() {
   const [result, setResult] = useState("");
   const [blocked, setBlocked] = useState("");
   useEffect(() => {
-    setResult(JSON.stringify([...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetail(value), pilot: isTransactionDetailPilot(value)}))));
+    setResult(JSON.stringify([...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetailBaseline(value), production: isTransactionDetail(value)}))));
     try { Function("return 1")(); setBlocked("false"); }
     catch (error) { setBlocked(String(error instanceof EvalError)); }
   }, []);
@@ -28,12 +28,12 @@ export default function Probe() {
 }
 `;
 const server = `import Probe from "@/app/schema-pilot-proof/probe";
+import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
 import { isTransactionDetail } from "@/lib/api/transaction";
-import { isTransactionDetailPilot } from "@/lib/api/schema-pilot/transaction-detail";
 import { directFixtures, jsonFixtures } from "@/tools/schema-pilot-fixtures.mjs";
 export default function Page() {
-  const results = [...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetail(value), pilot: isTransactionDetailPilot(value)}));
-  return <main><h1>PAR-221 generated validator compatibility</h1><h2>Server</h2><p>Fixtures: {results.length}; mismatches: {results.filter((result) => result.baseline !== result.pilot).length}</p><pre style={{maxWidth: "100%", overflow: "auto", height: 160}} id="server-results">{JSON.stringify(results)}</pre><Probe /></main>;
+  const results = [...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetailBaseline(value), production: isTransactionDetail(value)}));
+  return <main><h1>PAR-222 generated Detail production compatibility</h1><h2>Server</h2><p>Fixtures: {results.length}; mismatches: {results.filter((result) => result.baseline !== result.production).length}</p><pre style={{maxWidth: "100%", overflow: "auto", height: 160}} id="server-results">{JSON.stringify(results)}</pre><Probe /></main>;
 }
 `;
 
@@ -62,9 +62,9 @@ async function proof() {
     for (const args of [["typegen"], ["build"]]) {
       try {
         const result = execFileSync(process.execPath, [next, ...args], { cwd: frontend, encoding: "utf8", windowsHide: true });
-        await writeFile(join(evidence, `par-221-proof-${args[0]}.log`), result);
+        await writeFile(join(evidence, `par-222-proof-${args[0]}.log`), result);
       } catch (error) {
-        await writeFile(join(evidence, `par-221-proof-${args[0]}.log`), `${error.stdout ?? ""}\n${error.stderr ?? ""}`);
+        await writeFile(join(evidence, `par-222-proof-${args[0]}.log`), `${error.stdout ?? ""}\n${error.stderr ?? ""}`);
         throw error;
       }
     }
@@ -93,7 +93,7 @@ async function proof() {
     const browserResults = JSON.parse(await page.locator("#browser-results").innerText());
     const serverResults = JSON.parse(await page.locator("#server-results").innerText());
     assert.deepEqual(failures, [], "browser execution failed");
-    for (const result of [...browserResults, ...serverResults]) assert.equal(result.pilot, result.baseline, result.name);
+    for (const result of [...browserResults, ...serverResults]) assert.equal(result.production, result.baseline, result.name);
     assert.deepEqual(browserResults, serverResults, "engine comparison differences require explicit review");
     const evalBlocked = (await page.locator("#eval-blocked").innerText()) === "true";
     assert(evalBlocked, "CSP must actually block compilation");
@@ -112,9 +112,9 @@ async function proof() {
       }
     }
     await scan(join(frontend, ".next/static"));
-    assert(chunks.length > 0, "real Next client graph did not include emitted pilot validator");
-    await page.screenshot({ path: join(evidence, "par-221-browser-server.png"), fullPage: true });
-    await writeFile(join(evidence, "par-221-browser-server.json"), `${JSON.stringify({ node: process.version, browser: browser.version(), csp, evalBlocked, failures, count: browserResults.length, chunks, browserResults, serverResults }, null, 2)}\n`);
+    assert(chunks.length > 0, "real Next client graph did not include emitted production validator");
+    await page.screenshot({ path: join(evidence, "par-222-browser-server.png"), fullPage: true });
+    await writeFile(join(evidence, "par-222-browser-server.json"), `${JSON.stringify({ node: process.version, browser: browser.version(), csp, evalBlocked, failures, count: browserResults.length, chunks, browserResults, serverResults }, null, 2)}\n`);
     console.log(`[schema proof] ${browserResults.length} fixtures matched in browser and server; CSP blocked Function; client chunks: ${chunks.length}`);
   } finally {
     try { if (browser) await browser.close(); }
@@ -126,13 +126,14 @@ async function proof() {
           await exited;
         }
       } finally {
-        await writeFile(join(evidence, "par-221-proof-server.log"), processLog);
+        await writeFile(join(evidence, "par-222-proof-server.log"), processLog);
         assert.equal(route, join(frontend, "app/schema-pilot-proof"));
         for (const name of ["probe.tsx", "page.tsx"]) {
           try { await unlink(join(route, name)); } catch (error) { if (error.code !== "ENOENT") throw error; }
         }
         await rmdir(route);
         execFileSync(process.execPath, [next, "typegen"], { cwd: frontend, stdio: "pipe", windowsHide: true });
+        execFileSync(process.execPath, [next, "build"], { cwd: frontend, stdio: "pipe", windowsHide: true });
       }
     }
   }
