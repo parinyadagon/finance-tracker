@@ -1,20 +1,22 @@
-# Self-hosted CI บน local-ci
+# Self-hosted CI
 
-Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows และ Linux runners บน local-ci Source สำหรับติดตั้ง image, ลงทะเบียน และจัดการ lifecycle อยู่ใน `self-hosted-runner-manager` กลางที่ `%USERPROFILE%/Documents/Software/dev/github-runner` อ่านคำสั่งและข้อกำหนดจาก `README.md` ใน manager นั้น Production publish/deploy ใช้ routing เดิมตาม [Production delivery](../production/README.md)
+Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows และ Linux runners บนเครื่อง self-hosted Source สำหรับติดตั้ง image, ลงทะเบียน และจัดการ lifecycle อยู่ใน `self-hosted-runner-manager` กลางที่ `$env:USERPROFILE/Documents/Software/dev/github-runner` อ่านคำสั่งและข้อกำหนดจาก `README.md` ใน manager นั้น Production publish/deploy ใช้ routing เดิมตาม [Production delivery](../production/README.md)
 
-| Runner | ระบบที่รันจริง | Labels |
+| Runner platform | ระบบที่รันจริง | Labels ที่ workflow ต้องใช้ |
 |---|---|---|
-| `local-windows` | Windows 11 native และ Git Bash | `self-hosted`, `Windows`, `X64`, `finance-tracker-ci`, `local-ci` |
-| `local-linux` | Ubuntu 24.04 container, ผู้ใช้ `ci` UID 1000 | `self-hosted`, `Linux`, `X64`, `finance-tracker-ci`, `local-ci` |
+| Windows | Windows 11 native และ Git Bash | `self-hosted`, `Windows`, `X64`, `finance-tracker-ci` |
+| Linux | Ubuntu 24.04 container, ผู้ใช้ `ci` UID 1000 | `self-hosted`, `Linux`, `X64`, `finance-tracker-ci` |
+
+ชื่อ runner และ labels เพิ่มเติมอ่านจาก runtime manifest ของเครื่องนั้น Workflow เลือกจาก labels ในตารางโดยไม่ผูกกับชื่อเครื่อง
 
 ชื่อ check `Go and Frontend / windows-2022` คงไว้สำหรับ required checks Windows จริงเป็น Windows 11 Linux มีหนึ่ง listener จึงรัน checks และ integration ทีละ job ส่วน Windows รันพร้อม Linux ได้ Timeout ของ jobs เป็น 60 นาที
 
 ## จัดการ runner
 
-ใช้ PowerShell 7.4 ขึ้นไปจากบัญชี Windows ของเจ้าของเครื่อง
+ใช้ PowerShell 7.4 ขึ้นไปจากบัญชี Windows ของเจ้าของเครื่อง ตัวอย่างใช้ checkout ใต้ user profile หากเก็บ manager ไว้ที่อื่น ให้ปรับ path ให้ตรงกับ checkout นั้น
 
 ```powershell
-$manager = '%USERPROFILE%/Documents/Software/dev/github-runner/runner-manager.ps1'
+$manager = Join-Path $env:USERPROFILE 'Documents/Software/dev/github-runner/runner-manager.ps1'
 pwsh -NoProfile -File $manager Status -Repository parinyadagon/finance-tracker
 pwsh -NoProfile -File $manager Start -Repository parinyadagon/finance-tracker
 pwsh -NoProfile -File $manager Stop -Repository parinyadagon/finance-tracker
@@ -51,7 +53,7 @@ Topology แยกทรัพยากร CI จาก Dev/Preview แต่ ru
 Source checks ของ manager อยู่ที่ manager กลาง
 
 ```powershell
-Set-Location '%USERPROFILE%/Documents/Software/dev/github-runner'
+Set-Location (Join-Path $env:USERPROFILE 'Documents/Software/dev/github-runner')
 pwsh -NoProfile -File check.ps1
 ```
 

@@ -30,9 +30,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            runs_on: [self-hosted, Linux, X64, finance-tracker-ci, local-ci]
+            runs_on: [self-hosted, Linux, X64, finance-tracker-ci]
           - os: windows-2022
-            runs_on: [self-hosted, Windows, X64, finance-tracker-ci, local-ci]
+            runs_on: [self-hosted, Windows, X64, finance-tracker-ci]
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 60
     defaults:
@@ -70,7 +70,7 @@ jobs:
   integration:
     name: PostgreSQL, Playwright and Docker HTTPS
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, finance-tracker-ci, local-ci]
+    runs-on: [self-hosted, Linux, X64, finance-tracker-ci]
     timeout-minutes: 60
     env:
       COMPOSE_PROJECT_NAME: finance-tracker-ci-${{ github.run_id }}-${{ github.run_attempt }}
