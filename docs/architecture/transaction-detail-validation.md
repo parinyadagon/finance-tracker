@@ -87,10 +87,10 @@ Spec สร้าง dedicated local identity ผ่าน Sign Up/Onboarding �
 
 Account, Summary/filter และ nested occurrence waves ยังเป็นงานแยก หากรวม Account lane ก่อนส่งมอบ ให้รวม source แล้ว regenerate/check ครบชุดตาม [กติกาสองสาย](schema-generation-pilot.md#การต่อยอดสองสาย) ไม่คัด hashes หรือเลือก generated artifacts ข้าม branch
 
-## การส่ง PR และ CI บน self-hosted runner
+## การส่ง PR และขอบเขต CI
 
 เปิด [PR #52](https://github.com/parinyadagon/finance-tracker/pull/52) ตามคำสั่งวันที่ 15 ตุลาคม 2026 แล้ว [CI รอบแรก](https://github.com/parinyadagon/finance-tracker/actions/runs/38740100183) ล้มเหลวทั้งสาม jobs ก่อนเริ่ม steps เพราะ GitHub แจ้งปัญหา account payment หรือ spending limit ผล local วันที่ 12 ตุลาคมข้างต้นเป็นหลักฐานเดิมและไม่แทนผล CI รอบใหม่
 
-เจ้าของอนุญาตให้ใช้ self-hosted runners ที่ติดตั้งไว้ จึงเปลี่ยนเฉพาะ routing ของ Full-stack CI ตาม labels `self-hosted`, `Linux` หรือ `Windows`, `X64`, `finance-tracker-ci` โดยคงสาม jobs, commands, permissions และชื่อ checks เดิม Windows runner จริงเป็น Windows 11 แต่ชื่อ check ยังคง `windows-2022` เพื่อรักษา required-check identity ส่วน Linux image มี Chromium OS dependencies อยู่แล้ว จึงติดตั้งเฉพาะ browser และปิด hosted Go cache เฉพาะ Windows ตาม runtime ที่เตรียมไว้ Jobs รับเฉพาะ PR จาก repository เดียวกัน และมี timeout 60 นาที
+วันที่ 15 ตุลาคม 2026 เจ้าของให้แยกการเปลี่ยน self-hosted runner ออกจาก PR #52 จึงคืน [Full-stack CI](../../.github/workflows/ci.yml) ให้ตรงกับ `main` และ sync `main` ล่าสุดเข้า branch โดยไม่เขียนประวัติเดิมใหม่ Workflow คง GitHub-hosted runners และเรียกผ่าน `workflow_dispatch` หรือ `workflow_call` เท่านั้น การตรวจ local รอบใหม่แยกจากหลักฐานวันที่ 12 ตุลาคมและผล GitHub CI
 
-งานติดตั้งและ lifecycle ของ runners อยู่ใน [PR #51](https://github.com/parinyadagon/finance-tracker/pull/51) ซึ่งเป็นงานแยก งานนี้ไม่รวม source หรือ test fixes ของ PR นั้น หลักฐาน CI ใหม่ ผล independent review และสถานะ merge บันทึกใน [PAR-222](https://linear.app/parinyadagon/issue/PAR-222) และ PR #52 เมื่อรันจริง อนุญาต rebase merge หลัง checks ผ่านครบและยืนยัน revision แล้วเท่านั้น โดยคง PAR-220 เปิดไว้
+งานติดตั้งและ lifecycle ของ runners อยู่ใน [PR #51](https://github.com/parinyadagon/finance-tracker/pull/51) ซึ่งเป็นงานแยก งานนี้ไม่รวม source หรือ test fixes ของ PR นั้น ผลตรวจใหม่และ independent review บันทึกใน [PAR-222](https://linear.app/parinyadagon/issue/PAR-222) และ PR #52 เมื่อมีหลักฐานจริง เจ้าของกำหนดให้เตรียมส่งตรวจโดยยังไม่ merge PR #52 และคง PAR-220 เปิดไว้
