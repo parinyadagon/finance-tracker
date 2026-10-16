@@ -25,6 +25,19 @@ afterAll(async () => {
 });
 
 describe("actual generated contract inventory", () => {
+  it("owns both endpoint validators through the existing Ledger DTO module", async () => {
+    expect(await filesIn(output)).toEqual([
+      "auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts",
+      "schemas/account-summary.json", "schemas/registry.json", "schemas/transaction-detail.json",
+      "validators/account-summary.d.mts", "validators/account-summary.mjs",
+      "validators/transaction-detail.d.mts", "validators/transaction-detail.mjs",
+    ]);
+    expect(await readFile(join(output, "validators/account-summary.d.mts"), "utf8")).toBe(
+      'import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";\nexport declare function validate(value: unknown): value is AccountSummaryResponse;\nexport default validate;\n',
+    );
+    expect(await readFile(join(output, "validators/account-summary.mjs"), "utf8")).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
+  });
+
   it("generates twice identically and checks without mutating committed outputs", async () => {
     const repeat = join(fixtureRoot, "repeat");
     const tracked = resolve("lib/api/generated");
@@ -38,7 +51,7 @@ describe("actual generated contract inventory", () => {
     expect(await filesIn(tracked)).toEqual(names);
   }, 60_000);
 
-  it.each(["auth.ts", "schemas/transaction-detail.json", "validators/transaction-detail.mjs", "validators/transaction-detail.d.mts", "contracts-manifest.json"])("detects missing and changed %s", async (name) => {
+  it.each(["auth.ts", "schemas/account-summary.json", "validators/account-summary.mjs", "validators/account-summary.d.mts", "schemas/transaction-detail.json", "validators/transaction-detail.mjs", "validators/transaction-detail.d.mts", "contracts-manifest.json"])("detects missing and changed %s", async (name) => {
     const target = join(fixtureRoot, name.replaceAll("/", "-"));
     await cp(output, target, { recursive: true });
     await rm(join(target, name));
@@ -54,8 +67,10 @@ describe("actual generated contract inventory", () => {
     await writeFile(join(target, "schemas/deleted/stale.json"), "{}\n");
     await expect(compareContracts(output, target)).rejects.toThrow("stale: schemas/deleted/stale.json");
     await rm(join(target, "schemas/deleted/stale.json"));
-    await rm(join(target, "schemas/transaction-detail.json"));
-    await expect(compareContracts(target, output)).rejects.toThrow("stale: schemas/transaction-detail.json");
+    for (const name of ["account-summary", "transaction-detail"]) {
+      await rm(join(target, `schemas/${name}.json`));
+      await expect(compareContracts(target, output)).rejects.toThrow(`stale: schemas/${name}.json`);
+    }
   });
 
   it("detects metadata-only source drift, DTO wire drift and tygo inventory changes in isolated source", async () => {
@@ -73,6 +88,14 @@ describe("actual generated contract inventory", () => {
     expect(await readFile(join(metadata, "schemas/transaction-detail.json"), "utf8")).toBe(await readFile(join(output, "schemas/transaction-detail.json"), "utf8"));
     await expect(compareContracts(output, metadata)).rejects.toThrow("changed: contracts-manifest.json");
     await writeFile(hookPath, hook);
+    const accountHookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/account_summary.go");
+    const accountHook = await readFile(accountHookPath, "utf8");
+    await writeFile(accountHookPath, `${accountHook}\n// Metadata-only generation input change.\n`);
+    const accountMetadata = join(fixtureRoot, "account-metadata");
+    await generateContracts(accountMetadata, source);
+    expect(await readFile(join(accountMetadata, "schemas/account-summary.json"), "utf8")).toBe(await readFile(join(output, "schemas/account-summary.json"), "utf8"));
+    await expect(compareContracts(output, accountMetadata)).rejects.toThrow("changed: contracts-manifest.json");
+    await writeFile(accountHookPath, accountHook);
     const authPath = join(source, "apps/backend/internal/auth/adapter/http/contract.go");
     const auth = await readFile(authPath, "utf8");
     await writeFile(authPath, `${auth}\n// Configured non-pilot DTO input change.\n`);
@@ -88,6 +111,9 @@ describe("actual generated contract inventory", () => {
     await generateContracts(changed, source);
     await expect(compareContracts(output, changed)).rejects.toThrow("changed: schemas/transaction-detail.json");
     await writeFile(dtoPath, dto);
+    await writeFile(dtoPath, dto.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
+    await expect(generateContracts(join(fixtureRoot, "account-dto"), source)).rejects.toThrow("schema refinement: missing hasBeenUsed");
+    await writeFile(dtoPath, dto);
     const registryPath = join(source, "apps/backend/cmd/contractschema/registry.go");
     const registry = await readFile(registryPath, "utf8");
     const multiRegistry = registry.replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', 'ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"\n platformhttp "finance-tracker/apps/api/internal/platform/httpapi"\n "github.com/invopop/jsonschema"').replace('ledgercontracts.TransactionDetail()', 'ledgercontracts.TransactionDetail(), contractschema.For[platformhttp.ErrorResponse]("platform-error", func(*jsonschema.Schema) error { return nil })');
@@ -99,11 +125,20 @@ describe("actual generated contract inventory", () => {
     await expect(compareContracts(output, multi)).rejects.toThrow("stale: schemas/platform-error.json");
     await writeFile(registryPath, multiRegistry.replace("platformhttp.ErrorResponse", "platformhttp.PublicError").replace('"platform-error"', '"platform-public-error"'));
     await expect(generateContracts(join(fixtureRoot, "excluded-dto"), source)).rejects.toThrow("Missing exported DTO PublicError in tygo output @/lib/api/generated/platform");
-    await writeFile(registryPath, registry.replace("ledgercontracts.TransactionDetail()", ""));
-    await writeFile(registryPath, (await readFile(registryPath, "utf8")).replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', ""));
-    const removed = join(fixtureRoot, "removed-root");
-    await generateContracts(removed, source);
-    await expect(compareContracts(removed, output)).rejects.toThrow("stale: validators/transaction-detail.mjs");
+    for (const [entry, name] of [["AccountSummary", "account-summary"], ["TransactionDetail", "transaction-detail"]]) {
+      await writeFile(registryPath, registry.replace(`ledgercontracts.${entry}(), `, "").replace(`, ledgercontracts.${entry}()`, ""));
+      const removed = join(fixtureRoot, `removed-${name}`);
+      await generateContracts(removed, source);
+      for (const artifact of [`schemas/${name}.json`, `validators/${name}.mjs`, `validators/${name}.d.mts`]) {
+        await expect(compareContracts(removed, output)).rejects.toThrow(`stale: ${artifact}`);
+      }
+    }
+    await writeFile(registryPath, registry.replace("ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail()", "").replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', ""));
+    const emptyRegistry = join(fixtureRoot, "empty-registry");
+    await generateContracts(emptyRegistry, source);
+    expect(await filesIn(emptyRegistry)).toEqual(["auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts", "schemas/registry.json"]);
+    await expect(compareContracts(emptyRegistry, output)).rejects.toThrow("stale: validators/account-summary.mjs");
+    await expect(compareContracts(emptyRegistry, output)).rejects.toThrow("stale: validators/transaction-detail.mjs");
     await writeFile(registryPath, registry);
     const helperPath = join(source, "apps/backend/internal/platform/contractschema/metadata_added.go");
     await writeFile(helperPath, "package contractschema\nconst metadataRevision = 1\n");

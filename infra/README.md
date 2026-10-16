@@ -126,7 +126,7 @@ Go smoke client export public CA มาใช้เฉพาะ process แล�
 
 Production ใช้ Compose และ scripts แยกใน [production/](production/README.md) API/Web ไม่มี published ports, เชื่อม shared Caddy/PostgreSQL ผ่าน external networks คนละ boundary และรับ database credentials จาก runtime file นอก Git GitHub Actions build images บน runner แล้วส่งเฉพาะ commit SHA กับ immutable GHCR digests ไปยัง restricted server command จึงไม่มี source build บน shared server
 
-การ push เข้า `main` รัน CI เท่านั้นและไม่ publish/deploy Production การ Publish stable GitHub Release เป็น Go-live authorization ส่วน manual `Production Delivery` ใช้เข้า Maintenance เท่านั้น ทั้งสองเส้นทางรัน Preview CI ก่อน build immutable images และ production cutover รายละเอียด rollback, secrets และข้อจำกัดของ repository-level protection อยู่ในคู่มือ production
+การ push และ pull request ไม่รัน CI อัตโนมัติ โดยเรียก Full-stack CI ผ่าน manual dispatch ได้ การ Publish stable GitHub Release เป็น Go-live authorization ส่วน manual `Production Delivery` ใช้เข้า Maintenance เท่านั้น ทั้งสองเส้นทางรัน Preview CI ก่อน build immutable images และ production cutover รายละเอียด rollback, secrets และข้อจำกัดของ repository-level protection อยู่ในคู่มือ production
 
 ## ทดลอง PostgreSQL หยุดและฟื้น
 
@@ -170,7 +170,7 @@ bash infra/app.sh db-start --mode preview
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน CI ของ PR #12 วันที่ 26 กันยายน 2026; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
 | Full CI fixture บน GitHub Actions | PR #12 ผ่านทั้ง Windows, Ubuntu และ PostgreSQL/Playwright/Docker; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
 
-[ci.yml](../.github/workflows/ci.yml) ตรวจ push เข้า `main`, pull request, manual dispatch และเป็น reusable Preview gate โดยรัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
+[ci.yml](../.github/workflows/ci.yml) รันผ่าน manual dispatch หรือเป็น reusable Preview gate ที่ Production Delivery เรียกสำหรับ release และ maintenance โดยไม่รันอัตโนมัติเมื่อ push หรือเปิด pull request Workflow รัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
 
