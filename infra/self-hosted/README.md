@@ -1,0 +1,64 @@
+# Self-hosted CI
+
+Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows และ Linux runners บนเครื่อง self-hosted Source สำหรับติดตั้ง image, ลงทะเบียน และจัดการ lifecycle อยู่ใน `self-hosted-runner-manager` กลางที่ `$env:USERPROFILE/Documents/Software/dev/github-runner` อ่านคำสั่งและข้อกำหนดจาก `README.md` ใน manager นั้น Production publish/deploy ใช้ routing เดิมตาม [Production delivery](../production/README.md)
+
+| Runner platform | ระบบที่รันจริง | Labels ที่ workflow ต้องใช้ |
+|---|---|---|
+| Windows | Windows 11 native และ Git Bash | `self-hosted`, `Windows`, `X64`, `finance-tracker-ci` |
+| Linux | Ubuntu 24.04 container, ผู้ใช้ `ci` UID 1000 | `self-hosted`, `Linux`, `X64`, `finance-tracker-ci` |
+
+ชื่อ runner และ labels เพิ่มเติมอ่านจาก runtime manifest ของเครื่องนั้น Workflow เลือกจาก labels ในตารางโดยไม่ผูกกับชื่อเครื่อง
+
+ชื่อ check `Go and Frontend / windows-2022` คงไว้สำหรับ required checks Windows จริงเป็น Windows 11 Linux มีหนึ่ง listener จึงรัน checks และ integration ทีละ job ส่วน Windows รันพร้อม Linux ได้ Timeout ของ jobs เป็น 60 นาที
+
+## จัดการ runner
+
+ใช้ PowerShell 7.4 ขึ้นไปจากบัญชี Windows ของเจ้าของเครื่อง ตัวอย่างใช้ checkout ใต้ user profile หากเก็บ manager ไว้ที่อื่น ให้ปรับ path ให้ตรงกับ checkout นั้น
+
+```powershell
+$manager = Join-Path $env:USERPROFILE 'Documents/Software/dev/github-runner/runner-manager.ps1'
+pwsh -NoProfile -File $manager Status -Repository parinyadagon/finance-tracker
+pwsh -NoProfile -File $manager Start -Repository parinyadagon/finance-tracker
+pwsh -NoProfile -File $manager Stop -Repository parinyadagon/finance-tracker
+```
+
+`Stop` ตรวจว่า runner idle ก่อนหยุด หากยังมี job หรือพิสูจน์สถานะไม่ได้ คำสั่งรายงาน pending/failure ให้ตรวจ job ก่อน retry การหยุดไม่ลบ registration, checkout, tool cache หรือ Docker data ใช้คำสั่ง manager แทน installer เดิมใน repository นี้
+
+Manager รับช่วง registration IDs 21 และ 22 ของ Finance โดยไม่ลงทะเบียนใหม่ Runtime เดิมยังอยู่ที่ `%USERPROFILE%/.local/share/finance-tracker-runners` Credentials อยู่ใต้ `windows/` และ Linux config volume ของ Finance แยกจาก repositories อื่น Registration token ใช้เฉพาะระหว่าง configure ผ่าน child environment หรือ stdin ไม่อยู่ใน argv, logs หรือ Git
+
+Scheduled Task `Finance Tracker runners` เปิด hidden supervisor ของผู้ใช้ตอน login และใช้ mutex กับการตรวจ executable path เพื่อกัน listener ซ้ำ เครื่องต้องเปิด มี session ที่ login และต่ออินเทอร์เน็ต งานจะรอเมื่อเครื่องปิดหรือ sleep ไม่มีการแก้ power plan การติดตั้ง task และการทดลองเรียก task ไม่แทนผลทดสอบ logout/login จริง
+
+Windows runner ใช้ Git Bash กับ Go caches ใต้ `runtime/windows/go` และ `runtime/windows/go-build` พร้อม globalization flags เฉพาะ child process ของ runner ส่วนการใช้ hosted Go cache บน Windows ปิดไว้ใน CI
+
+## ขอบเขต Docker และ image กลาง
+
+| Volume เดิมของ Finance | ข้อมูล |
+|---|---|
+| `finance-tracker-runners_linux-config` | Linux runner distribution และ credentials |
+| `finance-tracker-runners_linux-work` | Checkout ที่ `/opt/actions-runner/_work` ใน runner และ DinD |
+| `finance-tracker-runners_linux-toolcache` | Tool cache ของ `ci` |
+| `finance-tracker-runners_linux-docker-data` | ข้อมูล Docker engine ภายใน |
+| `finance-tracker-runners_linux-docker-socket` | Socket ที่ `/run/finance-tracker-docker/docker.sock` |
+
+แต่ละ repository ใช้ image กลางเดียวกัน แต่มี registration, Windows runtime, Linux volumes และ DinD ของตัวเอง Finance คง Compose project `finance-tracker-runners`, volumes และ engine identity เดิม Runner ใช้ network namespace ของ DinD เพื่อให้ loopback และ bind mounts ของ integration tests ใช้งานได้
+
+Compose ไม่มี outer published ports และไม่ mount Docker Desktop socket DinD เป็น privileged sidecar ที่เปิดเฉพาะ Unix socket Image กลาง pin official runner, Node, pnpm, Playwright และ upstream images ด้วย checksums/digests Chromium พร้อม OS dependencies อยู่ใน image CI ติดตั้งเฉพาะ browser
+
+Job hooks อ่าน cleanup policy ของ Finance แบบ read-only และตรวจ exact endpoint, engine marker และ inner engine ID ที่ต่างจาก Docker Desktop ก่อนลบ fixtures Policy ยังคงอนุญาตเฉพาะ Compose project `finance-tracker-ci-<run-id>-<attempt>`, bootstrap containers ของรอบนั้น และ bootstrap networks ที่มีชื่อกับ ownership label เดิม ไม่มี global prune Started hook คืน residue จาก cancellation เมื่อ completed hook ไม่ได้ทำงาน
+
+Topology แยกทรัพยากร CI จาก Dev/Preview แต่ runner รับเฉพาะ code ที่เจ้าของเชื่อถือ Workflow อนุญาต PR จาก repository เดียวกัน การเปลี่ยน routing นี้ไม่เปลี่ยน GitHub Packages/GHCR หรือ artifact storage
+
+## ตรวจ source และผลการย้าย
+
+Source checks ของ manager อยู่ที่ manager กลาง
+
+```powershell
+Set-Location (Join-Path $env:USERPROFILE 'Documents/Software/dev/github-runner')
+pwsh -NoProfile -File check.ps1
+```
+
+หลังย้าย source/task และใช้ image กลาง [Linux diagnostic](https://github.com/parinyadagon/finance-tracker/actions/runs/38581779961) ผ่านด้วย runner ID 22 และ [Windows diagnostic](https://github.com/parinyadagon/finance-tracker/actions/runs/38581787315) ผ่านด้วย runner ID 21 ตรวจ runtime ยืนยัน credentials, five named volumes, inner engine ID, DinD และ local PostgreSQL containers เดิม พร้อม `add` replay ที่ไม่ลงทะเบียนซ้ำ ผลนี้แยกจาก [full CI ก่อนย้าย manager](https://github.com/parinyadagon/finance-tracker/actions/runs/38417212556)
+
+หลังแก้ graceful stop ขั้นสุดท้าย checks ของ manager ผ่าน 122 assertions และทดลอง `Stop`/`Start` จริง ทั้งสอง runners กลับมา Online/Idle, Windows มีหนึ่ง listener, credentials และข้อมูลเดิมคงอยู่ พร้อมตรวจ UID 1000, shared checkout bind mount และไม่มี Docker TCP listener 2375/2376 Diagnostic jobs ข้างต้นรันก่อนแก้ stop ขั้นสุดท้าย การ review อิสระใช้ reviewer แยกด้วย `gpt-6.1-sol` โมเดลเดียวกันและไม่พบ blocking findings
+
+ผลรวมและข้อจำกัดอยู่ใน [PR #51](https://github.com/parinyadagon/finance-tracker/pull/51) หลักฐาน local เก็บใน ignored `.audit/` และยังไม่ได้แนบเป็น attachment ไม่ commit ตาม [AGENTS.md](../../AGENTS.md#การจัดเก็บหลักฐานการรัน) Manager กลางยังเป็น local Git repository ที่ไม่มี remote การทดลองเพิ่ม repository ใหม่จริงและ logout/login จริงยังไม่ได้รัน

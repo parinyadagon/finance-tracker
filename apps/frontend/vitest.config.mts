@@ -9,8 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // Bound CPU-heavy portalled controls and HTTP replay tests on small CI runners.
-    maxWorkers: 2,
+    maxWorkers: process.env.CI ? 1 : 2,
     environmentOptions: {
       jsdom: { url: "http://localhost/" },
     },

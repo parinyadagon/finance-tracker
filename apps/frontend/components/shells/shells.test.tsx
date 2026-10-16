@@ -54,7 +54,7 @@ describe("AppShell", () => {
   ])("marks only the correct menu for %s", (pathname, label) => {
     navigationState.pathname = pathname;
     renderWithTheme(
-      <AppShell username="parinya" email="owner@example.com">
+      <AppShell username="demo-user" email="owner@example.com">
         <h1>หน้าจริง</h1>
       </AppShell>,
     );
@@ -68,7 +68,7 @@ describe("AppShell", () => {
     renderWithTheme(
       <AppShell
         actions={<Button>ออกจากระบบทดสอบ</Button>}
-        username="parinya"
+        username="demo-user"
         email="owner@example.com"
       >
         <h1>หน้าจริง</h1>
@@ -90,7 +90,7 @@ describe("AppShell", () => {
     expect(
       within(navigation).getByRole("link", { name: "รายการ" }),
     ).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("parinya")).toBeVisible();
+    expect(screen.getByText("demo-user")).toBeVisible();
     expect(screen.getByText("owner@example.com")).toBeVisible();
     expect(screen.getByRole("heading", { name: "หน้าจริง" })).toBeVisible();
     expect(screen.getByRole("group", { name: "เลือกธีม" })).toBeVisible();

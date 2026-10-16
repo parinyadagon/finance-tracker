@@ -222,6 +222,8 @@ ESLint บังคับ named object types ใน handwritten TS/TSX/MTS/CTS �
 
 `test` รัน `test:static` ทั้งสี่ checker suites ก่อน แล้วรัน tests ที่เหลือ โดย exclude เฉพาะสี่ไฟล์ที่รันไปแล้ว เพื่อให้การโหลด ESLint/TypeScript ไม่แย่ง CPU กับ UI/HTTP tests ทุก assertions และ business-test timeouts คงเดิม ESLint config initialization มี setup budget 30 วินาทีแยกจากแต่ละ test case [Deprecation probes](test/deprecated-gates.test.ts) ใช้ไฟล์ใน TS project จริงและตรวจ CLI exit ส่วน Vitest ใช้ Vite `resolve.tsconfigPaths` แทน deprecated `tsconfck` ผ่าน `vite-tsconfig-paths`
 
+[Vitest configuration](vitest.config.mts) จำกัด CI ที่มี environment variable `CI` ให้ใช้ 1 worker เพื่อลดการแย่ง CPU ระหว่าง DOM tests; local ที่ไม่มี `CI` ใช้ 2 workers โดยคง assertions, real controls และ timeout เดิม
+
 ตรวจ type-only migration ซ้ำจาก `apps/frontend` ด้วย `node tools/verify-type-migration.mjs --base <commit>` [Verifier](tools/verify-type-migration.mjs) เปรียบเทียบ emitted JavaScript, generated/compiler inputs และ runtime inventory กับ base ที่ระบุ พร้อม self-check และ explicit governance/probe exceptions ใช้ร่วมกับ lint/typecheck/tests/build ตามขอบเขตหลักฐานใน Frontend Architecture
 
 ก่อนออกจากหน้าที่มี unresolved Income/Expense intent ใช้ `beforeunload.preventDefault()` ตามขอบเขต modern browsers ใน [PRD](../../docs/product/prd-thai.md#14-non-functional-requirements) ถอด deprecated `returnValue` fallback สำหรับ browser เก่าออก State owner, listener lifetime และเงื่อนไข intent เดิมยังคงอยู่ การผ่าน unit tests ไม่ยืนยันว่า browser แสดง prompt จริง
