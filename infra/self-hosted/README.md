@@ -9,7 +9,7 @@ Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows แล�
 
 ชื่อ runner และ labels เพิ่มเติมอ่านจาก runtime manifest ของเครื่องนั้น Workflow เลือกจาก labels ในตารางโดยไม่ผูกกับชื่อเครื่อง
 
-ชื่อ check `Go and Frontend / windows-2022` คงไว้สำหรับ required checks Windows จริงเป็น Windows 11 Linux มีหนึ่ง listener จึงรัน checks และ integration ทีละ job ส่วน Windows รันพร้อม Linux ได้ Timeout ของ jobs เป็น 60 นาที
+ชื่อ check `Go and Frontend / windows-2022` คงไว้สำหรับ required checks Windows จริงเป็น Windows 11 Workflow ใช้ `checks.strategy.max-parallel: 1` ให้ Windows/Linux checks รันทีละ job และ `integration.needs: checks` ให้ integration เริ่มเมื่อ checks ทั้งสองผ่านแล้ว Timeout ของ jobs เป็น 60 นาที
 
 ## จัดการ runner
 
@@ -42,7 +42,9 @@ Affinity จำกัด CPUs ที่ process ใช้ได้ แต่ไ�
 
 CPU quota ของ outer Linux runner และ DinD เป็น runtime configuration ของเครื่อง แยกจาก environment variables ของ workflow หากใช้ quota กับ containers เดิม ค่าจะคงอยู่หลัง restart แต่ต้องตรวจและใช้ใหม่หลัง recreate โดยยืนยัน ownership ก่อนเสมอ Source patch นี้ไม่สร้าง memory cap หรือเปลี่ยน global Docker Desktop/WSL settings การย้อน source budget ทำได้โดยนำ workflow environment, Windows bootstrap step และ build argument ออก ส่วน quota ของ containers ต้องย้อนใน runtime แยกกัน
 
-การเปลี่ยน resource settings หรือผล microbenchmark ไม่แทน full CI ต้องตรวจผล workflow จริงและ owner responsiveness แยกต่างหาก
+การรันทีละ job มีขอบเขตต่อ workflow run ส่วน concurrency group ยังแยกตาม workflow/ref จึงต้องประสานคิวเมื่อมีงานจากหลาย branches ใช้เครื่องนี้พร้อมกัน การเปลี่ยน resource settings หรือผล microbenchmark ไม่แทน full CI ต้องตรวจผล workflow จริงและ owner responsiveness แยกต่างหาก
+
+การตรวจเตรียมแพตช์วันที่ 17 ตุลาคม 2026 ผ่าน contract generation/check 11 artifacts, Frontend typecheck/lint บน Node 22.17.0, YAML/Bash/PowerShell syntax และการโหลด config จริงด้วย TypeScript/Vite/Next.js Reviewer แยกใช้ `gpt-6.1-sol` รุ่นเดียวกัน ตรวจ manifest inputs 104 รายการตรงกับ source ส่วน benchmark ยังสรุป speedup ไม่ได้เพราะมีโหลดจากอีก workflow และ baseline timeout หนึ่ง test สถานะ full CI กับหลักฐานที่ยังแนบไม่สำเร็จอยู่ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56)
 
 ## ขอบเขต Docker และ image กลาง
 
