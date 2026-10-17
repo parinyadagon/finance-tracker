@@ -133,6 +133,7 @@ echo 'Shutdown regression fixture: Caddy-owned unused Web TCP connection establi
 # Close gateway-owned upstream sockets before asking the Web server to drain.
 "${compose[@]}" stop caddy
 "${compose[@]}" stop web-preview api-preview
+echo 'Expected shutdown exits: caddy=0 api-preview=0 web-preview=0|143'
 docker inspect --format 'Shutdown {{index .Config.Labels "com.docker.compose.service"}} state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' \
   "$caddy_id" "$web_id" "$api_id"
 test "$(docker inspect --format '{{.State.ExitCode}}' "$caddy_id")" = '0'
