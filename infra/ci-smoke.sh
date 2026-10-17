@@ -102,6 +102,7 @@ test "$preview_id" = "$after_restart"
 
 api_id=$("${compose[@]}" ps -q api-preview)
 web_id=$("${compose[@]}" ps -q web-preview)
+caddy_id=$("${compose[@]}" ps -q caddy)
 test "$(docker inspect --format '{{.Config.User}}' "$api_id")" = '65532:65532'
 test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$api_id")" = 'true'
 web_user=$(docker inspect --format '{{.Config.User}}' "$web_id")
@@ -109,10 +110,35 @@ test -n "$web_user"
 test "$web_user" != root
 test "$web_user" != 0
 test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$web_id")" = 'true'
+docker exec -d "$caddy_id" sh -c \
+  'sleep 40 | nc -w 40 web-preview 3000 >/dev/null & echo $! > /tmp/ci-shutdown-nc.pid; wait'
+probe_ready=false
+for ((attempt=0; attempt<20; attempt++)); do
+  if docker exec "$caddy_id" sh -c '
+    pid=$(cat /tmp/ci-shutdown-nc.pid 2>/dev/null) || exit 1
+    netstat -ntp 2>/dev/null | awk -v owner="$pid/nc" '\''
+      $5 ~ /:3000$/ && $6 == "ESTABLISHED" && $7 == owner { found = 1 }
+      END { exit !found }
+    '\'''; then
+    probe_ready=true
+    break
+  fi
+  sleep 0.25
+done
+if [[ "$probe_ready" != true ]]; then
+  echo 'Shutdown regression fixture failed: Caddy-owned unused Web TCP connection was not established.' >&2
+  exit 1
+fi
+echo 'Shutdown regression fixture: Caddy-owned unused Web TCP connection established.'
+# Close gateway-owned upstream sockets before asking the Web server to drain.
+"${compose[@]}" stop caddy
 "${compose[@]}" stop web-preview api-preview
+docker inspect --format 'Shutdown {{index .Config.Labels "com.docker.compose.service"}} state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' \
+  "$caddy_id" "$web_id" "$api_id"
+test "$(docker inspect --format '{{.State.ExitCode}}' "$caddy_id")" = '0'
 test "$(docker inspect --format '{{.State.ExitCode}}' "$api_id")" = '0'
 web_exit=$(docker inspect --format '{{.State.ExitCode}}' "$web_id")
 test "$web_exit" = '0' || test "$web_exit" = '143'
-"${compose[@]}" up -d --no-deps api-preview web-preview
+"${compose[@]}" up -d --no-deps caddy api-preview web-preview
 "${smoke[@]}"
 echo 'Full-stack HTTPS, browser status, PostgreSQL recovery, isolation, persistence and graceful shutdown passed.'
