@@ -25,6 +25,7 @@
 | [Caddyfile](Caddyfile) | HTTPS, HSTS และ same-origin routing ไปยัง Next.js/Go โดยไม่ overwrite CSP/cache policy จาก upstream |
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
+| [ci-windows-budget.ps1](ci-windows-budget.ps1) | ตั้ง priority/affinity เฉพาะ Windows CI Worker และ shell ตาม [resource budget](self-hosted/README.md#resource-budget-ของ-full-stack-ci) |
 | [production/](production/README.md) | Production Compose, server bootstrap, restricted SSH และ automatic GHCR delivery contract |
 | [self-hosted/](self-hosted/README.md) | Self-hosted Windows/Linux CI routing และวิธีใช้ self-hosted-runner-manager กลาง |
 

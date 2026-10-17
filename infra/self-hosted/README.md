@@ -28,7 +28,21 @@ Manager รับช่วง registration IDs 21 และ 22 ของ Finance
 
 Scheduled Task `Finance Tracker runners` เปิด hidden supervisor ของผู้ใช้ตอน login และใช้ mutex กับการตรวจ executable path เพื่อกัน listener ซ้ำ เครื่องต้องเปิด มี session ที่ login และต่ออินเทอร์เน็ต งานจะรอเมื่อเครื่องปิดหรือ sleep ไม่มีการแก้ power plan การติดตั้ง task และการทดลองเรียก task ไม่แทนผลทดสอบ logout/login จริง
 
-Windows runner ใช้ Git Bash กับ Go caches ใต้ `runtime/windows/go` และ `runtime/windows/go-build` พร้อม globalization flags เฉพาะ child process ของ runner ส่วนการใช้ hosted Go cache บน Windows ปิดไว้ใน CI
+Windows runner ใช้ Git Bash กับ Go caches ใต้ `runtime/windows/go` และ `runtime/windows/go-build` พร้อม globalization flags เฉพาะ child process ของ runner Full-stack CI ปิด archive cache ของ `actions/setup-go` ทั้ง Windows และ Linux เพราะ self-hosted runners เก็บ Go module/build caches ใน runtime เดิมอยู่แล้ว การปิดนี้ไม่ลบ local caches
+
+## Resource budget ของ Full-stack CI
+
+[Workflow](../../.github/workflows/ci.yml) ใช้ `FINANCE_CI_RESOURCE_MODE=desktop` สำหรับ bounded runtime tests และ Next.js build workers รายละเอียดอยู่ใน [Frontend README](../../apps/frontend/README.md) ทุก job ใช้ `GOMAXPROCS=2`, `GOFLAGS=-p=2` และ V8 old-space heap 1536 MiB ต่อ Node process ชื่อ checks, labels, ลำดับ Go/Frontend checks และ Playwright scenarios คงเดิม ไม่เพิ่ม listeners หรือเปลี่ยน Linux ที่มีหนึ่ง listener ให้รันสอง jobs พร้อมกัน
+
+Windows เรียก [ci-windows-budget.ps1](../ci-windows-budget.ps1) หลัง checkout ก่อน setup tools Script ไล่ ancestry ของ shell ปัจจุบันเพื่อหา `Runner.Worker.exe` และยืนยัน direct parent `Runner.Listener.exe` จาก bin directory ของ configured runtime เดียวกัน จากนั้นตั้ง `BelowNormal` กับ affinity สอง CPUs ที่อยู่ใน allowed mask ของทั้ง Worker และ shell Script ไม่แก้ listener หรือ processes อื่น และหยุด job หากยืนยันหรือใช้ค่าไม่ได้ Steps ถัดไปและ child processes รับค่าจาก Worker ส่วน shell ปัจจุบันรับค่าโดยตรงด้วย
+
+Affinity จำกัด CPUs ที่ process ใช้ได้ แต่ไม่จำกัด RAM รวม การลด priority ช่วยให้ Windows จัดลำดับงานอื่นได้ก่อน ส่วน heap limit ไม่รวม native allocations และหลาย Node processes ยังใช้ RAM รวมมากกว่าค่านั้นได้ ต้องดู peak และทดลอง responsiveness บนเครื่องจริงก่อนสรุปผล Desktop budget จึงไม่รับประกันว่า CI จะไม่มีผลต่อการใช้งานเครื่อง
+
+[ci-smoke.sh](../ci-smoke.sh) ส่ง build argument `FINANCE_CI_RESOURCE_MODE=desktop` เข้า Docker เฉพาะเมื่อ workflow opt-in [Backend Dockerfile](../../apps/backend/Dockerfile) ใช้ Go budget ใน compile stage ส่วน [Frontend Dockerfile](../../apps/frontend/Dockerfile) ใช้ Next.js worker budget และ heap setting เฉพาะ build stage ไม่ส่ง heap setting ไป runtime image Dev/Preview/production ที่ไม่ได้ส่ง argument คงค่าเดิม
+
+CPU quota ของ outer Linux runner และ DinD เป็น runtime configuration ของเครื่อง แยกจาก environment variables ของ workflow หากใช้ quota กับ containers เดิม ค่าจะคงอยู่หลัง restart แต่ต้องตรวจและใช้ใหม่หลัง recreate โดยยืนยัน ownership ก่อนเสมอ Source patch นี้ไม่สร้าง memory cap หรือเปลี่ยน global Docker Desktop/WSL settings การย้อน source budget ทำได้โดยนำ workflow environment, Windows bootstrap step และ build argument ออก ส่วน quota ของ containers ต้องย้อนใน runtime แยกกัน
+
+การเปลี่ยน resource settings หรือผล microbenchmark ไม่แทน full CI ต้องตรวจผล workflow จริงและ owner responsiveness แยกต่างหาก
 
 ## ขอบเขต Docker และ image กลาง
 
