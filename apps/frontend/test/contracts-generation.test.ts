@@ -9,6 +9,7 @@ import { compareContracts, filesIn, generateContracts, generatedTypeModule } fro
 let fixtureRoot: string;
 let output: string;
 const repository = resolve("../..");
+const endpointNames = ["account-summary", "delete-transaction", "expense-category", "expense-response", "income-category", "income-response", "transaction-detail", "transaction-filter-options", "transaction-form-preferences", "transaction-page", "transaction-summary"];
 
 beforeAll(async () => {
   fixtureRoot = await mkdtemp(join(tmpdir(), "finance-contract-test-"));
@@ -25,13 +26,12 @@ afterAll(async () => {
 });
 
 describe("actual generated contract inventory", () => {
-  it("owns both endpoint validators through the existing Ledger DTO module", async () => {
+  it("owns the registered endpoint validators through the existing Ledger DTO module", async () => {
     expect(await filesIn(output)).toEqual([
       "auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts",
-      "schemas/account-summary.json", "schemas/registry.json", "schemas/transaction-detail.json",
-      "validators/account-summary.d.mts", "validators/account-summary.mjs",
-      "validators/transaction-detail.d.mts", "validators/transaction-detail.mjs",
-    ]);
+      "schemas/registry.json",
+      ...endpointNames.flatMap((name) => [`schemas/${name}.json`, `validators/${name}.d.mts`, `validators/${name}.mjs`]),
+    ].sort());
     expect(await readFile(join(output, "validators/account-summary.d.mts"), "utf8")).toBe(
       'import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";\nexport declare function validate(value: unknown): value is AccountSummaryResponse;\nexport default validate;\n',
     );
@@ -111,6 +111,20 @@ describe("actual generated contract inventory", () => {
     await generateContracts(changed, source);
     await expect(compareContracts(output, changed)).rejects.toThrow("changed: schemas/transaction-detail.json");
     await writeFile(dtoPath, dto);
+    const nestedDTO = dto.replace("type TransactionSummaryResponse struct {", 'type TransactionSummaryResponse struct {\n CompatibilityProbe *string `json:"compatibilityProbe"`');
+    await writeFile(dtoPath, nestedDTO);
+    const nullable = join(fixtureRoot, "nested-nullable");
+    await generateContracts(nullable, source);
+    const nullablePage = JSON.parse(await readFile(join(nullable, "schemas/transaction-page.json"), "utf8"));
+    expect(nullablePage.properties.items["x-ecmascript-array-every"].properties.compatibilityProbe).toEqual({ anyOf: [{ type: "string" }, { type: "null" }] });
+    expect(nullablePage.properties.items["x-ecmascript-array-every"].required).toContain("compatibilityProbe");
+    await writeFile(dtoPath, nestedDTO.replace("CompatibilityProbe *string", "CompatibilityProbe string"));
+    const nonnullable = join(fixtureRoot, "nested-nullability");
+    await generateContracts(nonnullable, source);
+    const nestedPage = JSON.parse(await readFile(join(nonnullable, "schemas/transaction-page.json"), "utf8"));
+    expect(nestedPage.properties.items["x-ecmascript-array-every"].properties.compatibilityProbe).toEqual({ type: "string" });
+    await expect(compareContracts(output, nonnullable)).rejects.toThrow("changed: schemas/transaction-page.json");
+    await writeFile(dtoPath, dto);
     await writeFile(dtoPath, dto.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
     await expect(generateContracts(join(fixtureRoot, "account-dto"), source)).rejects.toThrow("schema refinement: missing hasBeenUsed");
     await writeFile(dtoPath, dto);
@@ -133,7 +147,7 @@ describe("actual generated contract inventory", () => {
         await expect(compareContracts(removed, output)).rejects.toThrow(`stale: ${artifact}`);
       }
     }
-    await writeFile(registryPath, registry.replace("ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail()", "").replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', ""));
+    await writeFile(registryPath, registry.replace(/return \[\]contractschema.Entry\{[^}]*\}/, "return []contractschema.Entry{}").replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', ""));
     const emptyRegistry = join(fixtureRoot, "empty-registry");
     await generateContracts(emptyRegistry, source);
     expect(await filesIn(emptyRegistry)).toEqual(["auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts", "schemas/registry.json"]);

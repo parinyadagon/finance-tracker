@@ -21,6 +21,41 @@ type SecondDTO struct {
 	ID string `json:"id"`
 }
 
+type NestedDTO struct {
+	First  []FirstDTO `json:"first"`
+	Second []FirstDTO `json:"second"`
+	Direct *SecondDTO `json:"direct"`
+}
+
+func TestNestedOccurrencesDeriveNullabilityWithoutSharing(t *testing.T) {
+	entry := For[NestedDTO]("nested", func(s *jsonschema.Schema) error {
+		first, _ := Field(s, "first", "array")
+		second, _ := Field(s, "second", "array")
+		label, _ := first.Items.Properties.Get("label")
+		optional, _ := first.Items.Properties.Get("optional")
+		if len(label.AnyOf) != 2 || len(optional.AnyOf) != 2 {
+			t.Fatal("nested pointer occurrence lost nullability")
+		}
+		id, err := Field(first.Items, "id", "string")
+		if err != nil {
+			return err
+		}
+		id.Enum = []any{"first-only"}
+		other, _ := Field(second.Items, "id", "string")
+		if len(other.Enum) != 0 {
+			t.Fatal("nested occurrences share refinement state")
+		}
+		direct, _ := s.Properties.Get("direct")
+		if len(direct.AnyOf) != 2 || direct.AnyOf[0].Type != "object" {
+			t.Fatal("nested struct pointer lost nullability")
+		}
+		return nil
+	})
+	if _, err := Render([]Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func unrefined(*jsonschema.Schema) error { return nil }
 
 func TestRenderEverySortedRootWithIndependentRefinement(t *testing.T) {

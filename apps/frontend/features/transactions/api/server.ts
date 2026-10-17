@@ -4,7 +4,7 @@ import { APIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
 import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { requestServerJSON, type ServerTransport } from "@/lib/api/server";
-import { isFormPreferences, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
+import { isFormPreferences, isIncomeCategoryList, isExpenseCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = Pick<ServerTransport, "requestJSON">;
 const defaultTransport: Transport = { requestJSON: requestServerJSON };
@@ -43,7 +43,7 @@ export async function readIncomeViews(transport: Transport = defaultTransport) {
 export async function readExpenseViews(transport: Transport = defaultTransport) {
   const [accounts, categories, recent, preferences] = await Promise.all([
     transport.requestJSON("/api/accounts", { validate: isAccountList }),
-    transport.requestJSON("/api/categories/expense", { validate: isIncomeCategoryList }),
+    transport.requestJSON("/api/categories/expense", { validate: isExpenseCategoryList }),
     readRecentTransactions(transport),
     transport.requestJSON("/api/transactions/form-preferences?type=expense", { validate: isFormPreferences }),
   ]);

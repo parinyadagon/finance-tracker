@@ -1,4 +1,5 @@
-import type { DeleteTransactionResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
+import type { TransactionDetailResponse } from "@/lib/api/generated/ledger";
+import validateDelete from "@/lib/api/generated/validators/delete-transaction.mjs";
 import { requestBrowserJSON } from "@/lib/api/browser";
 import { APIError, isAPIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
@@ -9,13 +10,7 @@ export function isUndoToken(value: unknown): value is string {
   // 32 random bytes encoded as canonical, unpadded base64url (last 2 bits zero).
   return typeof value === "string" && /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(value);
 }
-export function isDeleteResponse(value: unknown): value is DeleteTransactionResponse {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const item = value as Record<string, unknown>;
-  const timestamp = (value: unknown): value is string => typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value) && Number.isFinite(Date.parse(value));
-  return isUndoToken(item.undoToken) && timestamp(item.undoExpiresAt) && timestamp(item.serverTime);
-}
+export const isDeleteResponse = validateDelete;
 export async function deleteTransaction(id: string, version: number, signal?: AbortSignal, boundary: Transport = transport) {
   if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");
   try {

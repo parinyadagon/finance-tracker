@@ -1,5 +1,7 @@
 # Local Development
 
+ผลตรวจและ inventory ของ PAR-223 อยู่ใน [Transaction response validation](../docs/architecture/transaction-response-validation.md). งานนี้ใช้ generation/drift gate เดิม และแยก actual Next browser/server proof กับ dedicated local HTTPS regression ออกจาก owner acceptance.
+
 ผลตรวจ Delete/Undo/cleanup อยู่ใน [FT-14 validation](../docs/product/ft-14-validation.md) Browser fixtures ต้อง opt-in ด้วย `FT14_E2E_DATABASE_FIXTURES=1` และระบุ `FT14_E2E_COMPOSE_PROJECT=finance-tracker-backend` สำหรับ local HTTPS Preview เท่านั้น
 
 ผลตรวจรวม Backend refactor ของ PAR-200 และ checklist เจ้าของอยู่ใน [Backend refactor validation](../docs/product/backend-refactor-validation.md) ซึ่งแยกคำสั่ง/หลักฐานของ checks, PostgreSQL, HTTPS Preview และ browser flows ตามชั้นที่ตรวจจริง

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/transaction-form-preferences",
+  "properties": {
+    "lastAccountId": {
+      "anyOf": [
+        {
+          "not": {
+            "const": ""
+          },
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "categoryIds": {
+      "type": "array",
+      "x-ecmascript-array-every": {
+        "not": {
+          "const": ""
+        },
+        "type": "string"
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "lastAccountId",
+    "categoryIds"
+  ]
+}

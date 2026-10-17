@@ -71,7 +71,7 @@ func render(entry Entry) (schema *jsonschema.Schema, err error) {
 			err = fmt.Errorf("DTO reflection/refinement failed: %v", recovered)
 		}
 	}()
-	r := jsonschema.Reflector{Anonymous: true, ExpandedStruct: true, AllowAdditionalProperties: true}
+	r := jsonschema.Reflector{Anonymous: true, ExpandedStruct: true, AllowAdditionalProperties: true, DoNotReference: true}
 	schema = r.ReflectFromType(entry.dto)
 	schema.ID = jsonschema.ID("https://finance-tracker.local/contracts/" + entry.name)
 	if err := nullableJSONFields(schema, entry.dto, map[string]bool{}); err != nil {
@@ -114,9 +114,33 @@ func nullableJSONFields(schema *jsonschema.Schema, dto reflect.Type, names map[s
 		if !ok {
 			return fmt.Errorf("reflected JSON field %s absent", name)
 		}
+		fieldType := field.Type
+		if fieldType.Kind() == reflect.Pointer {
+			fieldType = fieldType.Elem()
+		}
+		occurrence := property
+		if len(occurrence.AnyOf) == 2 && occurrence.AnyOf[1].Type == "null" {
+			occurrence = occurrence.AnyOf[0]
+		}
+		if err := nullableNestedFields(occurrence, fieldType); err != nil {
+			return fmt.Errorf("JSON field %s: %w", name, err)
+		}
 		if field.Type.Kind() == reflect.Pointer && !(len(property.AnyOf) == 2 && property.AnyOf[1].Type == "null") {
 			schema.Properties.Set(name, &jsonschema.Schema{AnyOf: []*jsonschema.Schema{property, {Type: "null"}}})
 		}
+	}
+	return nil
+}
+
+func nullableNestedFields(schema *jsonschema.Schema, dto reflect.Type) error {
+	switch dto.Kind() {
+	case reflect.Struct:
+		return nullableJSONFields(schema, dto, map[string]bool{})
+	case reflect.Slice, reflect.Array:
+		if schema.Items == nil {
+			return fmt.Errorf("reflected array items absent")
+		}
+		return nullableNestedFields(schema.Items, dto.Elem())
 	}
 	return nil
 }

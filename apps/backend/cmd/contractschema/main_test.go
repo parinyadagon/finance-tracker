@@ -18,7 +18,7 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 	if err := writeSchemas(b); err != nil {
 		t.Fatal(err)
 	}
-	names := []string{"account-summary.json", "registry.json", "transaction-detail.json"}
+	names := []string{"account-summary.json", "delete-transaction.json", "expense-category.json", "expense-response.json", "income-category.json", "income-response.json", "registry.json", "transaction-detail.json", "transaction-filter-options.json", "transaction-form-preferences.json", "transaction-page.json", "transaction-summary.json"}
 	files, err := os.ReadDir(a)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,16 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 	}
 	want := contractschema.Registry{Version: 1, Entries: []contractschema.Descriptor{
 		{Name: "account-summary", DTO: "AccountSummaryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "delete-transaction", DTO: "DeleteTransactionResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "expense-category", DTO: "ExpenseCategoryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "expense-response", DTO: "ExpenseResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "income-category", DTO: "IncomeCategoryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "income-response", DTO: "IncomeResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "transaction-detail", DTO: "TransactionDetailResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "transaction-filter-options", DTO: "TransactionFilterOptionsResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "transaction-form-preferences", DTO: "TransactionFormPreferencesResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "transaction-page", DTO: "TransactionPageResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "transaction-summary", DTO: "TransactionSummaryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 	}}
 	if !reflect.DeepEqual(registry, want) {
 		t.Fatalf("unexpected schema registry: %+v", registry)

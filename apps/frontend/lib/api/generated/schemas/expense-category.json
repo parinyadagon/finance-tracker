@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/expense-category",
+  "properties": {
+    "id": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "name": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "color": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "icon": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "maximum": 9007199254740991,
+      "minimum": 1
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "color",
+    "icon",
+    "version"
+  ]
+}

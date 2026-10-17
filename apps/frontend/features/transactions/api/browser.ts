@@ -5,7 +5,7 @@ import { APIError, isAPIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
 import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { isAccountList } from "@/lib/api/account";
-import { isFormPreferences, isIncomeResponse, isIncomeCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
+import { isFormPreferences, isIncomeResponse, isExpenseResponse, isIncomeCategoryList, isExpenseCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = { requestJSON: typeof requestBrowserJSON };
 const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
@@ -49,7 +49,7 @@ export function createIncome(payload: CreateIncomeRequest, idempotencyKey: strin
 }
 
 export function createExpense(payload: CreateExpenseRequest, idempotencyKey: string, transport: Transport = defaultTransport) {
-  return transport.requestJSON("/api/transactions/expense", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isIncomeResponse });
+  return transport.requestJSON("/api/transactions/expense", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isExpenseResponse });
 }
 
 export function readIncomeCategories(transport: Transport = defaultTransport) {
@@ -69,7 +69,7 @@ export async function readIncomeViews(): Promise<IncomeViews> {
 export type IncomeViews = { accounts: AccountSummaryResponse[]; categories: IncomeCategoryResponse[]; recent: TransactionSummaryResponse[]; preferences?: TransactionFormPreferencesResponse };
 
 export function readExpenseCategories(transport: Transport = defaultTransport) {
-  return transport.requestJSON("/api/categories/expense", { method: "GET", session: "required", validate: isIncomeCategoryList });
+  return transport.requestJSON("/api/categories/expense", { method: "GET", session: "required", validate: isExpenseCategoryList });
 }
 export async function readExpenseViews(): Promise<ExpenseViews> {
   const [accounts, categories, recent, preferences] = await Promise.all([readIncomeAccounts(), readExpenseCategories(), readRecentTransactions(), readFormPreferences("expense")]);
