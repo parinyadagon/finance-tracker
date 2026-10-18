@@ -1,5 +1,7 @@
 # Frontend
 
+PAR-225 ย้าย Auth/CSRF/health/error response shapes ไป generated Go DTO validators แล้ว คง header correlation, safe snapshots, 204 และ state lifetime เดิม ดู [inventory, compatibility และผลตรวจ](../../docs/architecture/auth-platform-response-validation.md). Owner acceptance ของ migration รวมยังรอ.
+
 PAR-223 ย้าย create/category/recent/list/filter/preferences/Delete response guards ไปใช้ generated Go DTO schemas แล้ว คง native collection checks, pagination relations และ state ownership เดิม ดู [inventory และ validation](../../docs/architecture/transaction-response-validation.md).
 
 REF-05 เพิ่ม [transaction read protocol](features/transactions/lifecycle/transaction-read-state.ts) เพื่อ retire deleted IDs หลัง authoritative browser read และปฏิเสธ old initial/RSC รวมถึง snapshot ของ consumer อื่นหลัง prune. List และ Income/Expense recent/balances ใช้ admission เดียวกัน โดย form/intent ownership คงเดิม ดู [protocol, ผลตรวจและ owner checklist](../../docs/product/ref-05-validation.md)

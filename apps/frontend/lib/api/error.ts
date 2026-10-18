@@ -1,9 +1,10 @@
+import { validate as validateErrorResponse } from "@/lib/api/generated/validators/error-response.mjs";
 import type { ErrorResponse } from "@/lib/api/generated/platform";
 import type { AccountSummaryResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { isAccountSummary } from "./account";
 import { isTransactionDetail, safeTransactionDetail } from "./transaction";
 
-export type FieldErrors = Record<string, string[]>;
+export type FieldErrors = ErrorResponse["fieldErrors"];
 
 /** A safe transport error that never retains raw response or configuration data. */
 export class APIError extends Error {
@@ -69,37 +70,11 @@ export function isAPIError(error: unknown): error is TypedAPIError {
   return error instanceof APIError;
 }
 
-function isFieldErrors(value: unknown): value is FieldErrors {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  return Object.values(value).every(
-    (messages) =>
-      Array.isArray(messages) &&
-      messages.every((message) => typeof message === "string"),
-  );
-}
-
 function isErrorResponse(
   value: unknown,
   responseRequestId: string | null,
 ): value is ErrorResponse {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const envelope = value as Record<string, unknown>;
-  return (
-    typeof envelope.code === "string" &&
-    /^[A-Z][A-Z0-9_]*$/.test(envelope.code) &&
-    typeof envelope.message === "string" &&
-    isFieldErrors(envelope.fieldErrors) &&
-    typeof envelope.requestId === "string" &&
-    envelope.requestId.length > 0 &&
-    responseRequestId !== null &&
-    envelope.requestId === responseRequestId
-  );
+  return validateErrorResponse(value) && responseRequestId !== null && value.requestId === responseRequestId;
 }
 
 export async function readAPIError(

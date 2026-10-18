@@ -1,5 +1,7 @@
 # Architecture
 
+[Auth และ Platform response validation](auth-platform-response-validation.md) รวม response inventory, compatibility และการตรวจ PAR-225 โดยยังรอ owner acceptance ผลรวม.
+
 หมวดนี้รวบรวมภาพรวมและ diagrams เชิงเทคนิคของ Finance Tracker โดยรายละเอียดสถาปัตยกรรมหลักยังอ้างอิงจาก [PRD ภาษาไทย](../product/prd-thai.md)
 
 ## เอกสารหลัก

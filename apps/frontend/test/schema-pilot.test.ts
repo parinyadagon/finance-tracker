@@ -124,12 +124,21 @@ describe("generated TransactionDetail production compatibility", () => {
   it("limits generated validator imports to their public response boundaries", () => {
     const owner = resolve("lib/api/transaction.ts");
     const generatedDirectory = resolve("lib/api/generated/validators");
-    const owners = new Map([
+    const entries: [string, string][] = [
       [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
       [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
       ...["income-response", "expense-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
       [resolve(generatedDirectory, "delete-transaction.mjs"), resolve("features/transactions/api/lifecycle.ts")],
-    ]);
+      [resolve(generatedDirectory, "current-session.mjs"), resolve("features/auth/api/server.ts")],
+      [resolve(generatedDirectory, "sign-up-availability.mjs"), resolve("features/auth/api/server.ts")],
+      [resolve(generatedDirectory, "sign-up-availability.mjs"), resolve("features/auth/signup/api.ts")],
+      [resolve(generatedDirectory, "sign-up-response.mjs"), resolve("features/auth/signup/api.ts")],
+      [resolve(generatedDirectory, "login-response.mjs"), resolve("features/auth/login/api.ts")],
+      [resolve(generatedDirectory, "csrf-response.mjs"), resolve("lib/api/browser.ts")],
+      [resolve(generatedDirectory, "health-response.mjs"), resolve("lib/api/health.ts")],
+      [resolve(generatedDirectory, "readiness-error.mjs"), resolve("lib/api/health.ts")],
+      [resolve(generatedDirectory, "error-response.mjs"), resolve("lib/api/error.ts")],
+    ];
     const imports: string[] = [];
     function inspect(directory: string) {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -143,9 +152,9 @@ describe("generated TransactionDetail production compatibility", () => {
               ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
             if (specifier && ts.isStringLiteralLike(specifier)) {
               const target = resolve(specifier.text.startsWith("@/") ? specifier.text.slice(2) : join(dirname(path), specifier.text));
-              expect(target, path).not.toMatch(/transaction-detail-baseline|schema-pilot[\\/]transaction-detail|schema-pilot-compiler/);
+              expect(target, path).not.toMatch(/auth-platform-baseline|transaction-detail-baseline|schema-pilot[\\/]transaction-detail|schema-pilot-compiler/);
               if (target.startsWith(generatedDirectory + sep)) {
-                expect(owners.get(target), target).toBe(path);
+                expect(entries.some(([validator, owner]) => validator === target && owner === path), target).toBe(true);
                 imports.push(path);
               }
             }
@@ -156,7 +165,7 @@ describe("generated TransactionDetail production compatibility", () => {
       }
     }
     for (const directory of ["app", "features", "providers", "components", "lib"]) inspect(resolve(directory));
-    expect(imports.sort()).toEqual([...owners.values()].sort());
+    expect(imports.sort()).toEqual(entries.map(([, owner]) => owner).sort());
     expect(readFileSync(owner, "utf8")).not.toMatch(/\bas\s+Record|item\.(?:amountMinor|occurredAt|version)/);
   });
 });

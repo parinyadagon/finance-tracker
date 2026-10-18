@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/readiness-error",
+  "x-ecmascript-properties": {
+    "code": {
+      "type": "string",
+      "const": "SERVICE_NOT_READY"
+    },
+    "message": {
+      "type": "string"
+    },
+    "fieldErrors": {
+      "x-ecmascript-properties": {}
+    },
+    "requestId": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    }
+  }
+}

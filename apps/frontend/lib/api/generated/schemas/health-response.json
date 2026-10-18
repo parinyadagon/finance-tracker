@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/health-response",
+  "x-ecmascript-properties": {
+    "status": {
+      "type": "string",
+      "const": "ok"
+    }
+  }
+}

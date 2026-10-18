@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSRFResponse } from "@/lib/api/generated/platform";
+import { validate as isCSRFResponse } from "@/lib/api/generated/validators/csrf-response.mjs";
 
 import { APIError, isAPIError, readAPIError } from "./error";
 import { readSystemHealth } from "./health";
@@ -54,16 +54,6 @@ function isAPIPath(path: string): boolean {
   } catch {
     return false;
   }
-}
-
-function isCSRFResponse(value: unknown): value is CSRFResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "token" in value &&
-    typeof value.token === "string" &&
-    /^[A-Za-z0-9_-]{43}$/.test(value.token)
-  );
 }
 
 export function createBrowserTransport({

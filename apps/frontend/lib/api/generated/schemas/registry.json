@@ -7,9 +7,24 @@
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
+      "name": "csrf-response",
+      "dto": "CSRFResponse",
+      "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
+    },
+    {
+      "name": "current-session",
+      "dto": "CurrentSessionResponse",
+      "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
+    },
+    {
       "name": "delete-transaction",
       "dto": "DeleteTransactionResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "error-response",
+      "dto": "ErrorResponse",
+      "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
     },
     {
       "name": "expense-category",
@@ -22,6 +37,11 @@
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
+      "name": "health-response",
+      "dto": "HealthResponse",
+      "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
+    },
+    {
       "name": "income-category",
       "dto": "IncomeCategoryResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
@@ -30,6 +50,26 @@
       "name": "income-response",
       "dto": "IncomeResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "login-response",
+      "dto": "LoginResponse",
+      "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
+    },
+    {
+      "name": "readiness-error",
+      "dto": "ErrorResponse",
+      "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
+    },
+    {
+      "name": "sign-up-availability",
+      "dto": "SignUpAvailabilityResponse",
+      "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
+    },
+    {
+      "name": "sign-up-response",
+      "dto": "SignUpResponse",
+      "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
     },
     {
       "name": "transaction-detail",

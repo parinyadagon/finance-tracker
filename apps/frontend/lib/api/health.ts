@@ -1,7 +1,6 @@
-import type {
-  ErrorResponse,
-  HealthResponse,
-} from "@/lib/api/generated/platform";
+import { validate as isSuccessPayload } from "@/lib/api/generated/validators/health-response.mjs";
+import { validate as validateReadinessError } from "@/lib/api/generated/validators/readiness-error.mjs";
+import type { ErrorResponse } from "@/lib/api/generated/platform";
 
 export type Availability = "available" | "unavailable" | "unknown";
 
@@ -23,33 +22,11 @@ type ProbeResult = {
 
 const HEALTH_TIMEOUT_MS = 2_000;
 
-function isSuccessPayload(value: unknown): value is HealthResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "status" in value &&
-    value.status === "ok"
-  );
-}
-
 function isReadinessError(
   value: unknown,
   requestId?: string,
 ): value is ErrorResponse {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const envelope = value as Record<string, unknown>;
-  return (
-    envelope.code === "SERVICE_NOT_READY" &&
-    typeof envelope.message === "string" &&
-    typeof envelope.fieldErrors === "object" &&
-    envelope.fieldErrors !== null &&
-    typeof envelope.requestId === "string" &&
-    envelope.requestId.length > 0 &&
-    envelope.requestId === requestId
-  );
+  return validateReadinessError(value) && value.requestId === requestId;
 }
 
 function endpoint(baseUrl: string, path: string): string {

@@ -1,5 +1,7 @@
 # Backend
 
+PAR-225 เพิ่ม build-only Auth/Platform overlays ใน [catalog](cmd/contractschema/registry.go) เดิม ไม่เปลี่ยน DTO wire fields หรือเพิ่ม schema dependencies เข้า production API ดู [inventory และ compatibility](../../docs/architecture/auth-platform-response-validation.md).
+
 PAR-223 เพิ่ม build-only Transaction overlays อีกเก้า roots และ nested DTO nullability ใน renderer โดยไม่เปลี่ยน HTTP wire fields หรือ SQL ดู [inventory และ compatibility](../../docs/architecture/transaction-response-validation.md).
 
 PAR-221 เพิ่ม [build-only endpoint overlay](internal/ledger/adapter/http/contracts/transaction_detail.go), [platform schema renderer](internal/platform/contractschema/schema.go) และ [CLI catalog](cmd/contractschema/registry.go) เพื่อ generate JSON Schema จาก actual Go DTO โดยไม่เพิ่ม schema hooks/dependencies ใน production HTTP package Wire fields และ tygo outputs เดิมคงเดิม ดู [pipeline/compatibility/status](../../docs/architecture/schema-generation-pilot.md) และ [DEC-0010 accepted](../../docs/decisions/0010-generated-schema-compatibility-pilot.md)

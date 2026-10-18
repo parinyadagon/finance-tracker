@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"testing"
 
 	"finance-tracker/apps/api/internal/platform/contractschema"
@@ -19,6 +20,8 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := []string{"account-summary.json", "delete-transaction.json", "expense-category.json", "expense-response.json", "income-category.json", "income-response.json", "registry.json", "transaction-detail.json", "transaction-filter-options.json", "transaction-form-preferences.json", "transaction-page.json", "transaction-summary.json"}
+	names = append(names, "csrf-response.json", "current-session.json", "error-response.json", "health-response.json", "login-response.json", "readiness-error.json", "sign-up-availability.json", "sign-up-response.json")
+	sort.Strings(names)
 	files, err := os.ReadDir(a)
 	if err != nil {
 		t.Fatal(err)
@@ -49,6 +52,14 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := contractschema.Registry{Version: 1, Entries: []contractschema.Descriptor{
+		{Name: "csrf-response", DTO: "CSRFResponse", GoPackage: "finance-tracker/apps/api/internal/platform/httpapi"},
+		{Name: "current-session", DTO: "CurrentSessionResponse", GoPackage: "finance-tracker/apps/api/internal/auth/adapter/http"},
+		{Name: "error-response", DTO: "ErrorResponse", GoPackage: "finance-tracker/apps/api/internal/platform/httpapi"},
+		{Name: "health-response", DTO: "HealthResponse", GoPackage: "finance-tracker/apps/api/internal/platform/httpapi"},
+		{Name: "login-response", DTO: "LoginResponse", GoPackage: "finance-tracker/apps/api/internal/auth/adapter/http"},
+		{Name: "readiness-error", DTO: "ErrorResponse", GoPackage: "finance-tracker/apps/api/internal/platform/httpapi"},
+		{Name: "sign-up-availability", DTO: "SignUpAvailabilityResponse", GoPackage: "finance-tracker/apps/api/internal/auth/adapter/http"},
+		{Name: "sign-up-response", DTO: "SignUpResponse", GoPackage: "finance-tracker/apps/api/internal/auth/adapter/http"},
 		{Name: "account-summary", DTO: "AccountSummaryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "delete-transaction", DTO: "DeleteTransactionResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "expense-category", DTO: "ExpenseCategoryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
@@ -61,6 +72,7 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 		{Name: "transaction-page", DTO: "TransactionPageResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "transaction-summary", DTO: "TransactionSummaryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 	}}
+	sort.Slice(want.Entries, func(i, j int) bool { return want.Entries[i].Name < want.Entries[j].Name })
 	if !reflect.DeepEqual(registry, want) {
 		t.Fatalf("unexpected schema registry: %+v", registry)
 	}

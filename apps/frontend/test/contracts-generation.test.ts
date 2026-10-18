@@ -9,7 +9,7 @@ import { compareContracts, filesIn, generateContracts, generatedTypeModule } fro
 let fixtureRoot: string;
 let output: string;
 const repository = resolve("../..");
-const endpointNames = ["account-summary", "delete-transaction", "expense-category", "expense-response", "income-category", "income-response", "transaction-detail", "transaction-filter-options", "transaction-form-preferences", "transaction-page", "transaction-summary"];
+const endpointNames = ["account-summary", "csrf-response", "current-session", "delete-transaction", "error-response", "expense-category", "expense-response", "health-response", "income-category", "income-response", "login-response", "readiness-error", "sign-up-availability", "sign-up-response", "transaction-detail", "transaction-filter-options", "transaction-form-preferences", "transaction-page", "transaction-summary"];
 
 beforeAll(async () => {
   fixtureRoot = await mkdtemp(join(tmpdir(), "finance-contract-test-"));
@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 describe("actual generated contract inventory", () => {
-  it("owns the registered endpoint validators through the existing Ledger DTO module", async () => {
+  it("owns registered endpoint validators through their Go DTO modules", async () => {
     expect(await filesIn(output)).toEqual([
       "auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts",
       "schemas/registry.json",
@@ -103,7 +103,21 @@ describe("actual generated contract inventory", () => {
     await generateContracts(authMetadata, source);
     expect(await readFile(join(authMetadata, "auth.ts"), "utf8")).toBe(await readFile(join(output, "auth.ts"), "utf8"));
     await expect(compareContracts(output, authMetadata)).rejects.toThrow("changed: contracts-manifest.json");
+    await writeFile(authPath, auth.replace('json:"email"', 'json:"contact"'));
+    const renamedIdentity = join(fixtureRoot, "renamed-identity");
+    await generateContracts(renamedIdentity, source);
+    const identitySchema = JSON.parse(await readFile(join(renamedIdentity, "schemas/current-session.json"), "utf8"));
+    expect(identitySchema["x-ecmascript-properties"].contact).toEqual({ type: "string" });
+    expect(identitySchema["x-ecmascript-properties"].email).toBeUndefined();
+    expect(await readFile(join(renamedIdentity, "validators/current-session.d.mts"), "utf8")).toContain('import type { CurrentSessionResponse } from "@/lib/api/generated/auth"');
     await writeFile(authPath, auth);
+    const platformPath = join(source, "apps/backend/internal/platform/httpapi/contract.go");
+    const platform = await readFile(platformPath, "utf8");
+    await writeFile(platformPath, platform.replace('json:"token"', 'json:"csrfToken"'));
+    await expect(generateContracts(join(fixtureRoot, "renamed-csrf"), source)).rejects.toThrow("schema refinement: missing token");
+    await writeFile(platformPath, platform.replace("map[string][]string", "map[string][]int"));
+    await expect(generateContracts(join(fixtureRoot, "changed-errors"), source)).rejects.toThrow("cannot use fieldErrors");
+    await writeFile(platformPath, platform);
     const dtoPath = join(source, "apps/backend/internal/ledger/adapter/http/contract.go");
     const dto = await readFile(dtoPath, "utf8");
     await writeFile(dtoPath, dto.replace('json:"note" tstype:', 'json:"memo" tstype:'));
@@ -147,7 +161,7 @@ describe("actual generated contract inventory", () => {
         await expect(compareContracts(removed, output)).rejects.toThrow(`stale: ${artifact}`);
       }
     }
-    await writeFile(registryPath, registry.replace(/return \[\]contractschema.Entry\{[^}]*\}/, "return []contractschema.Entry{}").replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', ""));
+    await writeFile(registryPath, registry.replace(/return \[\]contractschema.Entry\{[^}]*\}/, "return []contractschema.Entry{}").replace(/(?:authcontracts|ledgercontracts|platformcontracts) "[^\"]+"\s*/g, ""));
     const emptyRegistry = join(fixtureRoot, "empty-registry");
     await generateContracts(emptyRegistry, source);
     expect(await filesIn(emptyRegistry)).toEqual(["auth.ts", "contracts-manifest.json", "ledger.ts", "platform.ts", "schemas/registry.json"]);

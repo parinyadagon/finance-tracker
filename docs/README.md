@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[Auth และ Platform response validation](architecture/auth-platform-response-validation.md) ระบุ inventory ครบ Platform/Auth/Ledger, compatibility และการตรวจ PAR-225 โดยแยก owner acceptance ผลรวม.
+
 [Transaction response validation](architecture/transaction-response-validation.md) ระบุ inventory, nested DTO schemas และ baseline equivalence ของ PAR-223 สำหรับ create, list, filter, preferences และ Delete.
 
 [Account schema validation](product/account-schema-validation.md) ระบุ inventory และ compatibility ของ PAR-224 ที่ย้าย Account/Onboarding/conflict shape ไป generated Go DTO schema พร้อมผลตรวจและลิงก์หลักฐานใน Linear

@@ -17,6 +17,34 @@ export function createCompiler() {
   const ajv = new Ajv2020({ ...compilerOptions, code: { ...compilerOptions.code, formats: _`require("schema-ajv-formats/dist/formats").fullFormats` } });
   addFormats(ajv, { mode: "full" });
   ajv.addKeyword({
+    keyword: "x-ecmascript-properties",
+    schemaType: "object",
+    code(context) {
+      const { gen, data, keyword, schema } = context;
+      context.fail(_`typeof ${data} !== "object" || ${data} === null`);
+      for (const name of Object.keys(schema)) {
+        const valid = gen.var("valid", true);
+        context.subschema({ keyword, schemaProp: name, dataProp: name }, valid);
+        context.ok(valid);
+      }
+    },
+  });
+  ajv.addKeyword({
+    keyword: "x-ecmascript-own-values",
+    type: "object",
+    schemaType: "object",
+    code(context) {
+      const { gen, data, keyword } = context;
+      const values = gen.const("values", _`Object.values(${data})`);
+      const valid = gen.var("valid", true);
+      gen.forRange("i", 0, _`${values}.length`, (index) => {
+        context.subschema({ keyword, data: _`${values}[${index}]` }, valid);
+        gen.if(_`!${valid}`, () => gen.break());
+      });
+      context.ok(valid);
+    },
+  });
+  ajv.addKeyword({
     keyword: "x-ecmascript-array-every",
     type: "array",
     schemaType: "object",
