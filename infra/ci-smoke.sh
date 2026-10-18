@@ -64,7 +64,11 @@ export TEST_DATABASE_RUNTIME_ROLE=finance_dev
 )
 unset TEST_DATABASE_URL TEST_MIGRATION_DATABASE_URL TEST_DATABASE_RUNTIME_ROLE
 
-"${compose[@]}" build api-preview migrate-preview web-preview
+build_args=()
+if [[ "${FINANCE_CI_RESOURCE_MODE:-}" == desktop ]]; then
+  build_args+=(--build-arg FINANCE_CI_RESOURCE_MODE=desktop)
+fi
+"${compose[@]}" build "${build_args[@]}" api-preview migrate-preview web-preview
 # Start the production applications before their database exists. The status page
 # must still render while readiness reports that PostgreSQL is unavailable.
 "${compose[@]}" up -d --no-deps api-preview web-preview

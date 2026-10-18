@@ -5,7 +5,9 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && \
+ARG FINANCE_CI_RESOURCE_MODE
+RUN if [ "$FINANCE_CI_RESOURCE_MODE" = desktop ]; then export GOMAXPROCS=2 GOFLAGS=-p=2; fi; \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
 
 FROM scratch

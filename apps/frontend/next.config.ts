@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Repository-wide agent instructions live in the root AGENTS.md.
   agentRules: false,
+  ...(process.env.FINANCE_CI_RESOURCE_MODE === "desktop"
+    ? { experimental: { cpus: 2 } }
+    : {}),
   // FT-12 searches are URL state and can contain private financial text.
   logging: { incomingRequests: { ignore: [/^\/transactions(?:\/|\?|$)/, /^\/api\/transactions(?:\/|\?|$)/] } },
   output: "standalone",
