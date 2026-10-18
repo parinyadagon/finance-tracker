@@ -1,5 +1,7 @@
 # Local Development
 
+ผลตรวจและ inventory ของ PAR-223 อยู่ใน [Transaction response validation](../docs/architecture/transaction-response-validation.md). งานนี้ใช้ generation/drift gate เดิม และแยก actual Next browser/server proof กับ dedicated local HTTPS regression ออกจาก owner acceptance.
+
 ผลตรวจ Delete/Undo/cleanup อยู่ใน [FT-14 validation](../docs/product/ft-14-validation.md) Browser fixtures ต้อง opt-in ด้วย `FT14_E2E_DATABASE_FIXTURES=1` และระบุ `FT14_E2E_COMPOSE_PROJECT=finance-tracker-backend` สำหรับ local HTTPS Preview เท่านั้น
 
 ผลตรวจรวม Backend refactor ของ PAR-200 และ checklist เจ้าของอยู่ใน [Backend refactor validation](../docs/product/backend-refactor-validation.md) ซึ่งแยกคำสั่ง/หลักฐานของ checks, PostgreSQL, HTTPS Preview และ browser flows ตามชั้นที่ตรวจจริง
@@ -182,7 +184,13 @@ bash infra/app.sh db-start --mode preview
 
 [ci.yml](../.github/workflows/ci.yml) รันผ่าน manual dispatch หรือเป็น reusable Preview gate ที่ Production Delivery เรียกสำหรับ release และ maintenance โดยไม่รันอัตโนมัติเมื่อ push หรือเปิด pull request Linux รัน Go/Frontend checks ตาม flag พัก runtime ข้างต้น ส่วน Windows รัน platform checks ตามขอบเขตข้างต้น Linux integration job รอ checks ทั้งสองผ่านก่อนรัน ShellCheck และรายงานรายการที่พัก เมื่อคืน flag เป็น `"false"` จึงกลับมาตรวจ production Compose contract/bootstrap integration, race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown สถานะและผล final-head run ของขอบเขต CI นี้อยู่ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56) Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 
+ภายในแต่ละ workflow run ให้ CI ทำงานทีละ job โดย matrix ของ `checks` ใช้ `max-parallel: 1` และ `integration` รอ `checks` ทั้งสองระบบผ่านก่อนเริ่ม เพื่อลดการใช้ทรัพยากรสูงสุดพร้อมกันบนเครื่อง runner โดยแลกกับเวลารวมของ workflow ที่นานขึ้น
+
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
+
+ช่วง graceful shutdown สร้าง unused TCP connection จาก `nc` ภายใน Caddy ไป Web และรอจนพบ `ESTABLISHED` ของ process นั้นก่อนทดสอบ จากนั้นหยุด Caddy ให้ socket ของ gateway ปิดก่อนหยุด Web/API พิมพ์ชื่อ service, state, exit code และ OOM flag ก่อน assertions โดยคง API exit `0`, Web exit `0` หรือ `143` และตรวจ Caddy exit `0` แล้วเริ่มทั้งสาม service ด้วย `up -d --no-deps` ก่อน HTTPS smoke สุดท้าย Fixture มีเวลาจำกัดและสิ้นสุดพร้อม container ของ Caddy
+
+ผล focused regression บน images จาก CI ที่ล้มยืนยันว่าลำดับเดิมได้ Web exit `137` ส่วนลำดับใหม่ผ่านสองรอบด้วย Caddy `0`, API `0`, Web `143` และ verified HTTPS smoke หลัง restart ขณะ PostgreSQL unavailable การตรวจนี้รันเฉพาะ shutdown block จึงไม่แทน PostgreSQL/race/Playwright/persistence ของ workflow เต็ม ติดตามผล Full-stack CI ของ commit ที่ส่งตรวจและหลักฐานแนบได้ที่ [PAR-230](https://linear.app/parinyadagon/issue/PAR-230)
 
 ### ผลตรวจ FT-09A — 26 กันยายน 2026
 

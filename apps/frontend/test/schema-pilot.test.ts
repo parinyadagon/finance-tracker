@@ -94,17 +94,41 @@ describe("generated TransactionDetail production compatibility", () => {
     if (typeof standaloneModule.exports !== "function") throw new Error("standalone format validator missing");
     for (const instant of timestamps) expect(standaloneModule.exports(instant)).toBe(validate(instant));
   });
+  it("compiles native every traversal while validating each present nested array item", () => {
+    const ajv = createCompiler();
+    ajv.opts.code.esm = false;
+    const validate = ajv.compile({ type: "array", "x-ecmascript-array-every": {
+      type: "object", required: ["id"], properties: { id: { type: "string", not: { const: "" } } },
+    } });
+    const source = standalone(ajv, validate);
+    expect(source).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
+    const standaloneModule: StandaloneModule = { exports: {} };
+    runInNewContext(source, { module: standaloneModule, exports: standaloneModule.exports });
+    if (typeof standaloneModule.exports !== "function") throw new Error("standalone every validator missing");
+    const hole = new Array(1);
+    const inherited = new Array(1);
+    Object.setPrototypeOf(inherited, Object.assign(Object.create(Array.prototype), { 0: { id: "inherited" } }));
+    const malformedInherited = new Array(1);
+    Object.setPrototypeOf(malformedInherited, Object.assign(Object.create(Array.prototype), { 0: { id: 1 } }));
+    for (const [value, expected] of [[hole, true], [inherited, true], [malformedInherited, false], [[{ id: "valid" }, {}], false], [[undefined], false]] as const) {
+      expect(validate(value)).toBe(expected);
+      expect(standaloneModule.exports(value)).toBe(expected);
+    }
+    expect(() => ajv.compile({ type: "array", "x-ecmascript-array-every": { type: "misspelled" } })).toThrow();
+  });
   it("has a dependency-free emitted browser module without dynamic compilation", () => {
     const output = readFileSync(resolve("lib/api/generated/validators/transaction-detail.mjs"), "utf8");
     expect(output).toContain("Number.isFinite(Date.parse(");
     expect(output).not.toMatch(/\brequire\s*\(|\bimport\s|\bnew Function\b|\beval\s*\(/);
   });
-  it("limits generated validator imports to their public Detail and Account boundaries", () => {
+  it("limits generated validator imports to their public response boundaries", () => {
     const owner = resolve("lib/api/transaction.ts");
     const generatedDirectory = resolve("lib/api/generated/validators");
     const owners = new Map([
       [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
       [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
+      ...["income-response", "expense-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
+      [resolve(generatedDirectory, "delete-transaction.mjs"), resolve("features/transactions/api/lifecycle.ts")],
     ]);
     const imports: string[] = [];
     function inspect(directory: string) {

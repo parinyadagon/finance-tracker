@@ -1,5 +1,7 @@
 # Frontend
 
+PAR-223 ย้าย create/category/recent/list/filter/preferences/Delete response guards ไปใช้ generated Go DTO schemas แล้ว คง native collection checks, pagination relations และ state ownership เดิม ดู [inventory และ validation](../../docs/architecture/transaction-response-validation.md).
+
 REF-05 เพิ่ม [transaction read protocol](features/transactions/lifecycle/transaction-read-state.ts) เพื่อ retire deleted IDs หลัง authoritative browser read และปฏิเสธ old initial/RSC รวมถึง snapshot ของ consumer อื่นหลัง prune. List และ Income/Expense recent/balances ใช้ admission เดียวกัน โดย form/intent ownership คงเดิม ดู [protocol, ผลตรวจและ owner checklist](../../docs/product/ref-05-validation.md)
 
 REF-04 ให้ Income/Expense Containers ใช้ [useTransactionFormOrchestration](features/transactions/model/use-transaction-form-orchestration.ts) ร่วมกันสำหรับ consume outcome, reload/read lock, reset และ focus โดยยังถือ RHF/schema, views, API, account-field mapping และข้อความของ operation เดิม Providers สอง contexts และ lifetime ใต้ authenticated layout คงเดิม ดู [ผลตรวจและ owner checklist](../../docs/product/ref-04-validation.md)

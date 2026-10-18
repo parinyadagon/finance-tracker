@@ -13,6 +13,8 @@
 | [Shared Server Deployment](shared-server-deployment.md) | ผลสำรวจ `FT-01`, directory migration, production deploy foundation, isolation และ backup destination |
 | [Local Development](../../infra/README.md) | Foundation ที่ implement แล้ว: Next.js, Go API, PostgreSQL, Git Bash, Docker Preview, HTTPS และสถานะ validation |
 
+[Transaction response validation](transaction-response-validation.md) ระบุ inventory, relational boundary checks และ compatibility ของ PAR-223 สำหรับ Transaction responses ที่เหลือ.
+
 ## Diagrams
 
 | หัวข้อ | เนื้อหา |

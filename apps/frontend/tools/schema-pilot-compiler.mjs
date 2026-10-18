@@ -1,5 +1,6 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import { _ } from "ajv/dist/compile/codegen/index.js";
+import { Type } from "ajv/dist/compile/util.js";
 import standalone from "ajv/dist/standalone/index.js";
 import addFormats from "schema-ajv-formats";
 
@@ -15,6 +16,23 @@ export const compilerOptions = {
 export function createCompiler() {
   const ajv = new Ajv2020({ ...compilerOptions, code: { ...compilerOptions.code, formats: _`require("schema-ajv-formats/dist/formats").fullFormats` } });
   addFormats(ajv, { mode: "full" });
+  ajv.addKeyword({
+    keyword: "x-ecmascript-array-every",
+    type: "array",
+    schemaType: "object",
+    code(context) {
+      const { gen, data, keyword } = context;
+      const valid = gen.var("valid", true);
+      const length = gen.const("len", _`${data}.length`);
+      gen.forRange("i", 0, length, (index) => {
+        gen.if(_`${index} in ${data}`, () => {
+          context.subschema({ keyword, dataProp: index, dataPropType: Type.Num }, valid);
+          gen.if(_`!${valid}`, () => gen.break());
+        });
+      });
+      context.ok(valid);
+    },
+  });
   ajv.addKeyword({
     keyword: "x-ecmascript-date-parse",
     type: "string",

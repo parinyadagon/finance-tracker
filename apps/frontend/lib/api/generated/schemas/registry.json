@@ -7,8 +7,53 @@
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
+      "name": "delete-transaction",
+      "dto": "DeleteTransactionResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "expense-category",
+      "dto": "ExpenseCategoryResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "expense-response",
+      "dto": "ExpenseResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "income-category",
+      "dto": "IncomeCategoryResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "income-response",
+      "dto": "IncomeResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
       "name": "transaction-detail",
       "dto": "TransactionDetailResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "transaction-filter-options",
+      "dto": "TransactionFilterOptionsResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "transaction-form-preferences",
+      "dto": "TransactionFormPreferencesResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "transaction-page",
+      "dto": "TransactionPageResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "transaction-summary",
+      "dto": "TransactionSummaryResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     }
   ]

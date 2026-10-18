@@ -1,5 +1,7 @@
 # Schema generation compatibility pilot
 
+[PAR-223](transaction-response-validation.md) เพิ่มเก้า Transaction roots สำหรับ create, categories, Summary/Page, filter options, preferences และ Delete. Catalog ปัจจุบันมี 11 roots และ generated inventory 38 artifacts. Renderer เดิน nested DTO occurrences แยกกัน ส่วน compiler รักษา native `Array.every` semantics ผ่าน `x-ecmascript-array-every`. รายละเอียดการต่อยอดนี้แยกจากผล pilot ในอดีตด้านล่าง.
+
 [PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse`. [PAR-222](transaction-detail-validation.md) ย้าย production GET/PATCH/Undo/conflict ให้ใช้ standalone validator ผ่าน public predicate เดิมแล้ว โดยคง safe snapshot projection และ operation checks. [PAR-224](https://linear.app/parinyadagon/issue/PAR-224) เพิ่ม AccountSummary root และย้าย shared Account boundary ให้ใช้ generated validator ตาม [Account migration](../product/account-schema-validation.md). ผลของทั้งสอง migration แยกจากประวัติ pilot ด้านล่าง. [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) คงสถานะ `accepted` ตามคำยืนยันเจ้าของวันที่ 11 ตุลาคม 2026
 
 ## Source และ artifacts
@@ -53,8 +55,8 @@ Fingerprints รวม local Go CLI dependency closure จาก `go list`, non-
 | Additional fields | รับโดยไม่ strip; safe conflict snapshot ใช้ allowlist เดิม |
 | Malformed conflict snapshot | คง valid HTTP envelope และละทิ้ง optional snapshot; valid snapshot extras ไม่รั่ว |
 | Direct JavaScript | เทียบ undefined/NaN/Infinity/BigInt/inherited/null-prototype แยกจาก JSON และตรวจ properties/prototype ไม่เปลี่ยน |
-| Summary/page | Baseline รับ opaque IDs, signed amount และ positive safe-integer version ห้าม inherit Detail constraints ยังไม่เป็น schema root ใน pilot |
-| Filter options | Accounts cash/bank/e_wallet; categories income/expense แม้ใช้ shared Go option struct ยังไม่ย้าย boundary นี้ |
+| Summary/page | Baseline รับ opaque IDs, signed amount และ positive safe-integer version ห้าม inherit Detail constraints; [PAR-223](transaction-response-validation.md) ย้าย production boundary แล้ว |
+| Filter options | Accounts cash/bank/e_wallet; categories income/expense แม้ใช้ shared Go option struct; [PAR-223](transaction-response-validation.md) แยก nested occurrences และย้าย production boundary แล้ว |
 
 Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(value))` ผ่าน `x-ecmascript-date-parse` ไม่ใช้ strict date-time แทน Tests ใช้ pinned ajv-formats แยกและทดสอบ standalone format dependency integration จริง ตัวอย่าง `2026-02-30T12:00:00Z` และ `2025-02-29T12:00:00Z` ถูก baseline Date.parse normalize แต่ standard format ปฏิเสธ ส่วน lowercase t/z ไม่ผ่าน baseline lexical pattern แม้ standard format รับ ความต่างกับ [PRD §12.4](../product/prd-thai.md#124-api-contract) อยู่ [PAR-226](https://linear.app/parinyadagon/issue/PAR-226) ไม่มี semantic correction ใน PAR-221 Date.parse ขึ้นกับ ECMAScript host จึงต้องเทียบ frozen baseline/production บน host เดียวกัน
 
@@ -64,7 +66,7 @@ Timestamp ใช้ regex เดิมกับ `Number.isFinite(Date.parse(valu
 
 เพิ่ม entry ใน CLI catalog โดยผูก actual DTO กับ overlay ของ boundary นั้น Renderer/Node emitter วนทุก entry และ resolve exact Go package กับ tygo config ไม่มี fallback ไป Ledger Missing/ambiguous owner หรือ path escape ทำให้ generation fail หลัง resolve owner แล้ว Node emitter ใช้ TypeScript AST ของไฟล์ที่ tygo สร้างใน temporary tree ตรวจว่ามี exported interface หรือ type alias ชื่อเดียวกับ registry DTO ก่อน emit validator/declaration หาก DTO อยู่ในไฟล์ที่ tygo exclude หรือไม่มี export generation จะ fail โดยไม่อาศัย `skipLibCheck`
 
-PAR-222 และ PAR-224 ย้าย Detail กับ Account production boundaries แล้ว โดยใช้ entrypoints เดิมของแต่ละชนิด. เมื่อนำสองสายมารวมให้ regenerate และตรวจผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch. Transaction Summary/filter และ nested occurrence handling อยู่ในงานถัดไป ไม่เพิ่ม DSL/framework ก่อนมี caller
+PAR-222 และ PAR-224 ย้าย Detail กับ Account production boundaries แล้ว โดยใช้ entrypoints เดิมของแต่ละชนิด. เมื่อนำสองสายมารวมให้ regenerate และตรวจผลทั้งชุด ไม่เลือก ours/theirs ให้ manifest หรือคัด hashes ข้าม branch. [PAR-223](transaction-response-validation.md) เพิ่ม Transaction Summary/Page/filter/preferences/create/Delete โดยใช้ nested DTO occurrences และ compiler keyword สำหรับ native array traversal.
 
 ## Validation ของ PAR-221 และข้อจำกัด
 

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/transaction-filter-options",
+  "properties": {
+    "accounts": {
+      "type": "array",
+      "x-ecmascript-array-every": {
+        "properties": {
+          "id": {
+            "not": {
+              "const": ""
+            },
+            "type": "string"
+          },
+          "name": {
+            "not": {
+              "const": ""
+            },
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank",
+              "e_wallet"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "archived"
+        ]
+      }
+    },
+    "categories": {
+      "type": "array",
+      "x-ecmascript-array-every": {
+        "properties": {
+          "id": {
+            "not": {
+              "const": ""
+            },
+            "type": "string"
+          },
+          "name": {
+            "not": {
+              "const": ""
+            },
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "archived"
+        ]
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "accounts",
+    "categories"
+  ]
+}
