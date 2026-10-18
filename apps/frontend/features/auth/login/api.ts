@@ -1,5 +1,6 @@
 "use client";
 
+import { validate as isLoginResponse } from "@/lib/api/generated/validators/login-response.mjs";
 import type { LoginRequest, LoginResponse } from "@/lib/api/generated/auth";
 import {
   requestBrowserJSON,
@@ -15,17 +16,6 @@ export type LoginBrowserTransport = {
 const defaultTransport: LoginBrowserTransport = {
   requestJSON: requestBrowserJSON,
 };
-
-function isLoginResponse(value: unknown): value is LoginResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "username" in value &&
-    typeof value.username === "string" &&
-    "email" in value &&
-    typeof value.email === "string"
-  );
-}
 
 export function submitLogin(
   values: LoginFormValues,

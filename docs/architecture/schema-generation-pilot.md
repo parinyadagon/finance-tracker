@@ -1,5 +1,7 @@
 # Schema generation compatibility pilot
 
+[PAR-225](auth-platform-response-validation.md) เพิ่ม Auth/Platform roots และย้าย production shape guards ที่เหลือแล้ว โดยคง transport relations และ safe projection. Catalog ปัจจุบันมี 19 roots. ผล migration นี้แยกจากประวัติ pilot ด้านล่าง.
+
 [PAR-223](transaction-response-validation.md) เพิ่มเก้า Transaction roots สำหรับ create, categories, Summary/Page, filter options, preferences และ Delete. Catalog ปัจจุบันมี 11 roots และ generated inventory 38 artifacts. Renderer เดิน nested DTO occurrences แยกกัน ส่วน compiler รักษา native `Array.every` semantics ผ่าน `x-ecmascript-array-every`. รายละเอียดการต่อยอดนี้แยกจากผล pilot ในอดีตด้านล่าง.
 
 [PAR-221](https://linear.app/parinyadagon/issue/PAR-221) เพิ่ม pipeline และ validator pilot ของ `TransactionDetailResponse`. [PAR-222](transaction-detail-validation.md) ย้าย production GET/PATCH/Undo/conflict ให้ใช้ standalone validator ผ่าน public predicate เดิมแล้ว โดยคง safe snapshot projection และ operation checks. [PAR-224](https://linear.app/parinyadagon/issue/PAR-224) เพิ่ม AccountSummary root และย้าย shared Account boundary ให้ใช้ generated validator ตาม [Account migration](../product/account-schema-validation.md). ผลของทั้งสอง migration แยกจากประวัติ pilot ด้านล่าง. [DEC-0010](../decisions/0010-generated-schema-compatibility-pilot.md) คงสถานะ `accepted` ตามคำยืนยันเจ้าของวันที่ 11 ตุลาคม 2026

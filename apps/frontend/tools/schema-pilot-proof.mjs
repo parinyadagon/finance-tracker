@@ -11,16 +11,22 @@ const frontend = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const route = join(frontend, "app/schema-pilot-proof");
 const evidence = resolve(frontend, "../../infra/.state");
 const next = join(frontend, "node_modules/next/dist/bin/next");
+const authPlatform = process.argv.includes("--auth-platform");
+const task = authPlatform ? "par-225" : "par-222";
+const proofImports = authPlatform
+  ? 'import { evaluateAuthPlatform } from "@/test/fixtures/auth-platform-validation";'
+  : `import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
+import { isTransactionDetail } from "@/lib/api/transaction";
+import { directFixtures, jsonFixtures } from "@/tools/schema-pilot-fixtures.mjs";`;
+const evaluate = authPlatform ? "evaluateAuthPlatform()" : "[...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetailBaseline(value), production: isTransactionDetail(value)}))";
 const client = `"use client";
 import { useEffect, useState } from "react";
-import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
-import { isTransactionDetail } from "@/lib/api/transaction";
-import { directFixtures, jsonFixtures } from "@/tools/schema-pilot-fixtures.mjs";
+${proofImports}
 export default function Probe() {
   const [result, setResult] = useState("");
   const [blocked, setBlocked] = useState("");
   useEffect(() => {
-    setResult(JSON.stringify([...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetailBaseline(value), production: isTransactionDetail(value)}))));
+    setResult(JSON.stringify(${evaluate}));
     try { Function("return 1")(); setBlocked("false"); }
     catch (error) { setBlocked(String(error instanceof EvalError)); }
   }, []);
@@ -28,12 +34,10 @@ export default function Probe() {
 }
 `;
 const server = `import Probe from "@/app/schema-pilot-proof/probe";
-import { isTransactionDetail as isTransactionDetailBaseline } from "@/test/fixtures/transaction-detail-baseline";
-import { isTransactionDetail } from "@/lib/api/transaction";
-import { directFixtures, jsonFixtures } from "@/tools/schema-pilot-fixtures.mjs";
+${proofImports}
 export default function Page() {
-  const results = [...jsonFixtures, ...directFixtures()].map(({name, value}) => ({name, baseline: isTransactionDetailBaseline(value), production: isTransactionDetail(value)}));
-  return <main><h1>PAR-222 generated Detail production compatibility</h1><h2>Server</h2><p>Fixtures: {results.length}; mismatches: {results.filter((result) => result.baseline !== result.production).length}</p><pre style={{maxWidth: "100%", overflow: "auto", height: 160}} id="server-results">{JSON.stringify(results)}</pre><Probe /></main>;
+  const results = ${evaluate};
+  return <main><h1>${task} generated response compatibility</h1><h2>Server</h2><p>Fixtures: {results.length}; mismatches: {results.filter((result) => result.baseline !== result.production).length}</p><pre style={{maxWidth: "100%", overflow: "auto", height: 160}} id="server-results">{JSON.stringify(results)}</pre><Probe /></main>;
 }
 `;
 
@@ -62,9 +66,9 @@ async function proof() {
     for (const args of [["typegen"], ["build"]]) {
       try {
         const result = execFileSync(process.execPath, [next, ...args], { cwd: frontend, encoding: "utf8", windowsHide: true });
-        await writeFile(join(evidence, `par-222-proof-${args[0]}.log`), result);
+        await writeFile(join(evidence, `${task}-proof-${args[0]}.log`), result);
       } catch (error) {
-        await writeFile(join(evidence, `par-222-proof-${args[0]}.log`), `${error.stdout ?? ""}\n${error.stderr ?? ""}`);
+        await writeFile(join(evidence, `${task}-proof-${args[0]}.log`), `${error.stdout ?? ""}\n${error.stderr ?? ""}`);
         throw error;
       }
     }
@@ -93,7 +97,10 @@ async function proof() {
     const browserResults = JSON.parse(await page.locator("#browser-results").innerText());
     const serverResults = JSON.parse(await page.locator("#server-results").innerText());
     assert.deepEqual(failures, [], "browser execution failed");
-    for (const result of [...browserResults, ...serverResults]) assert.equal(result.production, result.baseline, result.name);
+    for (const result of [...browserResults, ...serverResults]) {
+      assert.equal(result.production, result.baseline, result.name);
+      if (authPlatform) assert.equal(result.production, result.expected, result.name);
+    }
     assert.deepEqual(browserResults, serverResults, "engine comparison differences require explicit review");
     const evalBlocked = (await page.locator("#eval-blocked").innerText()) === "true";
     assert(evalBlocked, "CSP must actually block compilation");
@@ -104,7 +111,7 @@ async function proof() {
         if (entry.isDirectory()) await scan(path);
         else if (entry.name.endsWith(".js")) {
           const bytes = await readFile(path, "utf8");
-          if (bytes.includes("x-ecmascript-date-parse")) {
+          if (bytes.includes(authPlatform ? "x-ecmascript-properties" : "x-ecmascript-date-parse")) {
             assert(!bytes.includes("ajv/dist/compile") && !bytes.includes("node:fs"));
             chunks.push({ path: path.replace(frontend, ""), bytes: Buffer.byteLength(bytes) });
           }
@@ -113,8 +120,8 @@ async function proof() {
     }
     await scan(join(frontend, ".next/static"));
     assert(chunks.length > 0, "real Next client graph did not include emitted production validator");
-    await page.screenshot({ path: join(evidence, "par-222-browser-server.png"), fullPage: true });
-    await writeFile(join(evidence, "par-222-browser-server.json"), `${JSON.stringify({ node: process.version, browser: browser.version(), csp, evalBlocked, failures, count: browserResults.length, chunks, browserResults, serverResults }, null, 2)}\n`);
+    await page.screenshot({ path: join(evidence, `${task}-browser-server.png`), fullPage: true });
+    await writeFile(join(evidence, `${task}-browser-server.json`), `${JSON.stringify({ node: process.version, browser: browser.version(), csp, evalBlocked, failures, count: browserResults.length, chunks, browserResults, serverResults }, null, 2)}\n`);
     console.log(`[schema proof] ${browserResults.length} fixtures matched in browser and server; CSP blocked Function; client chunks: ${chunks.length}`);
   } finally {
     try { if (browser) await browser.close(); }
@@ -126,7 +133,7 @@ async function proof() {
           await exited;
         }
       } finally {
-        await writeFile(join(evidence, "par-222-proof-server.log"), processLog);
+        await writeFile(join(evidence, `${task}-proof-server.log`), processLog);
         assert.equal(route, join(frontend, "app/schema-pilot-proof"));
         for (const name of ["probe.tsx", "page.tsx"]) {
           try { await unlink(join(route, name)); } catch (error) { if (error.code !== "ENOENT") throw error; }

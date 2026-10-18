@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/error-response",
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "message": {
+      "type": "string"
+    },
+    "fieldErrors": {
+      "type": "object",
+      "x-ecmascript-own-values": {
+        "type": "array",
+        "x-ecmascript-array-every": {
+          "type": "string"
+        }
+      }
+    },
+    "requestId": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    }
+  },
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "fieldErrors",
+    "requestId"
+  ]
+}

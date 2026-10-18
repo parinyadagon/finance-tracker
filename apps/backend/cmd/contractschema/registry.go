@@ -1,10 +1,16 @@
 package main
 
 import (
+	authcontracts "finance-tracker/apps/api/internal/auth/adapter/http/contracts"
 	ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"
 	"finance-tracker/apps/api/internal/platform/contractschema"
+	platformcontracts "finance-tracker/apps/api/internal/platform/httpapi/contracts"
 )
 
 func endpointRoots() []contractschema.Entry {
-	return []contractschema.Entry{ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail(), ledgercontracts.IncomeResponse(), ledgercontracts.ExpenseResponse(), ledgercontracts.IncomeCategory(), ledgercontracts.ExpenseCategory(), ledgercontracts.TransactionSummary(), ledgercontracts.TransactionPage(), ledgercontracts.TransactionFilterOptions(), ledgercontracts.TransactionFormPreferences(), ledgercontracts.DeleteTransaction()}
+	return []contractschema.Entry{
+		authcontracts.CurrentSession(), authcontracts.LoginResponse(), authcontracts.SignUpResponse(), authcontracts.SignUpAvailability(),
+		platformcontracts.CSRFResponse(), platformcontracts.HealthResponse(), platformcontracts.ErrorResponse(), platformcontracts.ReadinessError(),
+		ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail(), ledgercontracts.IncomeResponse(), ledgercontracts.ExpenseResponse(), ledgercontracts.IncomeCategory(), ledgercontracts.ExpenseCategory(), ledgercontracts.TransactionSummary(), ledgercontracts.TransactionPage(), ledgercontracts.TransactionFilterOptions(), ledgercontracts.TransactionFormPreferences(), ledgercontracts.DeleteTransaction(),
+	}
 }

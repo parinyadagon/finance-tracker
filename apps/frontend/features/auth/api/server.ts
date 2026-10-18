@@ -1,5 +1,7 @@
 import "server-only";
 
+import { validate as isCurrentSessionResponse } from "@/lib/api/generated/validators/current-session.mjs";
+import { validate as isSignUpAvailabilityResponse } from "@/lib/api/generated/validators/sign-up-availability.mjs";
 import type {
   CurrentSessionResponse,
   SignUpAvailabilityResponse,
@@ -9,19 +11,6 @@ import {
   type ServerTransport,
 } from "@/lib/api/server";
 
-function isCurrentSessionResponse(
-  value: unknown,
-): value is CurrentSessionResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "username" in value &&
-    typeof value.username === "string" &&
-    "email" in value &&
-    typeof value.email === "string"
-  );
-}
-
 export function readCurrentSession(
   transport: Pick<ServerTransport, "requestJSON"> = {
     requestJSON: requestServerJSON,
@@ -30,17 +19,6 @@ export function readCurrentSession(
   return transport.requestJSON("/api/auth/session", {
     validate: isCurrentSessionResponse,
   });
-}
-
-function isSignUpAvailabilityResponse(
-  value: unknown,
-): value is SignUpAvailabilityResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "enabled" in value &&
-    typeof value.enabled === "boolean"
-  );
 }
 
 export function readSignUpAvailability(

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/current-session",
+  "x-ecmascript-properties": {
+    "username": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    }
+  }
+}

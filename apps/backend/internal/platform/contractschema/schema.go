@@ -159,3 +159,21 @@ func Field(schema *jsonschema.Schema, name, primitive string) (*jsonschema.Schem
 	}
 	return field, nil
 }
+
+// ObjectProperties preserves legacy typeof-object admission, including array properties.
+func ObjectProperties(schema *jsonschema.Schema) error {
+	if schema.Type != "object" || schema.Properties == nil || schema.Properties.Len() != len(schema.Required) {
+		return fmt.Errorf("ECMAScript properties require an object with every property required")
+	}
+	for name := range schema.Properties.KeysFromOldest() {
+		if !slices.Contains(schema.Required, name) {
+			return fmt.Errorf("ECMAScript properties require %s", name)
+		}
+	}
+	if schema.Extras == nil {
+		schema.Extras = map[string]any{}
+	}
+	schema.Extras["x-ecmascript-properties"] = schema.Properties
+	schema.Type, schema.Properties, schema.Required, schema.AdditionalProperties = "", nil, nil, nil
+	return nil
+}

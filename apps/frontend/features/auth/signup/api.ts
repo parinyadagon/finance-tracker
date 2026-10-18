@@ -1,5 +1,7 @@
 "use client";
 
+import { validate as isSignUpAvailabilityResponse } from "@/lib/api/generated/validators/sign-up-availability.mjs";
+import { validate as isSignUpResponse } from "@/lib/api/generated/validators/sign-up-response.mjs";
 import type {
   SignUpAvailabilityResponse,
   SignUpRequest,
@@ -22,28 +24,6 @@ export type SignUpBrowserTransport = {
 const defaultTransport: SignUpBrowserTransport = {
   requestJSON: requestBrowserJSON,
 };
-
-function isSignUpAvailabilityResponse(
-  value: unknown,
-): value is SignUpAvailabilityResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "enabled" in value &&
-    typeof value.enabled === "boolean"
-  );
-}
-
-function isSignUpResponse(value: unknown): value is SignUpResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "username" in value &&
-    typeof value.username === "string" &&
-    "email" in value &&
-    typeof value.email === "string"
-  );
-}
 
 export function readSignUpAvailability(
   transport: SignUpBrowserTransport = defaultTransport,
