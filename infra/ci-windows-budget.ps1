@@ -1,3 +1,14 @@
+param(
+    [Parameter(Mandatory)]
+    [ValidateScript({
+        if ([System.Numerics.BitOperations]::PopCount([UInt64]$_) -ne 2) {
+            throw 'ProcessorMask must contain exactly two CPU bits.'
+        }
+        $true
+    })]
+    [UInt64] $ProcessorMask
+)
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -41,16 +52,10 @@ if ($worker.Path -ne $workerInfo.ExecutablePath) {
 
 $allowed = [BitConverter]::ToUInt64([BitConverter]::GetBytes($worker.ProcessorAffinity.ToInt64()), 0) -band
     [BitConverter]::ToUInt64([BitConverter]::GetBytes($current.ProcessorAffinity.ToInt64()), 0)
-$mask = 0UL
-$selected = 0
-for ($cpu = 0; $cpu -lt 64 -and $selected -lt 2; $cpu++) {
-    $bit = 1UL -shl $cpu
-    if (($allowed -band $bit) -ne 0) {
-        $mask = $mask -bor $bit
-        $selected++
-    }
+if (($ProcessorMask -band $allowed) -ne $ProcessorMask) {
+    throw 'ProcessorMask must be a subset of the runner and shell allowed CPU intersection.'
 }
-if ($selected -ne 2) { throw 'The runner and shell need at least two allowed CPUs.' }
+$mask = $ProcessorMask
 $affinity = [IntPtr]::new([BitConverter]::ToInt64([BitConverter]::GetBytes($mask), 0))
 foreach ($process in @($worker, $current)) {
     $process.PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal
