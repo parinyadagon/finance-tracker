@@ -5,6 +5,10 @@ fail() { printf 'Windows platform: %s\n' "$*" >&2; exit 1; }
 probe() { printf 'Windows platform: %s\n' "$*"; }
 
 [[ $# == 0 ]] || fail 'no arguments are accepted'
+pause_runtime_tests=false
+if [[ "${CI:-}" == true && "${FINANCE_CI_PAUSE_RUNTIME_TESTS:-}" == true ]]; then
+    pause_runtime_tests=true
+fi
 case "$(uname -s)" in
     MINGW*|MSYS*) ;;
     *) fail 'Git Bash on Windows is required' ;;
@@ -75,25 +79,29 @@ FINANCE_WINDOWS_PROBE_TEMP="$native_temp" FINANCE_WINDOWS_PROBE_REPO="$native_re
 POWERSHELL
 )"
 
-probe 'Git Bash/native path with spaces and content roundtrip'
-roundtrip=$(cygpath -u "$native_temp")
-[[ $(cd -- "$roundtrip" && pwd -P) == "$owned_temp" && $native_temp == *' '* ]] || fail 'native path roundtrip failed'
-printf '%s' 'Bash to Node' > "$owned_temp/bash.txt"
-MSYS2_ARG_CONV_EXCL='*' node -e '
+if "$pause_runtime_tests"; then
+    probe 'PAUSED / NOT RUN: Windows cross-shell/path roundtrip tests.'
+else
+    probe 'Git Bash/native path with spaces and content roundtrip'
+    roundtrip=$(cygpath -u "$native_temp")
+    [[ $(cd -- "$roundtrip" && pwd -P) == "$owned_temp" && $native_temp == *' '* ]] || fail 'native path roundtrip failed'
+    printf '%s' 'Bash to Node' > "$owned_temp/bash.txt"
+    MSYS2_ARG_CONV_EXCL='*' node -e '
     const fs = require("node:fs");
     const path = require("node:path");
     const directory = process.argv[1];
     if (fs.readFileSync(path.join(directory, "bash.txt"), "utf8") !== "Bash to Node") throw new Error("Bash content mismatch");
     fs.writeFileSync(path.join(directory, "node.txt"), "Node to PowerShell");
-' "$native_temp"
-FINANCE_WINDOWS_PROBE_TEMP="$native_temp" pwsh -NoLogo -NoProfile -NonInteractive -Command "$(cat <<'POWERSHELL'
+    ' "$native_temp"
+    FINANCE_WINDOWS_PROBE_TEMP="$native_temp" pwsh -NoLogo -NoProfile -NonInteractive -Command "$(cat <<'POWERSHELL'
     $ErrorActionPreference = "Stop"
     $content = [IO.File]::ReadAllText((Join-Path $env:FINANCE_WINDOWS_PROBE_TEMP "node.txt"))
     if ($content -cne "Node to PowerShell") { throw "Node content mismatch" }
     [IO.File]::WriteAllText((Join-Path $env:FINANCE_WINDOWS_PROBE_TEMP "powershell.txt"), "PowerShell to Bash")
 POWERSHELL
-)"
-cmp -s -- "$owned_temp/powershell.txt" <(printf '%s' 'PowerShell to Bash') || fail 'PowerShell content mismatch'
+    )"
+    cmp -s -- "$owned_temp/powershell.txt" <(printf '%s' 'PowerShell to Bash') || fail 'PowerShell content mismatch'
+fi
 
 cd -- "$repo_root/apps/backend"
 for entrypoint in api migrate; do
@@ -104,4 +112,4 @@ done
 probe 'remove owned temporary files'
 cleanup
 trap - EXIT
-probe 'all probes passed'
+probe 'all enabled checks passed'

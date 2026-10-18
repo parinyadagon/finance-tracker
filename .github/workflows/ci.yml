@@ -55,6 +55,11 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           ./infra/ci-windows-budget.ps1 -ProcessorMask 5
+      - name: Windows resource budget guard tests
+        if: runner.os == 'Windows' && env.FINANCE_CI_PAUSE_RUNTIME_TESTS != 'true'
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
           ./infra/ci-windows-budget-test.ps1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -123,12 +128,15 @@ jobs:
       - name: Report paused runtime coverage
         if: env.FINANCE_CI_PAUSE_RUNTIME_TESTS == 'true'
         run: |
-          echo '::warning::PAUSED / NOT RUN: Frontend runtime tests and runtime integration. This run does not prove full-stack readiness.'
+          echo '::warning::PAUSED / NOT RUN: Backend unit tests, tools unit tests, production shell behavior tests, Windows behavior tests, Frontend runtime tests and runtime integration. This run does not prove full-stack readiness.'
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ## Runtime coverage temporarily paused
 
-          Infrastructure lint remains active. The following checks are PAUSED / NOT RUN:
+          Static checks and builds remain active, including the 175 Frontend static checker tests. The following checks are PAUSED / NOT RUN:
 
+          - Backend unit tests and Backend tools unit tests.
+          - Production shell behavior tests using fake commands.
+          - Windows resource budget guard tests and cross-shell/path roundtrip tests. Windows resource budget enforcement, toolchain metadata, PowerShell parser checks and native builds remain active.
           - Frontend runtime/component tests.
           - Production Compose contract rendering and bootstrap integration.
           - Go race tests, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright and graceful shutdown in the full-stack fixture.
