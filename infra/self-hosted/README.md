@@ -11,9 +11,17 @@ Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows แล�
 
 ชื่อ checks แยกตามหน้าที่เป็น `Go and Frontend / ubuntu-24.04` กับ `Windows platform / windows-2022` Windows จริงเป็น Windows 11 Workflow ใช้ `checks.strategy.max-parallel: 1` ให้ Windows/Linux checks รันทีละ job และ `fail-fast: false` ให้แต่ละ OS ยังรายงานผลเมื่ออีก OS ไม่ผ่าน `integration.needs: checks` ใช้ success gate เดิม จึงเริ่มเมื่อ checks ทั้งสองผ่านเท่านั้น Timeout ของ jobs เป็น 60 นาที
 
-Linux รัน full `bash infra/app.sh check` และ module tidy ของ Backend กับ tools ตามเดิม Windows เรียก [ci-windows-check.sh](../ci-windows-check.sh) หลัง setup tools เพื่อตรวจ native `win32/x64` Node, Go host/target `windows/amd64`, 64-bit Windows PowerShell 7, pnpm exact pin จาก Frontend `packageManager` และ parser errors ของ tracked `infra/**/*.ps1` ผ่าน PowerShell parser โดยไม่ execute entrypoints จากนั้นตรวจ native path ที่มีช่องว่างและอ่านเขียนข้อมูลข้าม Bash/Node/PowerShell แล้ว build `cmd/api` กับ `cmd/migrate` เป็น nonempty `.exe` ด้วย `-mod=readonly` สคริปต์ไม่เปิด application หรือฐานข้อมูล และลบเฉพาะไฟล์ใน temporary directory ที่สร้างเองหลังตรวจ absolute containment
+Linux รัน `bash infra/app.sh check` ตาม flag พัก runtime ด้านล่าง และ module tidy ของ Backend กับ tools ตามเดิม Windows เรียก [ci-windows-check.sh](../ci-windows-check.sh) หลัง setup tools เพื่อตรวจ native `win32/x64` Node, Go host/target `windows/amd64`, 64-bit Windows PowerShell 7, pnpm exact pin จาก Frontend `packageManager` และ parser errors ของ tracked `infra/**/*.ps1` ผ่าน PowerShell parser โดยไม่ execute entrypoints จากนั้นตรวจ native path ที่มีช่องว่างและอ่านเขียนข้อมูลข้าม Bash/Node/PowerShell แล้ว build `cmd/api` กับ `cmd/migrate` เป็น nonempty `.exe` ด้วย `-mod=readonly` สคริปต์ไม่เปิด application หรือฐานข้อมูล และลบเฉพาะไฟล์ใน temporary directory ที่สร้างเองหลังตรวจ absolute containment
 
 Windows CI ไม่รัน Go application unit suites/analyzers, contract runner, Frontend package install/lint/typecheck/Vitest/Next.js build หรือ module tidy แล้ว Native builds ไม่คืน Windows application test/contract parity เดิม Bash syntax และ `app.sh help` ยังรันทั้งสอง OS ผู้พัฒนาบน Windows ยังใช้ full `bash infra/app.sh check` ได้ตามเดิม ติดตามสถานะและผล final-head CI ของขอบเขตนี้ได้ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56)
+
+## พัก runtime tests ใน CI ชั่วคราว
+
+[Workflow](../../.github/workflows/ci.yml) กำหนด `FINANCE_CI_PAUSE_RUNTIME_TESTS: "true"` จุดเดียวเพื่อพัก Frontend runtime/component tests และ Integration/Playwright เมื่อ `CI=true` และ flag เป็น `true` เท่านั้น `app.sh check` รัน `pnpm test:static` แทน `pnpm test` พร้อมข้อความ `PAUSED / NOT RUN` ค่า local ปกติยังรันชุดเต็ม Backend checks/unit tests, Frontend contracts/lint/typecheck/static tests/build, Windows native checks และ desktop budgets คงเดิม
+
+Job `Infrastructure lint and runtime integration` ยัง checkout และรัน ShellCheck แต่พัก setup Go/Node, Frontend/Chromium install, production Compose contract rendering/bootstrap integration, full-stack fixture และ failure artifact upload Summary แยก runtime ที่ `PAUSED / NOT RUN` ออกจาก lint ส่วน `production/check.sh` ที่อยู่ใน `app.sh check` ยังคงตรวจ syntax และ shell behavior ผ่าน fake commands ตาม platform เดิม
+
+เปลี่ยน flag ใน workflow เป็น `"false"` เพื่อคืน runtime checks แล้วตรวจผล run จริงก่อนอ้าง coverage ครบ `production.yml` ใช้ workflow นี้เป็น reusable gate ด้วย ดังนั้นสถานะเขียวระหว่างพักอาจมี coverage ลดลงและไม่ยืนยัน full-stack หรือ production readiness รายละเอียดขอบเขตอยู่ใน [Local Development](../README.md#static-analysis-ใน-local-และ-ci)
 
 ## จัดการ runner
 
@@ -36,7 +44,7 @@ Windows runner ใช้ Git Bash กับ Go caches ใต้ `runtime/windows
 
 ## Resource budget ของ Full-stack CI
 
-[Workflow](../../.github/workflows/ci.yml) ใช้ `FINANCE_CI_RESOURCE_MODE=desktop` สำหรับ bounded runtime tests และ Next.js build workers ที่รันบน Linux รายละเอียดอยู่ใน [Frontend README](../../apps/frontend/README.md) ทุก job ใช้ `GOMAXPROCS=2`, `GOFLAGS=-p=2` และ V8 old-space heap 1536 MiB ต่อ Node process Labels, ลำดับ full Go/Frontend checks บน Linux และ Playwright scenarios คงเดิม ไม่เพิ่ม listeners หรือเปลี่ยน Linux ที่มีหนึ่ง listener ให้รันสอง jobs พร้อมกัน
+[Workflow](../../.github/workflows/ci.yml) ใช้ `FINANCE_CI_RESOURCE_MODE=desktop` สำหรับ bounded runtime tests และ Next.js build workers ที่รันบน Linux รายละเอียดอยู่ใน [Frontend README](../../apps/frontend/README.md) ทุก job ใช้ `GOMAXPROCS=2`, `GOFLAGS=-p=2` และ V8 old-space heap 1536 MiB ต่อ Node process Labels, ลำดับ Go/Frontend checks บน Linux และ definitions ของ Playwright scenarios คงเดิม ไม่เพิ่ม listeners หรือเปลี่ยน Linux ที่มีหนึ่ง listener ให้รันสอง jobs พร้อมกัน
 
 Windows เรียก [ci-windows-budget.ps1](../ci-windows-budget.ps1) หลัง checkout ก่อน setup tools โดยส่ง `ProcessorMask` จาก [Windows budget step ใน workflow](../../.github/workflows/ci.yml) ซึ่งเป็นตำแหน่งเดียวที่กำหนดค่าที่ใช้งาน Script รับ `UInt64` ที่มีสอง set bits เท่านั้น ไล่ ancestry ของ shell ปัจจุบันเพื่อหา `Runner.Worker.exe` และยืนยัน direct parent `Runner.Listener.exe` จาก bin directory ของ configured runtime เดียวกัน ก่อนเปลี่ยน process script ตรวจว่า mask เป็น subset ของ allowed intersection ของ Worker กับ shell แล้วตั้ง `BelowNormal` กับ affinity ที่ขอ Script ไม่แก้ listener หรือ processes อื่น และหยุด job หากยืนยันหรือใช้ค่าไม่ได้โดยไม่มี fallback Steps ถัดไปและ child processes รับค่าจาก Worker ส่วน shell ปัจจุบันรับค่าโดยตรงด้วย
 

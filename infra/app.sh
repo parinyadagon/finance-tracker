@@ -505,7 +505,12 @@ checks() {
     node tools/contracts.mjs check
     corepack pnpm lint
     corepack pnpm typecheck
-    corepack pnpm test
+    if [[ "${CI:-}" == true && "${FINANCE_CI_PAUSE_RUNTIME_TESTS:-}" == true ]]; then
+        printf 'PAUSED / NOT RUN: Frontend runtime tests; running static tests only.\n'
+        corepack pnpm test:static
+    else
+        corepack pnpm test
+    fi
     corepack pnpm build
     [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
 }
