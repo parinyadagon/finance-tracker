@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint --max-warnings 0 && corepack pnpm lint:deprecated && corepack pnpm lint:packages",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "corepack pnpm test:static && vitest run --exclude \"test/feature-boundaries.test.ts\" --exclude \"test/runtime-boundaries.test.ts\" --exclude \"test/deprecated-gates.test.ts\" --exclude \"test/named-object-types.test.ts\"",
+    "test": "corepack pnpm test:static && vitest run --config vitest.runtime.config.mts --exclude \"test/feature-boundaries.test.ts\" --exclude \"test/runtime-boundaries.test.ts\" --exclude \"test/deprecated-gates.test.ts\" --exclude \"test/named-object-types.test.ts\"",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint:deprecated": "eslint --config eslint.deprecated.config.mjs --max-warnings 0",

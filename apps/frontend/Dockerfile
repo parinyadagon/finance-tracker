@@ -12,7 +12,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM base AS build
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
-RUN pnpm build
+ARG FINANCE_CI_RESOURCE_MODE
+RUN if [ "$FINANCE_CI_RESOURCE_MODE" = desktop ]; then export NODE_OPTIONS=--max-old-space-size=1536; fi; \
+    pnpm build
 
 FROM node:22.17.0-bookworm-slim AS runtime
 ENV NODE_ENV=production

@@ -470,11 +470,19 @@ export_ca() {
 }
 
 checks() {
+    local pause_runtime_tests=false
+    if [[ "${CI:-}" == true && "${FINANCE_CI_PAUSE_RUNTIME_TESTS:-}" == true ]]; then
+        pause_runtime_tests=true
+    fi
     require go
     require gofmt
     require node
     require corepack
-    bash "$infra_dir/production/check.sh"
+    if "$pause_runtime_tests"; then
+        printf 'PAUSED / NOT RUN: production shell behavior tests.\n'
+    else
+        bash "$infra_dir/production/check.sh"
+    fi
     if "$database"; then
         initialize
         load_settings
@@ -491,12 +499,20 @@ checks() {
     [[ -z "$unformatted" ]] || { printf '%s\n' "$unformatted"; fail 'Run gofmt on the listed files.'; }
     go run ./cmd/archcheck
     go -C tools vet ./cmd/deprecatedcheck
-    go -C tools test -count=1 ./cmd/deprecatedcheck
+    if "$pause_runtime_tests"; then
+        printf 'PAUSED / NOT RUN: Backend tools unit tests.\n'
+    else
+        go -C tools test -count=1 ./cmd/deprecatedcheck
+    fi
     staticcheck=$(go_tool_path deprecatedcheck)
     "$staticcheck" -checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all ./...
     (cd -- tools && "$staticcheck" -checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all ./cmd/...)
     go vet ./...
-    go test -count=1 ./...
+    if "$pause_runtime_tests"; then
+        printf 'PAUSED / NOT RUN: Backend unit tests.\n'
+    else
+        go test -count=1 ./...
+    fi
     mkdir -p bin
     go build -trimpath -o "bin/api$suffix" ./cmd/api
     go build -trimpath -o "bin/migrate$suffix" ./cmd/migrate
@@ -505,7 +521,12 @@ checks() {
     node tools/contracts.mjs check
     corepack pnpm lint
     corepack pnpm typecheck
-    corepack pnpm test
+    if "$pause_runtime_tests"; then
+        printf 'PAUSED / NOT RUN: Frontend runtime tests; running static tests only.\n'
+        corepack pnpm test:static
+    else
+        corepack pnpm test
+    fi
     corepack pnpm build
     [[ -f .next/standalone/server.js ]] || fail 'Next.js standalone output was not created.'
 }

@@ -121,7 +121,7 @@
     "apps/backend/tools/go.mod": "a21aab0d21ec6c2592fd64785f6532f9f01cb033538ee56156d82d827016d8b8",
     "apps/backend/tools/go.sum": "269b28fe4c3281c250b870c2c6e9d65bc42e7594c3a94023286e3ca1e89c96f6",
     "apps/backend/tygo.yaml": "3909c93dfbd7906f1c32c65694be5b0e3a075bd3bb825394f30b8ea7ae844db3",
-    "apps/frontend/package.json": "66c28842d6b3409c9c9fe28ac0d1516876be1dfe04d9d3e5fb366f1ead638981",
+    "apps/frontend/package.json": "3d89e46d8401873f8507d45c4cca9ca296bb68d7acafb3de41e02413024e34f3",
     "apps/frontend/pnpm-lock.yaml": "b2d793079d49c94120ddff3c0d71e095dd33ee2a4f937bec6329d7a1b358b2d6",
     "apps/frontend/tools/contracts.mjs": "ca7f39daf2acb073143f0269972cc9a5d95d24e841319d10b69ff27112844566",
     "apps/frontend/tools/schema-pilot-compiler.mjs": "8466e22b8b1c3ae329e5251a199abacc4617614b945448a4111545b5faa57837"
