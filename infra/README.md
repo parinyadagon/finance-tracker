@@ -25,6 +25,7 @@
 | [Caddyfile](Caddyfile) | HTTPS, HSTS และ same-origin routing ไปยัง Next.js/Go โดยไม่ overwrite CSP/cache policy จาก upstream |
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
 | [ci-smoke.sh](ci-smoke.sh) | Full-stack integration fixture สำหรับ Linux CI |
+| [ci-windows-check.sh](ci-windows-check.sh) | Native Windows platform checks สำหรับ Git Bash, Go, Node, Corepack และ PowerShell |
 | [ci-windows-budget.ps1](ci-windows-budget.ps1) | ตั้ง priority/affinity เฉพาะ Windows CI Worker และ shell ตาม [resource budget](self-hosted/README.md#resource-budget-ของ-full-stack-ci) |
 | [production/](production/README.md) | Production Compose, server bootstrap, restricted SSH และ automatic GHCR delivery contract |
 | [self-hosted/](self-hosted/README.md) | Self-hosted Windows/Linux CI routing และวิธีใช้ self-hosted-runner-manager กลาง |
@@ -99,7 +100,9 @@ bash infra/app.sh smoke
 
 ### Static analysis ใน local และ CI
 
-`check` เรียก `go run ./cmd/archcheck` กับ deprecated API gate ก่อน vet/tests Tools module pin Staticcheck `v0.8.1` และตรวจ wrapper แยกด้วย vet/tests สำหรับ `SA1019`, `DEPR1001` ของ `go/ast` fields และ `DEPR1002` ของ project APIs/packages การเรียก Frontend `corepack pnpm lint` รวม typed deprecation และ lockfile package metadata checks แล้วเรียก `corepack pnpm typecheck` ก่อน tests/build ใช้ entrypoint เดียวกันใน [Full-stack CI](../.github/workflows/ci.yml) ทั้ง Ubuntu/Windows CI cache รวม tools `go.sum` และตรวจ tidy drift ของทั้งสอง modules รายกฎ, source scope และข้อยกเว้น ESLint exact version อยู่ใน [Backend Architecture](../docs/architecture/backend-architecture.md#static-analysis-ที่มี-implementation) และ [Frontend Architecture](../docs/architecture/frontend-architecture.md#static-analysis-ที่มี-implementation)
+`check` เรียก `go run ./cmd/archcheck` กับ deprecated API gate ก่อน vet/tests Tools module pin Staticcheck `v0.8.1` และตรวจ wrapper แยกด้วย vet/tests สำหรับ `SA1019`, `DEPR1001` ของ `go/ast` fields และ `DEPR1002` ของ project APIs/packages การเรียก Frontend `corepack pnpm lint` รวม typed deprecation และ lockfile package metadata checks แล้วเรียก `corepack pnpm typecheck` ก่อน tests/build [Full-stack CI](../.github/workflows/ci.yml) เรียก full `check` และตรวจ tidy drift ของทั้งสอง Go modules บน Linux เท่านั้น โดยปิด `actions/setup-go` archive cache ทั้งสอง OS และใช้ caches เดิมของ self-hosted runners รายกฎ, source scope และข้อยกเว้น ESLint exact version อยู่ใน [Backend Architecture](../docs/architecture/backend-architecture.md#static-analysis-ที่มี-implementation) และ [Frontend Architecture](../docs/architecture/frontend-architecture.md#static-analysis-ที่มี-implementation)
+
+Windows CI ใช้ `bash infra/ci-windows-check.sh` สำหรับ native platform probes และ API/migrator `.exe` builds โดยไม่รัน application unit suites, analyzers, contract runner หรือ Frontend pipeline ซ้ำ Native builds ไม่คืน Windows application test/contract parity เดิม ผู้พัฒนาบน Windows ยังเรียก `bash infra/app.sh check` เพื่อรันชุดเต็มได้ตามเดิม รายละเอียด probes, ขอบเขตแต่ละ job และ resource budget อยู่ใน [Self-hosted CI](self-hosted/README.md)
 
 Frontend `test` รัน architecture/deprecation probes ก่อน UI/HTTP tests ที่เหลือเพื่อลดการแย่ง CPU ระหว่าง ESLint/TypeScript initialization กับ UI ทุก tests ยังอยู่ในคำสั่งเดียวกัน และไม่ได้เพิ่ม business-test timeouts
 
@@ -171,7 +174,7 @@ bash infra/app.sh db-start --mode preview
 | Linux `go test -race` พร้อม PostgreSQL integration | ผ่านใน CI ของ PR #12 วันที่ 26 กันยายน 2026; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
 | Full CI fixture บน GitHub Actions | PR #12 ผ่านทั้ง Windows, Ubuntu และ PostgreSQL/Playwright/Docker; ผลของ FT-08E ให้ตรวจจาก CI run ของ branch นี้โดยตรง |
 
-[ci.yml](../.github/workflows/ci.yml) รันผ่าน manual dispatch หรือเป็น reusable Preview gate ที่ Production Delivery เรียกสำหรับ release และ maintenance โดยไม่รันอัตโนมัติเมื่อ push หรือเปิด pull request Workflow รัน Go/Frontend บน Windows กับ Linux พร้อม Linux integration job สำหรับ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
+[ci.yml](../.github/workflows/ci.yml) รันผ่าน manual dispatch หรือเป็น reusable Preview gate ที่ Production Delivery เรียกสำหรับ release และ maintenance โดยไม่รันอัตโนมัติเมื่อ push หรือเปิด pull request Linux รัน Go/Frontend ชุดเต็ม ส่วน Windows รัน platform checks ตามขอบเขตข้างต้น Linux integration job รอ checks ทั้งสองผ่านก่อนตรวจ race detector, PostgreSQL lifecycle, Docker builds, verified HTTPS, Playwright และ graceful shutdown สถานะและผล final-head run ของขอบเขต CI นี้อยู่ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56) Workflow นี้ไม่ถือ secrets สำหรับ deployment และไม่เปลี่ยน production
 
 [ci-smoke.sh](ci-smoke.sh) ใช้ Compose project ชั่วคราวชื่อ `finance-tracker-ci-<run-id>-<attempt>` และลบเฉพาะ fixture volumes ของ CI ตอนจบ ไม่ใช้ชื่อ local project ผลตรวจ local ไม่แทนผล workflow จนกว่า GitHub Actions จะรันจริง
 

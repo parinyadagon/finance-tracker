@@ -9,7 +9,11 @@ Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows แล�
 
 ชื่อ runner และ labels เพิ่มเติมอ่านจาก runtime manifest ของเครื่องนั้น Workflow เลือกจาก labels ในตารางโดยไม่ผูกกับชื่อเครื่อง
 
-ชื่อ check `Go and Frontend / windows-2022` คงไว้สำหรับ required checks Windows จริงเป็น Windows 11 Workflow ใช้ `checks.strategy.max-parallel: 1` ให้ Windows/Linux checks รันทีละ job และ `integration.needs: checks` ให้ integration เริ่มเมื่อ checks ทั้งสองผ่านแล้ว Timeout ของ jobs เป็น 60 นาที
+ชื่อ checks แยกตามหน้าที่เป็น `Go and Frontend / ubuntu-24.04` กับ `Windows platform / windows-2022` Windows จริงเป็น Windows 11 Workflow ใช้ `checks.strategy.max-parallel: 1` ให้ Windows/Linux checks รันทีละ job และ `fail-fast: false` ให้แต่ละ OS ยังรายงานผลเมื่ออีก OS ไม่ผ่าน `integration.needs: checks` ใช้ success gate เดิม จึงเริ่มเมื่อ checks ทั้งสองผ่านเท่านั้น Timeout ของ jobs เป็น 60 นาที
+
+Linux รัน full `bash infra/app.sh check` และ module tidy ของ Backend กับ tools ตามเดิม Windows เรียก [ci-windows-check.sh](../ci-windows-check.sh) หลัง setup tools เพื่อตรวจ native `win32/x64` Node, Go host/target `windows/amd64`, 64-bit Windows PowerShell 7, pnpm exact pin จาก Frontend `packageManager` และ parser errors ของ tracked `infra/**/*.ps1` ผ่าน PowerShell parser โดยไม่ execute entrypoints จากนั้นตรวจ native path ที่มีช่องว่างและอ่านเขียนข้อมูลข้าม Bash/Node/PowerShell แล้ว build `cmd/api` กับ `cmd/migrate` เป็น nonempty `.exe` ด้วย `-mod=readonly` สคริปต์ไม่เปิด application หรือฐานข้อมูล และลบเฉพาะไฟล์ใน temporary directory ที่สร้างเองหลังตรวจ absolute containment
+
+Windows CI ไม่รัน Go application unit suites/analyzers, contract runner, Frontend package install/lint/typecheck/Vitest/Next.js build หรือ module tidy แล้ว Native builds ไม่คืน Windows application test/contract parity เดิม Bash syntax และ `app.sh help` ยังรันทั้งสอง OS ผู้พัฒนาบน Windows ยังใช้ full `bash infra/app.sh check` ได้ตามเดิม ติดตามสถานะและผล final-head CI ของขอบเขตนี้ได้ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56)
 
 ## จัดการ runner
 
@@ -32,7 +36,7 @@ Windows runner ใช้ Git Bash กับ Go caches ใต้ `runtime/windows
 
 ## Resource budget ของ Full-stack CI
 
-[Workflow](../../.github/workflows/ci.yml) ใช้ `FINANCE_CI_RESOURCE_MODE=desktop` สำหรับ bounded runtime tests และ Next.js build workers รายละเอียดอยู่ใน [Frontend README](../../apps/frontend/README.md) ทุก job ใช้ `GOMAXPROCS=2`, `GOFLAGS=-p=2` และ V8 old-space heap 1536 MiB ต่อ Node process ชื่อ checks, labels, ลำดับ Go/Frontend checks และ Playwright scenarios คงเดิม ไม่เพิ่ม listeners หรือเปลี่ยน Linux ที่มีหนึ่ง listener ให้รันสอง jobs พร้อมกัน
+[Workflow](../../.github/workflows/ci.yml) ใช้ `FINANCE_CI_RESOURCE_MODE=desktop` สำหรับ bounded runtime tests และ Next.js build workers ที่รันบน Linux รายละเอียดอยู่ใน [Frontend README](../../apps/frontend/README.md) ทุก job ใช้ `GOMAXPROCS=2`, `GOFLAGS=-p=2` และ V8 old-space heap 1536 MiB ต่อ Node process Labels, ลำดับ full Go/Frontend checks บน Linux และ Playwright scenarios คงเดิม ไม่เพิ่ม listeners หรือเปลี่ยน Linux ที่มีหนึ่ง listener ให้รันสอง jobs พร้อมกัน
 
 Windows เรียก [ci-windows-budget.ps1](../ci-windows-budget.ps1) หลัง checkout ก่อน setup tools โดยส่ง `ProcessorMask` จาก [Windows budget step ใน workflow](../../.github/workflows/ci.yml) ซึ่งเป็นตำแหน่งเดียวที่กำหนดค่าที่ใช้งาน Script รับ `UInt64` ที่มีสอง set bits เท่านั้น ไล่ ancestry ของ shell ปัจจุบันเพื่อหา `Runner.Worker.exe` และยืนยัน direct parent `Runner.Listener.exe` จาก bin directory ของ configured runtime เดียวกัน ก่อนเปลี่ยน process script ตรวจว่า mask เป็น subset ของ allowed intersection ของ Worker กับ shell แล้วตั้ง `BelowNormal` กับ affinity ที่ขอ Script ไม่แก้ listener หรือ processes อื่น และหยุด job หากยืนยันหรือใช้ค่าไม่ได้โดยไม่มี fallback Steps ถัดไปและ child processes รับค่าจาก Worker ส่วน shell ปัจจุบันรับค่าโดยตรงด้วย
 
@@ -50,7 +54,7 @@ CPU quota ของ outer Linux runner และ DinD เป็น runtime confi
 
 การตรวจเตรียมแพตช์วันที่ 17 ตุลาคม 2026 ผ่าน contract generation/check 11 artifacts, Frontend typecheck/lint บน Node 22.17.0, YAML/Bash/PowerShell syntax และการโหลด config จริงด้วย TypeScript/Vite/Next.js Reviewer แยกใช้ `gpt-6.1-sol` รุ่นเดียวกัน ตรวจ manifest inputs 104 รายการตรงกับ source ส่วน benchmark เปรียบเทียบ 1 กับ 2 workers ครั้งก่อนยังสรุป speedup ไม่ได้เพราะมีโหลดจากอีก workflow และ baseline timeout หนึ่ง test สถานะ full CI กับหลักฐานที่ยังแนบไม่สำเร็จอยู่ใน [PR #56](https://github.com/parinyadagon/finance-tracker/pull/56)
 
-การทดลอง affinity วันที่ 18 ตุลาคม 2026 ใช้ Node 22.17.0 กับ runtime tests ชุดเดิม 71 tests สลับ mask เดิมกับ mask ที่เลือกคนละ physical core ห้าคู่ หลัง warm-up ผลผ่านครบทุกครั้ง ค่ามัธยฐานลดจาก 76.06 วินาที ช่วง 74.50–76.15 เป็น 58.47 วินาที ช่วง 56.22–63.18 โดยคงสอง workers, BelowNormal และ heap เดิม ผลนี้ครอบคลุมชุดย่อย ต้องตรวจเวลา Windows job และ desktop responsiveness แยกกัน รายละเอียดการเปรียบเทียบกับผล full CI อยู่ใน PR ข้างต้น Raw artifacts ของการทดลองยังเก็บ local และยังไม่ได้แนบเป็น attachment
+การทดลอง affinity วันที่ 18 ตุลาคม 2026 เป็นผลย้อนหลังจากก่อนลดขอบเขต Windows CI ใช้ Node 22.17.0 กับ runtime tests ชุดเดิม 71 tests สลับ mask เดิมกับ mask ที่เลือกคนละ physical core ห้าคู่ หลัง warm-up ผลผ่านครบทุกครั้ง ค่ามัธยฐานลดจาก 76.06 วินาที ช่วง 74.50–76.15 เป็น 58.47 วินาที ช่วง 56.22–63.18 โดยคงสอง workers, BelowNormal และ heap เดิม ผลชุดย่อยนี้ไม่ใช่เวลา Windows platform checks และไม่แทนผล final-head CI หรือ desktop responsiveness ของขอบเขตใหม่ รายละเอียดการเปรียบเทียบกับผล full CI อยู่ใน PR ข้างต้น Raw artifacts ของการทดลองยังเก็บ local และยังไม่ได้แนบเป็น attachment
 
 ## ขอบเขต Docker และ image กลาง
 

@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Go and Frontend / ${{ matrix.os }}
+    name: ${{ matrix.check_name }} / ${{ matrix.os }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
@@ -32,8 +32,10 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
+            check_name: Go and Frontend
             runs_on: [self-hosted, Linux, X64, finance-tracker-ci]
           - os: windows-2022
+            check_name: Windows platform
             runs_on: [self-hosted, Windows, X64, finance-tracker-ci]
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 60
@@ -63,11 +65,15 @@ jobs:
       - name: Enable pinned pnpm
         run: corepack enable
       - name: Architecture, deprecated APIs, formatting, vet, lint, typecheck, tests and builds
+        if: runner.os == 'Linux'
         run: |
           bash ../../infra/app.sh check
           go mod tidy
           go -C tools mod tidy
           git diff --exit-code -- go.mod go.sum tools/go.mod tools/go.sum
+      - name: Windows platform checks
+        if: runner.os == 'Windows'
+        run: bash ../../infra/ci-windows-check.sh
       - name: Validate Bash entrypoints
         run: |
           for script in ../../infra/*.sh ../../infra/production/*.sh; do bash -n "$script"; done
@@ -104,7 +110,7 @@ jobs:
         run: |
           docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/infra,target=/infra,readonly" \
             koalaman/shellcheck:v0.11.0 \
-            /infra/app.sh /infra/ci-smoke.sh /infra/postgres-init.sh \
+            /infra/app.sh /infra/ci-smoke.sh /infra/ci-windows-check.sh /infra/postgres-init.sh \
             /infra/production/bootstrap.sh /infra/production/bootstrap_test.sh \
             /infra/production/bootstrap_integration_test.sh \
             /infra/production/check.sh /infra/production/deploy.sh \
