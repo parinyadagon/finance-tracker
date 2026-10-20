@@ -9,6 +9,7 @@ import { appNavigationItems } from "./navigation-model";
 
 function matchingNavigationHref(pathname: string) {
   return appNavigationItems
+    .filter((item) => item.availability === "available")
     .filter(({ href }) =>
       href === "/"
         ? pathname === "/"
@@ -28,7 +29,24 @@ export function AppNavigation() {
     >
       <ul className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:gap-1">
         {appNavigationItems.map((item) => {
-          const { href, icon: Icon, label } = item;
+          const { icon: Icon, label } = item;
+          const itemClassName = "flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-field px-0.5 py-2 text-center text-[11px] leading-snug font-medium text-muted-foreground md:min-h-control md:flex-row md:justify-start md:gap-2 md:px-2 md:text-sm";
+          if (item.availability === "planned") {
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  disabled
+                  aria-label={`${label} ยังไม่พร้อมใช้งาน`}
+                  className={cn(itemClassName, "w-full cursor-not-allowed disabled:opacity-50")}
+                >
+                  <Icon className="size-4.5 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              </li>
+            );
+          }
+          const { href } = item;
           const current = activeHref === href;
           return (
             <li key={href}>
@@ -36,7 +54,8 @@ export function AppNavigation() {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "focus-control press-feedback flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-field px-0.5 py-2 text-center text-[11px] leading-snug font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.96] md:min-h-control md:flex-row md:justify-start md:gap-2 md:px-2 md:text-sm",
+                  itemClassName,
+                  "focus-control press-feedback hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.96]",
                   current &&
                     "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-primary",
                 )}

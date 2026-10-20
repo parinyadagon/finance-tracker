@@ -16,6 +16,37 @@ type WireEvidence = { step: string; requests: number; sameKey?: boolean; sameBod
 type ConsoleMessage = { type: () => string; text: () => string };
 type WireAttempt = { key: string | undefined; body: string | null; status: number; result: unknown };
 type FailedResponse = { method: string; path: string; status: number; resourceType: string };
+type NavigationReceipt = { width: number; sixSlots: boolean; availableLinks: boolean; plannedDisabled: boolean; keyboardSkipsPlanned: boolean; noOverflow: boolean; activationStayedOnPage: boolean };
+
+async function checkNavigationAvailability(page: Page, receipts: NavigationReceipt[]) {
+  const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(navigation.getByRole("listitem")).toHaveCount(6);
+    await expect(navigation.getByRole("link")).toHaveCount(4);
+    expect(await navigation.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href")))).toEqual(["/", "/transactions", "/transactions/new", "/settings"]);
+    const originalURL = page.url();
+    for (const label of ["งบประมาณ", "รายงาน"]) {
+      const planned = navigation.getByRole("button", { name: `${label} ยังไม่พร้อมใช้งาน`, exact: true });
+      await expect(planned).toBeDisabled();
+      await expect(planned).not.toHaveAttribute("href");
+      await planned.hover();
+      const box = await planned.boundingBox();
+      if (!box) throw new Error("Planned navigation item is not visible");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      expect(page.url()).toBe(originalURL);
+    }
+    await navigation.getByRole("link", { name: "เพิ่มรายการ", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(navigation.getByRole("link", { name: "ตั้งค่า", exact: true })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const bounds = await navigation.boundingBox();
+    if (!bounds) throw new Error("Main navigation is not visible");
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    receipts.push({ width, sixSlots: true, availableLinks: true, plannedDisabled: true, keyboardSkipsPlanned: true, noOverflow: true, activationStayedOnPage: true });
+  }
+}
 
 async function hydrate(page: Page, button: string, field: string) {
   await expect.poll(async () => {
@@ -142,6 +173,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
   const failedResponses: FailedResponse[] = [];
   const wireEvidence: WireEvidence[] = [];
   const cspReceipts: BaseUICSPReceipt[] = [];
+  const navigationReceipts: NavigationReceipt[] = [];
   const captureConsole = (message: ConsoleMessage) => {
     if (message.type() === "error") consoleErrors.push(message.text().replace(/https?:\/\/[^\s]+/g, value => { try { return new URL(value).pathname; } catch { return "[url]"; } }));
   };
@@ -185,6 +217,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/transactions/new?type=transfer");
     await expect(page.getByRole("heading", { name: "โอนเงิน", exact: true })).toBeVisible();
+    await checkNavigationAvailability(page, navigationReceipts);
     await checkBaseUICSP(page, cspReceipts);
     await fillTransfer(page, a.id, b.id, "100.00", `${marker} T1`);
     const create = await holdCommit(page, "/api/transactions/transfer", "POST", 201);
@@ -337,12 +370,13 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     wireEvidence.push({ step: "foreign GET PATCH DELETE denied with valid own references and unchanged both owners", requests: 3, status: 404 });
     await lateSessionProbe(page, owner, marker, wireEvidence);
     expect(pageErrors).toEqual([]);
+    expect(failedResponses.filter(response => response.path === "/budget" || response.path === "/reports")).toEqual([]);
     expect(consoleErrors.filter(value => !value.includes("net::ERR_FAILED") && !value.includes("409"))).toEqual([]);
   } finally {
     page.off("console", captureConsole);
     page.off("response", captureResponse);
     const path = info.outputPath("ft16-receipts.json");
-    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, cspReceipts, pageErrors, consoleErrors, failedResponses, ownerAcceptance: "PENDING" }, null, 2));
+    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, cspReceipts, navigationReceipts, pageErrors, consoleErrors, failedResponses, ownerAcceptance: "PENDING" }, null, 2));
     await info.attach("ft16-redacted-receipts", { path, contentType: "application/json" });
   }
 }

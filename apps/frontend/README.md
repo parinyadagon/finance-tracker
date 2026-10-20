@@ -22,6 +22,8 @@ FT-11A เพิ่ม generated `CreateExpenseRequest`, `ExpenseResponse` แ�
 
 นำ Modern Minimal palette, Inter/Noto Sans Thai, semantic text-action token และขนาด controls ตาม [UI Style Guide](../../docs/product/ui-style-guide.md) มาใช้กับ primitives กลางแล้ว Card รองรับ `variant="hero"` โดยรักษา props เดิม Theme ยังคงใช้ cookie/SSR เดิม App Shell ใช้ floating sidebar ตั้งแต่ 768px กับ bottom dock ที่รองรับ safe area เมื่อจอแคบกว่า และ Auth Shell ใช้ tokens เดียวกัน
 
+[Navigation model](components/shells/navigation-model.ts) ระบุสถานะความพร้อมของแต่ละเมนู เมนูหลักคงหกช่อง โดย Budget และ Reports เป็นปุ่ม disabled พร้อมข้อความสำหรับ assistive technology ว่า “ยังไม่พร้อมใช้งาน” จึงไม่มีลิงก์หรือ route prefetch ส่วนหน้าแรก รายการ เพิ่มรายการ และตั้งค่ายังคงเป็น Next.js Links และเน้น route ปัจจุบันรวมถึงหน้าย่อย
+
 ปุ่มหลักเปลี่ยนสี hover ทันทีโดยไม่มี animation/การยกหรือเพิ่มเงา ส่วน pressed ยังมีสีและการยุบเมื่อกด; reduced motion ปิดการเคลื่อน/ย่อขนาด เมนูเน้นเฉพาะ route ปัจจุบัน รายรับ/รายจ่ายใช้ [Tabs](components/ui/tabs.tsx) ผ่าน [TransactionTypeNavigation](features/transactions/components/transaction-type-navigation.tsx) กับเส้นใต้แท็บที่เลือก, tabpanel และ keyboard โดย Container เปลี่ยน URL เดิม ปุ่ม “โหลดตัวเลือกอีกครั้ง” อยู่เฉพาะ alert เมื่อไม่มีตัวเลือกหรือบันทึกถูกปฏิเสธ กรณีอ่านข้อมูลล้มเหลวใช้ retry เดิม Focus ใช้ outline 2px เว้นระยะ 2px โดยไม่เพิ่ม border/ring ซ้อน รักษา API และ draft/retry intents เดิม
 
 Small เป็นค่าเริ่มต้นทั่วหน้าที่ implement แล้ว: controls 36px/fields 14px บน Desktop ตั้งแต่ 768px; Mobile และ `pointer: coarse` คง 44px/16px ผ่าน tokens กลาง Card padding 12px/hero 16px, หัวข้อหน้า 20px/22px, sidebar 208px และ field gap 12px ทั้ง light/dark ดูผลตรวจรอบ Small ใน validation ด้านล่าง

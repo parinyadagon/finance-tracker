@@ -8,15 +8,16 @@ import {
 } from "lucide-react";
 
 export const appNavigationItems = [
-  { href: "/", label: "หน้าแรก", icon: LayoutDashboardIcon },
-  { href: "/transactions", label: "รายการ", icon: ListIcon },
+  { availability: "available", href: "/", label: "หน้าแรก", icon: LayoutDashboardIcon },
+  { availability: "available", href: "/transactions", label: "รายการ", icon: ListIcon },
   {
+    availability: "available",
     href: "/transactions/new",
     label: "เพิ่มรายการ",
     icon: CirclePlusIcon,
     action: true,
   },
-  { href: "/budget", label: "งบประมาณ", icon: PiggyBankIcon },
-  { href: "/reports", label: "รายงาน", icon: BarChart3Icon },
-  { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
+  { availability: "planned", id: "budget", label: "งบประมาณ", icon: PiggyBankIcon },
+  { availability: "planned", id: "reports", label: "รายงาน", icon: BarChart3Icon },
+  { availability: "available", href: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
 ] as const;
