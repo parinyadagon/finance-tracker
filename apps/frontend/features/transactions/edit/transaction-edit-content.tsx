@@ -11,14 +11,14 @@ import { APIError, isAPIError } from "@/lib/api/error";
 import { readTransactionEditViews, updateTransaction } from "@/features/transactions/api/browser";
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
 import { useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
-import { editFormSchema, editOptions, editValues, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
+import { changeEditType, editFormSchema, editOptions, editValues, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
 import { editRecoveryReducer, initialRecovery, projectRecovery } from "./edit-recovery";
 import { transactionReturnTo } from "./navigation";
 import { TransactionEditView } from "./transaction-edit-view";
 
 export type TransactionEditInitial = { snapshot?: TransactionEditSnapshot; failure?: PresentedAPIError };
-const empty: EditFormInput = { type: "income", accountId: "", categoryId: "", amount: "", occurredAt: "", note: "" };
-const fieldOrder = ["type", "accountId", "categoryId", "amount", "occurredAt", "note"] as const;
+const empty: EditFormInput = { type: "income", destinationAccountId: "", categoryId: "", amount: "", occurredAt: "", note: "" };
+const fieldOrder = ["type", "sourceAccountId", "destinationAccountId", "categoryId", "amount", "occurredAt", "note"] as const;
 
 type TransactionEditContentProps = {
   id: string; initial: TransactionEditInitial; returnTo: string; initialNow: string;
@@ -34,7 +34,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   const epoch = useRef(0), locked = useRef(false), controller = useRef<AbortController | undefined>(undefined);
   const failureRef = useRef<HTMLDivElement>(null);
   const [clock] = useState(() => { const started = Date.now(); return () => new Date(Date.parse(initialNow) + Date.now() - started); });
-  const { register, control, handleSubmit, reset, setValue, setFocus, setError, formState: { errors } } = useForm<EditFormInput, unknown, EditFormValues>({
+  const { register, control, handleSubmit, reset, getValues, getFieldState, setFocus, setError, formState } = useForm<EditFormInput, unknown, EditFormValues>({
     resolver: zodResolver(editFormSchema(snapshot, clock)),
     defaultValues: initial.snapshot ? editValues(initial.snapshot.transaction) : empty, shouldFocusError: false,
   });
@@ -42,10 +42,11 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   const draft = useWatch({ control });
   const { failure, latest, notice, busy, reading, blocked, saved, showReload, sessionEnded, canUseLatest } = projectRecovery(recovery, draft);
   const { field: typeField } = useController({ control, name: "type" });
-  const { field: accountField } = useController({ control, name: "accountId" });
-  const { field: categoryField } = useController({ control, name: "categoryId" });
+  const { field: sourceField } = useController({ control, name: "sourceAccountId", defaultValue: "" });
+  const { field: destinationField } = useController({ control, name: "destinationAccountId", defaultValue: "" });
+  const { field: categoryField } = useController({ control, name: "categoryId", defaultValue: "" });
   const { field: timeField } = useController({ control, name: "occurredAt" });
-  const selectedAccount = snapshot?.accounts.find((account) => account.id === accountField.value);
+  const selectedAccount = snapshot?.accounts.find((account) => account.id === (type === "income" ? destinationField.value : sourceField.value));
   const balanceWarning = selectedAccount && BigInt(selectedAccount.balanceMinor) < BigInt(0)
     ? { name: selectedAccount.name, balanceMinor: selectedAccount.balanceMinor } : undefined;
 
@@ -118,11 +119,10 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
           failure: { ...presentAPIError(error), message: "ยังยืนยันผลการบันทึกไม่ได้ กรุณาอ่านข้อมูลล่าสุดก่อนส่งอีกครั้ง" } } });
       } else {
         dispatch({ kind: "update-failed", outcome: { kind: "rejected", failure: presentAPIError(error) } });
-        const mapping = { amountMinor: "amount", occurredAt: "occurredAt", categoryId: "categoryId", sourceAccountId: "accountId", destinationAccountId: "accountId", note: "note", type: "type" } as const;
-        const messages = { amount: "จำนวนเงินไม่ผ่านการตรวจสอบ", occurredAt: "วันและเวลาไม่ผ่านการตรวจสอบ", categoryId: "กรุณาตรวจหมวดให้ตรงประเภทและสถานะล่าสุด", accountId: "กรุณาตรวจบัญชีและสถานะล่าสุด", note: "กรุณาตรวจหมายเหตุ", type: "กรุณาเลือกประเภทที่รองรับ" };
-        for (const key of Object.keys(error.fieldErrors)) {
-          const field = mapping[key as keyof typeof mapping];
-          if (field) setError(field, { type: "server", message: messages[field] });
+        const mapping = { amountMinor: "amount", occurredAt: "occurredAt", categoryId: "categoryId", sourceAccountId: "sourceAccountId", destinationAccountId: "destinationAccountId", note: "note", type: "type" } as const;
+        const messages = { amount: "จำนวนเงินไม่ผ่านการตรวจสอบ", occurredAt: "วันและเวลาไม่ผ่านการตรวจสอบ", categoryId: "กรุณาตรวจหมวดให้ตรงประเภทและสถานะล่าสุด", sourceAccountId: "กรุณาตรวจบัญชีต้นทางและสถานะล่าสุด", destinationAccountId: "กรุณาตรวจบัญชีปลายทางและสถานะล่าสุด", note: "กรุณาตรวจหมายเหตุ", type: "กรุณาเลือกประเภทที่รองรับ" };
+        for (const [key, field] of Object.entries(mapping)) {
+          if (error.fieldErrors[key]?.length) setError(field, { type: "server", message: messages[field] });
         }
       }
     } finally {
@@ -132,16 +132,16 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
 
   return <TransactionEditView snapshot={snapshot} sessionEnded={sessionEnded} type={type} options={editOptions(snapshot, type)} balanceWarning={balanceWarning}
     onDelete={lifecycle && snapshot ? () => lifecycle.requestDelete(snapshot.transaction, transactionReturnTo(returnTo)) : undefined}
-    fields={{ type: typeField, accountId: accountField, categoryId: categoryField, occurredAt: timeField, amount: register("amount"), note: register("note") }} errors={errors}
+    fields={{ type: typeField, sourceAccountId: sourceField, destinationAccountId: destinationField, categoryId: categoryField, occurredAt: timeField, amount: register("amount"), note: register("note") }} errors={Object.fromEntries(fieldOrder.map((field) => [field, getFieldState(field, formState).error]))}
     busy={busy} reading={reading} blocked={blocked} latest={latest?.transaction} confirmReplace={confirmReplace}
     notice={notice} showReload={showReload} onReload={() => void reload()} canUseLatest={canUseLatest}
     onUseLatest={() => { if (latest && canUseLatest) void returnAfterSave(); }} saved={saved} onReturnSaved={() => { if (saved) void returnAfterSave(); }}
     onRequestReplace={() => { if (!locked.current && latest) setConfirmReplace(true); }} onCancelReplace={() => setConfirmReplace(false)}
     onConfirmReplace={() => {
-      if (!latest || locked.current || !["income", "expense"].includes(latest.transaction.type)) return;
+      if (!latest || locked.current || !["income", "expense", "transfer"].includes(latest.transaction.type)) return;
       reset(editValues(latest.transaction)); dispatch({ kind: "latest-replaced" }); setConfirmReplace(false); setFocus("amount");
     }}
     failure={failure} failureRef={failureRef} returnTo={transactionReturnTo(returnTo)}
-    onSubmit={(event) => void handleSubmit(submit, (invalid) => { const field = fieldOrder.find((key) => invalid[key]); if (field) setFocus(field); })(event)}
-    onTypeChange={(next) => { if (locked.current || next === type) return; setValue("type", next, { shouldDirty: true }); setValue("categoryId", "", { shouldDirty: true }); }} />;
+    onSubmit={(event) => void handleSubmit(submit, () => { const field = fieldOrder.find((key) => getFieldState(key).invalid); if (field) setFocus(field); })(event)}
+    onTypeChange={(next) => { if (locked.current || next === type) return; reset(changeEditType(getValues(), next), { keepDefaultValues: true }); }} />;
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { isAccountList } from "@/lib/api/account";
 import { APIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
+import type { TransferViews } from "./browser";
 import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { requestServerJSON, type ServerTransport } from "@/lib/api/server";
 import { isFormPreferences, isIncomeCategoryList, isExpenseCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
@@ -13,7 +14,7 @@ export async function readTransactionEditViews(id: string, transport: Transport 
   if (!isTransactionID(id)) throw APIError.http(404, "NOT_FOUND");
   const transaction = await transport.requestJSON(`/api/transactions/${id}`, { validate: isTransactionDetail });
   if (transaction.id.toLowerCase() !== id.toLowerCase()) throw APIError.protocol(200);
-  if (!["income", "expense"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
+  if (!["income", "expense", "transfer"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
   const [accounts, options] = await Promise.all([
     transport.requestJSON("/api/accounts", { validate: isAccountList }), readTransactionFilterOptions(transport),
   ]);
@@ -48,4 +49,12 @@ export async function readExpenseViews(transport: Transport = defaultTransport) 
     transport.requestJSON("/api/transactions/form-preferences?type=expense", { validate: isFormPreferences }),
   ]);
   return { accounts, categories, recent, preferences };
+}
+
+export async function readTransferViews(transport: Transport = defaultTransport): Promise<TransferViews> {
+  const [accounts, recent, preferences] = await Promise.all([
+    transport.requestJSON("/api/accounts", { validate: isAccountList }), readRecentTransactions(transport),
+    transport.requestJSON("/api/transactions/form-preferences?type=transfer", { validate: isFormPreferences }),
+  ]);
+  return { accounts, categories: [], recent, preferences };
 }

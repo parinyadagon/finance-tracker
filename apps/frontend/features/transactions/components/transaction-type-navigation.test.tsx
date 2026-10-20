@@ -5,6 +5,7 @@ import { TransactionTypeNavigation } from "./transaction-type-navigation";
 
 it.each([
   { type: "income" as const, selected: "รายรับ", target: "รายจ่าย", key: "{ArrowRight}", next: "expense" },
+  { type: "transfer" as const, selected: "โอนเงิน", target: "รายจ่าย", key: "{ArrowLeft}", next: "expense" },
   { type: "expense" as const, selected: "รายจ่าย", target: "รายรับ", key: "{ArrowLeft}", next: "income" },
 ])("links the $type tab to its panel and activates another type only on Enter", async ({ type, selected, target, key, next }) => {
   const onTypeChange = vi.fn();
