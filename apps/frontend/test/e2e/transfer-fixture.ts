@@ -7,6 +7,7 @@ import { isTransactionDetail } from "@/lib/api/transaction";
 import { isIncomeCategoryList, isExpenseCategoryList, isTransactionPage, isTransferResponse } from "@/features/transactions/api/contract";
 import { chooseOption } from "./controls";
 import { resolveAPIRequestTarget } from "./request-target";
+import { checkBaseUICSP, type BaseUICSPReceipt } from "./base-ui-csp-fixture";
 
 export type TransferFixtureIdentity = { identifier: string; password: string; register: boolean };
 type MoneyExpectation = { a: string; b: string; total: string };
@@ -140,6 +141,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
   const receipts: Receipt[] = [], consoleErrors: string[] = [], pageErrors: string[] = [];
   const failedResponses: FailedResponse[] = [];
   const wireEvidence: WireEvidence[] = [];
+  const cspReceipts: BaseUICSPReceipt[] = [];
   const captureConsole = (message: ConsoleMessage) => {
     if (message.type() === "error") consoleErrors.push(message.text().replace(/https?:\/\/[^\s]+/g, value => { try { return new URL(value).pathname; } catch { return "[url]"; } }));
   };
@@ -183,6 +185,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/transactions/new?type=transfer");
     await expect(page.getByRole("heading", { name: "โอนเงิน", exact: true })).toBeVisible();
+    await checkBaseUICSP(page, cspReceipts);
     await fillTransfer(page, a.id, b.id, "100.00", `${marker} T1`);
     const create = await holdCommit(page, "/api/transactions/transfer", "POST", 201);
     try {
@@ -339,7 +342,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     page.off("console", captureConsole);
     page.off("response", captureResponse);
     const path = info.outputPath("ft16-receipts.json");
-    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, pageErrors, consoleErrors, failedResponses, ownerAcceptance: "PENDING" }, null, 2));
+    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, cspReceipts, pageErrors, consoleErrors, failedResponses, ownerAcceptance: "PENDING" }, null, 2));
     await info.attach("ft16-redacted-receipts", { path, contentType: "application/json" });
   }
 }

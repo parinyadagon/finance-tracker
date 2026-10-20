@@ -210,6 +210,8 @@ Protected App layout และ Onboarding layout อ่าน session กับ 
 
 [proxy.ts](proxy.ts) สร้าง nonce ใหม่ต่อ document/prefetch request และส่ง Content Security Policy แบบ enforce ให้ Next.js ใส่ nonce กับ framework scripts/styles Proxy นี้ไม่ตรวจ session และไม่เรียก Go API โดย matcher ตัด `/api/*`, static assets, image optimization และ favicon ออก พร้อมทำหน้าที่เป็น Web maintenance gate จาก runtime configuration
 
+[Root Layout](app/layout.tsx) อ่าน `x-nonce` ที่ proxy เขียนทับแล้วส่งให้ public `CSPProvider` ของ Base UI เพื่ออนุญาต inline styles ของ shared components เช่น Select โดยใช้ policy เดิม Provider อยู่ใน shared root layout จึงคง nonce ของ document เดิมระหว่าง client navigation และรับ nonce ใหม่เมื่อโหลด document ใหม่ ไม่มีการสร้าง nonce ฝั่ง client หรือคัดลอก stylesheet ภายใน library
+
 Next.js เป็นเจ้าของ CSP, `Referrer-Policy` และ `private, no-store` ของ HTML; Caddy เป็นเจ้าของ TLS/HSTS; Go API เป็นเจ้าของ API `no-store`, `nosniff`, JSON content type และ request ID การทดสอบ Preview ตรวจ final response ผ่าน Caddy เพื่อป้องกัน header ซ้ำหรือถูก overwrite
 
 ## ตรวจโค้ด
