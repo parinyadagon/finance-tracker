@@ -144,11 +144,21 @@ const (
 	IdempotencyCompleteInvariant
 	IdempotencySchemaQuery
 	IdempotencySchemaClose
+	LedgerTransferBegin
+	LedgerTransferReplayRollback
+	LedgerTransferCommit
+	LedgerTransferInsert
+	LedgerTransferAccountUsageMarker
 )
 
 type operationSpec struct{ name, message, category string }
 
 var operations = [...]operationSpec{
+	LedgerTransferBegin:                    {"ledger.transfer_begin", "transfer transaction failed", "database"},
+	LedgerTransferReplayRollback:           {"ledger.transfer_replay_rollback", "transfer replay rollback failed", "database"},
+	LedgerTransferCommit:                   {"ledger.transfer_commit", "transfer commit failed", "database"},
+	LedgerTransferInsert:                   {"ledger.transfer_insert", "transfer insert failed", "database"},
+	LedgerTransferAccountUsageMarker:       {"ledger.transfer_account_usage_marker", "transfer account usage marker failed", "database"},
 	Unknown:                                {"unknown", "internal failure", "internal"},
 	HTTPRequest:                            {"http.request", "internal request failure", "internal"},
 	HTTPPanic:                              {"http.panic", "HTTP handler panic", "panic"},

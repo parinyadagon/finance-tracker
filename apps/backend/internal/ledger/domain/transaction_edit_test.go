@@ -62,7 +62,7 @@ func TestTransactionEditRejectsStaleAndInvalidState(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			current, v, k, account, category, amount, at := original, Version(1), TransactionTypeIncome, a, c, AmountMinor(100), now
 			tc.change(&current, &v, &k, &account, &category, &amount, &at)
-			if _, err := current.Edit(v, k, account, category, amount, TransactionNote{}, at, now); !errors.Is(err, tc.want) {
+			if _, err := current.Edit(v, TransactionReferences{kind: k, destination: account, category: category}, amount, TransactionNote{}, at, now); !errors.Is(err, tc.want) {
 				t.Fatalf("err=%v want=%v", err, tc.want)
 			}
 		})
@@ -70,15 +70,15 @@ func TestTransactionEditRejectsStaleAndInvalidState(t *testing.T) {
 	archivedA, archivedC := a, c
 	archivedA.archivedAt = &now
 	archivedC.archivedAt = &now
-	if _, err := original.Edit(1, TransactionTypeIncome, archivedA, archivedC, 150, TransactionNote{}, now, now); err != nil {
+	if _, err := original.Edit(1, IncomeReferences(archivedA, archivedC), 150, TransactionNote{}, now, now); err != nil {
 		t.Fatal(err)
 	}
 	archivedA.id = "other"
-	if _, err := original.Edit(1, TransactionTypeIncome, archivedA, c, 150, TransactionNote{}, now, now); !errors.Is(err, ErrInvalidIncomeReference) {
+	if _, err := original.Edit(1, IncomeReferences(archivedA, c), 150, TransactionNote{}, now, now); !errors.Is(err, ErrInvalidIncomeReference) {
 		t.Fatalf("new archive=%v", err)
 	}
 	archivedC.id = "other"
-	if _, err := original.Edit(1, TransactionTypeIncome, a, archivedC, 150, TransactionNote{}, now, now); !errors.Is(err, ErrInvalidIncomeReference) {
+	if _, err := original.Edit(1, IncomeReferences(a, archivedC), 150, TransactionNote{}, now, now); !errors.Is(err, ErrInvalidIncomeReference) {
 		t.Fatalf("new category archive=%v", err)
 	}
 }
@@ -93,7 +93,7 @@ func TestTransactionEditPreservesIdentityAndReplacesEffect(t *testing.T) {
 	n, _ := NewCategoryName("อาหาร")
 	expense, _ := NewCategory("expense", "owner", CategoryTypeExpense, n, "#737373", "circle", false)
 	note, _ := NewTransactionNote("แก้ไข")
-	updated, err := original.Edit(1, TransactionTypeExpense, a, expense, 150, note, now.Add(-time.Hour), now)
+	updated, err := original.Edit(1, ExpenseReferences(a, expense), 150, note, now.Add(-time.Hour), now)
 	if err != nil {
 		t.Fatal(err)
 	}

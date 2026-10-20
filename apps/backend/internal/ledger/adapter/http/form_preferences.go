@@ -20,7 +20,7 @@ func RegisterFormPreferences(server *echo.Echo, views FormPreferencesUseCase, se
 			return err
 		}
 		types := c.QueryParams()["type"]
-		if len(types) != 1 || (types[0] != "income" && types[0] != "expense") {
+		if len(types) != 1 || (types[0] != "income" && types[0] != "expense" && types[0] != "transfer") {
 			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string][]string{"type": {"invalid"}})
 		}
 		result, err := views.ReadFormPreferences(c.Request().Context(), owner, types[0])

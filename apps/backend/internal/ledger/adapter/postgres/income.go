@@ -48,7 +48,7 @@ func (t *incomeTransaction) InsertIncome(ctx context.Context, transaction domain
 	if transaction.Type() != domain.TransactionTypeIncome {
 		return errors.New("income insert type is invalid")
 	}
-	return t.insertCategorizedTransaction(ctx, transaction)
+	return t.insertTransaction(ctx, transaction)
 }
 func (t *incomeTransaction) MarkIncomeReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
 	return t.markTransactionReferencesUsed(ctx, transaction, transaction.DestinationAccountID())

@@ -23,7 +23,12 @@ describe("generated TransactionDetail production compatibility", () => {
     const hash = createHash("sha1").update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest("hex");
     expect(hash).toBe("90c1a4cee9f6f540b10060b7688b944f718458a9");
   });
-  it.each([...jsonFixtures, ...directFixtures()])("matches original guard: $name", ({ value }) => {
+  it.each([...jsonFixtures, ...directFixtures()])("preserves original guard with explicit Transfer reference deltas: $name", ({ name, value }) => {
+    if (name === "transfer null references" || name === "transfer all references") {
+      expect(isTransactionDetailBaseline(value)).toBe(true);
+      expect(isTransactionDetail(value)).toBe(false);
+      return;
+    }
     expect(isTransactionDetail(value)).toBe(isTransactionDetailBaseline(value));
   });
   it.each(jsonFixtures)("does not mutate input: $name", ({ value }) => {

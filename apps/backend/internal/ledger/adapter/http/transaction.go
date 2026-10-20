@@ -38,11 +38,16 @@ func parseTransactionFields(c *echo.Context, rawAmount, rawOccurred string) (int
 	return amount, occurred, keys[0], nil
 }
 
-func publicTransactionError(err error, accountField string) error {
+func publicTransactionError(err error, accountField string, extraAccountFields ...string) error {
 	var validation *application.ValidationError
 	if errors.As(err, &validation) {
 		fields := map[string][]string{}
 		for name, codes := range validation.FieldErrors {
+			for _, field := range extraAccountFields {
+				if name == field {
+					fields[name] = append([]string(nil), codes...)
+				}
+			}
 			switch name {
 			case accountField, "categoryId", "amountMinor", "note", "occurredAt", "idempotencyKey":
 				fields[name] = append([]string(nil), codes...)

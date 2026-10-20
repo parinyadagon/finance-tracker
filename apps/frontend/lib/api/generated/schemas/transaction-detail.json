@@ -57,6 +57,34 @@
         },
         "type": "object"
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "transfer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sourceAccountId": {
+            "type": "string"
+          },
+          "destinationAccountId": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
     }
   ],
   "properties": {

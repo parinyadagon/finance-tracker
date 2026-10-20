@@ -35,7 +35,7 @@ func TestFormPreferencesHTTPLogsOnlyTheMatchedRoute(t *testing.T) {
 }
 
 func TestFormPreferencesHTTPRejectsUnsupportedOrRepeatedTypeWithoutReading(t *testing.T) {
-	for _, query := range []string{"", "?type=transfer", "?type=expense&type=income"} {
+	for _, query := range []string{"", "?type=adjustment", "?type=expense&type=income"} {
 		u := &formPreferenceUseCase{}
 		var logs bytes.Buffer
 		response := httptest.NewRecorder()

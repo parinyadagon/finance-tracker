@@ -46,8 +46,19 @@ func refineTransactionDetail(s *jsonschema.Schema) error {
 	s.AllOf = []*jsonschema.Schema{
 		detailReferences("income", "sourceAccountId", "destinationAccountId"),
 		detailReferences("expense", "destinationAccountId", "sourceAccountId"),
+		transferDetailReferences(),
 	}
 	return nil
+}
+
+func transferDetailReferences() *jsonschema.Schema {
+	condition := orderedmap.New[string, *jsonschema.Schema]()
+	condition.Set("type", &jsonschema.Schema{Type: "string", Const: "transfer"})
+	fields := orderedmap.New[string, *jsonschema.Schema]()
+	fields.Set("sourceAccountId", &jsonschema.Schema{Type: "string"})
+	fields.Set("destinationAccountId", &jsonschema.Schema{Type: "string"})
+	fields.Set("categoryId", &jsonschema.Schema{Type: "null"})
+	return &jsonschema.Schema{If: &jsonschema.Schema{Type: "object", Properties: condition, Required: []string{"type"}}, Then: &jsonschema.Schema{Type: "object", Properties: fields}}
 }
 
 func detailReferences(kind, empty, populated string) *jsonschema.Schema {

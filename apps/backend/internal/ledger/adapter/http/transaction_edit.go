@@ -58,10 +58,17 @@ func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, 
 		if request.Version < 1 {
 			fields["version"] = []string{"invalid"}
 		}
+		category := ""
+		if request.CategoryID != nil {
+			category = *request.CategoryID
+		}
+		if request.Type == "transfer" && request.CategoryID != nil {
+			fields["categoryId"] = []string{"invalid"}
+		}
 		if len(fields) > 0 {
 			return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", fields)
 		}
-		result, err := service.UpdateTransaction(c.Request().Context(), owner, c.Param("id"), application.UpdateTransactionInput{Type: request.Type, SourceAccountID: request.SourceAccountID, DestinationAccountID: request.DestinationAccountID, CategoryID: request.CategoryID, AmountMinor: amount, Note: request.Note, OccurredAt: occurred, Version: request.Version})
+		result, err := service.UpdateTransaction(c.Request().Context(), owner, c.Param("id"), application.UpdateTransactionInput{Type: request.Type, SourceAccountID: request.SourceAccountID, DestinationAccountID: request.DestinationAccountID, CategoryID: category, AmountMinor: amount, Note: request.Note, OccurredAt: occurred, Version: request.Version})
 		if err != nil {
 			var conflict *application.TransactionConflictError
 			if errors.As(err, &conflict) {

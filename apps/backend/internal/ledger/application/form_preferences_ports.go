@@ -7,5 +7,5 @@ import (
 )
 
 type FormPreferencesReader interface {
-	ReadFormPreferences(context.Context, domain.UserID, domain.CategoryType) (FormPreferencesResult, error)
+	ReadFormPreferences(context.Context, domain.UserID, domain.TransactionType) (FormPreferencesResult, error)
 }

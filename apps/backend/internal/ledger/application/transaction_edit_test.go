@@ -52,9 +52,15 @@ func (s *editStub) ReadTransactionForUpdate(_ context.Context, _ domain.UserID, 
 	return s.fresh, s.step("fresh")
 }
 func (s *editStub) LockEditAccount(_ context.Context, _ domain.UserID, id domain.AccountID) (domain.FinancialAccount, error) {
+	if s.fail == "missing-account:"+string(id) {
+		return domain.FinancialAccount{}, ErrAccountNotFound
+	}
 	return s.accounts[id], s.step("account:" + string(id))
 }
 func (s *editStub) LockEditCategory(_ context.Context, _ domain.UserID, id domain.CategoryID) (domain.Category, error) {
+	if s.fail == "missing-category:"+string(id) {
+		return domain.Category{}, ErrCategoryNotFound
+	}
 	return s.categories[id], s.step("category:" + string(id))
 }
 func (s *editStub) UpdateTransaction(_ context.Context, t domain.Transaction) (bool, error) {
