@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { expect, type Page, type Route, type TestInfo } from "@playwright/test";
+import { expect, type Page, type Response, type Route, type TestInfo } from "@playwright/test";
 import type { CreateAccountRequest, UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { isAccountList, isAccountSummary } from "@/lib/api/account";
 import { isTransactionDetail } from "@/lib/api/transaction";
@@ -14,6 +14,7 @@ type Receipt = { step: string; expected: MoneyExpectation; actual: MoneyExpectat
 type WireEvidence = { step: string; requests: number; sameKey?: boolean; sameBody?: boolean; sameResult?: boolean; status?: number };
 type ConsoleMessage = { type: () => string; text: () => string };
 type WireAttempt = { key: string | undefined; body: string | null; status: number; result: unknown };
+type FailedResponse = { method: string; path: string; status: number; resourceType: string };
 
 async function hydrate(page: Page, button: string, field: string) {
   await expect.poll(async () => {
@@ -44,7 +45,9 @@ export async function signInTransferFixture(page: Page, identity: TransferFixtur
     expect((await response).status()).toBe(200);
     await expect(page).not.toHaveURL(/\/login$/);
   }
-  if (new URL(page.url()).pathname === "/onboarding") {
+  const onboarding = page.getByRole("button", { name: "สร้างบัญชีแรก", exact: true });
+  await expect(onboarding.or(page.getByRole("heading", { name: /ภาพรวมเดือน/ }))).toBeVisible();
+  if (await onboarding.isVisible()) {
     await hydrate(page, "สร้างบัญชีแรก", "ชื่อบัญชี");
     await page.getByLabel("ชื่อบัญชี", { exact: true }).fill("FT16 fixture base");
     await page.getByRole("button", { name: "เงินสด", exact: true }).click();
@@ -98,7 +101,7 @@ function gate() {
   return { promise, release };
 }
 async function holdCommit(page: Page, path: string, method: "POST" | "PATCH", status: number, finish: "abort" | "fulfill" = "abort") {
-  const committed = gate(), release = gate(), completed = gate();
+  const release = gate(), completed = gate();
   const attempts: WireAttempt[] = [];
   const target = resolveAPIRequestTarget(new URL(page.url()).origin);
   const pattern = `**${path}`;
@@ -110,14 +113,18 @@ async function holdCommit(page: Page, path: string, method: "POST" | "PATCH", st
     expect(response.status()).toBe(status);
     attempts.push({ key: headers["idempotency-key"], body: route.request().postData(), status: response.status(), result });
     if (attempts.length === 1) {
-      committed.release(); await release.promise;
+      await release.promise;
       try { if (finish === "fulfill") await route.fulfill({ response }); else await route.abort("failed"); }
       catch (error) { if (finish !== "fulfill" || new URL(page.url()).pathname !== "/login") throw error; }
       finally { completed.release(); }
     } else await route.fulfill({ response });
   };
   await page.route(pattern, handler);
-  return { attempts, committed: committed.promise, release: release.release, completed: completed.promise, remove: () => page.unroute(pattern, handler) };
+  return {
+    attempts,
+    committed: () => expect.poll(() => attempts.length, { message: `FT16 ${method} ${path} committed exactly once` }).toBe(1),
+    release: release.release, completed: completed.promise, remove: () => page.unroute(pattern, handler),
+  };
 }
 
 async function fillTransfer(page: Page, source: string, destination: string, amount: string, note: string) {
@@ -131,11 +138,16 @@ async function fillTransfer(page: Page, source: string, destination: string, amo
 export async function runTransferOracle(page: Page, foreignPage: Page, owner: TransferFixtureIdentity, info: TestInfo) {
   const marker = `FT16-${randomUUID()}`;
   const receipts: Receipt[] = [], consoleErrors: string[] = [], pageErrors: string[] = [];
+  const failedResponses: FailedResponse[] = [];
   const wireEvidence: WireEvidence[] = [];
   const captureConsole = (message: ConsoleMessage) => {
     if (message.type() === "error") consoleErrors.push(message.text().replace(/https?:\/\/[^\s]+/g, value => { try { return new URL(value).pathname; } catch { return "[url]"; } }));
   };
+  const captureResponse = (response: Response) => {
+    if (response.status() >= 400) failedResponses.push({ method: response.request().method(), path: new URL(response.url()).pathname, status: response.status(), resourceType: response.request().resourceType() });
+  };
   page.on("console", captureConsole); page.on("pageerror", error => pageErrors.push(error.name));
+  page.on("response", captureResponse);
   const unrelatedAccounts = await accounts(page);
   const unrelatedTotal = unrelatedAccounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0));
   const baselinePage = await read(page, "/api/transactions?pageSize=20");
@@ -179,7 +191,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
       await page.getByRole("button", { name: "บันทึกการโอนเงิน", exact: true }).focus();
       await page.keyboard.press("Enter");
       await page.locator("form").evaluate(form => { if (!(form instanceof HTMLFormElement)) throw new Error("Transfer form missing"); form.requestSubmit(); });
-      await create.committed;
+      await create.committed();
       expect(create.attempts).toHaveLength(1);
       await page.getByRole("tab", { name: "รายรับ", exact: true }).click();
       create.release(); await create.completed;
@@ -212,11 +224,16 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     await check("T2 B to A40", { a: "94000", b: "206000", total: "300000" }, 2, id, 1);
 
     await page.goto(`/transactions/${id}/edit`);
-    await page.getByLabel("จำนวนเงิน (บาท)", { exact: true }).fill("150");
+    const editAmount = page.getByLabel("จำนวนเงิน (บาท)", { exact: true });
+    await expect(editAmount).toHaveValue("100.00");
+    await editAmount.focus();
+    await editAmount.press("ControlOrMeta+A");
+    await editAmount.pressSequentially("150");
+    await expect(editAmount).toHaveValue("150");
     const edit = await holdCommit(page, `/api/transactions/${id}`, "PATCH", 200);
     try {
       await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
-      await edit.committed; edit.release(); await edit.completed;
+      await edit.committed(); edit.release(); await edit.completed;
       await expect(page.getByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
       await page.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด", exact: true }).click();
       await page.getByRole("button", { name: "ใช้ผลล่าสุดและกลับรายการ", exact: true }).click();
@@ -240,6 +257,7 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     for (const conversion of conversions) {
       const before = await detail(page, id);
       await page.goto(`/transactions/${id}/edit`);
+      await expect(editAmount).toHaveValue("150.00");
       await page.getByRole("button", { name: conversion.label, exact: true }).click();
       if (conversion.type !== "income") await chooseOption(page, page.getByLabel("บัญชีต้นทาง", { exact: true }), a.id);
       if (conversion.type !== "expense") await chooseOption(page, page.getByLabel("บัญชีปลายทาง", { exact: true }), b.id);
@@ -267,10 +285,17 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     await capture("ft16-mobile-two-logical-transactions");
     const row = page.getByRole("listitem").filter({ hasText: `${marker} T1` });
     await row.getByRole("button", { name: /^ลบรายการ/ }).click();
+    const deletion = page.waitForResponse(value => value.url().endsWith(`/api/transactions/${id}`) && value.request().method() === "DELETE");
     await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
+    expect((await deletion).status()).toBe(200);
+    const undo = page.locator(`button[aria-describedby="undo-summary-${id}"]`);
+    await expect(undo).toBeVisible();
+    await expect(undo).toBeEnabled();
     await expect(row).toHaveCount(0);
     await check("Delete whole T1", { a: "104000", b: "196000", total: "300000" }, 1);
-    await page.locator(`button[aria-describedby="undo-summary-${id}"]`).click();
+    const restoration = page.waitForResponse(value => value.url().endsWith("/api/transactions/undo") && value.request().method() === "POST");
+    await undo.click();
+    expect((await restoration).status()).toBe(200);
     await expect(row).toHaveCount(1);
     await check("Undo restores both roles", { a: "89000", b: "211000", total: "300000" }, 2, id, version + 2);
     await page.reload();
@@ -312,8 +337,9 @@ export async function runTransferOracle(page: Page, foreignPage: Page, owner: Tr
     expect(consoleErrors.filter(value => !value.includes("net::ERR_FAILED") && !value.includes("409"))).toEqual([]);
   } finally {
     page.off("console", captureConsole);
+    page.off("response", captureResponse);
     const path = info.outputPath("ft16-receipts.json");
-    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, pageErrors, consoleErrors, ownerAcceptance: "PENDING" }, null, 2));
+    await writeFile(path, JSON.stringify({ scope: "isolated public-API-seeded A/B pair; unrelated accounts excluded", receipts, wireEvidence, pageErrors, consoleErrors, failedResponses, ownerAcceptance: "PENDING" }, null, 2));
     await info.attach("ft16-redacted-receipts", { path, contentType: "application/json" });
   }
 }
@@ -328,7 +354,7 @@ async function lateSessionProbe(page: Page, owner: TransferFixtureIdentity, mark
   page.on("dialog", onDialog);
   try {
     await page.getByRole("button", { name: "บันทึกการโอนเงิน", exact: true }).click();
-    await held.committed;
+    await held.committed();
     const response = held.attempts[0].result;
     if (!isTransferResponse(response)) throw new Error("FT16 late commit response invalid");
     const logout = page.waitForResponse(value => value.url().endsWith("/api/auth/logout") && value.request().method() === "POST");
