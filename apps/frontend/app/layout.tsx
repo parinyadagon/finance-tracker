@@ -1,9 +1,9 @@
-import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Thai, Geist_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
 
 import { parseThemePreference, THEME_COOKIE_NAME } from "@/lib/theme";
+import { DocumentCSPProvider } from "@/providers/document-csp-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 
 import "./globals.css";
@@ -47,9 +47,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${notoSansThai.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <CSPProvider nonce={nonce}>
+        <DocumentCSPProvider initialNonce={nonce}>
           <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
-        </CSPProvider>
+        </DocumentCSPProvider>
       </body>
     </html>
   );
