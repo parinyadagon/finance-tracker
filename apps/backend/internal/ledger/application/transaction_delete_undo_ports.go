@@ -27,6 +27,3 @@ type TransactionLifecycleUnitOfWork interface {
 }
 
 type UndoTokenGenerator interface{ NewUndoToken() (string, error) }
-type TransactionCleanupStore interface {
-	CleanupExpiredTransactions(context.Context, int) (int64, error)
-}

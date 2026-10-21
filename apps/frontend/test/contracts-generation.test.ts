@@ -118,7 +118,7 @@ describe("actual generated contract inventory", () => {
     await writeFile(platformPath, platform.replace("map[string][]string", "map[string][]int"));
     await expect(generateContracts(join(fixtureRoot, "changed-errors"), source)).rejects.toThrow("cannot use fieldErrors");
     await writeFile(platformPath, platform);
-    const dtoPath = join(source, "apps/backend/internal/ledger/adapter/http/contract.go");
+    const dtoPath = join(source, "apps/backend/internal/ledger/adapter/http/transaction_dto.go");
     const dto = await readFile(dtoPath, "utf8");
     await writeFile(dtoPath, dto.replace('json:"note" tstype:', 'json:"memo" tstype:'));
     const changed = join(fixtureRoot, "dto");
@@ -139,9 +139,11 @@ describe("actual generated contract inventory", () => {
     expect(nestedPage.properties.items["x-ecmascript-array-every"].properties.compatibilityProbe).toEqual({ type: "string" });
     await expect(compareContracts(output, nonnullable)).rejects.toThrow("changed: schemas/transaction-page.json");
     await writeFile(dtoPath, dto);
-    await writeFile(dtoPath, dto.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
+    const accountDTOPath = join(source, "apps/backend/internal/ledger/adapter/http/account_dto.go");
+    const accountDTO = await readFile(accountDTOPath, "utf8");
+    await writeFile(accountDTOPath, accountDTO.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
     await expect(generateContracts(join(fixtureRoot, "account-dto"), source)).rejects.toThrow("schema refinement: missing hasBeenUsed");
-    await writeFile(dtoPath, dto);
+    await writeFile(accountDTOPath, accountDTO);
     const registryPath = join(source, "apps/backend/cmd/contractschema/registry.go");
     const registry = await readFile(registryPath, "utf8");
     const multiRegistry = registry.replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', 'ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"\n platformhttp "finance-tracker/apps/api/internal/platform/httpapi"\n "github.com/invopop/jsonschema"').replace('ledgercontracts.TransactionDetail()', 'ledgercontracts.TransactionDetail(), contractschema.For[platformhttp.ErrorResponse]("platform-error", func(*jsonschema.Schema) error { return nil })');

@@ -104,7 +104,7 @@ Ledger implementation ปัจจุบันแยก `OnboardingService` แ�
 | HTTP route implementation | `income_create_handler.go`, `transaction_list_handler.go` |
 | Persistence capability implementation | `income_create_repository.go`, `transaction_list_repository.go` |
 | Dedicated transaction scope เมื่อแยกเป็นหน้าที่เฉพาะ | `<capability>_unit_of_work.go` |
-| HTTP DTO | `auth_dto.go`, `platform_dto.go`; Ledger DTO ยังอยู่ใน `contract.go` ระหว่างรอแยก responsibility |
+| HTTP DTO | `auth_dto.go`, `platform_dto.go`; Ledger ใช้ `account_dto.go`, `onboarding_dto.go`, `transaction_dto.go` |
 | Build-only schema overlay | `transaction_detail_schema.go`, `auth_response_schema.go` ภายใน `contracts/` เดิม |
 | Runtime schema readiness | `schema_readiness_checker.go` |
 
@@ -112,7 +112,9 @@ Ledger implementation ปัจจุบันแยก `OnboardingService` แ�
 
 Support files ใช้หน้าที่จริง เช่น `_policy.go`, `_validation.go`, `_mapping.go`, `_guard.go`, `_worker.go`, `_generator.go` หรือ `_adapter.go` ไม่เรียกทุก helper ว่า service และไม่เรียก technical adapter ทุกตัวว่า repository ส่วนชื่อ role ที่ชัดใน technical package เช่น `server.go`, `renderer.go`, `runner.go` และ `policy.go` ใช้ต่อได้
 
-ระยะ rename ย้ายเฉพาะไฟล์และ companion tests โดยคง package, declarations, signatures, JSON tags, SQL และพฤติกรรมเดิม ยังไม่แยก responsibility ของ `read_views.go`, `transaction_edit.go`, PostgreSQL `transaction_lifecycle.go`, `account_transaction.go`, Ledger `contract.go`, Auth `login_security.go` และ Platform Idempotency `store.go` รวม application ports ของ edit/lifecycle และ PostgreSQL `account_edit.go`/`transaction.go` ที่เกี่ยวข้อง ชื่อเดิมของกลุ่มนี้คงไว้จนกว่าจะทำระยะแยก responsibility
+หลังระยะ rename แยก responsibility กลุ่มแรกแล้ว: Ledger HTTP DTO แยกตาม Account, Onboarding และ Transaction; application ports แยก Detail จาก Edit และ Cleanup จาก Delete/Undo; Auth แยก progressive delay policy จาก identifier normalization; Platform Idempotency แยก Store contracts จาก key validation ทั้งหมดยังคง package, declarations, signatures, JSON tags และพฤติกรรมเดิม ไม่มี service types หรือชั้นเรียกใหม่
+
+ไฟล์ที่ยังรอแยกคือ `read_views.go` และ `transaction_edit.go` ใน application/HTTP รวม PostgreSQL `read_views.go`, `transaction_edit.go`, `transaction_lifecycle.go`, `account_transaction.go`, `account_edit.go` และ `transaction.go` ชื่อเดิมของกลุ่มนี้คงไว้จนกว่าจะทำระยะถัดไป
 
 Tests ใช้ชื่อ capability/role/scenario และลงท้าย `_test.go` ส่วน integration tests ใช้ `_integration_test.go` ตาม convention แต่ suffix นี้ไม่แยก execution ให้อัตโนมัติ Tests ที่ตรวจหลาย capabilities คงชื่อ scenario ได้ และต้องอ่าน scope จริงก่อน rename ไม่แทน prefix เพียงอย่างเดียว
 

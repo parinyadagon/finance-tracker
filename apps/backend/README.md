@@ -1,6 +1,6 @@
 # Backend
 
-ชื่อไฟล์ใน `internal` ใช้ role suffix เช่น `_service.go`, `_ports.go`, `_handler.go` และ `_repository.go` ตาม [Backend file naming](../../docs/architecture/backend-architecture.md#ชื่อไฟล์ใน-internal) ระยะนี้ย้ายเฉพาะชื่อไฟล์และ companion tests; ไฟล์ที่รอแยก responsibility ยังใช้ชื่อเดิม และไม่มีการเปลี่ยน package หรือ public API จากการตั้งชื่อ
+ชื่อไฟล์ใน `internal` ใช้ role suffix เช่น `_service.go`, `_ports.go`, `_handler.go` และ `_repository.go` ตาม [Backend file naming](../../docs/architecture/backend-architecture.md#ชื่อไฟล์ใน-internal) ซึ่งระบุสถานะการแยก responsibility และไฟล์ที่ยังรอแยก การจัดไฟล์คง package และ public API เดิม
 
 PAR-131 เพิ่ม Transfer create API และการแก้ข้าม Income/Expense/Transfer ใน Backend แล้ว หนึ่ง Transfer เก็บเป็นหนึ่ง transaction row และใช้ Delete/Undo เดิมกับทั้งสองบัญชี รายละเอียด API อยู่ใน [Transfer และ conversion](#transfer-และ-conversion-par-131) ส่วนการตรวจรับ UI และผลรวมยังรอ validation ของงานนี้
 
@@ -74,7 +74,10 @@ Ledger application ใช้รูปแบบเดียวกันทุก 
 | [expense_create_ports.go](internal/ledger/application/expense_create_ports.go) | `ExpenseTransaction`, `ExpenseUnitOfWork` |
 | [transfer_create_ports.go](internal/ledger/application/transfer_create_ports.go) | `TransferTransaction`, `TransferUnitOfWork` |
 | [income_expense_create_ports.go](internal/ledger/application/income_expense_create_ports.go) | private `categorizedTransaction` ที่ Income/Expense ใช้ร่วมกัน |
-| [transaction_edit_ports.go](internal/ledger/application/transaction_edit_ports.go) | `TransactionDetailReader`, `TransactionEditTransaction`, `TransactionEditUnitOfWork` |
+| [transaction_detail_ports.go](internal/ledger/application/transaction_detail_ports.go) | `TransactionDetailReader` |
+| [transaction_edit_ports.go](internal/ledger/application/transaction_edit_ports.go) | `TransactionEditTransaction`, `TransactionEditUnitOfWork` |
+| [transaction_delete_undo_ports.go](internal/ledger/application/transaction_delete_undo_ports.go) | `TransactionLifecycleTransaction`, `TransactionLifecycleUnitOfWork`, `UndoTokenGenerator` |
+| [transaction_cleanup_ports.go](internal/ledger/application/transaction_cleanup_ports.go) | `TransactionCleanupStore` |
 | [transaction_list_ports.go](internal/ledger/application/transaction_list_ports.go) | `TransactionListReader` |
 | [read_views_ports.go](internal/ledger/application/read_views_ports.go) | `TransactionReader` |
 | [transaction_form_preferences_ports.go](internal/ledger/application/transaction_form_preferences_ports.go) | `FormPreferencesReader` |
@@ -112,7 +115,7 @@ Adjustment mutation และ Budget/Reports ยังไม่รวมใน A
 
 ## Income application capability
 
-[IncomeService](internal/ledger/application/income_create_service.go) รับ authenticated User ID, idempotency key และ command ที่มี destination account/category IDs, `AmountMinor` แบบ `int64`, optional note และ `OccurredAt` แบบ `time.Time` โดย [Income HTTP adapter](internal/ledger/adapter/http/income_create_handler.go) แปลง `amountMinor` decimal string และ RFC3339 instant ก่อนส่ง command; [Go DTOs](internal/ledger/adapter/http/contract.go) ใช้ generate TypeScript contracts สำหรับ FT-10D
+[IncomeService](internal/ledger/application/income_create_service.go) รับ authenticated User ID, idempotency key และ command ที่มี destination account/category IDs, `AmountMinor` แบบ `int64`, optional note และ `OccurredAt` แบบ `time.Time` โดย [Income HTTP adapter](internal/ledger/adapter/http/income_create_handler.go) แปลง `amountMinor` decimal string และ RFC3339 instant ก่อนส่ง command; [Go DTOs](internal/ledger/adapter/http/transaction_dto.go) ใช้ generate TypeScript contracts สำหรับ FT-10D
 
 - Validate/normalize UUIDs, Unicode NFC note และ UTC instant แล้ว hash canonical payload ก่อนเปิด transaction
 - [Ledger adapter](internal/ledger/adapter/postgres/income_create_repository.go) เปิด `READ COMMITTED` อย่าง explicit; application จอง key ผ่าน [Platform adapter](internal/platform/idempotency/postgres_store_adapter.go) ก่อนล็อก Account ด้วย protocol เดียวกับ account edit และล็อก income Category
@@ -141,7 +144,7 @@ Routes ทั้งหมดใช้ session lookup เดิม; POST ใช�
 - `GET /api/categories/expense` คืน active Expense categories ของ session owner มี `id/name/color/icon/version` เรียง `name_normalized,id`; ไม่มีหมวด Income, archived หรือหมวดของผู้อื่น และตอบ `[]` เมื่อไม่มีตัวเลือก
 - ใช้ session/CSRF/Origin/Fetch Metadata, strict JSON, body limit และ safe errors เช่นเดียวกับ Income; reference ที่ไม่มี archived หรือเป็นของผู้อื่นคืน `422 VALIDATION_ERROR` ที่ `sourceAccountId` หรือ `categoryId`; key เดิม payload ต่างคืน `409 IDEMPOTENCY_CONFLICT`
 - รายการล่าสุดแสดง Expense พร้อม source account/category labels และ destination เป็น null; account list/update/conflict derive ยอดด้วยเครื่องหมายลบของ Expense ยอดติดลบยังบันทึกได้เมื่อไม่เกิน signed `int64`; underflow/overflow คืน validation ที่ `amountMinor` และ rollback Transaction/markers/claim
-- [Go DTOs](internal/ledger/adapter/http/contract.go) generate `CreateExpenseRequest`, `ExpenseResponse`, `ExpenseCategoryResponse` ใน [ledger.ts](../frontend/lib/api/generated/ledger.ts) โดย schema อยู่ที่ migration version 6 เดิม ไม่มี mutable balance
+- [Go DTOs](internal/ledger/adapter/http/transaction_dto.go) generate `CreateExpenseRequest`, `ExpenseResponse`, `ExpenseCategoryResponse` ใน [ledger.ts](../frontend/lib/api/generated/ledger.ts) โดย schema อยู่ที่ migration version 6 เดิม ไม่มี mutable balance
 
 หลักฐาน TDG, tests และข้อจำกัดอยู่ใน [FT-11A validation](../../docs/product/ft-11a-validation.md) ส่วน Expense UI/Mobile อยู่ FT-11B และการตรวจรับ FT-11 รวมอยู่ FT-11C
 
@@ -309,7 +312,7 @@ GET/PATCH Transaction detail/edit ที่ router match ใช้ route templat
 
 Empty string fields หมายถึงไม่กรอง/default แต่ `page`/`pageSize` ที่ส่งเป็นค่าว่างหรือ 0 ไม่ valid; unknown/repeated fields และ malformed URL encoding ตอบ `422 VALIDATION_ERROR` โดย unknown/malformed query ใช้ `fieldErrors.query` ไม่ echo raw keys/values การอ้าง UUID ที่มีรูปแบบถูกต้องแต่ไม่พบหรือเป็นของผู้อื่นให้ผลลัพธ์ว่างเหมือนกัน ไม่เปิดเผย owner; ตัวเลือกกรองคืนเฉพาะข้อมูลของ session owner
 
-Response คือ `{ items, total, page, pageSize, hasNextPage }`; `total` เป็น decimal string เพื่อคงจำนวนที่เกิน JavaScript safe integer ส่วน `page`/`pageSize` เป็น numbers และ `hasNextPage` เป็น boolean `items` ใช้ [TransactionSummaryResponse](internal/ledger/adapter/http/contract.go) เดิมรวม ID/version, amount decimal string, UTC RFC3339Nano instant, nullable account/category labels และ note หน้าว่างยังคืน `items: []` กับ total ที่ถูกต้อง; เกินหน้าสุดท้ายไม่ย้อนหน้าโดย API
+Response คือ `{ items, total, page, pageSize, hasNextPage }`; `total` เป็น decimal string เพื่อคงจำนวนที่เกิน JavaScript safe integer ส่วน `page`/`pageSize` เป็น numbers และ `hasNextPage` เป็น boolean `items` ใช้ [TransactionSummaryResponse](internal/ledger/adapter/http/transaction_dto.go) เดิมรวม ID/version, amount decimal string, UTC RFC3339Nano instant, nullable account/category labels และ note หน้าว่างยังคืน `items: []` กับ total ที่ถูกต้อง; เกินหน้าสุดท้ายไม่ย้อนหน้าโดย API
 
 ลำดับที่ครบทุก tie คือ `occurred_at DESC, id DESC` สำหรับ newest และกลับทั้งคู่สำหรับ oldest; amount-desc ใช้ `amount_minor DESC, occurred_at DESC, id DESC` และ amount-asc กลับทั้งสามคอลัมน์ จำนวนเงินใช้ magnitude ที่เก็บใน schema เดิม; Adjustment แยกทิศทางบวก/ลบด้วย destination/source account ส่วน Transfer คงทั้งต้นทางและปลายทางใน representation
 
