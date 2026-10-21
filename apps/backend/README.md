@@ -1,5 +1,7 @@
 # Backend
 
+PAR-131 เพิ่ม Transfer create API และการแก้ข้าม Income/Expense/Transfer ใน Backend แล้ว หนึ่ง Transfer เก็บเป็นหนึ่ง transaction row และใช้ Delete/Undo เดิมกับทั้งสองบัญชี รายละเอียด API อยู่ใน [Transfer และ conversion](#transfer-และ-conversion-par-131) ส่วนการตรวจรับ UI และผลรวมยังรอ validation ของงานนี้
+
 PAR-225 เพิ่ม build-only Auth/Platform overlays ใน [catalog](cmd/contractschema/registry.go) เดิม ไม่เปลี่ยน DTO wire fields หรือเพิ่ม schema dependencies เข้า production API ดู [inventory และ compatibility](../../docs/architecture/auth-platform-response-validation.md).
 
 PAR-223 เพิ่ม build-only Transaction overlays อีกเก้า roots และ nested DTO nullability ใน renderer โดยไม่เปลี่ยน HTTP wire fields หรือ SQL ดู [inventory และ compatibility](../../docs/architecture/transaction-response-validation.md).
@@ -18,7 +20,7 @@ FT-14 เพิ่ม Delete/Undo สำหรับ Transaction ทั้งส
 
 Go API ของ Finance Tracker ปัจจุบันมี Backend Foundation, Auth lifecycle ตั้งแต่ Public Sign Up ถึง Change Password และ Ledger foundation/application/persistence/HTTP สำหรับ Onboarding, การสร้างบัญชีการเงินหลายบัญชี และการแก้บัญชีพร้อม version conflict: configuration, PostgreSQL connection pool ผ่าน SQLx/pgx, embedded Goose migrations, schema-aware JSON health endpoints, CSRF bootstrap/request protection, PostgreSQL rate-limit guard, atomic session mutation, generated TypeScript contracts, request ID, structured logging, panic recovery และ graceful shutdown พร้อม Air สำหรับ Dev และ Docker image สำหรับ Preview
 
-Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว FT-10A–C มี Transaction/Idempotency schema, Income Domain/application/PostgreSQL capability, authenticated Income HTTP API และ read views ขั้นต่ำสำหรับหมวดรายรับ รายการล่าสุด และ derived account balance แล้ว FT-10D เพิ่ม UI สำหรับสร้าง Income และอ่านรายการล่าสุด; FT-11A เพิ่ม Expense Domain/application/PostgreSQL/HTTP และ generated contracts พร้อมอ่านหมวดรายจ่าย ส่วน `budgets`, mutable `current_balance`, mutation APIs ของ Transfer/Adjustment กับ API สำหรับ archive/unarchive/delete บัญชียังไม่มี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
+Health endpoints เชื่อมกับ [Frontend](../frontend/README.md) ผ่านหน้า `/system-status` แล้ว Auth boundary มี CSRF bootstrap, cookie policy, Origin/Fetch Metadata guard, safe error envelope, Public Sign Up, Login ด้วย email/username, session rotation/expiry, Logout และ Change Password ที่เปลี่ยน hash พร้อมยกเลิกทุก session แบบ atomic Frontend มี Settings สำหรับดู profile แบบ read-only และเรียก Change Password แล้ว Ledger มี Onboarding HTTP API สำหรับเตรียม default categories แบบ idempotent, สร้างบัญชีแรกแบบ atomic/concurrency-safe, เพิ่มบัญชีหลัง Onboarding, อ่าน active accounts และแก้บัญชีแบบ optimistic concurrency; Frontend ใช้ generated Ledger contract ในฟอร์ม Onboarding, account gate, Dashboard เริ่มต้น และหน้าดู/เพิ่ม/แก้หลายบัญชีที่ `/settings/accounts` แล้ว FT-10A–C มี Transaction/Idempotency schema, Income Domain/application/PostgreSQL capability, authenticated Income HTTP API และ read views ขั้นต่ำสำหรับหมวดรายรับ รายการล่าสุด และ derived account balance แล้ว FT-10D เพิ่ม UI สำหรับสร้าง Income และอ่านรายการล่าสุด; FT-11A เพิ่ม Expense Domain/application/PostgreSQL/HTTP และ generated contracts พร้อมอ่านหมวดรายจ่าย ส่วน `budgets`, mutable `current_balance`, mutation API ของ Adjustment กับ API สำหรับ archive/unarchive/delete บัญชียังไม่มี ผลตรวจ full-stack และสิ่งที่รอตรวจรับ FT-09 อยู่ใน [บันทึก validation](../../docs/product/ft-09-validation.md) ส่วน [PRD](../../docs/product/prd-thai.md) เป็น source of truth ของ requirements และ business rules
 
 ## โครงสร้างที่มีอยู่
 
@@ -34,10 +36,10 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 | [internal/auth/adapter/password](internal/auth/adapter/password/) | Argon2id hash/verify และ bounded concurrency/cancellation โดย implement password ports ของ application |
 | [internal/auth/adapter/http](internal/auth/adapter/http/) | Auth HTTP routes/DTOs, request validation และ session/CSRF cookie handling |
 | [internal/auth/adapter/postgres](internal/auth/adapter/postgres/) | PostgreSQL adapters สำหรับ session, registration, login, logout, password change, rate limiting และ Auth schema readiness |
-| [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names, date-only value object และ Income/Expense Transaction/AmountMinor/TransactionNote ที่ตรวจ ownership, active references และเวลา Asia/Bangkok โดยรับ server clock จาก caller |
+| [internal/ledger/domain](internal/ledger/domain/) | Domain types/invariants ขั้นต่ำของ Financial Account, Category, signed Opening Balance, normalized names, date-only value object และ Income/Expense/Transfer Transaction/AmountMinor/TransactionNote ที่ตรวจ ownership, active references และเวลา Asia/Bangkok โดยรับ server clock จาก caller |
 | [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding/เพิ่ม/แก้บัญชี use cases, transaction ports, Income/Expense use cases ที่ใช้ orchestration ร่วมเพื่อประสาน atomic claim/locking/replay/rollback และ read-view ports สำหรับหมวด/รายการล่าสุด/บัญชี |
-| [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account/Income/Expense/read routes, strict JSON decoding, decimal-string DTOs และ safe error mapping รวม idempotency/version conflict |
-| [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness, repositories สำหรับ default categories/บัญชี/create Income/Expense และ owner-scoped read views ที่ derive balance จาก Opening Balance กับ non-deleted Transactions |
+| [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account/Income/Expense/Transfer/read routes, strict JSON decoding, decimal-string DTOs และ safe error mapping รวม idempotency/version conflict |
+| [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness, repositories สำหรับ default categories/บัญชี/create Income/Expense/Transfer และ owner-scoped read views ที่ derive balance จาก Opening Balance กับ non-deleted Transactions |
 | [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
 | [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger/Platform idempotency schema checks ภายใน timeout เดียว |
 | [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
@@ -68,6 +70,7 @@ Ledger application ใช้รูปแบบเดียวกันทุก 
 | [account_ports.go](internal/ledger/application/account_ports.go) | `AccountTransaction`, `AccountUnitOfWork`, `AccountReader` |
 | [income_ports.go](internal/ledger/application/income_ports.go) | `IncomeTransaction`, `IncomeUnitOfWork` |
 | [expense_ports.go](internal/ledger/application/expense_ports.go) | `ExpenseTransaction`, `ExpenseUnitOfWork` |
+| [transfer_ports.go](internal/ledger/application/transfer_ports.go) | `TransferTransaction`, `TransferUnitOfWork` |
 | [create_transaction_ports.go](internal/ledger/application/create_transaction_ports.go) | private `categorizedTransaction` ที่ Income/Expense ใช้ร่วมกัน |
 | [transaction_edit_ports.go](internal/ledger/application/transaction_edit_ports.go) | `TransactionDetailReader`, `TransactionEditTransaction`, `TransactionEditUnitOfWork` |
 | [transaction_list_ports.go](internal/ledger/application/transaction_list_ports.go) | `TransactionListReader` |
@@ -82,16 +85,28 @@ PostgreSQL ใช้ concrete [Repository](internal/ledger/adapter/postgres/repo
 
 FT-13A เพิ่มอ่านรายละเอียดและแก้ Income/Expense แล้วใน Backend; หน้าจอแก้ไขและการตรวจรับรวมอยู่ FT-13B/FT-13C ผล TDG/checks และข้อจำกัดอยู่ใน [FT-13A validation](../../docs/product/ft-13a-validation.md)
 
-- `GET /api/transactions/:id` อ่าน non-deleted transaction ของ session owner คืน fields เดียวกับ Transaction summary พร้อม `sourceAccountArchived`, `destinationAccountArchived`, `categoryArchived` และ `version`; รวม labels ของ archived references Path UUID ที่ไม่ถูกต้อง รายการที่ไม่มี/ลบแล้วหรือของผู้ใช้อื่นคืน `404 NOT_FOUND` อ่าน history ของ type อื่นได้ แต่ mutation รอบนี้รองรับเฉพาะ Income/Expense
-- `PATCH /api/transactions/:id` แทน editable fields ทั้งชุด รับ `type` เป็น `income`/`expense`, `sourceAccountId` สำหรับ Expense หรือ `destinationAccountId` สำหรับ Income (อีกด้านต้องว่าง/ไม่ส่ง), `categoryId`, digit-only decimal-string `amountMinor`, optional `note`, RFC3339 `occurredAt` และ `version` ที่อ่านล่าสุด; เมื่อไม่ส่ง note/ส่งค่าว่างจะล้างหมายเหตุ Success คืน detail ที่อัปเดตแล้วด้วย HTTP 200 และคง ID เดิม เพิ่ม version หนึ่งครั้ง
+- `GET /api/transactions/:id` อ่าน non-deleted transaction ของ session owner คืน fields เดียวกับ Transaction summary พร้อม `sourceAccountArchived`, `destinationAccountArchived`, `categoryArchived` และ `version`; รวม labels ของ archived references Path UUID ที่ไม่ถูกต้อง รายการที่ไม่มี/ลบแล้วหรือของผู้ใช้อื่นคืน `404 NOT_FOUND` อ่าน Adjustment ได้ แต่ห้ามแก้หรือแปลงเข้าออก Adjustment
+- `PATCH /api/transactions/:id` แทน editable fields ทั้งชุด รับ `type` เป็น `income`/`expense`/`transfer`, `sourceAccountId` สำหรับ Expense หรือ `destinationAccountId` สำหรับ Income (อีกด้านต้องว่าง/ไม่ส่ง) และ `categoryId` ที่เป็น UUID; Transfer ต้องมีบัญชีทั้งสอง ID ที่ต่างกัน และต้องไม่ส่ง `categoryId` หรือส่ง null เท่านั้น รวม digit-only decimal-string `amountMinor`, optional `note`, RFC3339 `occurredAt` และ `version` ที่อ่านล่าสุด เมื่อไม่ส่ง note/ส่งค่าว่างจะล้างหมายเหตุ Success คืน detail ที่อัปเดตแล้วด้วย HTTP 200 และคง ID เดิม เพิ่ม version หนึ่งครั้ง
 - Routes ใช้ session lookup เดิม; PATCH ใช้ CSRF/Origin/Fetch Metadata protection, strict JSON และ body limit 16 KiB เช่นเดียวกับ Ledger mutations ไม่มี client owner field และไม่ใช้ creation `Idempotency-Key`; UI ต้องอ่านข้อมูลล่าสุดก่อนตัดสินใจ retry เมื่อผล mutation ไม่แน่นอน
 - `409 RESOURCE_CONFLICT` คืน error envelope เดิมพร้อม `currentVersion` และ `currentTransaction` (detail ล่าสุดที่ owner มีสิทธิ์อ่าน); validation คืน 422 พร้อม public field errors และ failure ไม่มี partial write อ่าน owner-scoped latest representation หลังล็อก transaction row ก่อนส่ง conflict
 - Application เปิด `READ COMMITTED`, อ่าน references เดิมเพื่อวางแผนเท่านั้น → ล็อก union บัญชีเดิม/ใหม่ตาม ID → ล็อก Category references ตาม ID → fresh read/lock Transaction → ตรวจ version/account set และ Domain rules → conditional update → ตรวจยอดทุก instant ของทุกบัญชีที่ได้รับผล รวม archived/future instants → ตั้ง usage markers ของ references ใหม่ → อ่าน detail → commit หากรายการเปลี่ยนระหว่างรอ lock ให้ rollback และคืน conflict โดยไม่เพิ่ม lock ผิดลำดับ
-- Archived account/category เดิมคงได้ แต่ห้ามเปลี่ยนไปใช้ archived reference ใหม่ การย้าย references ไม่ล้าง `first_used_at` เดิม และ creation replay metadata คงเดิม; ไม่มี mutable balance/budget usage ใหม่
+- Archived account/category เดิมคงได้ รวมการสลับบทบาทบัญชีเดิมทั้งสองของ Transfer แต่ห้ามเปลี่ยนไปใช้ archived reference ใหม่ การย้าย references ไม่ล้าง `first_used_at` เดิม และ creation replay metadata คงเดิม; ไม่มี mutable balance/budget usage ใหม่
 - Schema คง migration 7 ไม่เพิ่ม migration/dependency; migrator เพิ่ม runtime column-level UPDATE grant เฉพาะ `type`, `amount_minor`, source/destination account, category, note, occurrence, version และ updated timestamp ไม่เปิด UPDATE owner/ID/creation/Undo state หรือ DELETE ต้องรัน migrator ตาม lifecycle ก่อนเปิด API revision นี้แม้ schema migrations เป็น no-op
 - Generated `UpdateTransactionRequest`, `TransactionDetailResponse` และ `TransactionConflictResponse` อยู่ใน [Ledger contracts](../frontend/lib/api/generated/ledger.ts); detail extends summary โดย JSON เป็น fields ระดับบนตาม contract test ไม่ใช่ object summary ซ้อน
 
-ไม่รวม Transfer/Adjustment mutations, ลบ/Undo, lifecycle หรือ UI แก้ไข Budget/Reports จะตรวจผลร่วมเมื่อฟีเจอร์เหล่านั้นมี implementation ตาม [PRD](../../docs/product/prd-thai.md) และ [Edit workflow](../../docs/product/workflows/09-edit-transaction/README.md)
+Adjustment mutation และ Budget/Reports ยังไม่รวมใน API นี้ ดู [PRD](../../docs/product/prd-thai.md) และ [Edit workflow](../../docs/product/workflows/09-edit-transaction/README.md) ส่วน Delete/Undo ที่มี implementation แล้วอยู่ในหัวข้อ FT-14 ด้านล่าง
+
+## Transfer และ conversion (PAR-131)
+
+[TransferService](internal/ledger/application/transfer.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transfer.go) และ [HTTP adapter](internal/ledger/adapter/http/transfer.go) ประกอบใน `cmd/api` แล้ว ใช้ schema และ grants เดิมโดยไม่เพิ่ม migration
+
+- `POST /api/transactions/transfer` รับ `sourceAccountId`, `destinationAccountId`, digit-only decimal-string `amountMinor`, optional `note`, RFC3339 `occurredAt` และ `Idempotency-Key` ตอบ `201 {id, version: 1}` ทั้ง create และ replay ไม่มี category หรือ fee เพิ่มอัตโนมัติ
+- ทั้งสองบัญชีต้อง active และเป็นของ session owner มี ID ต่างกัน เวลาเกิดรายการต้องไม่ก่อน Tracking Start Date ของทั้งสองบัญชี และไม่เกิน server clock ห้านาที Amount/note ใช้กฎเดิม ยอดติดลบยัง valid เมื่ออยู่ใน signed `int64` range
+- Canonical input normalize UUID, NFC note และ UTC instant ก่อน hash โดยใช้ operation `create_transfer` แยกจาก Income/Expense ซึ่งคง canonical bytes เดิม จอง claim ก่อนล็อกบัญชีตาม ID จากน้อยไปมาก แล้ว insert หนึ่ง row ตรวจยอดสะสมทุก instant ของทั้งสองฝั่ง รวม future instants ตั้ง usage markers ทั้งสองบัญชี และ finalize replay metadata ใน transaction เดียว
+- Replay คืน ID/version จาก create เดิมแม้รายการถูกแก้หรือลบแล้ว โดยไม่ตรวจ active references ซ้ำ Key เดิมกับ canonical payload ต่างคืน `409 IDEMPOTENCY_CONFLICT` Failure ระหว่าง insert, marker, finalize หรือ commit rollback ทั้ง row, claim และ markers
+- PATCH แปลงข้าม Income/Expense/Transfer ได้หกทิศทางผ่าน `TransactionReferences` และ Domain `Edit` เดียว คง ID เพิ่ม version หนึ่งครั้ง และเขียน unused account/category เป็น SQL NULL Transfer detail คืน category เป็น null และมีทั้งสองบัญชี
+- `GET /api/transactions/form-preferences?type=transfer` คืน source ล่าสุดใน `lastAccountId` และ `categoryIds: []` ใช้ filters active/owner/non-deleted กับลำดับ `created_at, id` เดิม Destination เป็นการเลือกใหม่ของผู้ใช้ ไม่มี preference storage เพิ่ม
+- DTO/schema/validator สร้างจาก Go contracts ด้วย `bash infra/app.sh generate-contracts` โดยเพิ่ม `TransferResponse` ที่ตรวจ UUID/version และ refinement ของ Transfer detail ไม่เปลี่ยน acceptance ของ summary หรือ timestamp เดิม
 
 ## Income application capability
 
@@ -304,10 +319,11 @@ List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ
 
 ## Form preferences สำหรับ Income/Expense (FT-11B)
 
-`GET /api/transactions/form-preferences?type=income|expense` ใช้ session owner และคืน `lastAccountId` แบบ nullable กับ `categoryIds` ที่เรียงแล้วจาก generated contract ไม่มี preference mutation หรือ browser storage:
+`GET /api/transactions/form-preferences?type=income|expense|transfer` ใช้ session owner และคืน `lastAccountId` แบบ nullable กับ `categoryIds` ที่เรียงแล้วจาก generated contract ไม่มี preference mutation หรือ browser storage:
 
 - บัญชีล่าสุดแยกตามประเภท อ่านจากรายการที่บันทึกล่าสุด (`created_at DESC, id DESC`) โดยเลือกเฉพาะบัญชี active และรายการ non-deleted; backdated occurrence ไม่เปลี่ยนความหมายของลำดับการบันทึก หากไม่มีประวัติที่ใช้ได้คืน null
 - หมวด active เรียงตามจำนวนรายการ non-deleted ของประเภทนั้นจากประวัติทั้งหมด (ไม่จำกัด recent 20) มากไปน้อย; จำนวนเท่ากันใช้ `name_normalized, id` ไม่มี time window หรือคะแนนเพิ่มเติม
+- Transfer ใช้ source account ล่าสุดเพียงด้านเดียว และคืน `categoryIds: []` ส่วน destination ไม่ใช้ preference
 - PostgreSQL อ่านบัญชีและลำดับหมวดใน statement snapshot เดียว ทุก query แยก owner; failure คืน safe server error และ type อื่นถูกปฏิเสธ ไม่มี migration หรือ mutable balance เพิ่ม
 
 นี่เป็น selection hints สำหรับ TXN-15–16; API สร้างรายการยังตรวจ references/ownership ใหม่ตามเดิม การตรวจรับ UI และระบบรวมบันทึกแยกจาก backend read tests

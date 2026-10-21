@@ -12,7 +12,7 @@ import (
 
 var _ application.FormPreferencesReader = (*Repository)(nil)
 
-func (r *Repository) ReadFormPreferences(ctx context.Context, owner domain.UserID, kind domain.CategoryType) (application.FormPreferencesResult, error) {
+func (r *Repository) ReadFormPreferences(ctx context.Context, owner domain.UserID, kind domain.TransactionType) (application.FormPreferencesResult, error) {
 	var row struct {
 		LastAccountID *string `db:"last_account_id"`
 		CategoryIDs   string  `db:"category_ids"`

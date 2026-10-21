@@ -36,7 +36,7 @@ type ExpenseFormViewProps = {
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetry: () => void;
   onReload: () => void;
-  onTypeChange: (type: "income" | "expense") => void;
+  onTypeChange: (type: "income" | "expense" | "transfer") => void;
 };
 
 export function ExpenseFormView({ fields, errors, views, viewsStatus, options, locked, pending, busy, hasIntent, failure, readFailure, notice, onSubmit, onRetry, onReload, onTypeChange }: ExpenseFormViewProps) {

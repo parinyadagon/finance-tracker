@@ -95,6 +95,11 @@
       "name": "transaction-summary",
       "dto": "TransactionSummaryResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "transfer-response",
+      "dto": "TransferResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     }
   ]
 }

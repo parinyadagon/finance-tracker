@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Thai, Geist_Mono } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { parseThemePreference, THEME_COOKIE_NAME } from "@/lib/theme";
+import { DocumentCSPProvider } from "@/providers/document-csp-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 
 import "./globals.css";
@@ -33,7 +34,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const cookieStore = await cookies();
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
   const theme = parseThemePreference(
     cookieStore.get(THEME_COOKIE_NAME)?.value,
   );
@@ -45,7 +47,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${notoSansThai.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
+        <DocumentCSPProvider initialNonce={nonce}>
+          <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
+        </DocumentCSPProvider>
       </body>
     </html>
   );

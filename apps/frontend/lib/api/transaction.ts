@@ -5,7 +5,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isTransactionID(value: unknown): value is string { return typeof value === "string" && uuid.test(value); }
 
 export function isTransactionDetail(value: unknown): value is TransactionDetailResponse {
-  return typeof value === "object" && value !== null && !Array.isArray(value) && validate(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value) && validate(value)
+    && (value.type !== "transfer" || typeof value.sourceAccountId === "string" && typeof value.destinationAccountId === "string" && value.sourceAccountId.toLowerCase() !== value.destinationAccountId.toLowerCase());
 }
 
 // Pick only contract fields; never retain extra private fields from an error body.

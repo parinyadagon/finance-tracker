@@ -10,7 +10,7 @@ import {
 } from "@/features/auth/server";
 import { accountGateDestination } from "@/features/onboarding/server";
 import { readAccounts } from "@/features/accounts/server";
-import { ExpenseIntentProvider, IncomeIntentProvider, TransactionLifecycleProvider } from "@/features/transactions/server";
+import { ExpenseIntentProvider, IncomeIntentProvider, TransferIntentProvider, TransactionLifecycleProvider } from "@/features/transactions/server";
 
 type ProtectedLayoutProps = {
   children: ReactNode;
@@ -42,7 +42,7 @@ export default async function ProtectedLayout({
       username={session.username}
       email={session.email}
     >
-      <IncomeIntentProvider><ExpenseIntentProvider><TransactionLifecycleProvider>{children}</TransactionLifecycleProvider></ExpenseIntentProvider></IncomeIntentProvider>
+      <IncomeIntentProvider><ExpenseIntentProvider><TransferIntentProvider><TransactionLifecycleProvider>{children}</TransactionLifecycleProvider></TransferIntentProvider></ExpenseIntentProvider></IncomeIntentProvider>
     </AppShell>
   );
 }

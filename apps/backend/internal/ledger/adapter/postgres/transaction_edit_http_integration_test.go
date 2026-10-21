@@ -55,7 +55,7 @@ func TestTransactionEditHTTPIntegrationDetailConflictOwnershipAndViews(t *testin
 	for _, method := range []string{http.MethodGet, http.MethodPatch} {
 		var body any
 		if method == http.MethodPatch {
-			body = ledgerhttp.UpdateTransactionRequest{Type: f.input.Type, SourceAccountID: f.input.SourceAccountID, CategoryID: f.input.CategoryID, AmountMinor: strconv.FormatInt(f.input.AmountMinor, 10), OccurredAt: f.now.Format(time.RFC3339), Version: 1}
+			body = ledgerhttp.UpdateTransactionRequest{Type: f.input.Type, SourceAccountID: f.input.SourceAccountID, CategoryID: &f.input.CategoryID, AmountMinor: strconv.FormatInt(f.input.AmountMinor, 10), OccurredAt: f.now.Format(time.RFC3339), Version: 1}
 		}
 		if r := request(method, path, "other-session", body); r.Code != 404 {
 			t.Fatalf("foreign=%d %s", r.Code, r.Body.String())
@@ -68,7 +68,7 @@ func TestTransactionEditHTTPIntegrationDetailConflictOwnershipAndViews(t *testin
 	if _, err := f.migrator.Exec(`UPDATE accounts SET tracking_start_date='2026-08-01' WHERE user_id=$1`, f.owner); err != nil {
 		t.Fatal(err)
 	}
-	body := ledgerhttp.UpdateTransactionRequest{Type: f.input.Type, SourceAccountID: f.input.SourceAccountID, CategoryID: f.input.CategoryID, AmountMinor: "150", Note: " Cafe\u0301 ", OccurredAt: "2026-09-01T00:00:00+07:00", Version: 1}
+	body := ledgerhttp.UpdateTransactionRequest{Type: f.input.Type, SourceAccountID: f.input.SourceAccountID, CategoryID: &f.input.CategoryID, AmountMinor: "150", Note: " Cafe\u0301 ", OccurredAt: "2026-09-01T00:00:00+07:00", Version: 1}
 	r := request(http.MethodPatch, path, "owner-session", body)
 	if r.Code != 200 {
 		t.Fatalf("edit=%d %s", r.Code, r.Body.String())

@@ -126,7 +126,7 @@ function TransactionRow({ item, query, onDelete, archivedAccounts, archivedCateg
       {item.note && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.note}</p>}
     </div>
     <div className="flex shrink-0 flex-col items-end gap-2"><p className="text-right tabular-nums">{formatTransactionAmount(item)}</p>
-      {["income", "expense"].includes(item.type) && <Link href={transactionEditHref(item.id, query)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`แก้ไขรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>แก้ไข</Link>}
+      {["income", "expense", "transfer"].includes(item.type) && <Link href={transactionEditHref(item.id, query)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`แก้ไขรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>แก้ไข</Link>}
       {onDelete && <Button variant="destructive" size="sm" onClick={() => onDelete(item)} aria-label={`ลบรายการ${labels[item.type]} ${item.categoryName ?? ""} ${formatTransactionInstant(item.occurredAt)}`}>ลบ</Button>}
     </div>
   </li>;

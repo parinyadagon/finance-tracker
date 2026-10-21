@@ -12,16 +12,16 @@ type UndoTransactionRequest struct {
 	UndoToken string `json:"undoToken"`
 }
 
-// UpdateTransactionRequest replaces Income/Expense fields with an observed version.
+// UpdateTransactionRequest replaces editable fields with an observed version.
 type UpdateTransactionRequest struct {
-	Type                 string `json:"type"`
-	SourceAccountID      string `json:"sourceAccountId,omitempty"`
-	DestinationAccountID string `json:"destinationAccountId,omitempty"`
-	CategoryID           string `json:"categoryId"`
-	AmountMinor          string `json:"amountMinor"`
-	Note                 string `json:"note,omitempty"`
-	OccurredAt           string `json:"occurredAt"`
-	Version              int32  `json:"version"`
+	Type                 string  `json:"type"`
+	SourceAccountID      string  `json:"sourceAccountId,omitempty"`
+	DestinationAccountID string  `json:"destinationAccountId,omitempty"`
+	CategoryID           *string `json:"categoryId,omitempty" tstype:"string | null"`
+	AmountMinor          string  `json:"amountMinor"`
+	Note                 string  `json:"note,omitempty"`
+	OccurredAt           string  `json:"occurredAt"`
+	Version              int32   `json:"version"`
 }
 
 type TransactionDetailResponse struct {
@@ -164,6 +164,19 @@ type CreateExpenseRequest struct {
 
 // ExpenseResponse is stable across retries of the same intent.
 type ExpenseResponse struct {
+	ID      string `json:"id"`
+	Version int32  `json:"version"`
+}
+
+type CreateTransferRequest struct {
+	SourceAccountID      string `json:"sourceAccountId"`
+	DestinationAccountID string `json:"destinationAccountId"`
+	AmountMinor          string `json:"amountMinor"`
+	Note                 string `json:"note,omitempty"`
+	OccurredAt           string `json:"occurredAt"`
+}
+
+type TransferResponse struct {
 	ID      string `json:"id"`
 	Version int32  `json:"version"`
 }

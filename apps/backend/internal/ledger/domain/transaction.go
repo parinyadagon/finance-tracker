@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -12,11 +13,13 @@ import (
 type TransactionType string
 
 const (
-	TransactionTypeIncome  TransactionType = "income"
-	TransactionTypeExpense TransactionType = "expense"
+	TransactionTypeIncome   TransactionType = "income"
+	TransactionTypeExpense  TransactionType = "expense"
+	TransactionTypeTransfer TransactionType = "transfer"
 )
 
-// Transaction exposes Income and Expense creation without mutating references.
+var ErrInvalidTransferReference = errors.New("invalid transfer reference")
+
 type Transaction struct {
 	id                   TransactionID
 	ownerID              UserID
@@ -28,6 +31,26 @@ type Transaction struct {
 	note                 TransactionNote
 	occurredAt           time.Time
 	version              Version
+}
+
+func NewTransferTransaction(id TransactionID, owner UserID, source, destination FinancialAccount,
+	amount AmountMinor, note TransactionNote, occurredAt, serverNow time.Time) (Transaction, error) {
+	if !validID(string(id)) || !validID(string(owner)) {
+		return Transaction{}, ErrInvalidID
+	}
+	if !amount.Valid() {
+		return Transaction{}, ErrInvalidAmount
+	}
+	if !note.Valid() {
+		return Transaction{}, ErrInvalidTransactionNote
+	}
+	references := TransferReferences(source, destination)
+	if err := references.validate(owner, Transaction{}, occurredAt, serverNow); err != nil {
+		return Transaction{}, err
+	}
+	return Transaction{id: id, ownerID: owner, transactionType: TransactionTypeTransfer,
+		sourceAccountID: source.ID(), destinationAccountID: destination.ID(), amountMinor: amount,
+		note: note, occurredAt: occurredAt.UTC(), version: InitialVersion}, nil
 }
 
 // NewIncomeTransaction receives the latest locked reference state from the application.

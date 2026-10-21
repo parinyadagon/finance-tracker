@@ -1,11 +1,11 @@
-import type { AccountSummaryResponse, IncomeCategoryResponse, ExpenseCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse, CreateIncomeRequest, CreateExpenseRequest } from "@/lib/api/generated/ledger";
+import type { AccountSummaryResponse, IncomeCategoryResponse, ExpenseCategoryResponse, TransactionSummaryResponse, TransactionFormPreferencesResponse, CreateIncomeRequest, CreateExpenseRequest, CreateTransferRequest } from "@/lib/api/generated/ledger";
 import { requestBrowserJSON } from "@/lib/api/browser";
 import type { UpdateTransactionRequest } from "@/lib/api/generated/ledger";
 import { APIError, isAPIError } from "@/lib/api/error";
 import { isTransactionDetail, isTransactionID } from "@/lib/api/transaction";
 import type { TransactionEditSnapshot } from "@/features/transactions/edit/edit-schema";
 import { isAccountList } from "@/lib/api/account";
-import { isFormPreferences, isIncomeResponse, isExpenseResponse, isIncomeCategoryList, isExpenseCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
+import { isTransferResponse, isFormPreferences, isIncomeResponse, isExpenseResponse, isIncomeCategoryList, isExpenseCategoryList, isRecentTransactionList, isTransactionPage, isTransactionFilterOptions } from "./contract";
 
 type Transport = { requestJSON: typeof requestBrowserJSON };
 const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
@@ -18,7 +18,7 @@ export async function readTransactionDetail(id: string, signal?: AbortSignal, tr
 }
 export async function readTransactionEditViews(id: string, signal?: AbortSignal, transport: Transport = defaultTransport): Promise<TransactionEditSnapshot> {
   const transaction = await readTransactionDetail(id, signal, transport);
-  if (!["income", "expense"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
+  if (!["income", "expense", "transfer"].includes(transaction.type)) return { transaction, accounts: [], options: { accounts: [], categories: [] } };
   const [accounts, options] = await Promise.all([
     transport.requestJSON("/api/accounts", { method: "GET", session: "required", signal, validate: isAccountList }),
     readTransactionFilterOptions(signal, transport),
@@ -77,6 +77,15 @@ export async function readExpenseViews(): Promise<ExpenseViews> {
 }
 export type ExpenseViews = { accounts: AccountSummaryResponse[]; categories: ExpenseCategoryResponse[]; recent: TransactionSummaryResponse[]; preferences?: TransactionFormPreferencesResponse };
 
-export function readFormPreferences(type: "income" | "expense", transport: Transport = defaultTransport) {
+export function readFormPreferences(type: "income" | "expense" | "transfer", transport: Transport = defaultTransport) {
   return transport.requestJSON(`/api/transactions/form-preferences?type=${type}`, { method: "GET", session: "required", validate: isFormPreferences });
+}
+
+export function createTransfer(payload: CreateTransferRequest, idempotencyKey: string, transport: Transport = defaultTransport) {
+  return transport.requestJSON("/api/transactions/transfer", { method: "POST", session: "required", body: payload, idempotencyKey, validate: isTransferResponse });
+}
+export type TransferViews = { accounts: AccountSummaryResponse[]; categories: []; recent: TransactionSummaryResponse[]; preferences?: TransactionFormPreferencesResponse };
+export async function readTransferViews(): Promise<TransferViews> {
+  const [accounts, recent, preferences] = await Promise.all([readIncomeAccounts(), readRecentTransactions(), readFormPreferences("transfer")]);
+  return { accounts, categories: [], recent, preferences };
 }

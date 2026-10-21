@@ -16,13 +16,13 @@ export interface UndoTransactionRequest {
   undoToken: string;
 }
 /**
- * UpdateTransactionRequest replaces Income/Expense fields with an observed version.
+ * UpdateTransactionRequest replaces editable fields with an observed version.
  */
 export interface UpdateTransactionRequest {
   type: string;
   sourceAccountId?: string;
   destinationAccountId?: string;
-  categoryId: string;
+  categoryId?: string | null;
   amountMinor: string;
   note?: string;
   occurredAt: string;
@@ -179,6 +179,17 @@ export interface CreateExpenseRequest {
  * ExpenseResponse is stable across retries of the same intent.
  */
 export interface ExpenseResponse {
+  id: string;
+  version: number /* int32 */;
+}
+export interface CreateTransferRequest {
+  sourceAccountId: string;
+  destinationAccountId: string;
+  amountMinor: string;
+  note?: string;
+  occurredAt: string;
+}
+export interface TransferResponse {
   id: string;
   version: number /* int32 */;
 }

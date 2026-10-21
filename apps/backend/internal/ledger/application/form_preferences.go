@@ -19,8 +19,8 @@ func (s *FormPreferencesService) ReadFormPreferences(ctx context.Context, rawOwn
 	if err != nil {
 		return FormPreferencesResult{}, err
 	}
-	kind := domain.CategoryType(rawType)
-	if kind != domain.CategoryTypeIncome && kind != domain.CategoryTypeExpense {
+	kind := domain.TransactionType(rawType)
+	if kind != domain.TransactionTypeIncome && kind != domain.TransactionTypeExpense && kind != domain.TransactionTypeTransfer {
 		return FormPreferencesResult{}, &ValidationError{FieldErrors: map[string][]string{"type": {"invalid"}}}
 	}
 	return s.reader.ReadFormPreferences(ctx, owner, kind)

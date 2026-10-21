@@ -77,6 +77,9 @@ type EnumGate = {
 };
 
 function transactionPayload(type: unknown) {
+  if (type === "transfer") {
+    return { ...detail, type, sourceAccountId: "10000000-0000-0000-0000-000000000002", sourceAccountName: "Bank", categoryId: null, categoryName: null };
+  }
   return type === "expense"
     ? { ...detail, type, sourceAccountId: account.id, sourceAccountName: account.name, destinationAccountId: null, destinationAccountName: null }
     : { ...detail, type };
@@ -151,6 +154,8 @@ describe("runtime DTO enum values", () => {
   it("retains nullable summary references, full-page scanning and filter identity checks", () => {
     const nullable = { ...detail, sourceAccountId: null, sourceAccountName: null, destinationAccountId: null, destinationAccountName: null, categoryId: null, categoryName: null, note: null };
     expect(isRecentTransactionList([{ ...nullable, type: "adjustment", amountMinor: "-100" }])).toBe(true);
+    expect(isRecentTransactionList([{ ...nullable, type: "transfer" }])).toBe(true);
+    expect(isTransactionPage({ items: [{ ...nullable, type: "transfer" }], total: "1", page: 1, pageSize: 20, hasNextPage: false })).toBe(true);
     expect(isRecentTransactionList([{ ...nullable, type: "transfer", categoryName: 1 }])).toBe(false);
     expect(isRecentTransactionList([{ ...detail, occurredAt: "invalid" }])).toBe(false);
     const items = Array.from({ length: 21 }, (_, index) => ({ ...detail, id: `summary-${index}` }));

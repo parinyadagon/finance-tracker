@@ -8,6 +8,9 @@ import validatePage from "@/lib/api/generated/validators/transaction-page.mjs";
 import validateFilterOptions from "@/lib/api/generated/validators/transaction-filter-options.mjs";
 import validatePreferences from "@/lib/api/generated/validators/transaction-form-preferences.mjs";
 
+import validateTransfer from "@/lib/api/generated/validators/transfer-response.mjs";
+
+export const isTransferResponse = validateTransfer;
 export const isIncomeResponse = validateIncome;
 export const isExpenseResponse = validateExpense;
 

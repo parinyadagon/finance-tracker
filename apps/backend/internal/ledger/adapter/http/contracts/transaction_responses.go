@@ -18,6 +18,22 @@ func ExpenseResponse() contractschema.Entry {
 	return contractschema.For[ledgerhttp.ExpenseResponse]("expense-response", refineCreateResponse)
 }
 
+func TransferResponse() contractschema.Entry {
+	return contractschema.For[ledgerhttp.TransferResponse]("transfer-response", func(s *jsonschema.Schema) error {
+		id, err := contractschema.Field(s, "id", "string")
+		if err != nil {
+			return err
+		}
+		id.Pattern = `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
+		version, err := contractschema.Field(s, "version", "integer")
+		if err != nil {
+			return err
+		}
+		version.Minimum, version.Maximum = "1", "2147483647"
+		return nil
+	})
+}
+
 func IncomeCategory() contractschema.Entry {
 	return contractschema.For[ledgerhttp.IncomeCategoryResponse]("income-category", refineCategory)
 }

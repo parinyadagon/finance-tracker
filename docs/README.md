@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-16 validation](product/ft-16-validation.md) บันทึก Transfer create/conversion, full local checks, actual HTTPS oracle และหลักฐานของ PAR-131 โดยแยกผลผ่านจริงจาก CI ที่ยังไม่ได้รันและ owner acceptance ที่ยังรอ.
+
 [Auth และ Platform response validation](architecture/auth-platform-response-validation.md) ระบุ inventory ครบ Platform/Auth/Ledger, compatibility และการตรวจ PAR-225 โดยแยก owner acceptance ผลรวม.
 
 [Transaction response validation](architecture/transaction-response-validation.md) ระบุ inventory, nested DTO schemas และ baseline equivalence ของ PAR-223 สำหรับ create, list, filter, preferences และ Delete.

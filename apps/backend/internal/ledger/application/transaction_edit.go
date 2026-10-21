@@ -75,16 +75,21 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		if err != nil {
 			return err
 		}
-		if planned.Type != "income" && planned.Type != "expense" {
+		if planned.Type != "income" && planned.Type != "expense" && planned.Type != "transfer" {
 			return editValidation("type")
 		}
-		accountID, accountField := editAccountReference(input)
-		accounts := sortedEditIDs(pointerValue(planned.SourceAccountID), pointerValue(planned.DestinationAccountID), accountID)
+		accounts := sortedEditIDs(pointerValue(planned.SourceAccountID), pointerValue(planned.DestinationAccountID), input.SourceAccountID, input.DestinationAccountID)
 		lockedAccounts := make(map[string]domain.FinancialAccount, len(accounts))
 		for _, raw := range accounts {
 			a, err := tx.LockEditAccount(ctx, owner, domain.AccountID(raw))
 			if errors.Is(err, ErrAccountNotFound) {
-				return editValidation(accountField)
+				if raw == input.SourceAccountID {
+					return editValidation("sourceAccountId")
+				}
+				if raw == input.DestinationAccountID {
+					return editValidation("destinationAccountId")
+				}
+				return errors.New("planned transaction account is unavailable")
 			}
 			if err != nil {
 				return err
@@ -96,7 +101,10 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		for _, raw := range categories {
 			c, err := tx.LockEditCategory(ctx, owner, domain.CategoryID(raw))
 			if errors.Is(err, ErrCategoryNotFound) {
-				return editValidation("categoryId")
+				if raw == input.CategoryID {
+					return editValidation("categoryId")
+				}
+				return errors.New("planned transaction category is unavailable")
 			}
 			if err != nil {
 				return err
@@ -118,8 +126,25 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		if err != nil {
 			return err
 		}
-		a, c := lockedAccounts[accountID], lockedCategories[input.CategoryID]
-		updated, err := original.Edit(domain.Version(input.Version), domain.TransactionType(input.Type), a, c, domain.AmountMinor(input.AmountMinor), note, input.OccurredAt, s.now())
+		for _, ref := range []struct{ id, field string }{{input.SourceAccountID, "sourceAccountId"}, {input.DestinationAccountID, "destinationAccountId"}} {
+			if ref.id == "" {
+				continue
+			}
+			a := lockedAccounts[ref.id]
+			if a.ID() != domain.AccountID(ref.id) || a.OwnerID() != owner || (!a.IsActive() && ref.id != pointerValue(current.SourceAccountID) && ref.id != pointerValue(current.DestinationAccountID)) {
+				return editValidation(ref.field)
+			}
+		}
+		var target domain.TransactionReferences
+		switch input.Type {
+		case "income":
+			target = domain.IncomeReferences(lockedAccounts[input.DestinationAccountID], lockedCategories[input.CategoryID])
+		case "expense":
+			target = domain.ExpenseReferences(lockedAccounts[input.SourceAccountID], lockedCategories[input.CategoryID])
+		case "transfer":
+			target = domain.TransferReferences(lockedAccounts[input.SourceAccountID], lockedAccounts[input.DestinationAccountID])
+		}
+		updated, err := original.Edit(domain.Version(input.Version), target, domain.AmountMinor(input.AmountMinor), note, input.OccurredAt, s.now())
 		if errors.Is(err, domain.ErrInvalidOccurredAt) {
 			return editValidation("occurredAt")
 		}
@@ -127,9 +152,6 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			return editValidation("version")
 		}
 		if errors.Is(err, domain.ErrInvalidIncomeReference) || errors.Is(err, domain.ErrInvalidExpenseReference) {
-			if a.ID() != domain.AccountID(accountID) || a.OwnerID() != owner || (!a.IsActive() && accountID != pointerValue(current.SourceAccountID) && accountID != pointerValue(current.DestinationAccountID)) {
-				return editValidation(accountField)
-			}
 			return editValidation("categoryId")
 		}
 		if err != nil {
@@ -169,7 +191,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 
 func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInput, domain.TransactionNote, error) {
 	fields := map[string][]string{}
-	if input.Type != "income" && input.Type != "expense" {
+	if input.Type != "income" && input.Type != "expense" && input.Type != "transfer" {
 		fields["type"] = []string{"invalid"}
 	}
 	account, field := editAccountReference(input)
@@ -180,13 +202,27 @@ func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInp
 	} else {
 		input.DestinationAccountID = id
 	}
+	if input.Type == "transfer" {
+		if id, ok := canonicalUUID(input.SourceAccountID); !ok {
+			fields["sourceAccountId"] = []string{"invalid"}
+		} else {
+			input.SourceAccountID = id
+		}
+		if input.SourceAccountID == input.DestinationAccountID {
+			fields["destinationAccountId"] = []string{"invalid"}
+		}
+	}
 	if input.Type == "income" && input.SourceAccountID != "" {
 		fields["sourceAccountId"] = []string{"invalid"}
 	}
 	if input.Type == "expense" && input.DestinationAccountID != "" {
 		fields["destinationAccountId"] = []string{"invalid"}
 	}
-	if id, ok := canonicalUUID(input.CategoryID); !ok {
+	if input.Type == "transfer" {
+		if input.CategoryID != "" {
+			fields["categoryId"] = []string{"invalid"}
+		}
+	} else if id, ok := canonicalUUID(input.CategoryID); !ok {
 		fields["categoryId"] = []string{"invalid"}
 	} else {
 		input.CategoryID = id

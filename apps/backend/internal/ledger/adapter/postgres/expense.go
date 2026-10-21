@@ -48,7 +48,7 @@ func (t *expenseTransaction) InsertExpense(ctx context.Context, transaction doma
 	if transaction.Type() != domain.TransactionTypeExpense {
 		return errors.New("expense insert type is invalid")
 	}
-	return t.insertCategorizedTransaction(ctx, transaction)
+	return t.insertTransaction(ctx, transaction)
 }
 func (t *expenseTransaction) MarkExpenseReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
 	return t.markTransactionReferencesUsed(ctx, transaction, transaction.SourceAccountID())

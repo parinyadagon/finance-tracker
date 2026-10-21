@@ -113,7 +113,10 @@ func editNullableTime(v sql.NullTime) *time.Time {
 }
 
 func (t *ledgerTransaction) UpdateTransaction(ctx context.Context, transaction domain.Transaction) (bool, error) {
-	var source, destination, note any
+	var source, destination, note, category any
+	if transaction.CategoryID() != "" {
+		category = transaction.CategoryID()
+	}
 	if transaction.SourceAccountID() != "" {
 		source = transaction.SourceAccountID()
 	}
@@ -125,7 +128,7 @@ func (t *ledgerTransaction) UpdateTransaction(ctx context.Context, transaction d
 	}
 	result, err := t.tx.ExecContext(ctx, `UPDATE transactions SET type=$3,amount_minor=$4,source_account_id=$5,destination_account_id=$6,
  category_id=$7,note=$8,occurred_at=$9,version=version+1,updated_at=clock_timestamp()
- WHERE user_id=$1 AND id=$2 AND version=$10 AND deleted_at IS NULL`, transaction.OwnerID(), transaction.ID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, transaction.CategoryID(), note, transaction.OccurredAt(), int32(transaction.Version())-1)
+ WHERE user_id=$1 AND id=$2 AND version=$10 AND deleted_at IS NULL`, transaction.OwnerID(), transaction.ID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, category, note, transaction.OccurredAt(), int32(transaction.Version())-1)
 	if err != nil {
 		return false, diagnostics.Failure(diagnostics.LedgerTransactionEditWrite, err)
 	}
@@ -136,6 +139,21 @@ func (t *ledgerTransaction) UpdateTransaction(ctx context.Context, transaction d
 	return n == 1, nil
 }
 func (t *ledgerTransaction) MarkEditedReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
+	return t.markEditedTransactionReferencesUsed(ctx, transaction)
+}
+func (t *ledgerTransaction) markEditedTransactionReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
+	if transaction.Type() == domain.TransactionTypeTransfer {
+		ids := []domain.AccountID{transaction.SourceAccountID(), transaction.DestinationAccountID()}
+		if ids[0] > ids[1] {
+			ids[0], ids[1] = ids[1], ids[0]
+		}
+		for _, id := range ids {
+			if err := t.markTransactionReferencesUsed(ctx, transaction, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	account := transaction.DestinationAccountID()
 	if transaction.Type() == domain.TransactionTypeExpense {
 		account = transaction.SourceAccountID()

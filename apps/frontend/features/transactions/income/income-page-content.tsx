@@ -72,6 +72,6 @@ export function IncomePageContent({ initialViews, initialNow, clock = currentTim
     onSubmit={(event) => void handleSubmit(submit)(event)}
     onRetry={() => void retry(create)}
     onReload={() => void reloadViews()}
-    onTypeChange={(type) => router.push(type === "expense" ? "/transactions/new?type=expense" : "/transactions/new")}
+    onTypeChange={(type) => router.push(type === "income" ? "/transactions/new" : `/transactions/new?type=${type}`)}
   />;
 }

@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "@/components/ui/button";
 import { ThemeProvider } from "@/providers/theme-provider";
 
 import { AppShell } from "./app-shell";
+import { AppNavigation } from "./app-navigation";
 import { AuthShell } from "./auth-shell";
 
 const navigationState = vi.hoisted(() => ({ pathname: "/transactions" }));
@@ -49,6 +51,8 @@ describe("AuthShell", () => {
 describe("AppShell", () => {
   it.each([
     ["/transactions/new", "เพิ่มรายการ"],
+    ["/transactions/new/transfer", "เพิ่มรายการ"],
+    ["/transactions/123/edit", "รายการ"],
     ["/settings/accounts", "ตั้งค่า"],
     ["/", "หน้าแรก"],
   ])("marks only the correct menu for %s", (pathname, label) => {
@@ -83,10 +87,9 @@ describe("AppShell", () => {
       "/",
       "/transactions",
       "/transactions/new",
-      "/budget",
-      "/reports",
       "/settings",
     ]);
+    expect(within(navigation).getAllByRole("listitem")).toHaveLength(6);
     expect(
       within(navigation).getByRole("link", { name: "รายการ" }),
     ).toHaveAttribute("aria-current", "page");
@@ -97,5 +100,43 @@ describe("AppShell", () => {
     expect(
       screen.getByRole("button", { name: "ออกจากระบบทดสอบ" }),
     ).toBeVisible();
+  });
+});
+
+describe("AppNavigation availability", () => {
+  it("keeps planned destinations disabled and outside keyboard navigation", async () => {
+    const user = userEvent.setup();
+    navigationState.pathname = "/transactions";
+    render(<AppNavigation />);
+    const navigation = screen.getByRole("navigation", { name: "เมนูหลัก" });
+    const originalURL = window.location.href;
+
+    for (const label of ["งบประมาณ", "รายงาน"]) {
+      const item = within(navigation).getByRole("button", {
+        name: `${label} ยังไม่พร้อมใช้งาน`,
+      });
+      expect(item).toBeDisabled();
+      expect(item).not.toHaveAttribute("href");
+      expect(item).not.toHaveAttribute("aria-current");
+      expect(within(navigation).queryByRole("link", { name: label })).not.toBeInTheDocument();
+      await user.click(item);
+      expect(window.location.href).toBe(originalURL);
+    }
+
+    for (const label of ["หน้าแรก", "รายการ", "เพิ่มรายการ", "ตั้งค่า"]) {
+      await user.tab();
+      expect(within(navigation).getByRole("link", { name: label })).toHaveFocus();
+    }
+    await user.tab();
+    await user.keyboard("{Enter} ");
+    expect(document.body).toHaveFocus();
+    expect(window.location.href).toBe(originalURL);
+  });
+
+  it.each(["/budget", "/reports/detail"])("does not mark an unavailable route current for %s", (pathname) => {
+    navigationState.pathname = pathname;
+    render(<AppNavigation />);
+    const navigation = screen.getByRole("navigation", { name: "เมนูหลัก" });
+    expect(within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(0);
   });
 });

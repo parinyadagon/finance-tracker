@@ -23,7 +23,12 @@ describe("generated TransactionDetail production compatibility", () => {
     const hash = createHash("sha1").update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest("hex");
     expect(hash).toBe("90c1a4cee9f6f540b10060b7688b944f718458a9");
   });
-  it.each([...jsonFixtures, ...directFixtures()])("matches original guard: $name", ({ value }) => {
+  it.each([...jsonFixtures, ...directFixtures()])("preserves original guard with explicit Transfer reference deltas: $name", ({ name, value }) => {
+    if (name === "transfer null references" || name === "transfer all references") {
+      expect(isTransactionDetailBaseline(value)).toBe(true);
+      expect(isTransactionDetail(value)).toBe(false);
+      return;
+    }
     expect(isTransactionDetail(value)).toBe(isTransactionDetailBaseline(value));
   });
   it.each(jsonFixtures)("does not mutate input: $name", ({ value }) => {
@@ -127,7 +132,7 @@ describe("generated TransactionDetail production compatibility", () => {
     const entries: [string, string][] = [
       [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
       [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
-      ...["income-response", "expense-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
+      ...["income-response", "expense-response", "transfer-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
       [resolve(generatedDirectory, "delete-transaction.mjs"), resolve("features/transactions/api/lifecycle.ts")],
       [resolve(generatedDirectory, "current-session.mjs"), resolve("features/auth/api/server.ts")],
       [resolve(generatedDirectory, "sign-up-availability.mjs"), resolve("features/auth/api/server.ts")],

@@ -85,8 +85,11 @@ func (t *ledgerTransaction) lockCategory(ctx context.Context, owner domain.UserI
 	return category, nil
 }
 
-func (t *ledgerTransaction) insertCategorizedTransaction(ctx context.Context, transaction domain.Transaction) error {
-	var note, source, destination any
+func (t *ledgerTransaction) insertTransaction(ctx context.Context, transaction domain.Transaction) error {
+	var note, source, destination, category any
+	if transaction.CategoryID() != "" {
+		category = transaction.CategoryID()
+	}
 	if !transaction.Note().IsEmpty() {
 		note = transaction.Note().Value()
 	}
@@ -98,7 +101,7 @@ func (t *ledgerTransaction) insertCategorizedTransaction(ctx context.Context, tr
 	}
 	_, err := t.tx.ExecContext(ctx, `INSERT INTO transactions
  (id,user_id,type,amount_minor,source_account_id,destination_account_id,category_id,note,occurred_at,version)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, transaction.ID(), transaction.OwnerID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, transaction.CategoryID(), note, transaction.OccurredAt(), int32(transaction.Version()))
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, transaction.ID(), transaction.OwnerID(), transaction.Type(), int64(transaction.AmountMinor()), source, destination, category, note, transaction.OccurredAt(), int32(transaction.Version()))
 	if err != nil {
 		operation := diagnostics.Unknown
 		switch transaction.Type() {
@@ -106,6 +109,8 @@ func (t *ledgerTransaction) insertCategorizedTransaction(ctx context.Context, tr
 			operation = diagnostics.LedgerIncomeInsert
 		case domain.TransactionTypeExpense:
 			operation = diagnostics.LedgerExpenseInsert
+		case domain.TransactionTypeTransfer:
+			operation = diagnostics.LedgerTransferInsert
 		}
 		return diagnostics.Failure(operation, err)
 	}
@@ -121,8 +126,13 @@ func (t *ledgerTransaction) markTransactionReferencesUsed(ctx context.Context, t
 			operation = diagnostics.LedgerIncomeAccountUsageMarker
 		case domain.TransactionTypeExpense:
 			operation = diagnostics.LedgerExpenseAccountUsageMarker
+		case domain.TransactionTypeTransfer:
+			operation = diagnostics.LedgerTransferAccountUsageMarker
 		}
 		return diagnostics.Failure(operation, err)
+	}
+	if transaction.CategoryID() == "" {
+		return nil
 	}
 	if _, err := t.tx.ExecContext(ctx, `UPDATE categories SET first_used_at=clock_timestamp()
   WHERE user_id=$1 AND id=$2 AND first_used_at IS NULL`, transaction.OwnerID(), transaction.CategoryID()); err != nil {
