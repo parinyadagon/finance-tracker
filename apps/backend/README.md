@@ -1,14 +1,16 @@
 # Backend
 
+ชื่อไฟล์ใน `internal` ใช้ role suffix เช่น `_service.go`, `_ports.go`, `_handler.go` และ `_repository.go` ตาม [Backend file naming](../../docs/architecture/backend-architecture.md#ชื่อไฟล์ใน-internal) ระยะนี้ย้ายเฉพาะชื่อไฟล์และ companion tests; ไฟล์ที่รอแยก responsibility ยังใช้ชื่อเดิม และไม่มีการเปลี่ยน package หรือ public API จากการตั้งชื่อ
+
 PAR-131 เพิ่ม Transfer create API และการแก้ข้าม Income/Expense/Transfer ใน Backend แล้ว หนึ่ง Transfer เก็บเป็นหนึ่ง transaction row และใช้ Delete/Undo เดิมกับทั้งสองบัญชี รายละเอียด API อยู่ใน [Transfer และ conversion](#transfer-และ-conversion-par-131) ส่วนการตรวจรับ UI และผลรวมยังรอ validation ของงานนี้
 
 PAR-225 เพิ่ม build-only Auth/Platform overlays ใน [catalog](cmd/contractschema/registry.go) เดิม ไม่เปลี่ยน DTO wire fields หรือเพิ่ม schema dependencies เข้า production API ดู [inventory และ compatibility](../../docs/architecture/auth-platform-response-validation.md).
 
 PAR-223 เพิ่ม build-only Transaction overlays อีกเก้า roots และ nested DTO nullability ใน renderer โดยไม่เปลี่ยน HTTP wire fields หรือ SQL ดู [inventory และ compatibility](../../docs/architecture/transaction-response-validation.md).
 
-PAR-221 เพิ่ม [build-only endpoint overlay](internal/ledger/adapter/http/contracts/transaction_detail.go), [platform schema renderer](internal/platform/contractschema/schema.go) และ [CLI catalog](cmd/contractschema/registry.go) เพื่อ generate JSON Schema จาก actual Go DTO โดยไม่เพิ่ม schema hooks/dependencies ใน production HTTP package Wire fields และ tygo outputs เดิมคงเดิม ดู [pipeline/compatibility/status](../../docs/architecture/schema-generation-pilot.md) และ [DEC-0010 accepted](../../docs/decisions/0010-generated-schema-compatibility-pilot.md)
+PAR-221 เพิ่ม [build-only endpoint overlay](internal/ledger/adapter/http/contracts/transaction_detail_schema.go), [platform schema renderer](internal/platform/contractschema/renderer.go) และ [CLI catalog](cmd/contractschema/registry.go) เพื่อ generate JSON Schema จาก actual Go DTO โดยไม่เพิ่ม schema hooks/dependencies ใน production HTTP package Wire fields และ tygo outputs เดิมคงเดิม ดู [pipeline/compatibility/status](../../docs/architecture/schema-generation-pilot.md) และ [DEC-0010 accepted](../../docs/decisions/0010-generated-schema-compatibility-pilot.md)
 
-PAR-224 เพิ่ม [AccountSummary overlay](internal/ledger/adapter/http/contracts/account_summary.go) ใน catalog เดิม โดย derive shape จาก `AccountSummaryResponse` และรักษา response acceptance ของ Frontend เดิม แยกจาก Detail constraints ไม่เปลี่ยน Go DTO, API, request validation, SQL หรือ balance calculation ดู [ขอบเขตและผลตรวจ migration](../../docs/product/account-schema-validation.md)
+PAR-224 เพิ่ม [AccountSummary overlay](internal/ledger/adapter/http/contracts/account_summary_schema.go) ใน catalog เดิม โดย derive shape จาก `AccountSummaryResponse` และรักษา response acceptance ของ Frontend เดิม แยกจาก Detail constraints ไม่เปลี่ยน Go DTO, API, request validation, SQL หรือ balance calculation ดู [ขอบเขตและผลตรวจ migration](../../docs/product/account-schema-validation.md)
 
 FIX-07 เชื่อม Ledger/PostgreSQL, Platform Idempotency และ cleanup worker กับ safe diagnostics โดยเก็บ cause ภายในและแสดงเฉพาะ fixed operation/category ดู [ผล checks, fault/retry evidence และ owner checklist](../../docs/product/fix-07-validation.md)
 
@@ -40,12 +42,12 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 | [internal/ledger/application](internal/ledger/application/) | Default category catalog, Onboarding/เพิ่ม/แก้บัญชี use cases, transaction ports, Income/Expense use cases ที่ใช้ orchestration ร่วมเพื่อประสาน atomic claim/locking/replay/rollback และ read-view ports สำหรับหมวด/รายการล่าสุด/บัญชี |
 | [internal/ledger/adapter/http](internal/ledger/adapter/http/) | Authenticated Onboarding/account/Income/Expense/Transfer/read routes, strict JSON decoding, decimal-string DTOs และ safe error mapping รวม idempotency/version conflict |
 | [internal/ledger/adapter/postgres](internal/ledger/adapter/postgres/) | Ledger schema readiness, repositories สำหรับ default categories/บัญชี/create Income/Expense/Transfer และ owner-scoped read views ที่ derive balance จาก Opening Balance กับ non-deleted Transactions |
-| [internal/platform/config](internal/platform/config/config.go) | อ่านและตรวจ environment configuration |
-| [internal/platform/health](internal/platform/health/health.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger/Platform idempotency schema checks ภายใน timeout เดียว |
-| [internal/platform/httpapi](internal/platform/httpapi/httpapi.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [contract.go](internal/platform/httpapi/contract.go) |
-| [internal/platform/idempotency](internal/platform/idempotency/schema.go) | Schema readiness, transaction-bound Store port และ PostgreSQL adapter สำหรับ atomic claim/fresh replay read/finalize metadata |
+| [internal/platform/config](internal/platform/config/config_loader.go) | อ่านและตรวจ environment configuration |
+| [internal/platform/health](internal/platform/health/readiness_checker.go) | ประสาน PostgreSQL ping และรวม migration/Auth/Ledger/Platform idempotency schema checks ภายใน timeout เดียว |
+| [internal/platform/httpapi](internal/platform/httpapi/server.go) | Echo routes, error responses และ middleware; transport DTO อยู่ใน [platform_dto.go](internal/platform/httpapi/platform_dto.go) |
+| [internal/platform/idempotency](internal/platform/idempotency/schema_readiness_checker.go) | Schema readiness, transaction-bound Store port และ PostgreSQL adapter สำหรับ atomic claim/fresh replay read/finalize metadata |
 | [internal/platform/migrations](internal/platform/migrations/runner.go) | ประกอบ Goose provider, advisory session lock และ least-privilege runtime grants |
-| [internal/platform/postgres](internal/platform/postgres/postgres.go) | สร้าง SQLx connection pool ผ่าน pgx stdlib โดยไม่บังคับต่อฐานข้อมูลตอน startup |
+| [internal/platform/postgres](internal/platform/postgres/connection_pool.go) | สร้าง SQLx connection pool ผ่าน pgx stdlib โดยไม่บังคับต่อฐานข้อมูลตอน startup |
 | [tools](tools/go.mod) | Go module แยกสำหรับเครื่องมือพัฒนา: Air และ tygo |
 | [.air.toml](.air.toml) | กติกาการ watch source และ compile/restart API ใน Dev |
 | [Dockerfile](Dockerfile) | Build Go binary และสร้าง runtime image ที่ใช้ผู้ใช้ non-root |
@@ -58,28 +60,28 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 
 - [OnboardingService](internal/ledger/application/onboarding_service.go) รับ `AccountUnitOfWork` ผ่าน `NewOnboardingService` สำหรับ `PrepareDefaultCategories` และ `CreateFirstAccount`
 - [AccountService](internal/ledger/application/account_service.go) รับ `AccountUnitOfWork` และ `AccountReader` ผ่าน `NewAccountService` สำหรับ `CreateAccount`, `UpdateAccount` และ `ListActiveAccounts`
-- [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork`/`AccountReader`; owner-lock helper ร่วมอยู่ใน [account lock](internal/ledger/application/account_lock.go) โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
-- [Shared errors](internal/ledger/application/errors.go), [owner validation](internal/ledger/application/validation.go), [account draft validation](internal/ledger/application/account_validation.go) และ [canonicalUUID](internal/ledger/application/uuid.go) อยู่แยกจาก service implementation; owner validation ของ Accounts และ Transaction ยังใช้กฎเดิมของแต่ละ use case
+- [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork`/`AccountReader`; owner-lock helper ร่วมอยู่ใน [account lock](internal/ledger/application/owner_lock_workflow.go) โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
+- [Shared errors](internal/ledger/application/errors.go), [owner validation](internal/ledger/application/owner_validation.go), [account draft validation](internal/ledger/application/account_validation.go) และ [canonicalUUID](internal/ledger/application/uuid_validation.go) อยู่แยกจาก service implementation; owner validation ของ Accounts และ Transaction ยังใช้กฎเดิมของแต่ละ use case
 
-HTTP ใช้ [RegisterOnboarding/OnboardingUseCase](internal/ledger/adapter/http/onboarding.go) และ [RegisterAccounts/AccountUseCase](internal/ledger/adapter/http/accounts.go) แยกกัน โดยแชร์ [session lookup](internal/ledger/adapter/http/session.go), [JSON decoding](internal/ledger/adapter/http/json.go) และ [UUID path pattern](internal/ledger/adapter/http/identity.go) ภายใน Ledger adapter; URL, DTOs, error mapping และ body limit คงเดิม `tygo.yaml` exclude ไฟล์ implementation เหล่านี้เพื่อ generate เฉพาะ transport contracts
+HTTP ใช้ [RegisterOnboarding/OnboardingUseCase](internal/ledger/adapter/http/onboarding_handler.go) และ [RegisterAccounts/AccountUseCase](internal/ledger/adapter/http/account_handler.go) แยกกัน โดยแชร์ [session lookup](internal/ledger/adapter/http/session_owner_resolver.go), [JSON decoding](internal/ledger/adapter/http/json_decoder.go) และ [UUID path pattern](internal/ledger/adapter/http/uuid_path_validation.go) ภายใน Ledger adapter; URL, DTOs, error mapping และ body limit คงเดิม `tygo.yaml` exclude ไฟล์ implementation เหล่านี้เพื่อ generate เฉพาะ transport contracts
 
 Ledger application ใช้รูปแบบเดียวกันทุก capability: outbound interfaces อยู่ใน `*_ports.go` ส่วน service orchestration และ helpers อยู่ในไฟล์ implementation ทั้งหมดยังคง package `application` เดิม ไม่เปลี่ยนชื่อ interfaces, method signatures หรือ composition root
 
 | Ports file | Interfaces |
 |---|---|
 | [account_ports.go](internal/ledger/application/account_ports.go) | `AccountTransaction`, `AccountUnitOfWork`, `AccountReader` |
-| [income_ports.go](internal/ledger/application/income_ports.go) | `IncomeTransaction`, `IncomeUnitOfWork` |
-| [expense_ports.go](internal/ledger/application/expense_ports.go) | `ExpenseTransaction`, `ExpenseUnitOfWork` |
-| [transfer_ports.go](internal/ledger/application/transfer_ports.go) | `TransferTransaction`, `TransferUnitOfWork` |
-| [create_transaction_ports.go](internal/ledger/application/create_transaction_ports.go) | private `categorizedTransaction` ที่ Income/Expense ใช้ร่วมกัน |
+| [income_create_ports.go](internal/ledger/application/income_create_ports.go) | `IncomeTransaction`, `IncomeUnitOfWork` |
+| [expense_create_ports.go](internal/ledger/application/expense_create_ports.go) | `ExpenseTransaction`, `ExpenseUnitOfWork` |
+| [transfer_create_ports.go](internal/ledger/application/transfer_create_ports.go) | `TransferTransaction`, `TransferUnitOfWork` |
+| [income_expense_create_ports.go](internal/ledger/application/income_expense_create_ports.go) | private `categorizedTransaction` ที่ Income/Expense ใช้ร่วมกัน |
 | [transaction_edit_ports.go](internal/ledger/application/transaction_edit_ports.go) | `TransactionDetailReader`, `TransactionEditTransaction`, `TransactionEditUnitOfWork` |
 | [transaction_list_ports.go](internal/ledger/application/transaction_list_ports.go) | `TransactionListReader` |
 | [read_views_ports.go](internal/ledger/application/read_views_ports.go) | `TransactionReader` |
-| [form_preferences_ports.go](internal/ledger/application/form_preferences_ports.go) | `FormPreferencesReader` |
+| [transaction_form_preferences_ports.go](internal/ledger/application/transaction_form_preferences_ports.go) | `FormPreferencesReader` |
 
 `tygo.yaml` generate จาก adapter HTTP packages เท่านั้น จึงไม่ต้องเพิ่ม excludes สำหรับไฟล์ application ports เหล่านี้ Generated Auth/Ledger/Platform transport contracts คงเดิม
 
-PostgreSQL ใช้ concrete [Repository](internal/ledger/adapter/postgres/repository.go) เดียวเชื่อมหลาย ports: [account transaction](internal/ledger/adapter/postgres/account_transaction.go), [account insert/existence](internal/ledger/adapter/postgres/accounts.go), [account reads/row mapping](internal/ledger/adapter/postgres/account_reads.go) และ [Onboarding owner lock/category preparation](internal/ledger/adapter/postgres/onboarding.go) การแยกไฟล์ไม่เปลี่ยน SQL, isolation level, advisory-lock key, lock order หรือ Income/Expense replay behavior
+PostgreSQL ใช้ concrete [Repository](internal/ledger/adapter/postgres/repository.go) เดียวเชื่อมหลาย ports: [account transaction](internal/ledger/adapter/postgres/account_transaction.go), [account insert/existence](internal/ledger/adapter/postgres/account_create_repository.go), [account reads/row mapping](internal/ledger/adapter/postgres/account_read_repository.go) และ [Onboarding owner lock/category preparation](internal/ledger/adapter/postgres/onboarding_repository.go) การแยกไฟล์ไม่เปลี่ยน SQL, isolation level, advisory-lock key, lock order หรือ Income/Expense replay behavior
 
 ## Edit Income/Expense Backend/API (FT-13A)
 
@@ -98,7 +100,7 @@ Adjustment mutation และ Budget/Reports ยังไม่รวมใน A
 
 ## Transfer และ conversion (PAR-131)
 
-[TransferService](internal/ledger/application/transfer.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transfer.go) และ [HTTP adapter](internal/ledger/adapter/http/transfer.go) ประกอบใน `cmd/api` แล้ว ใช้ schema และ grants เดิมโดยไม่เพิ่ม migration
+[TransferService](internal/ledger/application/transfer_create_service.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transfer_create_repository.go) และ [HTTP adapter](internal/ledger/adapter/http/transfer_create_handler.go) ประกอบใน `cmd/api` แล้ว ใช้ schema และ grants เดิมโดยไม่เพิ่ม migration
 
 - `POST /api/transactions/transfer` รับ `sourceAccountId`, `destinationAccountId`, digit-only decimal-string `amountMinor`, optional `note`, RFC3339 `occurredAt` และ `Idempotency-Key` ตอบ `201 {id, version: 1}` ทั้ง create และ replay ไม่มี category หรือ fee เพิ่มอัตโนมัติ
 - ทั้งสองบัญชีต้อง active และเป็นของ session owner มี ID ต่างกัน เวลาเกิดรายการต้องไม่ก่อน Tracking Start Date ของทั้งสองบัญชี และไม่เกิน server clock ห้านาที Amount/note ใช้กฎเดิม ยอดติดลบยัง valid เมื่ออยู่ใน signed `int64` range
@@ -110,10 +112,10 @@ Adjustment mutation และ Budget/Reports ยังไม่รวมใน A
 
 ## Income application capability
 
-[IncomeService](internal/ledger/application/income.go) รับ authenticated User ID, idempotency key และ command ที่มี destination account/category IDs, `AmountMinor` แบบ `int64`, optional note และ `OccurredAt` แบบ `time.Time` โดย [Income HTTP adapter](internal/ledger/adapter/http/income.go) แปลง `amountMinor` decimal string และ RFC3339 instant ก่อนส่ง command; [Go DTOs](internal/ledger/adapter/http/contract.go) ใช้ generate TypeScript contracts สำหรับ FT-10D
+[IncomeService](internal/ledger/application/income_create_service.go) รับ authenticated User ID, idempotency key และ command ที่มี destination account/category IDs, `AmountMinor` แบบ `int64`, optional note และ `OccurredAt` แบบ `time.Time` โดย [Income HTTP adapter](internal/ledger/adapter/http/income_create_handler.go) แปลง `amountMinor` decimal string และ RFC3339 instant ก่อนส่ง command; [Go DTOs](internal/ledger/adapter/http/contract.go) ใช้ generate TypeScript contracts สำหรับ FT-10D
 
 - Validate/normalize UUIDs, Unicode NFC note และ UTC instant แล้ว hash canonical payload ก่อนเปิด transaction
-- [Ledger adapter](internal/ledger/adapter/postgres/income.go) เปิด `READ COMMITTED` อย่าง explicit; application จอง key ผ่าน [Platform adapter](internal/platform/idempotency/postgres.go) ก่อนล็อก Account ด้วย protocol เดียวกับ account edit และล็อก income Category
+- [Ledger adapter](internal/ledger/adapter/postgres/income_create_repository.go) เปิด `READ COMMITTED` อย่าง explicit; application จอง key ผ่าน [Platform adapter](internal/platform/idempotency/postgres_store_adapter.go) ก่อนล็อก Account ด้วย protocol เดียวกับ account edit และล็อก income Category
 - ตรวจ Domain กับ state ล่าสุดหลังได้ locks และอ่าน server clock จาก injected function หลัง lock; insert Income, ตั้ง `first_used_at` เฉพาะครั้งแรก และ finalize replay metadata ใน transaction เดียว
 - Replay ใช้ hash และ metadata ที่ commit แล้วด้วย SELECT statement ใหม่ โดยไม่อ่าน/ล็อก business references; hash ต่างคืน `ErrIdempotencyConflict` และปิด read-only transaction ด้วย rollback
 - Result ประกอบด้วย Transaction ID/version และคืน success หลัง commit เท่านั้น; failure รวม commit failure คืน result ว่างและ rollback claim/Transaction/markers พร้อมกัน SQL errors ไม่เปิดเผย driver details และไม่มีการ log key/token
@@ -132,7 +134,7 @@ Routes ทั้งหมดใช้ session lookup เดิม; POST ใช�
 
 ## Expense Backend/API และ generated contracts (FT-11A)
 
-[ExpenseService](internal/ledger/application/expense.go) รับ authenticated User ID กับ `CreateExpenseInput` ที่ใช้บัญชีต้นทาง หมวด Expense และจำนวนเงินบวก โดยใช้ [creation orchestration](internal/ledger/application/create_transaction.go), Domain validation และ [PostgreSQL transaction helpers](internal/ledger/adapter/postgres/transaction.go) ร่วมกับ Income; canonical JSON ของ Income คงเดิมเพื่อให้ committed records replay ได้
+[ExpenseService](internal/ledger/application/expense_create_service.go) รับ authenticated User ID กับ `CreateExpenseInput` ที่ใช้บัญชีต้นทาง หมวด Expense และจำนวนเงินบวก โดยใช้ [creation orchestration](internal/ledger/application/income_expense_create_workflow.go), Domain validation และ [PostgreSQL transaction helpers](internal/ledger/adapter/postgres/transaction.go) ร่วมกับ Income; canonical JSON ของ Income คงเดิมเพื่อให้ committed records replay ได้
 
 - `POST /api/transactions/expense` รับ `sourceAccountId`, `categoryId`, `amountMinor` แบบ digit-only decimal string, optional `note` และ RFC3339 `occurredAt` พร้อม `Idempotency-Key`; success/replay ตอบ `201 {"id":"…","version":1}`
 - Scope ใช้ `user_id + create_expense + key` แยกจาก `create_income`; จอง claim → Account lock → Expense Category lock → ตรวจ state/clock ล่าสุด → insert → ตรวจยอดสะสมทุก instant → usage markers → replay metadata ภายใน `READ COMMITTED` transaction เดียว ตอบ success หลัง commit เท่านั้น Replay อ่านผลเดิมโดยไม่ล็อก references
@@ -220,7 +222,7 @@ Configuration ที่ผิดรูปแบบทำให้เริ่ม
 | `TEST_DATABASE_URL` | ใช้เฉพาะ PostgreSQL integration test; `check --database` ตั้งให้จาก credentials ของ Dev |
 | `TEST_MIGRATION_DATABASE_URL` / `TEST_DATABASE_RUNTIME_ROLE` | ใช้สร้าง isolated schemas และตรวจ migration/grants ใน integration tests |
 
-ค่าจริงและการตรวจรูปแบบอยู่ใน [config.go](internal/platform/config/config.go) โดย readiness timeout 1 วินาทีและ shutdown timeout 10 วินาทีเป็นค่าที่กำหนดในโค้ด ไม่ใช่ environment options
+ค่าจริงและการตรวจรูปแบบอยู่ใน [config_loader.go](internal/platform/config/config_loader.go) โดย readiness timeout 1 วินาทีและ shutdown timeout 10 วินาทีเป็นค่าที่กำหนดในโค้ด ไม่ใช่ environment options
 
 Migration CLI เปิดเฉพาะคำสั่ง forward-only ต่อไปนี้ โดย SQL ถูก embed ใน binary และ `up` ใช้ PostgreSQL advisory session lock เพื่อ serialize concurrent runners:
 
@@ -231,25 +233,25 @@ migrate status
 
 ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE`; `categories` ได้ `SELECT, INSERT` และ `UPDATE (first_used_at)` สำหรับล็อก/ตั้ง usage marker ใน FT-10B; `transactions` ได้ `SELECT, INSERT` และ column-level `UPDATE` เฉพาะ editable fields ตาม [FT-13A](#edit-incomeexpense-backendapi-ft-13a); `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata ทุกตารางข้างต้นไม่มี `DELETE` หรือ DDL ในขั้นนี้ Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
-API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [httpapi.go](internal/platform/httpapi/httpapi.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
+API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [server.go](internal/platform/httpapi/server.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 
-Auth mutations ทั้งสาม endpoints ใช้ [JSON helper](internal/auth/adapter/http/json.go) ภายใน Auth HTTP package หลังผ่าน middleware/endpoint guards เดิม Helper อ่าน body ผ่าน limit ให้ครบก่อน parse, รับเฉพาะ JSON object เดียว และปฏิเสธ unknown fields, malformed/empty JSON กับ trailing values ด้วย `400 BAD_REQUEST`; top-level `null`, array และ scalar ไม่ถึง use case Body เกิน 16 KiB รวม trailing whitespace/JSON คืน `413 REQUEST_TOO_LARGE` ส่วน object ที่ decode ได้ยังใช้ business validation ของ use case ตามเดิม
+Auth mutations ทั้งสาม endpoints ใช้ [JSON helper](internal/auth/adapter/http/json_decoder.go) ภายใน Auth HTTP package หลังผ่าน middleware/endpoint guards เดิม Helper อ่าน body ผ่าน limit ให้ครบก่อน parse, รับเฉพาะ JSON object เดียว และปฏิเสธ unknown fields, malformed/empty JSON กับ trailing values ด้วย `400 BAD_REQUEST`; top-level `null`, array และ scalar ไม่ถึง use case Body เกิน 16 KiB รวม trailing whitespace/JSON คืน `413 REQUEST_TOO_LARGE` ส่วน object ที่ decode ได้ยังใช้ business validation ของ use case ตามเดิม
 
 Development HTTP ใช้ cookie ชื่อ `finance_csrf` และ `finance_session` โดยไม่มี `Secure`; HTTPS request และ Preview/Production ใช้ `__Host-finance_csrf` และ `__Host-finance_session` พร้อม `Secure`, `SameSite=Strict`, `Path=/` และไม่มี `Domain` Session cookie ใช้ `HttpOnly` แต่ CSRF cookie ไม่ใช้เพราะ browser transport ต้องอ่าน token
 
-Auth application เก็บ credential normalization/validation และ [password ports](internal/auth/application/password_ports.go); [Argon2id adapter](internal/auth/adapter/password/argon2.go) เป็นเจ้าของ encoded hash parsing, secure salt และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ให้ Sign Up/Login/Change Password ส่วน [session token helpers](internal/auth/application/session_token.go) สร้าง raw token จาก secure random 32 bytes และ hash ก่อนส่งออกไป persistence
+Auth application เก็บ credential normalization/validation และ [password ports](internal/auth/application/password_ports.go); [Argon2id adapter](internal/auth/adapter/password/argon2_password_adapter.go) เป็นเจ้าของ encoded hash parsing, secure salt และ slot ที่ hash/verify ใช้ร่วมกัน Composition root สร้าง adapter แล้ว inject ให้ Sign Up/Login/Change Password ส่วน [session token helpers](internal/auth/application/session_token.go) สร้าง raw token จาก secure random 32 bytes และ hash ก่อนส่งออกไป persistence
 
 Auth application ใช้ convention เดียวกับ Ledger: outbound interfaces อยู่ใน `*_ports.go` ตาม capability ส่วน types, service orchestration, errors และ policies อยู่ในไฟล์ implementation ทั้งหมดยังคง Go package `application` เดิม ไม่เปลี่ยนชื่อ interfaces, method signatures, constructors หรือ wiring
 
 | Ports file | Interfaces |
 |---|---|
 | [password_ports.go](internal/auth/application/password_ports.go) | `PasswordHasher`, `PasswordVerifier` |
-| [registration_ports.go](internal/auth/application/registration_ports.go) | `RegistrationStore` |
+| [signup_persistence_ports.go](internal/auth/application/signup_persistence_ports.go) | `RegistrationStore` |
 | [signup_ports.go](internal/auth/application/signup_ports.go) | `SignUpRateLimiter` |
 | [login_ports.go](internal/auth/application/login_ports.go) | `LoginStore`, `LoginRateLimiter` |
 | [logout_ports.go](internal/auth/application/logout_ports.go) | `LogoutStore` |
-| [current_session_ports.go](internal/auth/application/current_session_ports.go) | `SessionRepository` |
-| [change_password_ports.go](internal/auth/application/change_password_ports.go) | `PasswordChangeStore` |
+| [session_lookup_ports.go](internal/auth/application/session_lookup_ports.go) | `SessionRepository` |
+| [password_change_ports.go](internal/auth/application/password_change_ports.go) | `PasswordChangeStore` |
 | [rate_limit_ports.go](internal/auth/application/rate_limit_ports.go) | `RateLimitReservationStore` |
 
 `SignUpRateLimiter` และ `LoginRateLimiter` ยังแยกตาม consuming use case; `LoginStore.Authenticate` ยังคงคืน persisted expiry หลัง commit ตาม contract เดิม `tygo.yaml` generate จาก adapter HTTP packages จึงไม่ต้องเพิ่ม application file excludes และ generated transport contracts คงเดิม
@@ -290,7 +292,7 @@ GET/PATCH Transaction detail/edit ที่ router match ใช้ route templat
 
 ## Transaction list API และ filter options (FT-12A)
 
-[Application service/read port](internal/ledger/application/transaction_list.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transaction_list.go) และ [HTTP adapter](internal/ledger/adapter/http/transaction_list.go) ประกอบใน `cmd/api` โดยไม่ขยาย recent API เดิม ทั้งสอง GET ใช้ session lookup เดิม ไม่มี query/body สำหรับเลือก owner และตอบ `Cache-Control: no-store` พร้อม request ID
+[Application service/read port](internal/ledger/application/transaction_list_service.go), [PostgreSQL adapter](internal/ledger/adapter/postgres/transaction_list_repository.go) และ [HTTP adapter](internal/ledger/adapter/http/transaction_list_handler.go) ประกอบใน `cmd/api` โดยไม่ขยาย recent API เดิม ทั้งสอง GET ใช้ session lookup เดิม ไม่มี query/body สำหรับเลือก owner และตอบ `Cache-Control: no-store` พร้อม request ID
 
 `GET /api/transactions` รับ query fields ต่อไปนี้ ใช้ร่วมกันได้:
 
@@ -337,10 +339,10 @@ List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ
 
 ทั้งสอง route ใช้ session/CSRF/Origin guard เดิม Delete ยืนยัน version ของรายการที่บันทึกอยู่; ไม่พบ/ต่าง owner/ถูกลบแล้วตอบ 404 และ stale version ตอบ 409 พร้อม latest representation ตาม contract เดิม Token เป็น canonical unpadded base64url ของ random 32 bytes เก็บเฉพาะ SHA-256 hash ในฐานข้อมูล Malformed token ตอบ 422 ส่วน token รูปแบบถูกต้องที่ไม่สามารถใช้ได้ตอบ `410 UNDO_EXPIRED` เหมือนกันทุกกรณี
 
-[Lifecycle service](internal/ledger/application/transaction_lifecycle.go) ใช้ READ COMMITTED, ล็อกบัญชีที่เกี่ยวข้องตามลำดับ ID และอ่าน Transaction ใหม่พร้อม row lock ก่อน mutation ใช้ database clock หลัง locks; Delete เพิ่ม version และกำหนดช่วง Undo 10 วินาที Restore ตรวจ deadline ซ้ำใน SQL และเพิ่ม version โดยคง ID/reference/usage markers ทั้งสอง mutation ตรวจ derived balance ให้อยู่ใน bigint range และ rollback เมื่อ write/commit ล้มเหลว
+[Lifecycle service](internal/ledger/application/transaction_delete_undo_service.go) ใช้ READ COMMITTED, ล็อกบัญชีที่เกี่ยวข้องตามลำดับ ID และอ่าน Transaction ใหม่พร้อม row lock ก่อน mutation ใช้ database clock หลัง locks; Delete เพิ่ม version และกำหนดช่วง Undo 10 วินาที Restore ตรวจ deadline ซ้ำใน SQL และเพิ่ม version โดยคง ID/reference/usage markers ทั้งสอง mutation ตรวจ derived balance ให้อยู่ใน bigint range และ rollback เมื่อ write/commit ล้มเหลว
 
 `serverTime` เป็น UTC RFC3339Nano อ้างอิง PostgreSQL clock ที่อ่านหลังตรวจ balance ภายใน transaction และชดเชยเวลาถึง commit สำเร็จด้วย monotonic elapsed time ไม่มี database read หลัง commit หากการอ่าน clock ล้มเหลวจะ rollback และไม่คืน token เป็น additive API field; Backend ต้องพร้อมก่อน client ใหม่ที่ต้องใช้ field นี้ โดยไม่เพิ่ม migration หรือเปลี่ยนช่วง Undo
 
-[Token adapter](internal/ledger/adapter/token/undo.go) และ [worker](internal/ledger/adapter/worker/transaction_cleanup.go) ประกอบที่ `cmd/api` Worker ทำรอบแรกเมื่อเริ่ม process จากนั้นทุกหนึ่งนาที ครั้งละไม่เกิน 500 รายการ ใช้ `FOR UPDATE SKIP LOCKED` และตรวจ expiry ซ้ำก่อน DELETE แต่ละรอบมี timeout 5 วินาทีและ retry ในรอบถัดไปเมื่อผิดพลาด Shutdown cancel/join worker ก่อนปิด pool Log เก็บเฉพาะจำนวน/ระยะเวลา/สถานะ ไม่มี token หรือ SQL error detail
+[Token adapter](internal/ledger/adapter/token/undo_token_generator.go) และ [worker](internal/ledger/adapter/worker/transaction_cleanup_worker.go) ประกอบที่ `cmd/api` Worker ทำรอบแรกเมื่อเริ่ม process จากนั้นทุกหนึ่งนาที ครั้งละไม่เกิน 500 รายการ ใช้ `FOR UPDATE SKIP LOCKED` และตรวจ expiry ซ้ำก่อน DELETE แต่ละรอบมี timeout 5 วินาทีและ retry ในรอบถัดไปเมื่อผิดพลาด Shutdown cancel/join worker ก่อนปิด pool Log เก็บเฉพาะจำนวน/ระยะเวลา/สถานะ ไม่มี token หรือ SQL error detail
 
 Migration 8 เพิ่ม partial lookup index `(user_id, undo_token_hash) WHERE deleted_at IS NOT NULL` Migrator ให้ runtime UPDATE เฉพาะ lifecycle columns เพิ่มจาก edit columns เดิม และ DELETE บน `transactions`; ตารางอื่นรักษาสิทธิ์เดิม ผล checks และ owner checklist อยู่ใน [FT-14 validation](../../docs/product/ft-14-validation.md)

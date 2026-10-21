@@ -154,4 +154,4 @@ Full suite รอบแรกมี timeout ที่ 5 วินาทีขณ
 
 - [Backend README](../../apps/backend/README.md), [Frontend README](../../apps/frontend/README.md), [Local Development](../../infra/README.md)
 - [Backend Architecture](../architecture/backend-architecture.md), [Frontend Architecture](../architecture/frontend-architecture.md), [Database Design](../database/database-design.md)
-- [Migration 8](../../apps/backend/migrations/00008_transaction_undo_lookup.sql), [Lifecycle service](../../apps/backend/internal/ledger/application/transaction_lifecycle.go), [Worker](../../apps/backend/internal/ledger/adapter/worker/transaction_cleanup.go)
+- [Migration 8](../../apps/backend/migrations/00008_transaction_undo_lookup.sql), [Lifecycle service](../../apps/backend/internal/ledger/application/transaction_delete_undo_service.go), [Worker](../../apps/backend/internal/ledger/adapter/worker/transaction_cleanup_worker.go)

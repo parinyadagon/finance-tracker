@@ -91,6 +91,31 @@ Inbound Adapter ──> Application ──> Domain
 
 Ledger implementation ปัจจุบันแยก `OnboardingService` และ `AccountService` ภายใน package `application` เดียว โดยใช้ `AccountUnitOfWork`/`AccountTransaction` และ `AccountReader` ตาม capability; HTTP composition แยก `RegisterOnboarding`/`RegisterAccounts` ส่วน PostgreSQL ใช้ concrete Repository และ transaction implementation ร่วมกับ Income/Expense การแยกนี้คง consistency boundaries, owner advisory lock และ transaction sequence เดิม ดูไฟล์และ wiring ที่ [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) โฟลเดอร์ `application/port/` ใน target blueprint ด้านล่างเป็นเป้าหมายของระบบเต็ม ไม่ใช่ข้อกำหนดให้แยก Go package ใน refactor นี้
 
+## ชื่อไฟล์ใน internal
+
+ใช้ชื่อแบบ lowercase snake_case โดย application และ adapters ระบุ capability และบทบาทเป็น `<capability>[_operation]_<role>.go` เพราะแต่ละ package มีทั้ง orchestration, contracts และ helpers ส่วน Domain ใช้ชื่อโมเดลหรือ invariant ทางธุรกิจ ไม่บังคับ suffix ของ technical layer
+
+| หน้าที่ | รูปแบบและตัวอย่าง |
+|---|---|
+| Domain model/invariant | `account.go`, `transaction.go`, `transaction_edit.go` |
+| Application use case | `account_service.go`, `income_create_service.go` |
+| Application outbound contracts | `account_ports.go`, `income_create_ports.go` |
+| Private orchestration ร่วม | `income_expense_create_workflow.go`, `owner_lock_workflow.go` |
+| HTTP route implementation | `income_create_handler.go`, `transaction_list_handler.go` |
+| Persistence capability implementation | `income_create_repository.go`, `transaction_list_repository.go` |
+| Dedicated transaction scope เมื่อแยกเป็นหน้าที่เฉพาะ | `<capability>_unit_of_work.go` |
+| HTTP DTO | `auth_dto.go`, `platform_dto.go`; Ledger DTO ยังอยู่ใน `contract.go` ระหว่างรอแยก responsibility |
+| Build-only schema overlay | `transaction_detail_schema.go`, `auth_response_schema.go` ภายใน `contracts/` เดิม |
+| Runtime schema readiness | `schema_readiness_checker.go` |
+
+ใช้ `_ports.go` แบบ plural คงที่สำหรับกลุ่ม contracts ของ capability เดียวกัน ไม่เปลี่ยนตามจำนวน interfaces และไม่สร้างหนึ่งไฟล์ต่อ interface ส่วน local consumer interfaces ของ handler/repository/checker อยู่กับผู้ใช้ได้ ไฟล์ service เก็บ commands/results และ helpers ที่ใช้เฉพาะ use case นั้นได้ การตั้งชื่อไม่บังคับให้เพิ่ม service หรือ repository types ใหม่
+
+Support files ใช้หน้าที่จริง เช่น `_policy.go`, `_validation.go`, `_mapping.go`, `_guard.go`, `_worker.go`, `_generator.go` หรือ `_adapter.go` ไม่เรียกทุก helper ว่า service และไม่เรียก technical adapter ทุกตัวว่า repository ส่วนชื่อ role ที่ชัดใน technical package เช่น `server.go`, `renderer.go`, `runner.go` และ `policy.go` ใช้ต่อได้
+
+ระยะ rename ย้ายเฉพาะไฟล์และ companion tests โดยคง package, declarations, signatures, JSON tags, SQL และพฤติกรรมเดิม ยังไม่แยก responsibility ของ `read_views.go`, `transaction_edit.go`, PostgreSQL `transaction_lifecycle.go`, `account_transaction.go`, Ledger `contract.go`, Auth `login_security.go` และ Platform Idempotency `store.go` รวม application ports ของ edit/lifecycle และ PostgreSQL `account_edit.go`/`transaction.go` ที่เกี่ยวข้อง ชื่อเดิมของกลุ่มนี้คงไว้จนกว่าจะทำระยะแยก responsibility
+
+Tests ใช้ชื่อ capability/role/scenario และลงท้าย `_test.go` ส่วน integration tests ใช้ `_integration_test.go` ตาม convention แต่ suffix นี้ไม่แยก execution ให้อัตโนมัติ Tests ที่ตรวจหลาย capabilities คงชื่อ scenario ได้ และต้องอ่าน scope จริงก่อน rename ไม่แทน prefix เพียงอย่างเดียว
+
 ## Static analysis ที่มี implementation
 
 [Go archcheck](../../apps/backend/cmd/archcheck/main.go) ตรวจ source imports ทุก `.go` ใต้ `cmd`, `internal`, `migrations` รวม tests และ build tags ที่ไม่ active โดยไม่อาศัย compiler package selection ไฟล์ที่ parse ไม่ได้หรือ source layout ไม่รู้จักทำให้ check ไม่ผ่าน
@@ -117,7 +142,7 @@ Gate ใช้ `-checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all` แบ
 
 ## Data Ownership และการสื่อสารระหว่าง Module
 
-Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `account_lock.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring
+Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `owner_lock_workflow.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring
 
 Auth application ใช้ convention เดียวกัน: password, registration, Sign Up/Login rate limiting, Logout, current session, Change Password และ rate-limit reservation interfaces อยู่ใน `*_ports.go` ตาม capability ภายใน package `application` เดิม ส่วน types, policies, errors และ use-case bodies อยู่ในไฟล์ implementation ไม่รวม Signup/Login rate-limit ports เข้าด้วยกันและไม่เปลี่ยน constructors, adapters, session policies หรือ transaction boundaries รายการ ports และ persisted expiry contract อยู่ใน [Backend README](../../apps/backend/README.md#http-endpoints-และ-configuration)
 

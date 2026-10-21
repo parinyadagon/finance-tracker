@@ -36,8 +36,8 @@
 | HTTP serialized key/body เดิมและรายการเดียว | [HTTP tests](../../apps/frontend/features/transactions/expense/expense-http.test.tsx) |
 | Server validation/draft, pending/double submit, read retry, protocol/5xx/CSRF/conflict | [Regression tests](../../apps/frontend/features/transactions/expense/expense-regression.test.tsx) |
 | Selection hints ที่หาย/ใช้ไม่ได้ | [Preference tests](../../apps/frontend/features/transactions/model/form-preferences.test.ts) |
-| ประวัติเกิน 20 รายการ, backdated entry, isolation, archive/deletion | [PostgreSQL tests](../../apps/backend/internal/ledger/adapter/postgres/form_preferences_integration_test.go) |
-| Session owner, nullable/empty contract, type validation และ safe logging | [HTTP tests](../../apps/backend/internal/ledger/adapter/http/form_preferences_test.go) |
+| ประวัติเกิน 20 รายการ, backdated entry, isolation, archive/deletion | [PostgreSQL tests](../../apps/backend/internal/ledger/adapter/postgres/transaction_form_preferences_repository_integration_test.go) |
+| Session owner, nullable/empty contract, type validation และ safe logging | [HTTP tests](../../apps/backend/internal/ledger/adapter/http/transaction_form_preferences_handler_test.go) |
 | Browser/API/PostgreSQL และสี่ viewport โดยใช้ Auth session เดิม | [Expense fixture](../../apps/frontend/test/e2e/expense-fixture.ts) ใน [Auth scenario](../../apps/frontend/test/e2e/sign-up.spec.ts) |
 
 | Check | ผลที่รันจริง |

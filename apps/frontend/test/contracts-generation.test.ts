@@ -80,7 +80,7 @@ describe("actual generated contract inventory", () => {
       await mkdir(dirname(target), { recursive: true });
       await cp(join(repository, relative), target, { recursive: true });
     }
-    const hookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/transaction_detail.go");
+    const hookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/transaction_detail_schema.go");
     const hook = await readFile(hookPath, "utf8");
     await writeFile(hookPath, `${hook}\n// Metadata-only generation input change.\n`);
     const metadata = join(fixtureRoot, "metadata");
@@ -88,7 +88,7 @@ describe("actual generated contract inventory", () => {
     expect(await readFile(join(metadata, "schemas/transaction-detail.json"), "utf8")).toBe(await readFile(join(output, "schemas/transaction-detail.json"), "utf8"));
     await expect(compareContracts(output, metadata)).rejects.toThrow("changed: contracts-manifest.json");
     await writeFile(hookPath, hook);
-    const accountHookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/account_summary.go");
+    const accountHookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/account_summary_schema.go");
     const accountHook = await readFile(accountHookPath, "utf8");
     await writeFile(accountHookPath, `${accountHook}\n// Metadata-only generation input change.\n`);
     const accountMetadata = join(fixtureRoot, "account-metadata");
@@ -96,7 +96,7 @@ describe("actual generated contract inventory", () => {
     expect(await readFile(join(accountMetadata, "schemas/account-summary.json"), "utf8")).toBe(await readFile(join(output, "schemas/account-summary.json"), "utf8"));
     await expect(compareContracts(output, accountMetadata)).rejects.toThrow("changed: contracts-manifest.json");
     await writeFile(accountHookPath, accountHook);
-    const authPath = join(source, "apps/backend/internal/auth/adapter/http/contract.go");
+    const authPath = join(source, "apps/backend/internal/auth/adapter/http/auth_dto.go");
     const auth = await readFile(authPath, "utf8");
     await writeFile(authPath, `${auth}\n// Configured non-pilot DTO input change.\n`);
     const authMetadata = join(fixtureRoot, "auth-metadata");
@@ -111,7 +111,7 @@ describe("actual generated contract inventory", () => {
     expect(identitySchema["x-ecmascript-properties"].email).toBeUndefined();
     expect(await readFile(join(renamedIdentity, "validators/current-session.d.mts"), "utf8")).toContain('import type { CurrentSessionResponse } from "@/lib/api/generated/auth"');
     await writeFile(authPath, auth);
-    const platformPath = join(source, "apps/backend/internal/platform/httpapi/contract.go");
+    const platformPath = join(source, "apps/backend/internal/platform/httpapi/platform_dto.go");
     const platform = await readFile(platformPath, "utf8");
     await writeFile(platformPath, platform.replace('json:"token"', 'json:"csrfToken"'));
     await expect(generateContracts(join(fixtureRoot, "renamed-csrf"), source)).rejects.toThrow("schema refinement: missing token");

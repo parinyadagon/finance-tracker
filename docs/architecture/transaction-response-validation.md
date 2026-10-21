@@ -4,7 +4,7 @@
 
 ## Inventory และเจ้าของ boundary
 
-[Catalog](../../apps/backend/cmd/contractschema/registry.go) เพิ่มเก้า roots จาก actual DTO ใน [Ledger](../../apps/backend/internal/ledger/adapter/http/contract.go). [Overlays](../../apps/backend/internal/ledger/adapter/http/contracts/transaction_responses.go) ไม่เปลี่ยน wire fields, request validation, SQL หรือ state owner.
+[Catalog](../../apps/backend/cmd/contractschema/registry.go) เพิ่มเก้า roots จาก actual DTO ใน [Ledger](../../apps/backend/internal/ledger/adapter/http/contract.go). [Overlays](../../apps/backend/internal/ledger/adapter/http/contracts/transaction_response_schema.go) ไม่เปลี่ยน wire fields, request validation, SQL หรือ state owner.
 
 | Root | Callers และ policy ที่คงไว้ |
 |---|---|
