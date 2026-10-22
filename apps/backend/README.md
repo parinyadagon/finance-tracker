@@ -60,12 +60,16 @@ FT-12A เพิ่ม Transaction list Backend/API สำหรับค้น�
 
 - [OnboardingService](internal/ledger/application/onboarding_service.go) รับ `AccountUnitOfWork` ผ่าน `NewOnboardingService` สำหรับ `PrepareDefaultCategories` และ `CreateFirstAccount`
 - [AccountService](internal/ledger/application/account_service.go) รับ `AccountUnitOfWork` และ `AccountReader` ผ่าน `NewAccountService` สำหรับ `CreateAccount`, `UpdateAccount` และ `ListActiveAccounts`
+- [ReadService](internal/ledger/application/read_views_service.go) คง constructor และ reader เดิม โดยแยก [category methods](internal/ledger/application/category_list_service.go) กับ [recent transactions](internal/ledger/application/transaction_recent_service.go) ไว้ตามหน้าที่
+- [TransactionEditService](internal/ledger/application/transaction_edit_service.go) คงทั้ง `UpdateTransaction` และ [ReadTransaction](internal/ledger/application/transaction_detail_service.go) บน service เดิม โดยใช้ [reference helpers](internal/ledger/application/transaction_reference_ids.go) ร่วมกับ Transfer/Delete/Undo ตามเดิม
 - [Account ports](internal/ledger/application/account_ports.go) กำหนด `AccountTransaction`/`AccountUnitOfWork`/`AccountReader`; owner-lock helper ร่วมอยู่ใน [account lock](internal/ledger/application/owner_lock_workflow.go) โดยรักษาลำดับ transaction เดิม; [account types](internal/ledger/application/account_types.go) คง inputs/results และ alias `CreateAccountInput = CreateFirstAccountInput`
 - [Shared errors](internal/ledger/application/errors.go), [owner validation](internal/ledger/application/owner_validation.go), [account draft validation](internal/ledger/application/account_validation.go) และ [canonicalUUID](internal/ledger/application/uuid_validation.go) อยู่แยกจาก service implementation; owner validation ของ Accounts และ Transaction ยังใช้กฎเดิมของแต่ละ use case
 
 HTTP ใช้ [RegisterOnboarding/OnboardingUseCase](internal/ledger/adapter/http/onboarding_handler.go) และ [RegisterAccounts/AccountUseCase](internal/ledger/adapter/http/account_handler.go) แยกกัน โดยแชร์ [session lookup](internal/ledger/adapter/http/session_owner_resolver.go), [JSON decoding](internal/ledger/adapter/http/json_decoder.go) และ [UUID path pattern](internal/ledger/adapter/http/uuid_path_validation.go) ภายใน Ledger adapter; URL, DTOs, error mapping และ body limit คงเดิม `tygo.yaml` exclude ไฟล์ implementation เหล่านี้เพื่อ generate เฉพาะ transport contracts
 
 Ledger application ใช้รูปแบบเดียวกันทุก capability: outbound interfaces อยู่ใน `*_ports.go` ส่วน service orchestration และ helpers อยู่ในไฟล์ implementation ทั้งหมดยังคง package `application` เดิม ไม่เปลี่ยนชื่อ interfaces, method signatures หรือ composition root
+
+[RegisterReadViews](internal/ledger/adapter/http/read_views_handler.go) และ [RegisterTransactionEdit](internal/ledger/adapter/http/transaction_edit_handler.go) คง route signatures และลำดับเดิม โดยส่ง dependencies ให้ private factories ที่คืน handler closures เดิม ส่วน [Transaction mapping](internal/ledger/adapter/http/transaction_mapping.go) รวม summary/detail และ public error mapping ที่ list, edit และ Delete/Undo ใช้ร่วมกัน
 
 | Ports file | Interfaces |
 |---|---|

@@ -11,6 +11,7 @@ import (
 	"finance-tracker/apps/api/internal/ledger/domain"
 	"finance-tracker/apps/api/internal/platform/httpapi"
 	"finance-tracker/apps/api/internal/platform/webcookie"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -19,22 +20,8 @@ type TransactionEditUseCase interface {
 	UpdateTransaction(context.Context, string, string, application.UpdateTransactionInput) (application.TransactionDetailResult, error)
 }
 
-func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, sessions CurrentSessionLookup, cookies webcookie.Policy) {
-	server.GET("/api/transactions/:id", func(c *echo.Context) error {
-		owner, err := authenticatedOwner(c, sessions, cookies)
-		if err != nil {
-			return err
-		}
-		if !uuidPathPattern.MatchString(c.Param("id")) {
-			return echo.ErrNotFound
-		}
-		result, err := service.ReadTransaction(c.Request().Context(), owner, c.Param("id"))
-		if err != nil {
-			return publicTransactionEditError(err)
-		}
-		return c.JSON(http.StatusOK, transactionDetail(result))
-	})
-	server.PATCH("/api/transactions/:id", func(c *echo.Context) error {
+func transactionUpdateHandler(service TransactionEditUseCase, sessions CurrentSessionLookup, cookies webcookie.Policy) echo.HandlerFunc {
+	return func(c *echo.Context) error {
 		owner, err := authenticatedOwner(c, sessions, cookies)
 		if err != nil {
 			return err
@@ -77,25 +64,10 @@ func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, 
 			return publicTransactionEditError(err)
 		}
 		return c.JSON(http.StatusOK, transactionDetail(result))
-	})
-}
-func transactionDetail(t application.TransactionDetailResult) TransactionDetailResponse {
-	return TransactionDetailResponse{TransactionSummaryResponse: transactionSummary(t.TransactionResult), SourceAccountArchived: t.SourceAccountArchived, DestinationAccountArchived: t.DestinationAccountArchived, CategoryArchived: t.CategoryArchived}
-}
-func publicTransactionEditError(err error) error {
-	if errors.Is(err, application.ErrTransactionNotFound) {
-		return echo.ErrNotFound
 	}
-	var validation *application.ValidationError
-	if errors.As(err, &validation) {
-		fields := map[string][]string{}
-		for k, v := range validation.FieldErrors {
-			switch k {
-			case "type", "sourceAccountId", "destinationAccountId", "categoryId", "amountMinor", "note", "occurredAt", "version":
-				fields[k] = append([]string(nil), v...)
-			}
-		}
-		return httpapi.NewPublicError(http.StatusUnprocessableEntity, "VALIDATION_ERROR", fields)
-	}
-	return err
+}
+
+func RegisterTransactionEdit(server *echo.Echo, service TransactionEditUseCase, sessions CurrentSessionLookup, cookies webcookie.Policy) {
+	server.GET("/api/transactions/:id", transactionDetailHandler(service, sessions, cookies))
+	server.PATCH("/api/transactions/:id", transactionUpdateHandler(service, sessions, cookies))
 }

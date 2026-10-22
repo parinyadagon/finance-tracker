@@ -3,18 +3,10 @@ package application
 import (
 	"context"
 	"errors"
-	"sort"
 	"time"
 
 	"finance-tracker/apps/api/internal/ledger/domain"
 )
-
-var ErrTransactionNotFound = errors.New("transaction not found")
-
-type TransactionDetailResult struct {
-	TransactionResult
-	SourceAccountArchived, DestinationAccountArchived, CategoryArchived bool
-}
 
 type TransactionConflictError struct{ Current TransactionDetailResult }
 
@@ -28,6 +20,7 @@ type UpdateTransactionInput struct {
 	OccurredAt                                              time.Time
 	Version                                                 int32
 }
+
 type TransactionEditService struct {
 	unitOfWork TransactionEditUnitOfWork
 	reader     TransactionDetailReader
@@ -36,24 +29,6 @@ type TransactionEditService struct {
 
 func NewTransactionEditService(uow TransactionEditUnitOfWork, reader TransactionDetailReader, now func() time.Time) *TransactionEditService {
 	return &TransactionEditService{uow, reader, now}
-}
-func (s *TransactionEditService) ReadTransaction(ctx context.Context, rawOwner, rawID string) (TransactionDetailResult, error) {
-	owner, err := validatedEditOwner(rawOwner)
-	if err != nil {
-		return TransactionDetailResult{}, err
-	}
-	id, ok := canonicalUUID(rawID)
-	if !ok {
-		return TransactionDetailResult{}, ErrTransactionNotFound
-	}
-	return s.reader.ReadTransaction(ctx, owner, domain.TransactionID(id))
-}
-func validatedEditOwner(raw string) (domain.UserID, error) {
-	owner, ok := canonicalUUID(raw)
-	if !ok {
-		return "", &ValidationError{FieldErrors: map[string][]string{"userId": {"invalid"}}}
-	}
-	return domain.UserID(owner), nil
 }
 
 func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner, rawID string, input UpdateTransactionInput) (TransactionDetailResult, error) {
@@ -247,35 +222,14 @@ func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInp
 	input.Note = note.Value()
 	return input, note, nil
 }
+
 func editAccountReference(input UpdateTransactionInput) (string, string) {
 	if input.Type == "expense" {
 		return input.SourceAccountID, "sourceAccountId"
 	}
 	return input.DestinationAccountID, "destinationAccountId"
 }
-func pointerValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-func sameEditReferences(a, b TransactionDetailResult) bool {
-	return a.Type == b.Type && a.Version == b.Version && pointerValue(a.SourceAccountID) == pointerValue(b.SourceAccountID) && pointerValue(a.DestinationAccountID) == pointerValue(b.DestinationAccountID) && pointerValue(a.CategoryID) == pointerValue(b.CategoryID)
-}
-func sortedEditIDs(values ...string) []string {
-	set := map[string]bool{}
-	for _, id := range values {
-		if id != "" {
-			set[id] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for id := range set {
-		out = append(out, id)
-	}
-	sort.Strings(out)
-	return out
-}
+
 func editValidation(field string) error {
 	return &ValidationError{FieldErrors: map[string][]string{field: {"invalid"}}}
 }

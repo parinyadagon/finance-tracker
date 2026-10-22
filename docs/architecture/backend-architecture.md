@@ -114,7 +114,9 @@ Support files ใช้หน้าที่จริง เช่น `_policy.g
 
 หลังระยะ rename แยก responsibility กลุ่มแรกแล้ว: Ledger HTTP DTO แยกตาม Account, Onboarding และ Transaction; application ports แยก Detail จาก Edit และ Cleanup จาก Delete/Undo; Auth แยก progressive delay policy จาก identifier normalization; Platform Idempotency แยก Store contracts จาก key validation ทั้งหมดยังคง package, declarations, signatures, JSON tags และพฤติกรรมเดิม ไม่มี service types หรือชั้นเรียกใหม่
 
-ไฟล์ที่ยังรอแยกคือ `read_views.go` และ `transaction_edit.go` ใน application/HTTP รวม PostgreSQL `read_views.go`, `transaction_edit.go`, `transaction_lifecycle.go`, `account_transaction.go`, `account_edit.go` และ `transaction.go` ชื่อเดิมของกลุ่มนี้คงไว้จนกว่าจะทำระยะถัดไป
+กลุ่มที่สองแยก read views และ transaction edit/detail ใน application/HTTP แล้ว โดยคง `ReadService`, `TransactionEditService`, constructors และ public registration functions เดิม Methods อยู่ในไฟล์ category/recent/edit/detail ตามหน้าที่ ส่วน HTTP ใช้ private factories ที่คืน handler closures เดิมตอน register routes คง route order และ dependencies เดิม Shared summary/detail/error mapping อยู่ใน `transaction_mapping.go` และ reference helpers อยู่ใน `transaction_reference_ids.go`
+
+ไฟล์ที่ยังรอแยกคือ PostgreSQL `read_views.go`, `transaction_edit.go`, `transaction_lifecycle.go`, `account_transaction.go`, `account_edit.go` และ `transaction.go` ชื่อเดิมของกลุ่มนี้คงไว้จนกว่าจะทำระยะถัดไป
 
 Tests ใช้ชื่อ capability/role/scenario และลงท้าย `_test.go` ส่วน integration tests ใช้ `_integration_test.go` ตาม convention แต่ suffix นี้ไม่แยก execution ให้อัตโนมัติ Tests ที่ตรวจหลาย capabilities คงชื่อ scenario ได้ และต้องอ่าน scope จริงก่อน rename ไม่แทน prefix เพียงอย่างเดียว
 
