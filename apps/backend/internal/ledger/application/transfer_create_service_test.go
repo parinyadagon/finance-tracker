@@ -15,9 +15,11 @@ type transferStub struct {
 	*incomeTxStub
 	accounts  map[domain.AccountID]domain.FinancialAccount
 	committed bool
+	started   int
 }
 
 func (s *transferStub) WithinTransferTransaction(ctx context.Context, fn func(TransferTransaction) (bool, error)) error {
+	s.started++
 	commit, err := fn(s)
 	s.committed = commit && err == nil
 	return err
@@ -65,6 +67,20 @@ func TestTransferCreateCanonicalHashLocksBothSidesAndReplaysWithoutReferences(t 
 	replay, err := service.CreateTransfer(context.Background(), incomeOwner, "transfer-unit-intent-123", input)
 	if err != nil || replay != first || s.committed || !reflect.DeepEqual(s.calls, []string{"claim", "read"}) {
 		t.Fatalf("replay=%#v err=%v calls=%v", replay, err, s.calls)
+	}
+}
+
+func TestTransferCreateAccumulatesAdmissionAndFieldErrorsBeforePorts(t *testing.T) {
+	s, _, now := newTransferStub(t)
+	result, err := NewTransferService(s, func() time.Time { return now }).CreateTransfer(context.Background(), "bad", "short", CreateTransferInput{Note: "\x00"})
+	want := map[string][]string{
+		"sourceAccountId": {"invalid"}, "destinationAccountId": {"invalid"},
+		"amountMinor": {"invalid"}, "note": {"invalid"}, "occurredAt": {"invalid"},
+		"userId": {"invalid"}, "idempotencyKey": {"invalid"},
+	}
+	var validation *ValidationError
+	if !errors.As(err, &validation) || !reflect.DeepEqual(validation.FieldErrors, want) || result != (TransferResult{}) || len(s.calls) != 0 || s.committed || s.started != 0 {
+		t.Fatalf("result=%#v err=%v calls=%v transactions=%d", result, err, s.calls, s.started)
 	}
 }
 
