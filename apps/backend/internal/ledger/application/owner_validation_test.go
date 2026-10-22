@@ -27,7 +27,7 @@ func TestOwnerValidationPreservesDistinctPolicies(t *testing.T) {
 				name string
 				call func(string) (domain.UserID, error)
 				want string
-			}{{"domain", validatedOwnerID, tc.loose}, {"UUID", validatedEditOwner, tc.strict}} {
+			}{{"domain", validatedOwnerID, tc.loose}, {"UUID", validatedUUIDOwnerID, tc.strict}} {
 				t.Run(policy.name, func(t *testing.T) {
 					owner, err := policy.call(tc.raw)
 					if policy.want != "" {

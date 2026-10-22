@@ -33,7 +33,7 @@ func UndoTokenHash(raw string) ([32]byte, error) {
 }
 
 func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, rawOwner, rawID string, version int32) (DeleteTransactionResult, error) {
-	owner, err := validatedEditOwner(rawOwner)
+	owner, err := validatedUUIDOwnerID(rawOwner)
 	if err != nil {
 		return DeleteTransactionResult{}, err
 	}
@@ -65,7 +65,7 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 		if !current.Lifecycle.DeletedAt().IsZero() {
 			return ErrTransactionNotFound
 		}
-		if current.Detail.Version != version || !sameEditReferences(planned.Detail, current.Detail) {
+		if current.Detail.Version != version || !sameTransactionReferenceSnapshot(planned.Detail, current.Detail) {
 			return &TransactionConflictError{Current: current.Detail}
 		}
 		raw, err := s.tokens.NewUndoToken()
@@ -118,7 +118,7 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 }
 
 func (s *TransactionLifecycleService) UndoTransaction(ctx context.Context, rawOwner, raw string) (TransactionDetailResult, error) {
-	owner, err := validatedEditOwner(rawOwner)
+	owner, err := validatedUUIDOwnerID(rawOwner)
 	if err != nil {
 		return TransactionDetailResult{}, err
 	}
@@ -146,7 +146,7 @@ func (s *TransactionLifecycleService) UndoTransaction(ctx context.Context, rawOw
 		if err != nil {
 			return err
 		}
-		if !sameEditReferences(planned.Detail, current.Detail) {
+		if !sameTransactionReferenceSnapshot(planned.Detail, current.Detail) {
 			return domain.ErrUndoExpired
 		}
 		now, err := tx.DatabaseNow(ctx)
@@ -177,7 +177,7 @@ func (s *TransactionLifecycleService) UndoTransaction(ctx context.Context, rawOw
 }
 
 func lifecycleAccounts(detail TransactionDetailResult) []string {
-	return sortedEditIDs(pointerValue(detail.SourceAccountID), pointerValue(detail.DestinationAccountID))
+	return sortedUniqueReferenceIDs(stringValueOrEmpty(detail.SourceAccountID), stringValueOrEmpty(detail.DestinationAccountID))
 }
 func lockLifecycleAccounts(ctx context.Context, tx TransactionLifecycleTransaction, owner domain.UserID, accounts []string) error {
 	for _, id := range accounts {

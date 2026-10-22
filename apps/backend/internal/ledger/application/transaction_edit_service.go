@@ -32,7 +32,7 @@ func NewTransactionEditService(uow TransactionEditUnitOfWork, reader Transaction
 }
 
 func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner, rawID string, input UpdateTransactionInput) (TransactionDetailResult, error) {
-	owner, err := validatedEditOwner(rawOwner)
+	owner, err := validatedUUIDOwnerID(rawOwner)
 	if err != nil {
 		return TransactionDetailResult{}, err
 	}
@@ -53,7 +53,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		if planned.Type != "income" && planned.Type != "expense" && planned.Type != "transfer" {
 			return editValidation("type")
 		}
-		accounts := sortedEditIDs(pointerValue(planned.SourceAccountID), pointerValue(planned.DestinationAccountID), input.SourceAccountID, input.DestinationAccountID)
+		accounts := sortedUniqueReferenceIDs(stringValueOrEmpty(planned.SourceAccountID), stringValueOrEmpty(planned.DestinationAccountID), input.SourceAccountID, input.DestinationAccountID)
 		lockedAccounts := make(map[string]domain.FinancialAccount, len(accounts))
 		for _, raw := range accounts {
 			a, err := tx.LockEditAccount(ctx, owner, domain.AccountID(raw))
@@ -71,7 +71,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			}
 			lockedAccounts[raw] = a
 		}
-		categories := sortedEditIDs(pointerValue(planned.CategoryID), input.CategoryID)
+		categories := sortedUniqueReferenceIDs(stringValueOrEmpty(planned.CategoryID), input.CategoryID)
 		lockedCategories := make(map[string]domain.Category, len(categories))
 		for _, raw := range categories {
 			c, err := tx.LockEditCategory(ctx, owner, domain.CategoryID(raw))
@@ -90,14 +90,14 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		if err != nil {
 			return err
 		}
-		if current.Version != input.Version || !sameEditReferences(planned, current) {
+		if current.Version != input.Version || !sameTransactionReferenceSnapshot(planned, current) {
 			return &TransactionConflictError{Current: current}
 		}
-		oldNote, err := domain.NewTransactionNote(pointerValue(current.Note))
+		oldNote, err := domain.NewTransactionNote(stringValueOrEmpty(current.Note))
 		if err != nil {
 			return errors.New("transaction note state is invalid")
 		}
-		original, err := domain.ReconstituteTransaction(domain.TransactionID(current.ID), owner, domain.TransactionType(current.Type), domain.AmountMinor(current.AmountMinor), domain.AccountID(pointerValue(current.SourceAccountID)), domain.AccountID(pointerValue(current.DestinationAccountID)), domain.CategoryID(pointerValue(current.CategoryID)), oldNote, current.OccurredAt, domain.Version(current.Version))
+		original, err := domain.ReconstituteTransaction(domain.TransactionID(current.ID), owner, domain.TransactionType(current.Type), domain.AmountMinor(current.AmountMinor), domain.AccountID(stringValueOrEmpty(current.SourceAccountID)), domain.AccountID(stringValueOrEmpty(current.DestinationAccountID)), domain.CategoryID(stringValueOrEmpty(current.CategoryID)), oldNote, current.OccurredAt, domain.Version(current.Version))
 		if err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 				continue
 			}
 			a := lockedAccounts[ref.id]
-			if a.ID() != domain.AccountID(ref.id) || a.OwnerID() != owner || (!a.IsActive() && ref.id != pointerValue(current.SourceAccountID) && ref.id != pointerValue(current.DestinationAccountID)) {
+			if a.ID() != domain.AccountID(ref.id) || a.OwnerID() != owner || (!a.IsActive() && ref.id != stringValueOrEmpty(current.SourceAccountID) && ref.id != stringValueOrEmpty(current.DestinationAccountID)) {
 				return editValidation(ref.field)
 			}
 		}

@@ -11,3 +11,11 @@ func validatedOwnerID(raw string) (domain.UserID, error) {
 	}
 	return ownerID, nil
 }
+
+func validatedUUIDOwnerID(raw string) (domain.UserID, error) {
+	owner, ok := canonicalUUID(raw)
+	if !ok {
+		return "", &ValidationError{FieldErrors: map[string][]string{"userId": {"invalid"}}}
+	}
+	return domain.UserID(owner), nil
+}

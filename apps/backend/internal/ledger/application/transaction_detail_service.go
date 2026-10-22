@@ -15,7 +15,7 @@ type TransactionDetailResult struct {
 }
 
 func (s *TransactionEditService) ReadTransaction(ctx context.Context, rawOwner, rawID string) (TransactionDetailResult, error) {
-	owner, err := validatedEditOwner(rawOwner)
+	owner, err := validatedUUIDOwnerID(rawOwner)
 	if err != nil {
 		return TransactionDetailResult{}, err
 	}

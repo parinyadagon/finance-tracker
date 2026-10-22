@@ -35,7 +35,7 @@ func TestTransactionReferenceSnapshotPreservesSelectiveComparison(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			changed := base
 			tc.edit(&changed)
-			if got := sameEditReferences(base, changed); got != tc.same {
+			if got := sameTransactionReferenceSnapshot(base, changed); got != tc.same {
 				t.Fatalf("same=%v want=%v", got, tc.same)
 			}
 		})
@@ -47,7 +47,7 @@ func TestSnapshotStringPreservesNilAndEmptyValues(t *testing.T) {
 		input *string
 		want  string
 	}{{nil, ""}, {editPtr(""), ""}, {editPtr(" note "), " note "}} {
-		if got := pointerValue(tc.input); got != tc.want {
+		if got := stringValueOrEmpty(tc.input); got != tc.want {
 			t.Fatalf("value=%q want=%q", got, tc.want)
 		}
 	}

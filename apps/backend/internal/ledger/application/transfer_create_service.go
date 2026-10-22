@@ -80,7 +80,7 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 			return false, nil
 		}
 		accounts := make(map[string]domain.FinancialAccount, 2)
-		for _, id := range sortedEditIDs(input.SourceAccountID, input.DestinationAccountID) {
+		for _, id := range sortedUniqueReferenceIDs(input.SourceAccountID, input.DestinationAccountID) {
 			account, err := tx.LockAccount(ctx, domain.UserID(owner), domain.AccountID(id))
 			field := "sourceAccountId"
 			if id == input.DestinationAccountID {
@@ -111,7 +111,7 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 		if err := tx.InsertTransfer(ctx, transaction); err != nil {
 			return false, err
 		}
-		for _, accountID := range sortedEditIDs(input.SourceAccountID, input.DestinationAccountID) {
+		for _, accountID := range sortedUniqueReferenceIDs(input.SourceAccountID, input.DestinationAccountID) {
 			within, err := tx.AccountBalancesWithinRange(ctx, transaction.OwnerID(), domain.AccountID(accountID))
 			if err != nil {
 				return false, err
