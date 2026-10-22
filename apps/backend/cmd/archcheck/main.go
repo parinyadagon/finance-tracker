@@ -86,8 +86,8 @@ var compositionTestImports = map[string]map[string]bool{
 	"internal/ledger/adapter/postgres/transaction_edit_repository_http_integration_test.go": {"internal/ledger/adapter/http": true},
 	"internal/ledger/adapter/postgres/transaction_lifecycle_http_integration_test.go":       {"internal/ledger/adapter/http": true},
 	"internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go":            {"internal/ledger/adapter/token": true},
-	"internal/ledger/adapter/postgres/transfer_create_repository_integration_test.go":       {"internal/ledger/adapter/token": true},
-	"internal/ledger/adapter/postgres/transfer_create_repository_http_integration_test.go":  {"internal/ledger/adapter/http": true, "internal/ledger/adapter/token": true},
+	"internal/ledger/adapter/postgres/transfer_repository_integration_test.go":              {"internal/ledger/adapter/token": true},
+	"internal/ledger/adapter/postgres/transfer_repository_http_integration_test.go":         {"internal/ledger/adapter/http": true, "internal/ledger/adapter/token": true},
 	"internal/platform/postgres/connection_pool_integration_test.go": {
 		"internal/auth/adapter/postgres": true,
 	},
