@@ -51,7 +51,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			return err
 		}
 		if planned.Type != "income" && planned.Type != "expense" && planned.Type != "transfer" {
-			return editValidation("type")
+			return transactionFieldError("type")
 		}
 		accounts := sortedUniqueReferenceIDs(stringValueOrEmpty(planned.SourceAccountID), stringValueOrEmpty(planned.DestinationAccountID), input.SourceAccountID, input.DestinationAccountID)
 		lockedAccounts := make(map[string]domain.FinancialAccount, len(accounts))
@@ -59,10 +59,10 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			a, err := tx.LockEditAccount(ctx, owner, domain.AccountID(raw))
 			if errors.Is(err, ErrAccountNotFound) {
 				if raw == input.SourceAccountID {
-					return editValidation("sourceAccountId")
+					return transactionFieldError("sourceAccountId")
 				}
 				if raw == input.DestinationAccountID {
-					return editValidation("destinationAccountId")
+					return transactionFieldError("destinationAccountId")
 				}
 				return errors.New("planned transaction account is unavailable")
 			}
@@ -77,7 +77,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			c, err := tx.LockEditCategory(ctx, owner, domain.CategoryID(raw))
 			if errors.Is(err, ErrCategoryNotFound) {
 				if raw == input.CategoryID {
-					return editValidation("categoryId")
+					return transactionFieldError("categoryId")
 				}
 				return errors.New("planned transaction category is unavailable")
 			}
@@ -107,7 +107,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 			}
 			a := lockedAccounts[ref.id]
 			if a.ID() != domain.AccountID(ref.id) || a.OwnerID() != owner || (!a.IsActive() && ref.id != stringValueOrEmpty(current.SourceAccountID) && ref.id != stringValueOrEmpty(current.DestinationAccountID)) {
-				return editValidation(ref.field)
+				return transactionFieldError(ref.field)
 			}
 		}
 		var target domain.TransactionReferences
@@ -121,13 +121,13 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 		}
 		updated, err := original.Edit(domain.Version(input.Version), target, domain.AmountMinor(input.AmountMinor), note, input.OccurredAt, s.now())
 		if errors.Is(err, domain.ErrInvalidOccurredAt) {
-			return editValidation("occurredAt")
+			return transactionFieldError("occurredAt")
 		}
 		if errors.Is(err, domain.ErrInvalidVersion) {
-			return editValidation("version")
+			return transactionFieldError("version")
 		}
 		if errors.Is(err, domain.ErrInvalidIncomeReference) || errors.Is(err, domain.ErrInvalidExpenseReference) {
-			return editValidation("categoryId")
+			return transactionFieldError("categoryId")
 		}
 		if err != nil {
 			return err
@@ -149,7 +149,7 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 				return err
 			}
 			if !within {
-				return editValidation("amountMinor")
+				return transactionFieldError("amountMinor")
 			}
 		}
 		if err := tx.MarkEditedReferencesUsed(ctx, updated); err != nil {
@@ -165,71 +165,18 @@ func (s *TransactionEditService) UpdateTransaction(ctx context.Context, rawOwner
 }
 
 func validateTransactionEdit(input UpdateTransactionInput) (UpdateTransactionInput, domain.TransactionNote, error) {
-	fields := map[string][]string{}
-	if input.Type != "income" && input.Type != "expense" && input.Type != "transfer" {
-		fields["type"] = []string{"invalid"}
-	}
-	account, field := editAccountReference(input)
-	if id, ok := canonicalUUID(account); !ok {
-		fields[field] = []string{"invalid"}
-	} else if input.Type == "expense" {
-		input.SourceAccountID = id
-	} else {
-		input.DestinationAccountID = id
-	}
-	if input.Type == "transfer" {
-		if id, ok := canonicalUUID(input.SourceAccountID); !ok {
-			fields["sourceAccountId"] = []string{"invalid"}
-		} else {
-			input.SourceAccountID = id
-		}
-		if input.SourceAccountID == input.DestinationAccountID {
-			fields["destinationAccountId"] = []string{"invalid"}
-		}
-	}
-	if input.Type == "income" && input.SourceAccountID != "" {
-		fields["sourceAccountId"] = []string{"invalid"}
-	}
-	if input.Type == "expense" && input.DestinationAccountID != "" {
-		fields["destinationAccountId"] = []string{"invalid"}
-	}
-	if input.Type == "transfer" {
-		if input.CategoryID != "" {
-			fields["categoryId"] = []string{"invalid"}
-		}
-	} else if id, ok := canonicalUUID(input.CategoryID); !ok {
-		fields["categoryId"] = []string{"invalid"}
-	} else {
-		input.CategoryID = id
-	}
-	if !domain.AmountMinor(input.AmountMinor).Valid() {
-		fields["amountMinor"] = []string{"invalid"}
-	}
+	candidate, note, fields := validateTransactionFields(transactionFields{
+		Type: input.Type, SourceAccountID: input.SourceAccountID,
+		DestinationAccountID: input.DestinationAccountID, CategoryID: input.CategoryID,
+		AmountMinor: input.AmountMinor, Note: input.Note, OccurredAt: input.OccurredAt,
+	})
 	if input.Version < 1 {
 		fields["version"] = []string{"invalid"}
 	}
-	note, err := domain.NewTransactionNote(input.Note)
-	if err != nil {
-		fields["note"] = []string{"invalid"}
-	}
-	input.OccurredAt = input.OccurredAt.UTC()
-	if input.OccurredAt.IsZero() || input.OccurredAt.Year() < 1 || input.OccurredAt.Year() > 9999 {
-		fields["occurredAt"] = []string{"invalid"}
-	}
-	if len(fields) > 0 {
+	if len(fields) != 0 {
 		return UpdateTransactionInput{}, domain.TransactionNote{}, &ValidationError{FieldErrors: fields}
 	}
-	input.Note = note.Value()
+	input.SourceAccountID, input.DestinationAccountID, input.CategoryID = candidate.SourceAccountID, candidate.DestinationAccountID, candidate.CategoryID
+	input.Note, input.OccurredAt = candidate.Note, candidate.OccurredAt
 	return input, note, nil
-}
-
-func editAccountReference(input UpdateTransactionInput) (string, string) {
-	if input.Type == "expense" {
-		return input.SourceAccountID, "sourceAccountId"
-	}
-	return input.DestinationAccountID, "destinationAccountId"
-}
-
-func editValidation(field string) error {
-	return &ValidationError{FieldErrors: map[string][]string{field: {"invalid"}}}
 }

@@ -34,27 +34,10 @@ func NewTransferService(uow TransferUnitOfWork, now func() time.Time) *TransferS
 }
 
 func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key string, input CreateTransferInput) (TransferResult, error) {
-	edit, note, err := validateTransactionEdit(UpdateTransactionInput{Type: "transfer", SourceAccountID: input.SourceAccountID,
-		DestinationAccountID: input.DestinationAccountID, AmountMinor: input.AmountMinor, Note: input.Note, OccurredAt: input.OccurredAt, Version: 1})
-	fields := map[string][]string{}
-	var validation *ValidationError
-	if errors.As(err, &validation) {
-		fields = validation.FieldErrors
-	} else if err != nil {
+	owner, input, note, err := validateTransferCreate(rawOwner, key, input)
+	if err != nil {
 		return TransferResult{}, err
 	}
-	owner, validOwner := canonicalUUID(rawOwner)
-	if !validOwner {
-		fields["userId"] = []string{"invalid"}
-	}
-	if !idempotency.ValidKey(key) {
-		fields["idempotencyKey"] = []string{"invalid"}
-	}
-	if len(fields) != 0 {
-		return TransferResult{}, &ValidationError{FieldErrors: fields}
-	}
-	input.SourceAccountID, input.DestinationAccountID = edit.SourceAccountID, edit.DestinationAccountID
-	input.Note, input.OccurredAt = note.Value(), edit.OccurredAt
 	payload, err := json.Marshal(input)
 	if err != nil {
 		return TransferResult{}, errors.New("transfer canonical payload failed")
@@ -87,13 +70,13 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 				field = "destinationAccountId"
 			}
 			if errors.Is(err, ErrAccountNotFound) {
-				return false, editValidation(field)
+				return false, transactionFieldError(field)
 			}
 			if err != nil {
 				return false, err
 			}
 			if account.ID() != domain.AccountID(id) || account.OwnerID() != domain.UserID(owner) || !account.IsActive() {
-				return false, editValidation(field)
+				return false, transactionFieldError(field)
 			}
 			accounts[id] = account
 		}
@@ -103,7 +86,7 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 		}
 		transaction, err := domain.NewTransferTransaction(id, domain.UserID(owner), accounts[input.SourceAccountID], accounts[input.DestinationAccountID], domain.AmountMinor(input.AmountMinor), note, input.OccurredAt, s.now())
 		if errors.Is(err, domain.ErrInvalidOccurredAt) {
-			return false, editValidation("occurredAt")
+			return false, transactionFieldError("occurredAt")
 		}
 		if err != nil {
 			return false, err
@@ -117,7 +100,7 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 				return false, err
 			}
 			if !within {
-				return false, editValidation("amountMinor")
+				return false, transactionFieldError("amountMinor")
 			}
 		}
 		if err := tx.MarkTransferReferencesUsed(ctx, transaction); err != nil {
@@ -134,4 +117,25 @@ func (s *TransferService) CreateTransfer(ctx context.Context, rawOwner, key stri
 		return TransferResult{}, err
 	}
 	return result, nil
+}
+
+func validateTransferCreate(rawOwner, key string, input CreateTransferInput) (string, CreateTransferInput, domain.TransactionNote, error) {
+	candidate, note, fields := validateTransactionFields(transactionFields{
+		Type: "transfer", SourceAccountID: input.SourceAccountID,
+		DestinationAccountID: input.DestinationAccountID, AmountMinor: input.AmountMinor,
+		Note: input.Note, OccurredAt: input.OccurredAt,
+	})
+	owner, validOwner := canonicalUUID(rawOwner)
+	if !validOwner {
+		fields["userId"] = []string{"invalid"}
+	}
+	if !idempotency.ValidKey(key) {
+		fields["idempotencyKey"] = []string{"invalid"}
+	}
+	if len(fields) != 0 {
+		return "", CreateTransferInput{}, domain.TransactionNote{}, &ValidationError{FieldErrors: fields}
+	}
+	input.SourceAccountID, input.DestinationAccountID = candidate.SourceAccountID, candidate.DestinationAccountID
+	input.Note, input.OccurredAt = candidate.Note, candidate.OccurredAt
+	return owner, input, note, nil
 }

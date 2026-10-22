@@ -42,7 +42,7 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 		return DeleteTransactionResult{}, ErrTransactionNotFound
 	}
 	if version < 1 {
-		return DeleteTransactionResult{}, editValidation("version")
+		return DeleteTransactionResult{}, transactionFieldError("version")
 	}
 	var result DeleteTransactionResult
 	var sampledAt time.Time
@@ -82,7 +82,7 @@ func (s *TransactionLifecycleService) DeleteTransaction(ctx context.Context, raw
 		}
 		next, err := current.Lifecycle.Delete(domain.Version(version), now, hash)
 		if errors.Is(err, domain.ErrInvalidVersion) {
-			return editValidation("version")
+			return transactionFieldError("version")
 		}
 		if err != nil {
 			return err
@@ -194,7 +194,7 @@ func lifecycleBalances(ctx context.Context, tx TransactionLifecycleTransaction, 
 			return err
 		}
 		if !within {
-			return editValidation("amountMinor")
+			return transactionFieldError("amountMinor")
 		}
 	}
 	return nil
