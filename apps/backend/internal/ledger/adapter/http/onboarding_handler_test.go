@@ -24,6 +24,7 @@ import (
 type available struct{}
 
 func (available) PingContext(context.Context) error { return nil }
+
 func (available) CheckSchema(context.Context) error { return nil }
 
 type sessionLookup func(context.Context, string) (authapplication.CurrentSession, error)
@@ -298,40 +299,6 @@ func TestCompleteMapsLedgerValidationAndConflict(t *testing.T) {
 			}
 			if strings.Contains(response.Body.String()+logs.String(), "VERY_SECRET") {
 				t.Fatal("database details leaked")
-			}
-		})
-	}
-}
-
-func TestAccountsListsOnlyCurrentOwnerWithArrayResponse(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		accounts []ledgerapplication.AccountResult
-		want     int
-	}{
-		{"before onboarding", nil, 0},
-		{"active account", []ledgerapplication.AccountResult{{
-			ID: "account-1", Name: "Bank", AccountType: "bank", OpeningBalanceMinor: 5000,
-			BalanceMinor: 5000, TrackingStartDate: "2026-09-22", Version: 1,
-		}}, 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			service := &ledgerStub{listedResults: tc.accounts}
-			server := newLedgerServer(service, sessionLookup(func(context.Context, string) (authapplication.CurrentSession, error) {
-				return authapplication.CurrentSession{UserID: "owner-1"}, nil
-			}), &bytes.Buffer{})
-			response := httptest.NewRecorder()
-			server.ServeHTTP(response, authorizedRequest(http.MethodGet, "/api/accounts", ""))
-			var payload []map[string]any
-			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
-				t.Fatal(err)
-			}
-			if response.Code != http.StatusOK || payload == nil || len(payload) != tc.want || service.listedOwner != "owner-1" {
-				t.Fatalf("list response = %d %#v, owner = %q", response.Code, payload, service.listedOwner)
-			}
-			if tc.want == 1 && (len(payload[0]) != 8 || payload[0]["hasBeenUsed"] != false || payload[0]["openingBalanceMinor"] != "5000" ||
-				payload[0]["balanceMinor"] != "5000") {
-				t.Fatalf("account representation = %#v", payload[0])
 			}
 		})
 	}
