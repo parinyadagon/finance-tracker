@@ -23,7 +23,7 @@ PostgreSQL adapter ประกาศ lifecycle SELECT และ owner-scoped jo
 
 Characterization tests ใหม่ผ่านกับ production source เดิมก่อน refactor เมื่อใช้ mutation verifier กับ source เดิม ทั้งสี่ transaction types ล้มเหลวด้วย `transaction not found` ใน deleted snapshot จึงยืนยันว่าการทดสอบจับ coupling เดิมได้ ไม่ใช่เพียงตรวจ compilation
 
-ไฟล์ tests อยู่ใน [snapshot integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_snapshot_integration_test.go), [HTTP integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_http_integration_test.go), [lifecycle integration เดิม](../../apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go) และ [edit integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_edit_integration_test.go)
+ไฟล์ tests อยู่ใน [snapshot integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_delete_undo_repository_snapshot_integration_test.go), [HTTP integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_http_integration_test.go), [lifecycle integration เดิม](../../apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go) และ [edit integration](../../apps/backend/internal/ledger/adapter/postgres/transaction_edit_repository_integration_test.go)
 
 ## คำสั่งตรวจและผล
 

@@ -6,8 +6,6 @@ import (
 
 	"finance-tracker/apps/api/internal/ledger/application"
 	"finance-tracker/apps/api/internal/platform/diagnostics"
-
-	"github.com/jmoiron/sqlx"
 )
 
 var (
@@ -33,8 +31,4 @@ func (r *Repository) WithinTransaction(
 		return diagnostics.Failure(diagnostics.LedgerTransactionCommit, err)
 	}
 	return nil
-}
-
-type ledgerTransaction struct {
-	tx *sqlx.Tx
 }
