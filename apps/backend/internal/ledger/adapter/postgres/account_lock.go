@@ -58,7 +58,7 @@ func (t *ledgerTransaction) lockAccount(ctx context.Context, ownerID domain.User
 	}
 	account, err := domain.ReconstituteFinancialAccount(
 		domain.AccountID(row.ID), ownerID, name, accountType, domain.NewOpeningBalanceMinor(row.OpeningBalanceMinor),
-		date, firstUsedAt, editNullableTime(row.ArchivedAt), domain.Version(row.Version),
+		date, firstUsedAt, nullableTime(row.ArchivedAt), domain.Version(row.Version),
 	)
 	if err != nil {
 		return domain.FinancialAccount{}, errors.New("account persistence state is invalid")

@@ -49,5 +49,5 @@ func (t *transferTransaction) InsertTransfer(ctx context.Context, transaction do
 }
 
 func (t *transferTransaction) MarkTransferReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
-	return t.markEditedTransactionReferencesUsed(ctx, transaction)
+	return t.markTransactionReferenceUsage(ctx, transaction)
 }

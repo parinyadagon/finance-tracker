@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func editNullableTime(v sql.NullTime) *time.Time {
+func nullableTime(v sql.NullTime) *time.Time {
 	if v.Valid {
 		return &v.Time
 	}

@@ -8,10 +8,10 @@ import (
 )
 
 func (t *ledgerTransaction) MarkEditedReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
-	return t.markEditedTransactionReferencesUsed(ctx, transaction)
+	return t.markTransactionReferenceUsage(ctx, transaction)
 }
 
-func (t *ledgerTransaction) markEditedTransactionReferencesUsed(ctx context.Context, transaction domain.Transaction) error {
+func (t *ledgerTransaction) markTransactionReferenceUsage(ctx context.Context, transaction domain.Transaction) error {
 	if transaction.Type() == domain.TransactionTypeTransfer {
 		ids := []domain.AccountID{transaction.SourceAccountID(), transaction.DestinationAccountID()}
 		if ids[0] > ids[1] {

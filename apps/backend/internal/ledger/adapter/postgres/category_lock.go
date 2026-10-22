@@ -34,7 +34,7 @@ func (t *ledgerTransaction) LockEditCategory(ctx context.Context, owner domain.U
 	if err != nil {
 		return domain.Category{}, errors.New("edit category state is invalid")
 	}
-	c, err := domain.ReconstituteCategory(domain.CategoryID(row.ID), owner, domain.CategoryType(row.Type), name, domain.CategoryColor(row.Color), domain.CategoryIcon(row.Icon), row.System, editNullableTime(row.Used), editNullableTime(row.Archived), domain.Version(row.Version))
+	c, err := domain.ReconstituteCategory(domain.CategoryID(row.ID), owner, domain.CategoryType(row.Type), name, domain.CategoryColor(row.Color), domain.CategoryIcon(row.Icon), row.System, nullableTime(row.Used), nullableTime(row.Archived), domain.Version(row.Version))
 	if err != nil {
 		return domain.Category{}, errors.New("edit category state is invalid")
 	}
