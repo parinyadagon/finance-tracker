@@ -238,7 +238,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     if (!/^par234_[a-z0-9]{14}$/.test(identity.identifier)) throw new Error("foreign source guard");
     const sourceOwner = sql(`SELECT id::text FROM users WHERE username='${identity.identifier}' AND email='${identity.identifier}@example.com';`);
     if (!/^[0-9a-f-]{36}$/.test(sourceOwner)) throw new Error("foreign source owner missing");
-    const foreignOwner = sql(`INSERT INTO users(username,email,password_hash) SELECT '${foreignName}','${foreignName}@example.com',password_hash FROM users WHERE id='${sourceOwner}' AND username='${identity.identifier}' AND email='${identity.identifier}@example.com' RETURNING id::text;`);
+    const foreignOwner = sql(`INSERT INTO users(username,email,email_normalized,password_hash) SELECT '${foreignName}','${foreignName}@example.com','${foreignName}@example.com',password_hash FROM users WHERE id='${sourceOwner}' AND username='${identity.identifier}' AND email='${identity.identifier}@example.com' RETURNING id::text;`);
     if (!/^[0-9a-f-]{36}/.test(foreignOwner)) throw new Error("foreign fixture clone failed");
     const foreignIdentity: FixtureIdentity = { identifier: foreignName, password: identity.password, register: false, registered: true };
     const browser = page.context().browser(); if (!browser) throw new Error("browser missing");
