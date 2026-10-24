@@ -3,17 +3,19 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, type Page, type Route, type TestInfo } from "@playwright/test";
+import { z } from "zod";
 import { isAccountList, isAccountSummary } from "@/lib/api/account";
 import { isTransactionDetail } from "@/lib/api/transaction";
 import { isReconciliationResult } from "@/features/transactions/reconciliation/api";
-import { signInTransferFixture, type TransferFixtureIdentity } from "./transfer-fixture";
+import { signInTransferFixture } from "./transfer-fixture";
+import { isIncomeCategoryList, isExpenseCategoryList } from "@/features/transactions/api/contract";
 import { chooseOption } from "./controls";
 import { resolveAPIRequestTarget } from "./request-target";
 
 const root = resolve(process.cwd(), "../..");
 const privateIdentityPath = resolve(root, ".audit/par234-owner/identity.json");
-type RegisteredIdentity = { registered: boolean };
-type FixtureIdentity = TransferFixtureIdentity & RegisteredIdentity;
+const identitySchema = z.object({ identifier: z.string().regex(/^par234_[a-z0-9]{14}$/), password: z.string().min(1), register: z.boolean(), registered: z.boolean() });
+type FixtureIdentity = z.infer<typeof identitySchema>;
 type WireAttempt = { key?: string; body: string | null; result: unknown };
 type Receipt = { step: string; passed: boolean; sameKey?: boolean; sameBody?: boolean; sameResult?: boolean; mutations?: number; expectedMinor?: string; actualMinor?: string };
 type ViewportReceipt = { width: number; theme: string; noOverflow: boolean; nonblank: boolean; noOverlay: boolean; focusVisible: boolean; dockClear: boolean; screenshot: string };
@@ -22,12 +24,14 @@ function sql(statement: string) {
   return execFileSync("docker", ["compose", "--project-name", "finance-tracker-backend", "--file", resolve(root, "infra/compose.yaml"), "--env-file", resolve(root, "infra/.env.local"), "exec", "-T", "postgres-preview", "psql", "-U", "postgres", "-d", "finance_preview", "-v", "ON_ERROR_STOP=1", "-At"], { cwd: root, input: statement, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
 }
 export async function signInReconciliationFixture(page: Page) {
-  let identity: FixtureIdentity;
-  try { identity = JSON.parse(await readFile(privateIdentityPath, "utf8")) as FixtureIdentity; }
-  catch { identity = { identifier: `par234_${randomUUID().replaceAll("-", "").slice(0, 14)}`, password: randomUUID(), register: true, registered: false }; }
+  let stored: string | undefined;
+  try { stored = await readFile(privateIdentityPath, "utf8"); }
+  catch (error) { if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error; }
+  const identity: FixtureIdentity = stored ? identitySchema.parse(JSON.parse(stored)) : { identifier: `par234_${randomUUID().replaceAll("-", "").slice(0, 14)}`, password: randomUUID(), register: true, registered: false };
   if (!/^par234_[a-z0-9]{14}$/.test(identity.identifier)) throw new Error("FT17 fixture identity guard failed");
   await mkdir(resolve(root, ".audit/par234-owner"), { recursive: true });
   await writeFile(privateIdentityPath, JSON.stringify(identity), { mode: 0o600 });
+  if (sql(`SELECT count(*) FROM users WHERE username='${identity.identifier}' AND email='${identity.identifier}@example.com';`) === "1") identity.registered = true;
   await signInTransferFixture(page, { ...identity, register: !identity.registered });
   identity.registered = true; identity.register = false;
   await writeFile(privateIdentityPath, JSON.stringify(identity), { mode: 0o600 });
@@ -53,7 +57,7 @@ DELETE FROM security_events WHERE user_id='${owner}';
 DELETE FROM users WHERE ${guard}; COMMIT;`);
   expect(sql(`SELECT count(*) FROM users WHERE id='${owner}';`)).toBe("0");
   expect(sql(`SELECT count(*) FROM idempotency_records WHERE user_id='${owner}';`)).toBe("0");
-  const retained = JSON.parse(await readFile(privateIdentityPath, "utf8")) as FixtureIdentity;
+  const retained = identitySchema.parse(JSON.parse(await readFile(privateIdentityPath, "utf8")));
   if (retained.identifier === identity.identifier) await writeFile(privateIdentityPath, JSON.stringify({ ...identity, registered: false, register: true }), { mode: 0o600 });
 }
 async function read(page: Page, path: string): Promise<unknown> {
@@ -96,7 +100,7 @@ async function openFromAccounts(page: Page, accountName: string) {
 }
 
 export async function runReconciliationProof(page: Page, identity: FixtureIdentity, info: TestInfo) {
-  const marker = `FT17B ${randomUUID().slice(0, 8)}`, receipts: Receipt[] = [], viewports: ViewportReceipt[] = [];
+  const marker = `FT17B ${randomUUID().slice(0, 8)}`, receipts: Receipt[] = [], viewports: ViewportReceipt[] = [], stateScreenshots: string[] = [];
   let pageErrors = 0, unexpectedConsoleErrors = 0, mutationCount = 0, cleanup = false;
   page.on("pageerror", () => { pageErrors++; });
   page.on("console", (message) => { if (message.type() === "error" && !/net::ERR_FAILED|Failed to load resource.*(?:409|503)/.test(message.text())) unexpectedConsoleErrors++; });
@@ -104,6 +108,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
   const add = async (step: string, expectedMinor: bigint, accountId: string) => {
     const actualMinor = await accountBalance(page, accountId); expect(actualMinor).toBe(expectedMinor.toString()); receipts.push({ step, passed: true, expectedMinor: expectedMinor.toString(), actualMinor });
   };
+  const captureState = async (label: string) => { const filename = `ft17b-${label}.png`; await page.locator("main").screenshot({ path: info.outputPath(filename) }); stateScreenshots.push(filename); };
   try {
     const trackingStartDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     const createdAccount = await mutate(page, "/api/accounts", "POST", { name: `${marker} cash`, type: "cash", openingBalanceMinor: "10000", trackingStartDate });
@@ -111,6 +116,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     const account = createdAccount.payload, path = `/api/accounts/${account.id}/reconciliations`;
     await page.goto(`/reconciliation?accountId=${account.id}`);
     await expect(page.getByRole("heading", { name: "กระทบยอดบัญชี", exact: true })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/reconciliation"); await expect(page).toHaveTitle(/Finance Tracker/);
     await expect(page.getByLabel("บัญชี", { exact: true })).toContainText(account.name);
     await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click();
     await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeFocused();
@@ -141,7 +147,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     await expect(page.getByText("คำเตือน ยอดเงินจริงติดลบ", { exact: true })).toBeVisible();
     const held = await holdCommitted(page, path, "POST", 201);
     await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await held.committed;
-    await page.keyboard.press("Enter"); await expect(page.getByRole("button", { name: "กำลังบันทึก…", exact: true })).toBeDisabled();
+    await page.keyboard.press("Enter"); await expect(page.getByRole("button", { name: "กำลังบันทึก…", exact: true })).toBeDisabled(); await captureState("pending-retained-intent");
     await openFromAccounts(page, account.name); await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toHaveValue("-5.00");
     expect(held.attempts).toHaveLength(1); await held.finish();
     await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("กระทบยอดสำเร็จ", { exact: true })).toBeVisible();
@@ -153,17 +159,19 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     await page.getByRole("button", { name: "เริ่มกระทบยอดใหม่", exact: true }).click(); await fill(page, "-5.00", `${marker} noop`);
     const noopHeld = await holdCommitted(page, path, "POST", 200); await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await noopHeld.committed; await noopHeld.finish();
     const categories = await read(page, "/api/categories/income");
-    if (!Array.isArray(categories) || typeof categories[0]?.id !== "string") throw new Error("fixture category missing");
-    const body = JSON.parse(noopHeld.attempts[0].body ?? "null") as Record<string, unknown>;
+    if (!isIncomeCategoryList(categories) || !categories[0]) throw new Error("fixture category missing");
+    const body = z.object({ occurredAt: z.string() }).parse(JSON.parse(noopHeld.attempts[0].body ?? "null"));
     expect((await mutate(page, "/api/transactions/income", "POST", { destinationAccountId: account.id, categoryId: categories[0].id, amountMinor: "123", occurredAt: body.occurredAt, note: `${marker} income` }, randomUUID())).status).toBe(201);
     await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("ไม่ได้สร้าง Adjustment หรือรหัสธุรกรรม", { exact: true })).toBeVisible();
     expect(noopHeld.attempts).toHaveLength(2); expect(noopHeld.attempts[0]).toEqual(noopHeld.attempts[1]); await noopHeld.close(); await add("no-op replay after later income", BigInt(-377), account.id);
+    await expect(page.getByRole("region", { name: "ยอดปัจจุบัน" })).toContainText("−฿3.77"); await captureState("noop-asof-versus-current");
     receipts.push({ step: "immutable no-op retained after ledger change", passed: true, sameKey: true, sameBody: true, sameResult: true });
     await page.getByRole("button", { name: "เริ่มกระทบยอดใหม่", exact: true }).click(); await fill(page, "0", `${marker} read-failure`);
     let failReads = true;
     const failAccountRead = async (route: Route) => { if (route.request().method() === "GET" && failReads) await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "UNAVAILABLE", message: "unavailable", fieldErrors: {}, requestId: "ft17-safe-read-fault" }) }); else await route.continue(); };
     await page.route("**/api/accounts", failAccountRead);
     await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await expect(page.getByText("บันทึกสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่ได้", { exact: true })).toBeVisible();
+    await captureState("saved-read-failure");
     const beforeRepair = mutationCount; failReads = false; await page.unroute("**/api/accounts", failAccountRead);
     await page.getByRole("button", { name: "โหลดข้อมูลอีกครั้ง", exact: true }).first().click(); await expect(page.getByRole("region", { name: "ยอดปัจจุบัน" })).toContainText("฿0.00"); expect(mutationCount).toBe(beforeRepair);
     receipts.push({ step: "real save plus controlled read failure repairs reads with zero extra POST", passed: true, mutations: 0 });
@@ -180,7 +188,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     expect((await mutate(page, `${detailPath}/adjustment-reason`, "PATCH", { reason: `${marker} external`, version: latest.version })).status).toBe(200);
     await page.getByRole("button", { name: "บันทึกเหตุผล", exact: true }).click(); await expect(page.getByText("ข้อมูลล่าสุดเปลี่ยนแล้ว", { exact: true })).toBeVisible();
     await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(`${marker} keep draft`);
-    for (const width of [320, 1440]) for (const theme of ["light", "dark"]) {
+    for (const width of [320, 390, 768, 1440]) for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width, height: 900 }); await page.evaluate((theme) => { document.documentElement.dataset.theme = theme; }, theme);
       const action = page.getByRole("button", { name: "บันทึกเหตุผล", exact: true });
       await page.getByLabel("เหตุผล", { exact: true }).focus(); await page.keyboard.press("Tab");
@@ -217,7 +225,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
       const role = kind === "income" ? "บัญชีปลายทาง" : "บัญชีต้นทาง";
       await chooseOption(page, page.getByLabel(role, { exact: true }), account.id);
       if (kind === "transfer") await chooseOption(page, page.getByLabel("บัญชีปลายทาง", { exact: true }), secondResult.payload.id);
-      else { const values = await read(page, `/api/categories/${kind}`); if (!Array.isArray(values) || typeof values[0]?.id !== "string") throw new Error("legacy category missing"); await chooseOption(page, page.getByLabel(kind === "income" ? "หมวดรายรับ" : "หมวดรายจ่าย", { exact: true }), values[0].id); }
+      else { const values = await read(page, `/api/categories/${kind}`); if ((!isIncomeCategoryList(values) && !isExpenseCategoryList(values)) || !values[0]) throw new Error("legacy category missing"); await chooseOption(page, page.getByLabel(kind === "income" ? "หมวดรายรับ" : "หมวดรายจ่าย", { exact: true }), values[0].id); }
       await page.getByLabel("จำนวนเงิน (บาท)", { exact: true }).fill(kind === "income" ? "1.00" : kind === "expense" ? "0.50" : "0.25");
       await page.getByLabel("หมายเหตุ (ไม่บังคับ)", { exact: true }).fill(`${marker} legacy ${kind}`);
       const response = page.waitForResponse((response) => response.url().endsWith(`/api/transactions/${kind}`) && response.request().method() === "POST");
@@ -238,6 +246,8 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     try {
       const foreign = await foreignContext.newPage(); await signInTransferFixture(foreign, foreignIdentity);
       expect(await foreign.evaluate(async (path) => (await fetch(path)).status, detailPath)).toBe(404);
+      await foreign.goto(`/transactions/${id}/edit`); await expect(foreign.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด", exact: true })).toBeVisible();
+      expect(await foreign.getByLabel("เหตุผล", { exact: true }).count()).toBe(0);
       expect((await mutate(foreign, `${detailPath}/adjustment-reason`, "PATCH", { reason: "FT17B foreign denied", version: finalDetail.version })).status).toBe(404);
       expect((await mutate(foreign, path, "POST", { actualBalanceMinor: "0", occurredAt: new Date().toISOString(), reason: "FT17B foreign denied" }, randomUUID())).status).toBe(422);
       await add("foreign ownership denied and owner balance unchanged", BigInt(-11475), account.id);
@@ -251,6 +261,9 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
       await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(""); expect(await page.getByText("กระทบยอดสำเร็จ", { exact: true }).count()).toBe(0);
       receipts.push({ step: "real logout during committed pending response clears old owner intent and rejects late completion in another session", passed: true });
     } finally { await foreignContext.close(); await cleanupReconciliationFixture(foreignIdentity); }
+    await signInTransferFixture(page, identity); await add("late committed request remains durable only in original owner ledger", BigInt(100), account.id);
+    const noFinancialStorage = await page.evaluate(({ marker, accountId }) => [localStorage, sessionStorage].every((storage) => Object.values(storage).every((value) => !value.includes(marker) && !value.includes(accountId))), { marker, accountId: account.id });
+    expect(noFinancialStorage).toBe(true); receipts.push({ step: "no fixture financial state in persistent browser storage", passed: true });
     expect(pageErrors).toBe(0); expect(unexpectedConsoleErrors).toBe(0);
   } finally {
     if (process.env.FT17_KEEP_FIXTURE !== "1") { await cleanupReconciliationFixture(identity); cleanup = true; }
@@ -258,7 +271,7 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     const sourceTreeClean = !execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).trim();
     const contractsManifestSha256 = createHash("sha256").update(await readFile(resolve(root, "apps/frontend/lib/api/generated/contracts-manifest.json"))).digest("hex");
     const path = info.outputPath("ft17b-receipts.json");
-    await writeFile(path, JSON.stringify({ sourceCommit, sourceTreeClean, contractsManifestSha256, origin: "https://preview.finance-tracker.localhost", receipts, viewports, pageErrors, unexpectedConsoleErrors, syntheticOwnerCleanup: cleanup ? "passed including no-op SQL NULL idempotency resources" : "pending retained isolated fixture for login-only rerun", ownerAcceptance: "pending" }, null, 2));
+    await writeFile(path, JSON.stringify({ sourceCommit, sourceTreeClean, contractsManifestSha256, origin: "https://preview.finance-tracker.localhost", receipts, viewports, stateScreenshots, pageErrors, unexpectedConsoleErrors, syntheticOwnerCleanup: cleanup ? "passed including no-op SQL NULL idempotency resources" : "pending retained isolated fixture for login-only rerun", ownerAcceptance: "pending" }, null, 2));
     await info.attach("ft17b-safe-receipts", { path, contentType: "application/json" });
   }
 }
