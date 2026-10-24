@@ -37,8 +37,13 @@ export function ReconciliationContent({ initialAccounts, initialNow, accountId, 
   useEffect(() => {
     if (state.kind !== "rejected" || state.failure.kind !== "validation") return;
     const mapping = [["actualBalanceMinor", "actualBalance"], ["occurredAt", "occurredAt"], ["reason", "reason"], ["accountId", "accountId"]] as const;
-    for (const [server, field] of mapping) if (state.failure.fieldErrors[server]?.length) setError(field, { type: "server", message: field === "occurredAt" ? "ตรวจวันเวลา วันเริ่มติดตาม และเวลาปัจจุบันของเซิร์ฟเวอร์" : "ข้อมูลไม่ผ่านการตรวจสอบ กรุณาตรวจค่าอีกครั้ง" });
-  }, [state, setError]);
+    let first: keyof ReconciliationDraft | undefined;
+    for (const [server, field] of mapping) if (state.failure.fieldErrors[server]?.length) {
+      first ??= field;
+      setError(field, { type: "server", message: field === "occurredAt" ? "ตรวจวันเวลา วันเริ่มติดตาม และเวลาปัจจุบันของเซิร์ฟเวอร์" : "ข้อมูลไม่ผ่านการตรวจสอบ กรุณาตรวจค่าอีกครั้ง" });
+    }
+    if (first) setFocus(first);
+  }, [state, setError, setFocus]);
   const options = state.kind !== "idle" && state.kind !== "rejected" ? [...state.submitted.options] : accounts.map(({ id, name }) => ({ id, name }));
   async function submit({ accountId, ...command }: ReconciliationValues) { if (admitted.kind === "ready") await operation.submit({ accountId, command, rawDraft: getValues(), options }); }
   if (ended) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;

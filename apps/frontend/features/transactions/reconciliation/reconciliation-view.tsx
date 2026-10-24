@@ -66,7 +66,7 @@ export function ReconciliationView({ state, fields, errors, options, accounts, r
         {(state.kind === "pending" || state.kind === "unresolved") && <p role="status">เก็บคำขอเดิมขณะเปลี่ยนหน้า การโหลดเอกสารใหม่จะล้างคำขอที่ยังยืนยันผลไม่ได้</p>}
       </FieldGroup></form>
     </CardContent></Card>}
-    {saved && <Card><CardHeader><CardTitle>{saved.result.status === "created" ? "กระทบยอดสำเร็จ" : "ไม่พบส่วนต่าง"}</CardTitle><CardDescription>ผลของคำขอเดิม ไม่คำนวณผลใหม่เมื่อโหลดข้อมูลปัจจุบัน</CardDescription></CardHeader><CardContent className="flex flex-col gap-3">
+    {saved && <Card><CardHeader><CardTitle><span role="status">{saved.result.status === "created" ? "กระทบยอดสำเร็จ" : "ไม่พบส่วนต่าง"}</span></CardTitle><CardDescription>ผลของคำขอเดิม ไม่คำนวณผลใหม่เมื่อโหลดข้อมูลปัจจุบัน</CardDescription></CardHeader><CardContent className="flex flex-col gap-3">
       <p className="break-words">บัญชี {saved.submitted.options.find((item) => item.id === saved.submitted.accountId)?.name}</p>
       <p>ยอด ณ <time dateTime={saved.result.occurredAt}>{formatTransactionInstant(saved.result.occurredAt)}</time> (Asia/Bangkok)</p>
       <dl className="grid grid-cols-[auto_1fr] gap-2"><dt>ยอดตามระบบ</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.calculatedBalanceMinor)}</dd><dt>ยอดเงินจริง</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.actualBalanceMinor)}</dd><dt>ส่วนต่าง</dt><dd className="break-all tabular-nums">{BigInt(saved.result.differenceMinor) > BigInt(0) ? "+" : ""}{formatTransactionMoney(saved.result.differenceMinor)}</dd></dl>

@@ -17,6 +17,7 @@ describe("reconciliation form", () => {
     fireEvent.change(screen.getByLabelText("เหตุผล"), { target: { value: " ตรวจนับ " } });
     fireEvent.click(screen.getByText("บันทึกการกระทบยอด"));
     await screen.findByText("ไม่ได้สร้าง Adjustment หรือรหัสธุรกรรม");
+    expect(screen.getByRole("status")).toHaveTextContent("ไม่พบส่วนต่าง");
     expect(screen.queryByText("แก้เหตุผล Adjustment")).not.toBeInTheDocument();
     expect(create.mock.calls[0][1]).toEqual({ actualBalanceMinor: "-23", occurredAt: now.replace("Z", ".000Z"), reason: "ตรวจนับ" });
     fireEvent.click(screen.getByText("เริ่มกระทบยอดใหม่"));
@@ -29,6 +30,7 @@ describe("reconciliation form", () => {
     fireEvent.change(screen.getByLabelText("ยอดเงินจริง (บาท)"), { target: { value: "0" } }); fireEvent.change(screen.getByLabelText("เหตุผล"), { target: { value: " เหตุผลดิบ " } });
     fireEvent.click(screen.getByText("บันทึกการกระทบยอด"));
     await screen.findByText("ตรวจวันเวลา วันเริ่มติดตาม และเวลาปัจจุบันของเซิร์ฟเวอร์");
+    await waitFor(() => expect(screen.getByLabelText("เวลา (Asia/Bangkok)", { exact: true })).toHaveFocus());
     expect(screen.getByLabelText("เหตุผล")).toHaveValue(" เหตุผลดิบ "); expect(screen.getByText("รหัสอ้างอิง: safe-ref")).toBeVisible();
   });
 });
