@@ -134,6 +134,8 @@ describe("generated TransactionDetail production compatibility", () => {
       [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
       ...["income-response", "expense-response", "transfer-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
       [resolve(generatedDirectory, "delete-transaction.mjs"), resolve("features/transactions/api/lifecycle.ts")],
+      [resolve(generatedDirectory, "reconciliation-created.mjs"), resolve("features/transactions/reconciliation/api.ts")],
+      [resolve(generatedDirectory, "reconciliation-no-op.mjs"), resolve("features/transactions/reconciliation/api.ts")],
       [resolve(generatedDirectory, "current-session.mjs"), resolve("features/auth/api/server.ts")],
       [resolve(generatedDirectory, "sign-up-availability.mjs"), resolve("features/auth/api/server.ts")],
       [resolve(generatedDirectory, "sign-up-availability.mjs"), resolve("features/auth/signup/api.ts")],
