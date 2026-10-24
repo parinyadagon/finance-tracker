@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
-import { currentBangkokMonth, Dashboard } from "@/features/reporting/server";
+import { currentBangkokMonth, DashboardContent } from "@/features/reporting/server";
 import { readAccounts } from "@/features/accounts/server";
 
 export default async function HomePage() {
@@ -15,5 +15,5 @@ export default async function HomePage() {
     if (failure.kind === "unavailable") return <RouteUnavailable requestId={failure.requestId} />;
     throw error;
   }
-  return <Dashboard accounts={accounts} month={currentBangkokMonth()} />;
+  return <DashboardContent accounts={accounts} month={currentBangkokMonth()} />;
 }

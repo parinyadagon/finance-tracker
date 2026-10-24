@@ -19,7 +19,7 @@ import { expireUndo, settleUndo, type DeleteDialogState, type UndoEntry } from "
 import { createTransactionReadState } from "./transaction-read-state";
 
 type ReadState = ReturnType<typeof createTransactionReadState>;
-type Controller = { revision: number; deletedIDs: ReadonlySet<string>; reconcile: ReadState["reconcile"]; currentSnapshot: ReadState["current"]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
+type Controller = { confirmedChange: () => Promise<void>; refreshViews: () => Promise<void>; revision: number; deletedIDs: ReadonlySet<string>; reconcile: ReadState["reconcile"]; currentSnapshot: ReadState["current"]; requestDelete: (item: TransactionSummaryResponse, returnTo?: string) => void };
 const Context = createContext<Controller | undefined>(undefined);
 export function useTransactionLifecycle() { return useContext(Context); }
 const monotonicNow = () => performance.now();
@@ -76,6 +76,18 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     }, 250);
     return () => clearInterval(timer);
   }, [entries.length, clock]);
+
+  const refreshViews = useCallback(async () => {
+    const generation = epoch.current;
+    if (ended.current) return;
+    await invalidate();
+    if (generation === epoch.current && !ended.current) router.refresh();
+  }, [invalidate, router]);
+  const confirmedChange = useCallback(() => {
+    if (ended.current) return Promise.resolve();
+    reads.invalidated(); setRevision(reads.revision);
+    return refreshViews();
+  }, [reads, refreshViews]);
 
   async function refresh(generation: number, returnTo?: string, id?: string) {
     if (generation !== epoch.current || ended.current) return;
@@ -176,7 +188,7 @@ export function TransactionLifecycleProvider({ children, remove = deleteTransact
     } finally { aborts.current.delete(controller); if (generation === epoch.current) deleteLock.current = false; }
   }
 
-  const controller: Controller = { revision, deletedIDs, reconcile, currentSnapshot: reads.current, requestDelete: (transaction, returnTo) => {
+  const controller: Controller = { confirmedChange, refreshViews, revision, deletedIDs, reconcile, currentSnapshot: reads.current, requestDelete: (transaction, returnTo) => {
     if (ended.current || deleteLock.current || liveDialog.current) return;
     sourceFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDialog({ phase: "ready", transaction: { ...transaction }, returnTo });

@@ -1,3 +1,5 @@
 import "server-only";
 
-export { currentBangkokMonth, Dashboard } from "@/features/reporting/dashboard/dashboard";
+export { currentBangkokMonth } from "@/features/reporting/dashboard/dashboard";
+
+export { DashboardContent } from "@/features/reporting/dashboard/dashboard-content";

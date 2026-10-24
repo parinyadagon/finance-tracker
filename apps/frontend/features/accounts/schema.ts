@@ -1,22 +1,5 @@
 import { z } from "zod";
-
-const maxPositive = BigInt("9223372036854775807");
-const maxNegativeMagnitude = BigInt("9223372036854775808");
-
-export function parseOpeningBalance(value: string): string | undefined {
-  const trimmed = value.trim();
-  if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(trimmed)) {
-    return undefined;
-  }
-  const normalized = trimmed.replaceAll(",", "");
-  const negative = normalized.startsWith("-");
-  const [whole, fraction = ""] = (negative ? normalized.slice(1) : normalized).split(".");
-  const magnitude = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0") || "0");
-  if (magnitude > (negative ? maxNegativeMagnitude : maxPositive)) {
-    return undefined;
-  }
-  return (negative ? -magnitude : magnitude).toString();
-}
+import { parseSignedBalance } from "@/lib/money/signed-balance";
 
 function validLocalDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -36,7 +19,7 @@ export const accountFormSchema = z.object({
   ),
   type: z.enum(["cash", "bank", "e_wallet"], { error: "กรุณาเลือกประเภทบัญชี" }),
   openingBalance: z.string().transform((value, context) => {
-    const minor = parseOpeningBalance(value);
+    const minor = parseSignedBalance(value);
     if (minor === undefined) {
       context.addIssue({ code: "custom", message: "กรุณากรอกยอดตั้งต้นเป็นจำนวนเงินบาทไม่เกิน 2 ตำแหน่ง" });
       return z.NEVER;

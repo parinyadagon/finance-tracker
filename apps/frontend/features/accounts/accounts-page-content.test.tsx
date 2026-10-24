@@ -225,7 +225,8 @@ describe("AccountsPageContent", () => {
     await waitFor(() => expect(read).toHaveBeenCalledOnce());
 
     expect(screen.getByText("เพิ่มบัญชีใหม่", { selector: "button" })).toBeDisabled();
-    expect(screen.getByText("แก้ไข ธนาคาร", { selector: "button" })).toBeDisabled();
+    expect(screen.queryByText("แก้ไข ธนาคาร", { selector: "button" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("กำลังโหลดบัญชีและยอดล่าสุด");
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
 
     await act(async () => resolveRead([first, second]));

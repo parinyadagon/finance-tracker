@@ -18,7 +18,7 @@ type FocusTarget<Draft extends FieldValues> = { field: FieldPath<Draft> };
 type OrchestrationArgs<Payload extends FieldValues, Draft extends FieldValues, Views extends ViewAccounts> = {
   controller: FormIntent<Payload, Draft>;
   views: Views;
-  reload: () => Promise<void>;
+  reload: () => Promise<unknown>;
   form: FormEffects<Draft, Payload>;
   clock: () => Date;
   blankValues: (date: Date, accountId?: string) => Draft;
