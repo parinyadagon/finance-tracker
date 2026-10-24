@@ -116,7 +116,6 @@ export function AccountsPageContent({
       setOpen(true);
       return;
     }
-    // A lost save response must be checked before any new mutation intent.
     if (failure?.uncertain) { triggerRef.current = trigger; setOpen(true); return; }
     if (hasDraft && isDirty) { setNextSelection({ account, trigger }); return; }
     triggerRef.current = trigger;
