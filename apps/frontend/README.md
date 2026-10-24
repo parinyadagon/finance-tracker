@@ -350,3 +350,15 @@ FT-12 full-stack fixtures อ่าน PostgreSQL time พร้อม ledger sn
 ## FT-17B shared read admission
 
 Accounts, Dashboard เริ่มต้น และฟอร์ม Income/Expense/Transfer ใช้ admitted browser snapshot ร่วมกับ Transaction lifecycle revision ยอดปัจจุบันไม่แสดงระหว่าง loading/read failure หลัง confirmed mutation ข้อมูล RSC เดิมและ late reads ใช้คืนยอดไม่ได้ Dialog บัญชียังคงถือ draft/conflict เดิม และผล Account mutation แสดงได้เฉพาะ revision ที่เริ่มคำขอและก่อน read ใหม่
+
+## Reconciliation และเหตุผล Adjustment (FT-17B)
+
+เข้า `/reconciliation?accountId=<active-owner-account-id>` จากการ์ดบัญชีหรือข้อความช่วยเหลือของบัญชีที่เคยใช้แล้ว Server Page อ่านบัญชีและเวลา ส่วน Container ถือ RHF/schema และ View รับ props ลิงก์ที่ไม่มีบัญชีหรือมีค่าซ้ำ/ผิด/ไม่ใช่บัญชีที่ใช้งานให้เลือกบัญชีเอง ไม่เลือกอีกบัญชีโดยเงียบ
+
+`ReconciliationProvider` อยู่ใต้ `TransactionLifecycleProvider` ใน authenticated layout เก็บ normalized command, raw draft, option labels, key และ created/no-op receipt ข้าม client navigation จนเริ่มรายการใหม่อย่างชัดเจน Pending/unknown ใช้ explicit retry ด้วย key/body เดิม และเตือนก่อนออกจาก document ไม่มี persistent financial browser storage เมื่อ reset session หรือ document สิ้นสุดจะล้าง state และไม่รับ late completion
+
+ผลแสดงยอด ณ T จาก immutable receipt แยกยอดปัจจุบันที่ผ่าน shared read admission No-op ไม่มี transaction ID และการเปลี่ยน Ledger ภายหลังไม่เปลี่ยน receipt ยอดติดลบแสดงคำเตือนแต่ไม่บล็อก ข้อความอธิบายการไม่ตรึงยอดและ Undo อยู่บนฟอร์ม บันทึกสำเร็จแต่ refresh ล้มเหลว retry เฉพาะ invalidation/reads
+
+Client detail dispatcher ใน `/transactions/[id]/edit` เลือก reason-only Adjustment editor ทั้ง initial success และ recovery จาก initial failure Editor ส่ง `{reason, version}` เท่านั้น Unknown PATCH ต้องอ่าน latest ก่อน retry เมื่อ version เปลี่ยนเก็บ draft/candidate/latest แยกกันและให้เลือก version ใหม่อย่างชัดเจน เหตุผลล่าสุดที่ตรงกับ candidate และ draft รับรองได้เพียงข้อความ “ข้อมูลล่าสุดมีเหตุผลนี้แล้ว” ผู้ใช้ต้องยืนยันเอง ไม่ยืนยันว่าคำขอเดิมเป็นผู้เขียน Delete ใช้ representation ที่บันทึกไว้
+
+ดู [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ [Reconciliation workflow](../../docs/product/workflows/11-reconciliation/README.md) สำหรับขอบเขตและ semantics ผล component tests ไม่แทน actual HTTPS/browser proof หรือ owner acceptance
