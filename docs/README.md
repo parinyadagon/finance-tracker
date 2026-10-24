@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-17B validation](product/ft-17b-validation.md) บันทึก Reconciliation UI, retained recovery, reason-only Adjustment, shared read admission และ actual HTTPS proof โดยแยก controlled cases, pending evidence attachment และ owner acceptance
+
 [FT-17A validation](product/ft-17a-validation.md) บันทึก Backend Reconciliation/Adjustment, concurrency/rollback/contracts และ actual HTTPS proof โดยแยกหลักฐานอัตโนมัติ การแนบ issue และ owner acceptance
 
 [FT-16 validation](product/ft-16-validation.md) บันทึก Transfer create/conversion, full local checks, actual HTTPS oracle และหลักฐานของ PAR-131 โดยแยกผลผ่านจริงจาก CI ที่ยังไม่ได้รันและ owner acceptance ที่ยังรอ.
