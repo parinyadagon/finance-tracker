@@ -50,7 +50,7 @@ Transaction list UI/URL state, TDG และผลตรวจของ PAR-190 
 |---|---|
 | [Product](product/prd-thai.md) | PRD, requirements, [UI Style Guide](product/ui-style-guide.md), [คำศัพท์กลางของโดเมน](product/domain-glossary.md), [product workflows](product/workflows/README.md), [แผนพัฒนา MVP](product/development-plan.md), [ผล validation FT-09](product/ft-09-validation.md), [ผล validation Income / FT-10](product/ft-10-validation.md), [ผล validation Expense Backend / FT-11A](product/ft-11a-validation.md), [ผล validation Expense UI / FT-11B](product/ft-11b-validation.md) และ [ผลตรวจรับรวม Expense / FT-11C](product/ft-11-validation.md) |
 | [Decision Log](decisions/README.md) | เหตุผลและ trade-off ของการตัดสินใจสำคัญข้ามหมวด |
-| [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), [Frontend architecture](architecture/frontend-architecture.md), concurrency และ operations |
+| [Architecture](architecture/README.md) | [Backend architecture](architecture/backend-architecture.md), [Backend internal conventions](architecture/backend-internal-conventions.md), [Frontend architecture](architecture/frontend-architecture.md), concurrency และ operations |
 | [Database](database/README.md) | [Database Design: MVP v1](database/database-design.md), schema constraints และ [ERD](database/erd/README.md) |
 
 เอกสารที่อยู่ข้าง implementation แบ่งหน้าที่ดังนี้:

@@ -93,34 +93,11 @@ Ledger implementation ปัจจุบันแยก `OnboardingService` แ�
 
 ## ชื่อไฟล์ใน internal
 
-ใช้ชื่อแบบ lowercase snake_case โดย application และ adapters ระบุ capability และบทบาทเป็น `<capability>[_operation]_<role>.go` เพราะแต่ละ package มีทั้ง orchestration, contracts และ helpers ส่วน Domain ใช้ชื่อโมเดลหรือ invariant ทางธุรกิจ ไม่บังคับ suffix ของ technical layer
+[Backend internal conventions](backend-internal-conventions.md) เป็น reference ของชื่อไฟล์ production, tests และ shared helpers ใน `internal`
 
-| หน้าที่ | รูปแบบและตัวอย่าง |
-|---|---|
-| Domain model/invariant | `account.go`, `transaction.go`, `transaction_edit.go` |
-| Application use case | `account_service.go`, `income_create_service.go` |
-| Application outbound contracts | `account_ports.go`, `income_create_ports.go` |
-| Private orchestration ร่วม | `income_expense_create_workflow.go`, `owner_lock_workflow.go` |
-| HTTP route implementation | `income_create_handler.go`, `transaction_list_handler.go` |
-| Persistence capability implementation | `income_create_repository.go`, `transaction_list_repository.go` |
-| Dedicated transaction scope เมื่อแยกเป็นหน้าที่เฉพาะ | `<capability>_unit_of_work.go` |
-| HTTP DTO | `auth_dto.go`, `platform_dto.go`; Ledger ใช้ `account_dto.go`, `onboarding_dto.go`, `transaction_dto.go` |
-| Build-only schema overlay | `transaction_detail_schema.go`, `auth_response_schema.go` ภายใน `contracts/` เดิม |
-| Runtime schema readiness | `schema_readiness_checker.go` |
+Application และ adapters ใช้ชื่อที่ระบุ capability และ role ตาม responsibility ส่วน Domain ใช้ชื่อโมเดลหรือ invariant ทางธุรกิจ
 
-ใช้ `_ports.go` แบบ plural คงที่สำหรับกลุ่ม contracts ของ capability เดียวกัน ไม่เปลี่ยนตามจำนวน interfaces และไม่สร้างหนึ่งไฟล์ต่อ interface ส่วน local consumer interfaces ของ handler/repository/checker อยู่กับผู้ใช้ได้ ไฟล์ service เก็บ commands/results และ helpers ที่ใช้เฉพาะ use case นั้นได้ การตั้งชื่อไม่บังคับให้เพิ่ม service หรือ repository types ใหม่
-
-Support files ใช้หน้าที่จริง เช่น `_policy.go`, `_validation.go`, `_mapping.go`, `_guard.go`, `_worker.go`, `_generator.go` หรือ `_adapter.go` ไม่เรียกทุก helper ว่า service และไม่เรียก technical adapter ทุกตัวว่า repository ส่วนชื่อ role ที่ชัดใน technical package เช่น `server.go`, `renderer.go`, `runner.go` และ `policy.go` ใช้ต่อได้
-
-หลังระยะ rename แยก responsibility กลุ่มแรกแล้ว: Ledger HTTP DTO แยกตาม Account, Onboarding และ Transaction; application ports แยก Detail จาก Edit และ Cleanup จาก Delete/Undo; Auth แยก progressive delay policy จาก identifier normalization; Platform Idempotency แยก Store contracts จาก key validation ทั้งหมดยังคง package, declarations, signatures, JSON tags และพฤติกรรมเดิม ไม่มี service types หรือชั้นเรียกใหม่
-
-กลุ่มที่สองแยก read views และ transaction edit/detail ใน application/HTTP แล้ว โดยคง `ReadService`, `TransactionEditService`, constructors และ public registration functions เดิม Methods อยู่ในไฟล์ category/recent/edit/detail ตามหน้าที่ ส่วน HTTP ใช้ private factories ที่คืน handler closures เดิมตอน register routes คง route order และ dependencies เดิม Shared summary/detail/error mapping อยู่ใน `transaction_mapping.go` ส่วน reference ID ordering อยู่ใน `transaction_reference_ids.go`, snapshot accessor/comparator อยู่ใน `transaction_snapshot.go` และ loose/strict UUID owner validation อยู่ร่วมกันใน `owner_validation.go` โดยคงกฎเดิมแยกกัน `transaction_validation.go` เป็นเจ้าของ pure field validation/normalization ที่ Edit/Transfer ใช้ร่วมกัน และ field-error constructor สำหรับ Edit/Transfer/Delete/Undo โดย Edit wrapper ตรวจ version และ Transfer wrapper รวม owner/idempotency-key errors ใน service ของแต่ละ use case; Transfer hash ยังใช้ normalized public `CreateTransferInput` เดิม
-
-กลุ่มที่สามแยก PostgreSQL ทั้งหกไฟล์แล้ว โดยคง `Repository` และ `ledgerTransaction` ใน `repository.go` แยก Account/Edit UoW, category/recent/detail queries, account mutation, transaction insert, balance range, shared rows/locks/reference usage/time mapping และ expired cleanup ตามหน้าที่ ส่วน Delete/Undo ยังคง UoW กับ lifecycle SQL ใน `transaction_delete_undo_repository.go` เดียวกัน ไม่เปลี่ยน SQL, receivers, signatures, isolation, transaction boundaries, lock order หรือ diagnostics
-
-ระยะ rename และแยก responsibility ตาม revision 2 ครบทั้งสามกลุ่มแล้ว การจัดไฟล์ยังคง Go packages, public declarations, composition root และ API contract เดิม ดูตำแหน่ง implementation ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application)
-
-Tests ใช้ชื่อ capability/role/scenario และลงท้าย `_test.go` ส่วน integration tests ใช้ `_integration_test.go` ตาม convention แต่ suffix นี้ไม่แยก execution ให้อัตโนมัติ Tests ที่ตรวจหลาย capabilities คงชื่อ scenario ได้ และต้องอ่าน scope จริงก่อน rename ไม่แทน prefix เพียงอย่างเดียว
+Implementation ปัจจุบันคง Go packages, public declarations, composition root และ API contract เดิม ดูตำแหน่งไฟล์ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application)
 
 ## Static analysis ที่มี implementation
 

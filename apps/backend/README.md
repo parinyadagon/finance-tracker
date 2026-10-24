@@ -1,6 +1,6 @@
 # Backend
 
-ชื่อไฟล์ใน `internal` ใช้ role suffix เช่น `_service.go`, `_ports.go`, `_handler.go` และ `_repository.go` ตาม [Backend file naming](../../docs/architecture/backend-architecture.md#ชื่อไฟล์ใน-internal) ซึ่งระบุสถานะการแยก responsibility และไฟล์ที่ยังรอแยก การจัดไฟล์คง package และ public API เดิม
+แนวทางชื่อไฟล์ production, tests และ shared helpers ใน `internal` อยู่ใน [Backend internal conventions](../../docs/architecture/backend-internal-conventions.md) การจัดไฟล์คง Go packages และ public API เดิม
 
 PAR-131 เพิ่ม Transfer create API และการแก้ข้าม Income/Expense/Transfer ใน Backend แล้ว หนึ่ง Transfer เก็บเป็นหนึ่ง transaction row และใช้ Delete/Undo เดิมกับทั้งสองบัญชี รายละเอียด API อยู่ใน [Transfer และ conversion](#transfer-และ-conversion-par-131) ส่วนการตรวจรับ UI และผลรวมยังรอ validation ของงานนี้
 
