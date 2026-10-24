@@ -9,6 +9,11 @@ export type ReconciliationResult = ReconciliationCreatedResponse | Reconciliatio
 type Transport = { requestJSON: typeof requestBrowserJSON };
 const defaultTransport: Transport = { requestJSON: requestBrowserJSON };
 
+function microsecondInstant(value: string) {
+  const fraction = /\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(value)?.[1] ?? "";
+  return BigInt(Date.parse(value)) * BigInt(1000) + BigInt(fraction.padEnd(6, "0").slice(3, 6));
+}
+
 export function isReconciliationResult(value: unknown): value is ReconciliationResult {
   if (!validateCreated(value) && !validateNoOp(value)) return false;
   const difference = BigInt(value.actualBalanceMinor) - BigInt(value.calculatedBalanceMinor);
@@ -22,14 +27,14 @@ export async function reconcileAccount(accountId: string, command: ReconcileAcco
     validate: (value): value is ReconciliationResult => isReconciliationResult(value)
       && value.accountId.toLowerCase() === accountId.toLowerCase()
       && value.actualBalanceMinor === command.actualBalanceMinor
-      && Date.parse(value.occurredAt) === Date.parse(command.occurredAt),
+      && microsecondInstant(value.occurredAt) === microsecondInstant(command.occurredAt),
   });
 }
 
 export function sameAdjustmentIdentity(base: TransactionDetailResponse, latest: TransactionDetailResponse) {
   return latest.type === "adjustment" && latest.id === base.id && latest.amountMinor === base.amountMinor
     && latest.sourceAccountId === base.sourceAccountId && latest.destinationAccountId === base.destinationAccountId
-    && Date.parse(latest.occurredAt) === Date.parse(base.occurredAt);
+    && microsecondInstant(latest.occurredAt) === microsecondInstant(base.occurredAt);
 }
 
 export async function updateAdjustmentReason(base: TransactionDetailResponse, command: UpdateAdjustmentReasonRequest, signal?: AbortSignal, transport: Transport = defaultTransport) {

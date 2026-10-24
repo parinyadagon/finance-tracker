@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReconciliationResult, reconcileAccount, updateAdjustmentReason } from "./api";
+import { isReconciliationResult, reconcileAccount, sameAdjustmentIdentity, updateAdjustmentReason } from "./api";
 import { account, transaction } from "@/features/transactions/model/fixtures.test-support";
 import type { requestBrowserJSON } from "@/lib/api/browser";
 
@@ -31,5 +31,22 @@ describe("generated reconciliation response boundary", () => {
     const latest = { ...base, version: base.version + 1, note: "ใหม่" };
     await expect(updateAdjustmentReason(base, { reason: "ใหม่", version: base.version }, undefined, transport(latest))).resolves.toEqual(latest);
     await expect(updateAdjustmentReason(base, { reason: "ใหม่", version: base.version }, undefined, transport({ ...latest, amountMinor: "9" }))).rejects.toThrow();
+  });
+  it("compares normalized microseconds instead of accepting a different instant within the same millisecond", async () => {
+    const submitted = { ...command, occurredAt: "2026-10-24T17:00:00.123456999+07:00" };
+    const result = { ...created, occurredAt: "2026-10-24T10:00:00.123456Z" };
+    await expect(reconcileAccount(account.id, submitted, "key", transport(result))).resolves.toEqual(result);
+    await expect(reconcileAccount(account.id, submitted, "key", transport({ ...result, occurredAt: "2026-10-24T10:00:00.123457Z" }))).rejects.toThrow();
+    await expect(reconcileAccount(account.id, { ...command, occurredAt: "2026-10-24T10:00:00.120000Z" }, "key", transport({ ...created, occurredAt: "2026-10-24T10:00:00.12Z" }))).resolves.toBeDefined();
+  });
+  it("rejects shifted Adjustment identity and PATCH success at microsecond precision while accepting equivalent fractions", async () => {
+    const base = { ...transaction, type: "adjustment", categoryId: null, categoryName: null, note: "เดิม", occurredAt: "2026-10-24T10:00:00.123456Z", sourceAccountArchived: false, destinationAccountArchived: false, categoryArchived: false };
+    const latest = { ...base, version: base.version + 1, note: "ใหม่", occurredAt: "2026-10-24T10:00:00.123457Z" };
+    expect(sameAdjustmentIdentity(base, latest)).toBe(false);
+    await expect(updateAdjustmentReason(base, { reason: "ใหม่", version: base.version }, undefined, transport(latest))).rejects.toThrow();
+    const equivalentBase = { ...base, occurredAt: "2026-10-24T10:00:00.123400Z" };
+    const equivalentLatest = { ...latest, occurredAt: "2026-10-24T10:00:00.1234Z" };
+    expect(sameAdjustmentIdentity(equivalentBase, equivalentLatest)).toBe(true);
+    await expect(updateAdjustmentReason(equivalentBase, { reason: "ใหม่", version: base.version }, undefined, transport(equivalentLatest))).resolves.toEqual(equivalentLatest);
   });
 });
