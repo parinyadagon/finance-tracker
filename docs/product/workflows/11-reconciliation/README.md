@@ -62,16 +62,22 @@ sequenceDiagram
     alt difference เท่ากับ 0
         A->>D: บันทึก idempotent no-op result ตาม contract
         A->>D: COMMIT
-        A-->>W: No difference, no adjustment
+        A-->>W: 200 no-op + immutable snapshot และ adjustment null
     else difference ไม่เท่ากับ 0
-        A->>D: Insert adjustment ด้วย amount บวกและ source/destination ตามทิศทาง + finalize result
+        A->>D: Insert adjustment + ตรวจทุก instant + usage marker + finalize result
         A->>D: COMMIT
-        A-->>W: Adjustment ID และ updated balance
+        A-->>W: 201 created + immutable snapshot ของยอด ณ T และ Adjustment ID
     end
 ```
 
 ## กฎและ Error Paths
 
+- FT-17A มี Backend/API ตาม [Backend README](../../../../apps/backend/README.md#reconciliation-และเหตุผล-adjustment-ft-17a); Web ใน diagram เป็น workflow เป้าหมายและยังไม่มี Reconciliation UI ในงานนี้
+- ยอดจริงรับ signed int64 รวมศูนย์และค่าติดลบตาม [PRD สูตร balance](../../prd-thai.md#92-สูตร-balance) ส่วน delta magnitude ยังอยู่ในเพดาน transaction เดิม ไม่แบ่งหลาย Adjustment
+- Endpoint ใหม่ normalize UTC microseconds ก่อน hash/query/insert/latest-clock validation; response ระบุ canonical instant และยอด ณ T ซึ่งอาจต่างจาก current balance หลัง backdated request
+- No-op commit immutable metadata ด้วย resource SQL NULL โดยไม่สร้าง transaction หรือ first-used marker; retry หลัง Ledger เปลี่ยนยังคืน no-op เดิม
+- Created replay ใช้ snapshot เดิมแม้ reason edit/Delete/Undo/physical cleanup/archive โดยไม่ตรวจ active reference ใหม่
+- Reconciliation ไม่ตรึงยอดย้อนหลังและไม่มี automatic supersession เมื่อ Delete → Reconcile ใหม่ → Undo ของเก่า
 - Reason บังคับและยาวไม่เกิน 500 ตัวอักษรหลัง trim
 - `occurred_at` ห้ามก่อน tracking start date และห้ามเกิน server time มากกว่า 5 นาที
 - Transaction ใช้ `READ COMMITTED`; ต้องได้ Account lock ก่อนแล้วจึงออก balance query เป็น statement ใหม่ และถือ lock จน commit/rollback

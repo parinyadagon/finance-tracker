@@ -397,6 +397,8 @@ Optimistic update ที่ version ไม่ตรงต้องไม่เ�
 
 การล็อก active Accounts ทั้งชุดของผู้ใช้ใน Account lifecycle transaction ทำให้การ archive พร้อมกันสองบัญชีไม่สามารถทำให้เหลือศูนย์บัญชี active ได้ โดยยังคงล็อกตาม `account_id` จากน้อยไปมากและไม่ต้องให้ Ledger เขียนตารางของ Authentication
 
+FT-17A ใช้ schema เดิมโดยไม่เพิ่ม table หรือ stored balance ผล no-op คง `resource_id = NULL` แต่ `response_metadata` เป็น versioned snapshot ที่ไม่ว่างของ Ledger ส่วน created เก็บ original ID/version และยอด ณ T ทั้งสองแบบ finalize ได้ครั้งเดียวเมื่อ record ยังมี `resource_id IS NULL AND response_metadata = '{}'::jsonb` ห้ามถือว่า resource NULL เพียงอย่างเดียวหมายถึง claim ที่ยังไม่เสร็จ Replay ไม่อ้าง foreign key ของ Transaction และยังใช้ได้หลัง physical cleanup
+
 Reconciliation ต้องทำตามลำดับ `BEGIN READ COMMITTED -> atomic idempotency claim -> lock affected Accounts -> fresh balance SELECT -> calculate difference -> finalize no-op/Adjustment result -> COMMIT` โดย balance `SELECT` ต้องเป็น statement ใหม่หลังได้ Account locks ครบ ห้ามใช้ balance หรือ transaction rows ที่อ่านก่อน lock วิธีนี้ทำให้ statement ใหม่เห็น mutation ที่ commit ระหว่างรอ lock ขณะที่ทุก balance mutation ยัง serialize ด้วย Account lock กลไกเดียวกันตาม CON-07
 
 ## Query และ Index Baseline

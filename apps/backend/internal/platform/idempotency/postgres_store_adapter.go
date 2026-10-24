@@ -3,6 +3,7 @@ package idempotency
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"finance-tracker/apps/api/internal/platform/diagnostics"
 )
@@ -47,15 +48,22 @@ func (s *PostgresStore) Read(ctx context.Context, r Request) (Record, error) {
 	if len(hash) != 32 {
 		return Record{}, diagnostics.Failure(diagnostics.IdempotencyReplayState, nil)
 	}
-	record := Record{ResourceID: resource.String, Metadata: metadata}
+	record := Record{Metadata: metadata}
+	if resource.Valid {
+		record.ResourceID = &resource.String
+	}
 	copy(record.Hash[:], hash)
 	return record, nil
 }
 
 func (s *PostgresStore) Complete(ctx context.Context, r Request, record Record) error {
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(record.Metadata, &metadata); err != nil || len(metadata) == 0 {
+		return diagnostics.Failure(diagnostics.IdempotencyCompleteInvariant, nil)
+	}
 	result, err := s.tx.ExecContext(ctx, `UPDATE idempotency_records SET resource_id=$5,response_metadata=$6::jsonb,
   expires_at=GREATEST(expires_at,clock_timestamp()+interval '24 hours')
-  WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$4 AND resource_id IS NULL`,
+  WHERE user_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$4 AND resource_id IS NULL AND response_metadata='{}'::jsonb`,
 		r.UserID, r.Operation, r.Key, r.Hash[:], record.ResourceID, string(record.Metadata))
 	if err != nil {
 		return diagnostics.Failure(diagnostics.IdempotencyComplete, err)

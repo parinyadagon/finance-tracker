@@ -149,11 +149,27 @@ const (
 	LedgerTransferCommit
 	LedgerTransferInsert
 	LedgerTransferAccountUsageMarker
+	LedgerReconciliationBegin
+	LedgerReconciliationReplayRollback
+	LedgerReconciliationCommit
+	LedgerReconciliationBalanceAt
+	LedgerAdjustmentInsert
+	LedgerAdjustmentAccountUsageMarker
+	LedgerAdjustmentReasonWrite
+	LedgerAdjustmentReasonRowsAffected
 )
 
 type operationSpec struct{ name, message, category string }
 
 var operations = [...]operationSpec{
+	LedgerReconciliationBegin:              {"ledger.reconciliation_begin", "reconciliation begin failed", "database"},
+	LedgerReconciliationReplayRollback:     {"ledger.reconciliation_replay_rollback", "reconciliation replay rollback failed", "database"},
+	LedgerReconciliationCommit:             {"ledger.reconciliation_commit", "reconciliation commit failed", "database"},
+	LedgerReconciliationBalanceAt:          {"ledger.reconciliation_balance_at", "reconciliation balance at failed", "database"},
+	LedgerAdjustmentInsert:                 {"ledger.adjustment_insert", "adjustment insert failed", "database"},
+	LedgerAdjustmentAccountUsageMarker:     {"ledger.adjustment_account_usage_marker", "adjustment account usage marker failed", "database"},
+	LedgerAdjustmentReasonWrite:            {"ledger.adjustment_reason_write", "adjustment reason write failed", "database"},
+	LedgerAdjustmentReasonRowsAffected:     {"ledger.adjustment_reason_rows_affected", "adjustment reason rows affected failed", "database"},
 	LedgerTransferBegin:                    {"ledger.transfer_begin", "transfer transaction failed", "database"},
 	LedgerTransferReplayRollback:           {"ledger.transfer_replay_rollback", "transfer replay rollback failed", "database"},
 	LedgerTransferCommit:                   {"ledger.transfer_commit", "transfer commit failed", "database"},

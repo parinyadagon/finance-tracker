@@ -194,7 +194,10 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 	ledgerhttp.RegisterReadViews(handler, ledgerapplication.NewReadService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterTransactionList(handler, ledgerapplication.NewTransactionListService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterFormPreferences(handler, ledgerapplication.NewFormPreferencesService(ledgerRepository), sessions, cookiePolicy)
-	ledgerhttp.RegisterTransactionEdit(handler, ledgerapplication.NewTransactionEditService(ledgerRepository, ledgerRepository, time.Now), sessions, cookiePolicy)
+	edit := ledgerapplication.NewTransactionEditService(ledgerRepository, ledgerRepository, time.Now)
+	ledgerhttp.RegisterTransactionEdit(handler, edit, sessions, cookiePolicy)
+	ledgerhttp.RegisterAdjustmentReason(handler, edit, sessions, cookiePolicy)
+	ledgerhttp.RegisterReconciliation(handler, ledgerapplication.NewReconciliationService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterTransactionLifecycle(handler, ledgerapplication.NewTransactionLifecycleService(ledgerRepository, ledgertoken.UndoGenerator{}), sessions, cookiePolicy)
 	return handler, nil
 }

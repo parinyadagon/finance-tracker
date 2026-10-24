@@ -47,7 +47,7 @@ func createCategorizedTransaction(ctx context.Context, tx categorizedTransaction
 		if record.Hash != request.Hash {
 			return false, ErrIdempotencyConflict
 		}
-		if err := json.Unmarshal(record.Metadata, result); err != nil || result.ID != record.ResourceID || result.ID == "" || result.Version != 1 {
+		if err := json.Unmarshal(record.Metadata, result); err != nil || (record.ResourceID == nil || result.ID != *record.ResourceID) || result.ID == "" || result.Version != 1 {
 			return false, errors.New("transaction replay state is invalid")
 		}
 		return false, nil
@@ -93,7 +93,7 @@ func createCategorizedTransaction(ctx context.Context, tx categorizedTransaction
 	}
 	*result = transactionCreationResult{ID: string(id), Version: int32(transaction.Version())}
 	metadata, _ := json.Marshal(result)
-	if err := tx.Complete(ctx, request, idempotency.Record{Hash: request.Hash, ResourceID: result.ID, Metadata: metadata}); err != nil {
+	if err := tx.Complete(ctx, request, idempotency.Record{Hash: request.Hash, ResourceID: &result.ID, Metadata: metadata}); err != nil {
 		return false, err
 	}
 	return true, nil

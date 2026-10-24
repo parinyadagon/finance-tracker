@@ -145,3 +145,7 @@ func TestTransactionEditServicePreservesAtomicityOnFailure(t *testing.T) {
 		})
 	}
 }
+
+func (s *editStub) UpdateAdjustmentReason(ctx context.Context, transaction domain.Transaction) (bool, error) {
+	return s.UpdateTransaction(ctx, transaction)
+}

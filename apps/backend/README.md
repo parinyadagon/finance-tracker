@@ -357,3 +357,31 @@ List ใช้ read-only `REPEATABLE READ` transaction ให้ count และ
 [Token adapter](internal/ledger/adapter/token/undo_token_generator.go) และ [worker](internal/ledger/adapter/worker/transaction_cleanup_worker.go) ประกอบที่ `cmd/api` Worker ทำรอบแรกเมื่อเริ่ม process จากนั้นทุกหนึ่งนาที ครั้งละไม่เกิน 500 รายการ ใช้ `FOR UPDATE SKIP LOCKED` และตรวจ expiry ซ้ำก่อน DELETE แต่ละรอบมี timeout 5 วินาทีและ retry ในรอบถัดไปเมื่อผิดพลาด Shutdown cancel/join worker ก่อนปิด pool Log เก็บเฉพาะจำนวน/ระยะเวลา/สถานะ ไม่มี token หรือ SQL error detail
 
 Migration 8 เพิ่ม partial lookup index `(user_id, undo_token_hash) WHERE deleted_at IS NOT NULL` Migrator ให้ runtime UPDATE เฉพาะ lifecycle columns เพิ่มจาก edit columns เดิม และ DELETE บน `transactions`; ตารางอื่นรักษาสิทธิ์เดิม ผล checks และ owner checklist อยู่ใน [FT-14 validation](../../docs/product/ft-14-validation.md)
+
+## Reconciliation และเหตุผล Adjustment (FT-17A)
+
+`POST /api/accounts/:id/reconciliations` ใช้ authenticated owner, Origin/CSRF และ `Idempotency-Key` เดิม โดย scope เป็น `user_id + reconcile_account + key` รับ strict JSON ดังนี้:
+
+```json
+{"actualBalanceMinor":"980000","occurredAt":"2026-10-24T08:00:00Z","reason":"ตรวจนับเงินสด"}
+```
+
+`actualBalanceMinor` รับ signed decimal integer string ในช่วง `int64` รวมศูนย์และค่าติดลบ ใช้ syntax `-?[0-9]+` โดยไม่รับ plus, whitespace, decimal หรือ exponent Leading zeros และ negative zero normalize เป็นจำนวนเต็มก่อน hash เหตุผล trim/NFC และบังคับ 1–500 Unicode code points ขอบเขตเงินและเวลาอ้าง [PRD](../../docs/product/prd-thai.md#92-สูตร-balance)
+
+Response ทุกยอดอ้างถึง `occurredAt` เดียวกัน ไม่ใช่ current balance:
+
+```json
+{"status":"created","accountId":"10000000-0000-4000-8000-000000000001","occurredAt":"2026-10-24T08:00:00Z","calculatedBalanceMinor":"1000000","actualBalanceMinor":"980000","differenceMinor":"-20000","adjustment":{"id":"30000000-0000-4000-8000-000000000001","version":1}}
+```
+
+Created ตอบ 201 ส่วน no-op ตอบ 200 พร้อม `status: "no-op"`, `differenceMinor: "0"`, `adjustment: null` และ calculated/actual เท่ากัน Retry คืน HTTP status และ snapshot เดิม รวมหลังแก้เหตุผล, Delete, Undo, purge หรือ archive บัญชี ไม่อ่านธุรกรรมเพื่อสร้าง replay ใหม่ Metadata ภายใน Ledger ไม่เก็บ reason และ Platform ใช้ `ResourceID *string` โดย nil เป็น SQL NULL No-op finalize metadata ที่ไม่ว่างแล้ว commit โดยไม่สร้าง Transaction หรือ usage marker การ finalize ซ้ำตรวจทั้ง `resource_id IS NULL` และ `response_metadata = '{}'`
+
+เฉพาะ endpoint ใหม่นี้ normalize `occurredAt` เป็น UTC แล้ว truncate เศษต่ำกว่า microsecond **ก่อน** hash, latest-clock validation, balance cutoff และ insert ตาม precision ของ PostgreSQL เช่น `.123456999` กับ `.123456000` หมายถึง instant เดียวกัน กฎ server+5 นาทีตรวจ instant ที่ normalize แล้ว API เดิมรักษา timestamp semantics เดิม
+
+[Reconciliation service](internal/ledger/application/reconciliation_service.go) ใช้ explicit READ COMMITTED, atomic claim, account lock, database `clock_timestamp()` หลัง lock แล้วออก [balance(T) SELECT](internal/ledger/adapter/postgres/reconciliation_repository.go) เป็น statement ใหม่ เปิดโอกาสให้เห็น mutation ที่ commit ระหว่างรอ lock จากนั้นสร้าง Adjustment หนึ่งรายการเมื่อ delta ไม่ศูนย์ ตรวจทุก instant รวม future rows และตั้ง first-used marker ให้บัญชีที่ได้รับผล การล้มเหลวทุกขั้นรวม commit rollback ทั้ง row, marker และ claim
+
+`PATCH /api/transactions/:id/adjustment-reason` รับเฉพาะ `{"reason":"แก้เหตุผล","version":1}` ตอบ `TransactionDetailResponse` 200 หรือ `TransactionConflictResponse` 409 พร้อม current version/latest representation ใช้ TransactionEdit UoW เดิม, retained account locks และ narrow UPDATE เฉพาะ note/version/updated_at ไม่เปลี่ยน amount, sign, account, category, type หรือ occurrence Full PATCH เดิมยังห้าม Adjustment และ conversion เข้า/ออก Adjustment
+
+Validation ตอบ 422 `VALIDATION_ERROR` พร้อม allowlisted accountId/actualBalanceMinor/occurredAt/reason/version/idempotencyKey; missing, foreign หรือ archived reconciliation account ได้ safe accountId error ส่วน reason edit ที่ missing/foreign/deleted ได้ 404 Delta หรือ all-instant overflow ใช้ actualBalanceMinor โดยไม่ echo ค่าข้อมูล Key payload mismatch ตอบ 409 `IDEMPOTENCY_CONFLICT` Logs ใช้เฉพาะ route templates ใหม่และ safe diagnostics ตาม conventions เดิม
+
+Go DTO roots `ReconciliationCreatedResponse`, `ReconciliationNoOpResponse` และ `TransactionConflictResponse` generate TypeScript, JSON Schema และ standalone validators ผ่าน pipeline เดิม ไม่แก้ Frontend UI หรือ production logic ผลตรวจและข้อจำกัดอยู่ที่ [FT-17A validation](../../docs/product/ft-17a-validation.md) ส่วน UI/การตรวจรับรวมยังอยู่ PAR-234/PAR-235

@@ -497,6 +497,10 @@ balance(T)
 
 รายการที่นำมาคำนวณต้องไม่เกิดก่อน `tracking_start_date` และต้องมี `deleted_at IS NULL`
 
+สำหรับ Reconciliation ค่า `actualBalanceMinor` รับ decimal integer string ในช่วง signed `int64` (`-9223372036854775808` ถึง `9223372036854775807`) รวมศูนย์และค่าติดลบ ห้ามใช้ขอบเขต positive `amountMinor` ตรวจยอดจริง คำนวณ `difference = actual - balance(T)` ด้วย exact arithmetic หากส่วนต่างไม่เป็นศูนย์ต้องมี magnitude ไม่เกิน `99999999999999` มิฉะนั้นตอบ `422 VALIDATION_ERROR` และ rollback ทั้ง claim และ mutation โดยไม่แบ่งเป็นหลาย Adjustment
+
+Reconciliation ไม่ตรึงยอดย้อนหลัง การแก้รายการย้อนหลังหรือ Undo ภายหลังเปลี่ยน balance ตาม Ledger ปกติ ลบ Adjustment แล้ว Reconcile ใหม่และ Undo รายการเก่าไม่ทำให้รายการใดถูกแทนที่อัตโนมัติ
+
 ### 9.3 สูตรรายเดือน
 
 ```text

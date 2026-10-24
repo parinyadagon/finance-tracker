@@ -71,7 +71,7 @@ func TestFIX07SyntheticRowsAffectedAndCloseSeams(t *testing.T) {
 				run                        func() error
 			}{
 				{"idempotency", "idempotency.complete_rows_affected", "idempotency.complete_invariant", func() error {
-					return idempotency.NewPostgresStore(db).Complete(ctx, idempotency.Request{}, idempotency.Record{})
+					return idempotency.NewPostgresStore(db).Complete(ctx, idempotency.Request{}, idempotency.Record{Metadata: []byte(`{"finalized":true}`)})
 				}},
 				{"account", "ledger.account_update_rows_affected", "ledger.account_update_invariant", func() error {
 					return repo.WithinTransaction(ctx, func(tx application.AccountTransaction) error { return tx.UpdateAccount(ctx, domain.FinancialAccount{}) })

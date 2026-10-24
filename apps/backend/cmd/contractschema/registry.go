@@ -11,6 +11,6 @@ func endpointRoots() []contractschema.Entry {
 	return []contractschema.Entry{
 		authcontracts.CurrentSession(), authcontracts.LoginResponse(), authcontracts.SignUpResponse(), authcontracts.SignUpAvailability(),
 		platformcontracts.CSRFResponse(), platformcontracts.HealthResponse(), platformcontracts.ErrorResponse(), platformcontracts.ReadinessError(),
-		ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail(), ledgercontracts.IncomeResponse(), ledgercontracts.ExpenseResponse(), ledgercontracts.TransferResponse(), ledgercontracts.IncomeCategory(), ledgercontracts.ExpenseCategory(), ledgercontracts.TransactionSummary(), ledgercontracts.TransactionPage(), ledgercontracts.TransactionFilterOptions(), ledgercontracts.TransactionFormPreferences(), ledgercontracts.DeleteTransaction(),
+		ledgercontracts.ReconciliationCreated(), ledgercontracts.ReconciliationNoOp(), ledgercontracts.TransactionConflict(), ledgercontracts.AccountSummary(), ledgercontracts.TransactionDetail(), ledgercontracts.IncomeResponse(), ledgercontracts.ExpenseResponse(), ledgercontracts.TransferResponse(), ledgercontracts.IncomeCategory(), ledgercontracts.ExpenseCategory(), ledgercontracts.TransactionSummary(), ledgercontracts.TransactionPage(), ledgercontracts.TransactionFilterOptions(), ledgercontracts.TransactionFormPreferences(), ledgercontracts.DeleteTransaction(),
 	}
 }

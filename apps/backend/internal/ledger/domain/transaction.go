@@ -13,9 +13,10 @@ import (
 type TransactionType string
 
 const (
-	TransactionTypeIncome   TransactionType = "income"
-	TransactionTypeExpense  TransactionType = "expense"
-	TransactionTypeTransfer TransactionType = "transfer"
+	TransactionTypeIncome     TransactionType = "income"
+	TransactionTypeExpense    TransactionType = "expense"
+	TransactionTypeTransfer   TransactionType = "transfer"
+	TransactionTypeAdjustment TransactionType = "adjustment"
 )
 
 var ErrInvalidTransferReference = errors.New("invalid transfer reference")

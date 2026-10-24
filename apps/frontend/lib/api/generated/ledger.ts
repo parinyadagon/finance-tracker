@@ -62,6 +62,38 @@ export interface CompleteOnboardingRequest {
 }
 
 //////////
+// source: reconciliation_dto.go
+
+export interface ReconcileAccountRequest {
+  actualBalanceMinor: string;
+  occurredAt: string;
+  reason: string;
+}
+export interface ReconciliationSnapshotResponse {
+  accountId: string;
+  occurredAt: string;
+  calculatedBalanceMinor: string;
+  actualBalanceMinor: string;
+  differenceMinor: string;
+}
+export interface ReconciliationAdjustmentResponse {
+  id: string;
+  version: number /* int32 */;
+}
+export interface ReconciliationCreatedResponse extends ReconciliationSnapshotResponse {
+  status: "created";
+  adjustment: ReconciliationAdjustmentResponse;
+}
+export interface ReconciliationNoOpResponse extends ReconciliationSnapshotResponse {
+  status: "no-op";
+  adjustment: null;
+}
+export interface UpdateAdjustmentReasonRequest {
+  reason: string;
+  version: number /* int32 */;
+}
+
+//////////
 // source: transaction_dto.go
 
 export interface DeleteTransactionRequest {
