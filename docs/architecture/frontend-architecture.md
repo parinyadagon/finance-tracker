@@ -595,3 +595,5 @@ Confirmed save เก็บ receipt แล้วเพิ่ม shared revision 
 Accounts dialog ยังถือ draft/conflict/selection ใน Container เดิม ผล Account mutation เป็น revision-scoped overlay ที่จับ revision/read generation ตั้งแต่เริ่มคำขอ ทิ้งเมื่อ read/session/revision เปลี่ยน จึงไม่มี extra GET บังคับหลัง Account save และ late save ไม่ restamp ยอดเก่าให้เป็นยอดปัจจุบัน
 
 Reason-only editor และ client detail dispatcher อยู่ใน transactions/edit ส่วนแสดงผลรับ immutable saved identity กับ bindings/callbacks ไม่เรียก API จาก View Unknown ต้อง latest GET ก่อน mutation ใหม่ Matching reason เป็น desired observed state เท่านั้น ไม่พิสูจน์ว่าคำขอเดิมชนะ Draft, candidate และ latest คงแยกกันจนผู้ใช้เลือก
+
+ฟอร์มใหม่ของ FT-17B ใช้ `useTransactionFormReady` ที่อาศัย React `useSyncExternalStore` เพื่อให้ SSR controls ไม่ interactive จน hydration พร้อม ค่าบนฟอร์มเป็น controlled RHF bindings จึงแสดงเหตุผลเดิมใน SSR ตรง saved representation สถานะเตรียมฟอร์มแยกจากการบันทึกทางการเงิน ReasonState, version/conflict และสาม create intents เดิมไม่เปลี่ยน

@@ -359,6 +359,8 @@ Accounts, Dashboard เริ่มต้น และฟอร์ม Income/Exp
 
 ผลแสดงยอด ณ T จาก immutable receipt แยกยอดปัจจุบันที่ผ่าน shared read admission No-op ไม่มี transaction ID และการเปลี่ยน Ledger ภายหลังไม่เปลี่ยน receipt ยอดติดลบแสดงคำเตือนแต่ไม่บล็อก ข้อความอธิบายการไม่ตรึงยอดและ Undo อยู่บนฟอร์ม บันทึกสำเร็จแต่ refresh ล้มเหลว retry เฉพาะ invalidation/reads
 
+ฟอร์มใหม่ทั้งสองใช้ controlled RHF bindings และ shared hydration readiness แสดง “กำลังเตรียมฟอร์ม…” พร้อม disabled controls ใน SSR จน Client Container พร้อม จึงไม่เปิดให้กรอกแล้วถูกค่าเริ่มต้นเขียนทับหลังโหลด JavaScript ช้า
+
 Client detail dispatcher ใน `/transactions/[id]/edit` เลือก reason-only Adjustment editor ทั้ง initial success และ recovery จาก initial failure Editor ส่ง `{reason, version}` เท่านั้น Unknown PATCH ต้องอ่าน latest ก่อน retry เมื่อ version เปลี่ยนเก็บ draft/candidate/latest แยกกันและให้เลือก version ใหม่อย่างชัดเจน เหตุผลล่าสุดที่ตรงกับ candidate และ draft รับรองได้เพียงข้อความ “ข้อมูลล่าสุดมีเหตุผลนี้แล้ว” ผู้ใช้ต้องยืนยันเอง ไม่ยืนยันว่าคำขอเดิมเป็นผู้เขียน Delete ใช้ representation ที่บันทึกไว้
 
 ดู [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ [Reconciliation workflow](../../docs/product/workflows/11-reconciliation/README.md) สำหรับขอบเขตและ semantics ผล component tests ไม่แทน actual HTTPS/browser proof หรือ owner acceptance

@@ -90,6 +90,13 @@ async function holdCommitted(page: Page, path: string, method: "POST" | "PATCH",
   await page.route(pattern, handler);
   return { attempts, committed: committed.promise, finish: async () => { release.release(); await completed.promise; }, close: () => page.unroute(pattern, handler) };
 }
+async function delayClientScripts(page: Page, url: string) {
+  const release = gate(); let requests = 0;
+  const pattern = "**/_next/static/**/*.js";
+  const handler = async (route: Route) => { requests++; await release.promise; await route.continue(); };
+  await page.route(pattern, handler); await page.goto(url, { waitUntil: "commit" });
+  return { count: () => requests, release: async () => { release.release(); await page.waitForLoadState("networkidle"); await page.unroute(pattern, handler); } };
+}
 async function fill(page: Page, actual: string, reason: string) {
   await page.getByLabel("ยอดเงินจริง (บาท)", { exact: true }).fill(actual); await page.getByLabel("เหตุผล", { exact: true }).fill(reason);
 }
@@ -114,7 +121,16 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     const createdAccount = await mutate(page, "/api/accounts", "POST", { name: `${marker} cash`, type: "cash", openingBalanceMinor: "10000", trackingStartDate });
     expect(createdAccount.status).toBe(201); if (!isAccountSummary(createdAccount.payload)) throw new Error("invalid fixture account");
     const account = createdAccount.payload, path = `/api/accounts/${account.id}/reconciliations`;
-    await page.goto(`/reconciliation?accountId=${account.id}`);
+    const formHydration = await delayClientScripts(page, `/reconciliation?accountId=${account.id}`);
+    try {
+      await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeDisabled();
+      await expect(page.getByLabel("เหตุผล", { exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true })).toBeDisabled();
+      await expect(page.getByText("กำลังเตรียมฟอร์ม…", { exact: true })).toBeVisible();
+      await expect.poll(formHydration.count).toBeGreaterThan(0); await captureState("reconciliation-preparing");
+    } finally { await formHydration.release(); }
+    await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeEnabled();
+    receipts.push({ step: "controlled slow real Next chunks keep reconciliation SSR controls disabled until form owner ready", passed: true });
     await expect(page.getByRole("heading", { name: "กระทบยอดบัญชี", exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/reconciliation"); await expect(page).toHaveTitle(/Finance Tracker/);
     await expect(page.getByLabel("บัญชี", { exact: true })).toContainText(account.name);
@@ -176,11 +192,22 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     await page.getByRole("button", { name: "โหลดข้อมูลอีกครั้ง", exact: true }).first().click(); await expect(page.getByRole("region", { name: "ยอดปัจจุบัน" })).toContainText("฿0.00"); expect(mutationCount).toBe(beforeRepair);
     receipts.push({ step: "real save plus controlled read failure repairs reads with zero extra POST", passed: true, mutations: 0 });
     const id = negativeResult.adjustment.id, detailPath = `/api/transactions/${id}`;
-    await page.goto(`/transactions/${id}/edit`); await expect(page.getByRole("heading", { name: "แก้เหตุผล Adjustment", exact: true })).toBeVisible();
+    const reasonHydration = await delayClientScripts(page, `/transactions/${id}/edit`);
+    try {
+      await expect(page.getByLabel("เหตุผล", { exact: true })).toBeDisabled();
+      await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(`${marker} negative`);
+      await expect(page.getByRole("button", { name: "บันทึกเหตุผล", exact: true })).toBeDisabled();
+      await expect(page.getByText("กำลังเตรียมฟอร์ม…", { exact: true })).toBeVisible();
+      await expect.poll(reasonHydration.count).toBeGreaterThan(0); await captureState("reason-preparing");
+    } finally { await reasonHydration.release(); }
+    await expect(page.getByLabel("เหตุผล", { exact: true })).toBeEnabled();
+    await expect(page.getByRole("heading", { name: "แก้เหตุผล Adjustment", exact: true })).toBeVisible();
     expect(await page.getByRole("combobox").count()).toBe(0); expect(await page.getByLabel("จำนวนเงิน (บาท)", { exact: true }).count()).toBe(0);
     await page.getByLabel("เหตุผล", { exact: true }).fill(`${marker} observed`);
+    await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(`${marker} observed`);
     const patch = await holdCommitted(page, `${detailPath}/adjustment-reason`, "PATCH", 200);
-    await page.getByRole("button", { name: "บันทึกเหตุผล", exact: true }).click(); await patch.committed; await patch.finish(); await patch.close();
+    await page.getByRole("button", { name: "บันทึกเหตุผล", exact: true }).click(); await patch.committed; expect(z.object({ reason: z.string(), version: z.number() }).parse(JSON.parse(patch.attempts[0].body ?? "null")).reason).toBe(`${marker} observed`); await patch.finish(); await patch.close();
+    receipts.push({ step: "controlled slow real Next chunks protect SSR saved reason then one fill matches actual committed PATCH exactly", passed: true, sameBody: true });
     await page.getByRole("button", { name: "ตรวจผล / โหลดข้อมูลล่าสุด", exact: true }).click(); await page.getByRole("button", { name: "ยอมรับข้อมูลล่าสุดมีเหตุผลนี้แล้ว", exact: true }).click();
     await expect(page).toHaveURL(/\/transactions(?:\?|$)/); receipts.push({ step: "real reason PATCH committed response lost and latest desired-state acknowledgement without another PATCH", passed: true, mutations: 1 });
     await page.goto(`/transactions/${id}/edit`); await page.getByLabel("เหตุผล", { exact: true }).fill(`${marker} keep draft`);

@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { subscribeBrowserSessionReset } from "@/lib/api/browser";
 import { APIError, isAPIError } from "@/lib/api/error";
 import { presentAPIError, type PresentedAPIError } from "@/lib/api/error-presenter";
@@ -13,12 +12,11 @@ import { readTransactionDetail } from "@/features/transactions/api/browser";
 import { invalidateTransactionViews } from "@/features/transactions/api/revalidate";
 import { useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
 import { sameAdjustmentIdentity, updateAdjustmentReason } from "@/features/transactions/reconciliation/api";
-import { reasonSchema } from "@/features/transactions/reconciliation/schema";
+import { useTransactionFormReady } from "@/features/transactions/model/use-transaction-form-ready";
+import { adjustmentReasonSchema, type AdjustmentReasonDraft } from "./adjustment-reason-schema";
 import { transactionReturnTo } from "./navigation";
 import { AdjustmentReasonView } from "./adjustment-reason-view";
 
-const schema = z.object({ reason: reasonSchema });
-type ReasonDraft = z.input<typeof schema>;
 type Ready = { kind: "ready"; base: TransactionDetailResponse; failure?: PresentedAPIError; notice?: string };
 type Pending = { kind: "pending"; base: TransactionDetailResponse; candidate: UpdateAdjustmentReasonRequest };
 type NeedsRead = { kind: "needs-read"; base: TransactionDetailResponse; candidate: UpdateAdjustmentReasonRequest; failure: PresentedAPIError };
@@ -29,10 +27,12 @@ type ReasonState = Ready | Pending | NeedsRead | Comparing | Saved | Ended;
 type AdjustmentReasonContentProps = { transaction: TransactionDetailResponse; returnTo: string; update?: typeof updateAdjustmentReason; read?: typeof readTransactionDetail; invalidate?: () => Promise<void> };
 export function AdjustmentReasonContent({ transaction, returnTo, update = updateAdjustmentReason, read = readTransactionDetail, invalidate = invalidateTransactionViews }: AdjustmentReasonContentProps) {
   const router = useRouter(), lifecycle = useTransactionLifecycle();
+  const ready = useTransactionFormReady();
   const [state, setState] = useState<ReasonState>({ kind: "ready", base: transaction });
   const current = useRef(state), epoch = useRef(0), lock = useRef(false);
   const [reading, setReading] = useState(false);
-  const { register, control, handleSubmit, reset, setFocus, setError, formState: { errors } } = useForm<ReasonDraft>({ resolver: zodResolver(schema), defaultValues: { reason: transaction.note ?? "" } });
+  const { control, handleSubmit, reset, setFocus, setError, formState: { errors } } = useForm<AdjustmentReasonDraft>({ resolver: zodResolver(adjustmentReasonSchema), defaultValues: { reason: transaction.note ?? "" } });
+  const { field: reasonField } = useController({ control, name: "reason" });
   const draft = useWatch({ control, name: "reason" });
   const change = (next: ReasonState) => { current.current = next; setState(next); };
   useEffect(() => {
@@ -53,8 +53,8 @@ export function AdjustmentReasonContent({ transaction, returnTo, update = update
     catch { if (generation === epoch.current && current.current.kind === "saved") change({ ...current.current, failure: { category: "unavailable", message: "บันทึกสำเร็จ แต่โหลดรายการล่าสุดไม่ได้ ลองโหลดข้อมูลอีกครั้งโดยไม่ส่งเหตุผลซ้ำ", retryable: true, fieldErrors: {} } }); }
     finally { if (generation === epoch.current) { lock.current = false; setReading(false); } }
   }
-  async function submit(values: ReasonDraft) {
-    if (lock.current || current.current.kind !== "ready") return;
+  async function submit(values: AdjustmentReasonDraft) {
+    if (!ready || lock.current || current.current.kind !== "ready") return;
     lock.current = true; const generation = epoch.current, base = current.current.base;
     const candidate = { reason: values.reason, version: base.version };
     change({ kind: "pending", base, candidate });
@@ -85,12 +85,12 @@ export function AdjustmentReasonContent({ transaction, returnTo, update = update
     } catch (error) { if (generation === epoch.current) change({ ...source, failure: { ...presentAPIError(error), message: "อ่านข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้งก่อนบันทึก" } }); }
     finally { if (generation === epoch.current) { lock.current = false; setReading(false); } }
   }
-  const parsed = schema.safeParse({ reason: draft });
+  const parsed = adjustmentReasonSchema.safeParse({ reason: draft });
   const observed = state.kind === "comparing" && state.latest.version > state.candidate.version && state.latest.note === state.candidate.reason && parsed.success && parsed.data.reason === state.candidate.reason;
   const saved = state.kind === "saved";
-  return <AdjustmentReasonView transaction={state.base} binding={register("reason")} error={errors.reason?.message} draft={draft}
+  return <AdjustmentReasonView transaction={state.base} binding={reasonField} error={errors.reason?.message} draft={draft}
     failure={"failure" in state ? state.failure : undefined} latest={state.kind === "comparing" ? state.latest : undefined} notice={"notice" in state ? state.notice : undefined}
-    busy={reading || state.kind === "pending"} blocked={state.kind !== "ready"} ended={state.kind === "ended"} saved={saved} observed={observed} returnTo={transactionReturnTo(returnTo)}
+    preparing={!ready} busy={!ready || reading || state.kind === "pending"} blocked={state.kind !== "ready"} ended={state.kind === "ended"} saved={saved} observed={observed} returnTo={transactionReturnTo(returnTo)}
     onSubmit={(event) => { void handleSubmit(submit, () => setFocus("reason"))(event); }} onRead={() => { void reload(); }} onReturn={() => { void returnSaved(); }}
     onDelete={lifecycle ? () => lifecycle.requestDelete(state.base, transactionReturnTo(returnTo)) : undefined}
     onLoadLatest={() => { if (state.kind !== "comparing" || lock.current) return; reset({ reason: state.latest.note ?? "" }); change({ kind: "ready", base: state.latest }); setFocus("reason"); }}

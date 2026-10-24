@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { SubmitEventHandler } from "react";
-import type { ControllerRenderProps, FieldErrors, UseFormRegisterReturn } from "react-hook-form";
+import type { ControllerRenderProps, FieldErrors } from "react-hook-form";
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
 import type { ReconciliationDraft } from "./schema";
 import type { ReconciliationState } from "./operation";
@@ -18,23 +18,24 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 type Bindings = {
   accountId: ControllerRenderProps<ReconciliationDraft, "accountId">;
-  actualBalance: UseFormRegisterReturn<"actualBalance">;
+  actualBalance: ControllerRenderProps<ReconciliationDraft, "actualBalance">;
   occurredAt: ControllerRenderProps<ReconciliationDraft, "occurredAt">;
-  reason: UseFormRegisterReturn<"reason">;
+  reason: ControllerRenderProps<ReconciliationDraft, "reason">;
 };
 type Option = { id: string; name: string };
 type ReconciliationViewProps = {
   state: ReconciliationState; fields: Bindings; errors: FieldErrors<ReconciliationDraft>;
   options: Option[]; accounts?: AccountSummaryResponse[]; readState: "ready" | "loading" | "failed";
-  invalidSelection: boolean; negative: boolean; onSubmit: SubmitEventHandler<HTMLFormElement>;
+  invalidSelection: boolean; negative: boolean; preparing: boolean; onSubmit: SubmitEventHandler<HTMLFormElement>;
   onRetry: () => void; onReload: () => void; onNew: () => void;
 };
-export function ReconciliationView({ state, fields, errors, options, accounts, readState, invalidSelection, negative, onSubmit, onRetry, onReload, onNew }: ReconciliationViewProps) {
-  const locked = state.kind === "pending" || state.kind === "unresolved" || state.kind === "saved";
+export function ReconciliationView({ state, fields, errors, options, accounts, readState, invalidSelection, negative, preparing, onSubmit, onRetry, onReload, onNew }: ReconciliationViewProps) {
+  const locked = preparing || state.kind === "pending" || state.kind === "unresolved" || state.kind === "saved";
   const failure = state.kind === "unresolved" || state.kind === "rejected" ? state.failure : undefined;
   const saved = state.kind === "saved" ? state : undefined;
   return <section className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-4">
     <header><h1 className="text-page-title font-semibold">กระทบยอดบัญชี</h1><p className="text-sm text-muted-foreground">ปรับส่วนต่างระหว่างยอดตามระบบกับยอดเงินจริง ณ วันและเวลาที่เลือก</p></header>
+    {preparing && <p role="status">กำลังเตรียมฟอร์ม…</p>}
     <p className="text-sm text-muted-foreground">การกระทบยอดไม่ล็อกยอดย้อนหลัง การเพิ่ม ลบ หรือ Undo ภายหลังยังมีผลต่อยอดตาม Ledger</p>
     {invalidSelection && !locked && <Alert variant="destructive"><AlertTitle>บัญชีจากลิงก์ใช้ไม่ได้</AlertTitle><AlertDescription>กรุณาเลือกบัญชีที่ใช้งานด้วยตนเอง</AlertDescription></Alert>}
     {readState === "failed" && <Alert variant="destructive"><AlertTitle>โหลดบัญชีและยอดปัจจุบันไม่ได้</AlertTitle><AlertDescription><Button type="button" variant="outline" onClick={onReload}>โหลดข้อมูลอีกครั้ง</Button></AlertDescription></Alert>}
