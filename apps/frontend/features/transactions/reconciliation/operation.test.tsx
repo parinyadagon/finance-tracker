@@ -19,6 +19,14 @@ function Probe() {
     <button onClick={() => { void operation.retryReads(); }}>reads</button><button onClick={operation.startNew}>new</button></>;
 }
 describe("retained reconciliation operation", () => {
+  it.each([APIError.http(409, "IDEMPOTENCY_CONFLICT", {}, "safe-conflict"), APIError.http(408, "REQUEST_TIMEOUT")])("retains unresolved key/body after %s and permits only explicit same-intent retry", async (failure) => {
+    const create = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(receipt);
+    render(<ReconciliationProvider create={create} read={async () => [account]}><Probe /></ReconciliationProvider>);
+    fireEvent.click(screen.getByText("submit")); await screen.findByText("unresolved");
+    fireEvent.click(screen.getByText("new")); fireEvent.click(screen.getByText("submit")); expect(create).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText("retry")); await screen.findByText("saved ready created");
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
+  });
   it("freezes one intent synchronously and retains original key/body across unknown, navigation and explicit retry", async () => {
     const create = vi.fn().mockRejectedValueOnce(APIError.network()).mockResolvedValueOnce(receipt);
     const read = vi.fn().mockResolvedValue([account]);
