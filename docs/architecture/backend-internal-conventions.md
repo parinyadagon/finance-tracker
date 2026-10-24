@@ -56,7 +56,9 @@ Domain คงชื่อ concept files เช่น `name.go`, `identity.go`, `
 
 Platform Idempotency ใช้ [store_ports.go](../../apps/backend/internal/platform/idempotency/store_ports.go) สำหรับ `Store`, `Request` และ `Record` ส่วน executable key validation อยู่ใน `key_validation.go`
 
-Service file เก็บ commands, results และ private helpers ที่ใช้เฉพาะ use case นั้นได้ `_types.go` ใช้กับ supporting types ที่จัดเป็น capability contract group แยกอยู่แล้ว เช่น `account_types.go` และ `signup_persistence_types.go` การมีผู้ใช้หลาย use cases ไม่บังคับให้ย้าย result types ออกจาก service ที่เป็นเจ้าของ ส่วน shared error taxonomy อยู่ใน `errors.go`
+Service file เก็บ commands, results และ private helpers ที่ใช้เฉพาะ use case นั้นได้ `_types.go` ใช้กับ supporting types ที่จัดเป็น capability contract group แยกอยู่แล้ว เช่น `account_types.go` และ `signup_persistence_types.go` การมีผู้ใช้หลาย use cases ไม่บังคับให้ย้าย result types ออกจาก service ที่เป็นเจ้าของ
+
+`errors.go` ใช้เก็บ common error taxonomy ของ package เช่น [Ledger errors.go](../../apps/backend/internal/ledger/application/errors.go) ส่วน capability-owned errors อยู่กับ service เจ้าของได้แม้มีหลาย use cases ใช้ร่วม เช่น `ErrTransactionNotFound` ใน [transaction_detail_service.go](../../apps/backend/internal/ledger/application/transaction_detail_service.go) และ `TransactionConflictError` ใน [transaction_edit_service.go](../../apps/backend/internal/ledger/application/transaction_edit_service.go) การใช้ error ร่วมกันไม่บังคับให้ย้าย declaration ไป `errors.go`
 
 การแยกไฟล์คง service receiver เดิม เช่น `ReadService` มี constructor ใน [read_views_service.go](../../apps/backend/internal/ledger/application/read_views_service.go) และมี methods ใน `category_list_service.go` กับ `transaction_recent_service.go` ส่วน `ReadTransaction` ยังเป็น method ของ `TransactionEditService` ใน [transaction_detail_service.go](../../apps/backend/internal/ledger/application/transaction_detail_service.go)
 
