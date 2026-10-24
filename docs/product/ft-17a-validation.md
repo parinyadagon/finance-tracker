@@ -24,7 +24,7 @@ D1 ที่เจ้าของยืนยันรองรับ actual sig
 | `bash infra/app.sh check --database` | ผ่าน exit 0 บน final source รวม Go tests 22 packages, generated drift 74 artifacts, lint/types, static 175/175, runtime 3329/3329 และ Next.js production/standalone build; 7 packages ไม่มี test files จึงไม่ใช้เป็นหลักฐานของ test scenario |
 | Official Preview, smoke และ actual HTTPS driver บน frozen source | ผ่าน exit 0 บน clean feature commit `6d4eba1bbf21be8472e7689b100a576a26d98506`; verified TLS/web/assets/liveness/readiness/routing/error envelope และ 10 scenarios/54 HTTPS requests รวม discarded-body recovery, independent money oracle และ guarded cleanup |
 | Remote baseline | fetch `origin/main` แล้วตรงกับ base `2b0c2cdac24d5d1ddc42682d7922f40924aa91bd` |
-| เอกสาร/links/diff และ independent review | Markdown 325 links และ HTML 10 links ผ่าน ไม่มี missing target; preliminary same-model source review แก้ signed-int64 schema gap แล้ว bound fix ผ่าน differential 5345 และ root boundary 44 assertions ตาม 7 pinned content hashes; final verification ยังรอ coordinator |
+| เอกสาร/links/diff และ independent review | Markdown 325 links และ HTML 10 links ผ่าน ไม่มี missing target; preliminary same-model source review แก้ signed-int64 schema gap แล้ว bound fix ผ่าน differential 5345 และ root boundary 44 assertions ตาม 7 pinned content hashes; final evidence audit และ root verification ผ่านตามรายละเอียดส่งตรวจด้านล่าง |
 
 Frontend source นอก generated output เปลี่ยนเฉพาะ expected endpoint inventory ของ `test/contracts-generation.test.ts` เพื่อเพิ่ม 3 roots ใหม่ตาม scope exception ที่ coordinator ยืนยัน ไม่มี Frontend UI หรือ production logic เปลี่ยน
 
@@ -34,7 +34,7 @@ Fixtures เดิมใน `cmd/api/ledger_diagnostics_driver_test.go` แล�
 
 ## หลักฐานราย Test case
 
-ชื่อ tests ด้านล่างอยู่ใน [Domain tests](../../apps/backend/internal/ledger/domain/reconciliation_test.go), [Application tests](../../apps/backend/internal/ledger/application/reconciliation_service_test.go), [PostgreSQL tests](../../apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go) และ [HTTP tests ที่ใช้ PostgreSQL จริง](../../apps/backend/internal/ledger/adapter/postgres/reconciliation_http_integration_test.go) รายละเอียด logs เป็น local artifacts ที่เตรียมแนบ issue ไม่ commit ลง repository
+ชื่อ tests ด้านล่างอยู่ใน [Domain tests](../../apps/backend/internal/ledger/domain/reconciliation_test.go), [Application tests](../../apps/backend/internal/ledger/application/reconciliation_service_test.go), [PostgreSQL tests](../../apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go) และ [HTTP tests ที่ใช้ PostgreSQL จริง](../../apps/backend/internal/ledger/adapter/postgres/reconciliation_http_integration_test.go) รายละเอียด logs อยู่ใน archive ที่แนบ PAR-233 ตามรายละเอียดส่งตรวจด้านล่าง เก็บต้นฉบับเป็น ignored local artifacts และไม่ commit ลง repository
 
 | Test case | หลักฐานและขอบเขต |
 |---|---|
