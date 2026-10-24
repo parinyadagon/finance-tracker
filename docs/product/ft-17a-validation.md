@@ -78,8 +78,14 @@ Final report pin feature commit ข้างต้น, clean-tree flag และ
 - [x] Source/tests รองรับ created/no-op, immutable replay, balance(T) และ reason-only edit
 - [x] Focused PostgreSQL พิสูจน์ fresh-after-lock, concurrency, serial outcomes และ rollback โดยไม่มี integration skip
 - [x] Final full checks, rebuilt Preview/smoke และ frozen-source HTTPS report ผ่านครบ
-- [ ] Independent review และ source diff ผ่านก่อนเปิด PR
-- [ ] หลักฐาน redact แล้วแนบ [PAR-233](https://linear.app/parinyadagon/issue/PAR-233) หรือ PR และเปิดอ่านกลับได้จริง
-- [ ] เจ้าของตรวจรับตามขอบเขตของ issue และอนุญาต merge
+- [x] Independent source review, signed-bound fix review และ evidence audit ผ่าน; root ตรวจ Go 72 events, validators 85 assertions และ verified Preview smoke ซ้ำโดยไม่มี fail/skip
+- [x] หลักฐาน redact แล้วแนบ [PAR-233](https://linear.app/parinyadagon/issue/PAR-233) และดาวน์โหลดกลับตรวจ bytes/hash/entries ได้จริง
 
-หลักฐานยังเป็น local artifacts และยังไม่ได้อัปโหลด ณ revision นี้ Root coordinator รับผิดชอบ attachment, Linear In Review/checklists และ PR ห้ามอ้างว่าตรวจรับรวมหรือปิด PAR-132 จากผลของ FT-17A เพียงงานเดียว
+Resource **FT-17A validation and actual HTTPS evidence** ใน PAR-233 คือ archive `par-233-validation-20261024.zip` จำนวน 54 files, 103,230 bytes. SHA-256 `01d5a2d72372200103752047a3b4ceff8ed18170fc6779e4bb8cae6f1d631079`. Upload และ download HTTP 200; bytes ตรงกัน ตรวจ 53 entry hashes และ JSON/JSONL 19 files ผ่าน ไม่มี secret/private path ที่ตรวจพบตาม scan และ negative controls
+
+- `owner/acceptance-map.json` เชื่อม A-T01–A-T22 กับ source tests; `owner/focused-final-go.json` และ `owner/http-final-go.json` รองรับ Backend/PostgreSQL/HTTP
+- `owner/check-database-final-green.log` และ `owner/contracts-variants.json` เป็นผล aggregate/validators สุดท้าย; failed logs เก่าเก็บเป็นประวัติ ไม่ใช้แทน final green
+- `owner/https-oracle-frozen.json`, `owner/content-manifest.json` และ `owner/api-image-frozen.txt` ผูก actual HTTPS กับ feature commit/image/source content
+- `review-correctness/report.md`, `review-bound-fix/report.md`, `review-evidence/report.md` และ `root-verification/summary.json` แยก source review, P2 fix, evidence audit และ root rerun; reviewers แยกจากผู้เขียนแต่ใช้ gpt-6.1-sol high โมเดลเดียวกันตาม AGENTS
+
+Archive เป็น snapshot ก่อน upload; ผล upload/download verification และสถานะ PR/Linear หลังจากนั้นบันทึกใน PAR-233. Owner acceptance ผลรวมของ PAR-132 ยังรอ FT-17B/FT-17C และการยืนยันจากเจ้าของ ห้ามติ๊กหรือปิด parent จากผล A เพียงงานเดียว. รอบนี้ส่งตรวจและหยุดก่อน merge ตามคำสั่งเจ้าของ
