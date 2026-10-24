@@ -11,6 +11,7 @@ type TransactionEditTransaction interface {
 	LockEditAccount(context.Context, domain.UserID, domain.AccountID) (domain.FinancialAccount, error)
 	LockEditCategory(context.Context, domain.UserID, domain.CategoryID) (domain.Category, error)
 	UpdateTransaction(context.Context, domain.Transaction) (bool, error)
+	UpdateAdjustmentReason(context.Context, domain.Transaction) (bool, error)
 	AccountBalancesWithinRange(context.Context, domain.UserID, domain.AccountID) (bool, error)
 	MarkEditedReferencesUsed(context.Context, domain.Transaction) error
 }

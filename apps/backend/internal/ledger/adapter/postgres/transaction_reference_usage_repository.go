@@ -25,7 +25,7 @@ func (t *ledgerTransaction) markTransactionReferenceUsage(ctx context.Context, t
 		return nil
 	}
 	account := transaction.DestinationAccountID()
-	if transaction.Type() == domain.TransactionTypeExpense {
+	if transaction.SourceAccountID() != "" {
 		account = transaction.SourceAccountID()
 	}
 	return t.markTransactionReferencesUsed(ctx, transaction, account)
@@ -42,6 +42,8 @@ func (t *ledgerTransaction) markTransactionReferencesUsed(ctx context.Context, t
 			operation = diagnostics.LedgerExpenseAccountUsageMarker
 		case domain.TransactionTypeTransfer:
 			operation = diagnostics.LedgerTransferAccountUsageMarker
+		case domain.TransactionTypeAdjustment:
+			operation = diagnostics.LedgerAdjustmentAccountUsageMarker
 		}
 		return diagnostics.Failure(operation, err)
 	}

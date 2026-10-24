@@ -10,6 +10,20 @@ import (
 
 var _ application.TransactionEditTransaction = (*ledgerTransaction)(nil)
 
+func (t *ledgerTransaction) UpdateAdjustmentReason(ctx context.Context, transaction domain.Transaction) (bool, error) {
+	result, err := t.tx.ExecContext(ctx, `UPDATE transactions SET note=$3,version=version+1,updated_at=clock_timestamp()
+ WHERE user_id=$1 AND id=$2 AND type='adjustment' AND deleted_at IS NULL AND version=$4`,
+		transaction.OwnerID(), transaction.ID(), transaction.Note().Value(), int32(transaction.Version())-1)
+	if err != nil {
+		return false, diagnostics.Failure(diagnostics.LedgerAdjustmentReasonWrite, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, diagnostics.Failure(diagnostics.LedgerAdjustmentReasonRowsAffected, err)
+	}
+	return n == 1, nil
+}
+
 func (t *ledgerTransaction) UpdateTransaction(ctx context.Context, transaction domain.Transaction) (bool, error) {
 	var source, destination, note, category any
 	if transaction.CategoryID() != "" {

@@ -14,7 +14,7 @@ type Request struct {
 
 type Record struct {
 	Hash       [32]byte
-	ResourceID string
+	ResourceID *string
 	Metadata   []byte
 }
 

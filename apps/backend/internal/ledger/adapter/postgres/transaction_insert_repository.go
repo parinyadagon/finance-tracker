@@ -41,6 +41,8 @@ func (t *ledgerTransaction) insertTransaction(ctx context.Context, transaction d
 			operation = diagnostics.LedgerExpenseInsert
 		case domain.TransactionTypeTransfer:
 			operation = diagnostics.LedgerTransferInsert
+		case domain.TransactionTypeAdjustment:
+			operation = diagnostics.LedgerAdjustmentInsert
 		}
 		return diagnostics.Failure(operation, err)
 	}

@@ -175,6 +175,8 @@ Aggregate เริ่มต้นอ้างอิง mutable aggregates ท�
 6. Ledger adapter บันทึก business mutation กับ version และ Platform idempotency adapter เติม replay metadata ภายใน transaction เดียวกัน
 7. API ตอบ success หลัง commit สำเร็จเท่านั้น และ rollback ทั้ง claim กับ business mutation เมื่อเกิด error
 
+FT-17A มี [Reconciliation application service](../../apps/backend/internal/ledger/application/reconciliation_service.go) และ immutable result snapshot ที่ Ledger เป็นเจ้าของ พร้อม private versioned replay codec Platform Idempotency ถือ nullable resource ID และ technical finalization เท่านั้น Reason-only edit ใช้ TransactionEdit UoW เดิมกับ narrow write capability ไม่สร้าง service transaction scope หรือ aggregate ใหม่ API/contracts และขอบเขต Frontend ระบุที่ [Backend README](../../apps/backend/README.md#reconciliation-และเหตุผล-adjustment-ft-17a)
+
 Reconciliation ต้องออก balance query เป็น SQL statement ใหม่หลังได้ FinancialAccount locks ครบ ห้ามใช้ผล balance ที่อ่านก่อน lock เพื่อให้ `READ COMMITTED` เห็น Ledger mutation ที่ commit ระหว่างรอ lock รายละเอียด physical protocol อยู่ใน [Database Design: MVP v1](../database/database-design.md)
 
 Update และ delete ของ mutable aggregate ต้องตรวจ version และคืน `409 RESOURCE_CONFLICT` โดยไม่มี partial write เมื่อ version ไม่ตรง ส่วน retry ด้วย Idempotency-Key เดิมต้องยึดกฎใน PRD และ diagrams ด้าน concurrency

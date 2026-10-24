@@ -42,7 +42,7 @@
 | 08 | [Transfer](08-transfer/README.md) | Flowchart + Sequence | [User Flow](08-transfer/diagram.html) · [Atomicity](08-transfer/transfer-atomicity-sequence.html) |
 | 09 | [Edit Transaction](09-edit-transaction/README.md) | Flowchart + Sequence | [User Flow](09-edit-transaction/diagram.html) · [Technical Sequence](09-edit-transaction/edit-transaction-sequence.html) |
 | 10 | [Delete และ Undo](10-delete-undo/README.md) | State + Sequence | [Lifecycle](10-delete-undo/diagram.html) · [Delete](10-delete-undo/delete-sequence.html) · [Undo/Cleanup](10-delete-undo/undo-cleanup-sequence.html) |
-| 11 | [Reconciliation](11-reconciliation/README.md) | Flowchart + Sequence | [User Flow](11-reconciliation/diagram.html) · [Technical Sequence](11-reconciliation/reconciliation-sequence.html) |
+| 11 | [Reconciliation](11-reconciliation/README.md) | Flowchart + Sequence; Backend FT-17A มี created/no-op snapshot และ reason-only API, UI ยังไม่ implement | [User Flow](11-reconciliation/diagram.html) · [Technical Sequence](11-reconciliation/reconciliation-sequence.html) |
 | 12 | [Budget](12-budget/README.md) | Flowchart | [เปิด HTML](12-budget/diagram.html) |
 | 13 | [Transaction List](13-transaction-list/README.md) | Flowchart | [เปิด HTML](13-transaction-list/diagram.html) |
 | 14 | [Dashboard และ Reports](14-dashboard-reports/README.md) | Flowcharts | [Dashboard](14-dashboard-reports/dashboard-flow.html) · [Reports](14-dashboard-reports/reports-flow.html) |

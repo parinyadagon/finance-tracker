@@ -14,14 +14,15 @@ var (
 // Historical rows retain archived references and their original occurrence.
 func ReconstituteTransaction(id TransactionID, owner UserID, kind TransactionType, amount AmountMinor,
 	source, destination AccountID, category CategoryID, note TransactionNote, occurredAt time.Time, version Version) (Transaction, error) {
-	if kind != TransactionTypeIncome && kind != TransactionTypeExpense && kind != TransactionTypeTransfer {
+	if kind != TransactionTypeIncome && kind != TransactionTypeExpense && kind != TransactionTypeTransfer && kind != TransactionTypeAdjustment {
 		return Transaction{}, ErrInvalidTransactionType
 	}
 	if !validID(string(id)) || !validID(string(owner)) || !version.Valid() ||
 		!amount.Valid() || !note.Valid() || occurredAt.IsZero() || occurredAt.Year() < 1 || occurredAt.Year() > 9999 ||
 		(kind == TransactionTypeIncome && (source != "" || !validID(string(destination)) || !validID(string(category)))) ||
 		(kind == TransactionTypeExpense && (destination != "" || !validID(string(source)) || !validID(string(category)))) ||
-		(kind == TransactionTypeTransfer && (category != "" || !validID(string(source)) || !validID(string(destination)) || source == destination)) {
+		(kind == TransactionTypeTransfer && (category != "" || !validID(string(source)) || !validID(string(destination)) || source == destination)) ||
+		(kind == TransactionTypeAdjustment && (category != "" || note.IsEmpty() || !((source == "" && validID(string(destination))) || (destination == "" && validID(string(source)))))) {
 		return Transaction{}, errors.New("invalid transaction state")
 	}
 	return Transaction{id: id, ownerID: owner, transactionType: kind, amountMinor: amount, sourceAccountID: source, destinationAccountID: destination, categoryID: category, note: note, occurredAt: occurredAt.UTC(), version: version}, nil

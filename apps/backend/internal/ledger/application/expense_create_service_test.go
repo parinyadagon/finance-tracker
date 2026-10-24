@@ -31,7 +31,7 @@ func TestCreateExpenseCommitsClaimMutationMarkersAndReplay(t *testing.T) {
 	}
 	if tx.saved.OwnerID() != expenseOwner || tx.saved.Note().Value() != "Café" || tx.saved.AmountMinor() != 100 ||
 		tx.request.UserID != expenseOwner || tx.request.Operation != "create_expense" || tx.request.Key != "intent-0123456789" ||
-		tx.request.Hash == ([32]byte{}) || tx.replay.ResourceID != expenseID || string(tx.replay.Metadata) != "{\"id\":\""+expenseID+"\",\"version\":1}" {
+		tx.request.Hash == ([32]byte{}) || (tx.replay.ResourceID == nil || *tx.replay.ResourceID != expenseID) || string(tx.replay.Metadata) != "{\"id\":\""+expenseID+"\",\"version\":1}" {
 		t.Fatalf("saved=%#v request=%#v replay=%#v", tx.saved, tx.request, tx.replay)
 	}
 }
@@ -125,7 +125,7 @@ func TestCreateExpenseConflictAndReplayFailuresDoNotMutate(t *testing.T) {
 	}{
 		{"different hash", func(tx *expenseTxStub) { tx.replay.Hash[0] ^= 0xff }, ErrIdempotencyConflict},
 		{"bad metadata", func(tx *expenseTxStub) { tx.replay.Metadata = []byte(`{`) }, nil},
-		{"wrong resource", func(tx *expenseTxStub) { tx.replay.ResourceID = "another" }, nil},
+		{"wrong resource", func(tx *expenseTxStub) { wrong := "another"; tx.replay.ResourceID = &wrong }, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tx, now := newExpenseStub(t)

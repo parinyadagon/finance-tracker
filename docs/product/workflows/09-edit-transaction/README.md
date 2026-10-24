@@ -16,6 +16,7 @@
 - Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`
 - Client โหลด transaction representation และ `version` ล่าสุดแล้ว
 - Income, Expense และ Transfer เปลี่ยน type หากันได้ แต่เปลี่ยนเป็น Adjustment ไม่ได้
+- Backend FT-17A ใช้ `PATCH /api/transactions/:id/adjustment-reason` สำหรับ reason-only DTO พร้อม version โดยใช้ Edit UoW/account lock/fresh row lock เดิม และ UPDATE เฉพาะ note/version/updated_at ไม่มี category lock หรือ balance recalculation ใน branch นี้ Full PATCH คง contract เดิม
 - Adjustment แก้ได้เฉพาะเหตุผล; เปลี่ยนบัญชี จำนวน หรือเวลาต้องลบแล้ว Reconcile ใหม่
 
 ## User Flow
@@ -55,7 +56,9 @@ sequenceDiagram
     A->>D: BEGIN READ COMMITTED
     A->>D: อ่าน account IDs เดิมเพื่อวางแผน locks เท่านั้น
     A->>D: Lock union old/new accounts ตาม account_id จากน้อยไปมาก
-    A->>D: Lock Category references ที่เกี่ยวข้องตาม ID ก่อน fresh read
+    opt ไม่ใช่ reason-only Adjustment
+        A->>D: Lock Category references ที่เกี่ยวข้องตาม ID ก่อน fresh read
+    end
     A->>D: Fresh read transaction, accounts และ categories
     A->>A: ตรวจ version, account set, type transition และ business rules ล่าสุด
     alt Version หรือ business rules ไม่ผ่าน

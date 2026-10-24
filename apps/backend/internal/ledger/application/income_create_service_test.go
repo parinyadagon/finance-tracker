@@ -45,7 +45,7 @@ func TestCreateIncomeCommitsClaimMutationMarkersAndReplay(t *testing.T) {
 	}
 	if tx.saved.OwnerID() != incomeOwner || tx.saved.Note().Value() != "Café" || tx.saved.AmountMinor() != 100 ||
 		tx.request.UserID != incomeOwner || tx.request.Operation != "create_income" || tx.request.Key != "intent-0123456789" ||
-		tx.request.Hash == ([32]byte{}) || tx.replay.ResourceID != incomeID || string(tx.replay.Metadata) != "{\"id\":\""+incomeID+"\",\"version\":1}" {
+		tx.request.Hash == ([32]byte{}) || (tx.replay.ResourceID == nil || *tx.replay.ResourceID != incomeID) || string(tx.replay.Metadata) != "{\"id\":\""+incomeID+"\",\"version\":1}" {
 		t.Fatalf("saved=%#v request=%#v replay=%#v", tx.saved, tx.request, tx.replay)
 	}
 }
@@ -139,7 +139,7 @@ func TestCreateIncomeConflictAndReplayFailuresDoNotMutate(t *testing.T) {
 	}{
 		{"different hash", func(tx *incomeTxStub) { tx.replay.Hash[0] ^= 0xff }, ErrIdempotencyConflict},
 		{"bad metadata", func(tx *incomeTxStub) { tx.replay.Metadata = []byte(`{`) }, nil},
-		{"wrong resource", func(tx *incomeTxStub) { tx.replay.ResourceID = "another" }, nil},
+		{"wrong resource", func(tx *incomeTxStub) { wrong := "another"; tx.replay.ResourceID = &wrong }, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tx, now := newIncomeStub(t)

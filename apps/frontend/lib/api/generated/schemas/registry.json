@@ -62,6 +62,16 @@
       "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
     },
     {
+      "name": "reconciliation-created",
+      "dto": "ReconciliationCreatedResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "reconciliation-no-op",
+      "dto": "ReconciliationNoOpResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
       "name": "sign-up-availability",
       "dto": "SignUpAvailabilityResponse",
       "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
@@ -70,6 +80,11 @@
       "name": "sign-up-response",
       "dto": "SignUpResponse",
       "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
+    },
+    {
+      "name": "transaction-conflict",
+      "dto": "TransactionConflictResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
       "name": "transaction-detail",

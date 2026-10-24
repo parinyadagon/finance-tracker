@@ -159,7 +159,8 @@ func TestFIX07IdempotencyReadUnavailableAndInvariants(t *testing.T) {
 		t.Fatal("missing replay did not preserve ErrNoRows")
 	}
 	assertFIX07Diagnostic(t, err, "idempotency.replay_unavailable", "internal", "")
-	err = store.Complete(context.Background(), request, idempotency.Record{ResourceID: "00000000-0000-4000-8000-000000000001", Metadata: []byte(`{}`)})
+	resourceID := "00000000-0000-4000-8000-000000000001"
+	err = store.Complete(context.Background(), request, idempotency.Record{ResourceID: &resourceID, Metadata: []byte(`{"id":"test"}`)})
 	assertFIX07Diagnostic(t, err, "idempotency.complete_invariant", "internal", "")
 	if errors.Unwrap(err) != nil {
 		t.Fatal("count invariant invented a driver cause")
