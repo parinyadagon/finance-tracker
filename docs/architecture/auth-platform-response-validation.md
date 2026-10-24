@@ -4,7 +4,7 @@
 
 ## Inventory ของ response consumers
 
-[Catalog](../../apps/backend/cmd/contractschema/registry.go) มี 19 roots. [Auth overlays](../../apps/backend/internal/auth/adapter/http/contracts/responses.go) และ [Platform overlays](../../apps/backend/internal/platform/httpapi/contracts/responses.go) เพิ่มแปด roots จาก DTO เดิม. Production Go API ไม่ import schema compiler.
+[Catalog](../../apps/backend/cmd/contractschema/registry.go) มี 19 roots. [Auth overlays](../../apps/backend/internal/auth/adapter/http/contracts/auth_response_schema.go) และ [Platform overlays](../../apps/backend/internal/platform/httpapi/contracts/platform_response_schema.go) เพิ่มแปด roots จาก DTO เดิม. Production Go API ไม่ import schema compiler.
 
 | Root | Consumer และ boundary policy |
 |---|---|
@@ -29,7 +29,7 @@ Auth identity รับ `username` และ `email` เป็น string รว�
 
 Generic error ปฏิเสธ root arrays และ `fieldErrors` arrays. Code ใช้ uppercase pattern เดิม, message เป็น string และ request ID ไม่ว่าง. `fieldErrors` ตรวจเฉพาะ `Object.values` ของ own enumerable string keys. Message arrays ข้าม sparse holes แต่ตรวจ inherited numeric slots ตาม native `every`. Readiness error คง `fieldErrors` เป็น non-null object รวม arrays โดยไม่ตรวจ child messages.
 
-[Renderer](../../apps/backend/internal/platform/contractschema/schema.go) ย้าย reflected property map เข้า `x-ecmascript-properties` หลังยืนยันว่า fields ทุกตัว required. [Build compiler](../../apps/frontend/tools/schema-pilot-compiler.mjs) ตรวจ non-null object แล้วอ่าน properties จากต้นฉบับ จึงรักษา assigned/inherited array fields และ receiver ของ stable getters. `x-ecmascript-own-values` เรียก `Object.values` ครั้งเดียวแล้วใช้ `x-ecmascript-array-every` เดิม. Compiler ไม่ coerce, ใส่ defaults หรือ strip fields. Standalone output ไม่มี runtime compiler, imports หรือ dynamic compilation.
+[Renderer](../../apps/backend/internal/platform/contractschema/renderer.go) ย้าย reflected property map เข้า `x-ecmascript-properties` หลังยืนยันว่า fields ทุกตัว required. [Build compiler](../../apps/frontend/tools/schema-pilot-compiler.mjs) ตรวจ non-null object แล้วอ่าน properties จากต้นฉบับ จึงรักษา assigned/inherited array fields และ receiver ของ stable getters. `x-ecmascript-own-values` เรียก `Object.values` ครั้งเดียวแล้วใช้ `x-ecmascript-array-every` เดิม. Compiler ไม่ coerce, ใส่ defaults หรือ strip fields. Standalone output ไม่มี runtime compiler, imports หรือ dynamic compilation.
 
 Parity proof ครอบคลุม decoded JSON และ direct JavaScript cases ที่กำหนด รวม null-prototype/frozen objects, inherited fields, sparse arrays และ stable getters. ไม่อ้าง total equivalence ของ Proxy traps, getters ที่เปลี่ยนค่าทุกครั้ง หรือ custom `Array.every` methods. Transport ปกติรับค่าจาก JSON decoding. Timestamp/calendar correction ยังแยกใน [PAR-226](https://linear.app/parinyadagon/issue/PAR-226).
 

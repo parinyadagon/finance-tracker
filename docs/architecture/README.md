@@ -9,6 +9,7 @@
 | หัวข้อ | เนื้อหา |
 |---|---|
 | [Backend Architecture](backend-architecture.md) | Strategic Domain Model, Context Map และแนวทาง Pragmatic DDD, Hexagonal Architecture กับ Modular Monolith ภายใน Go API |
+| [Backend internal conventions](backend-internal-conventions.md) | ชื่อไฟล์ production, tests และการจัด shared helpers ภายใน `internal` |
 | [Frontend Architecture](frontend-architecture.md) | Target Architecture ของ Next.js Web: rendering, capability boundaries, API transport, state, security, error handling และ testing สำหรับ MVP |
 | [Transaction Detail validation](transaction-detail-validation.md) | Inventory ของ GET/PATCH/Undo/conflict, pinned historical baseline และผลตรวจ PAR-222 |
 | [Schema generation pilot](schema-generation-pilot.md) | Go DTO → JSON Schema → standalone validator, deterministic drift gate และ compatibility matrix ของ PAR-221 และ production adoption ของ Detail ใน PAR-222 กับ Account ใน PAR-224 |

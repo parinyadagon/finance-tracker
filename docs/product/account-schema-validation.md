@@ -2,7 +2,7 @@
 
 [PAR-224](https://linear.app/parinyadagon/issue/PAR-224) ย้าย Account response shape validation จาก handwritten predicate ไป standalone validator ที่ generate จาก Go `AccountSummaryResponse`. ขอบเขตคือ Accounts, Onboarding, account gate, Transaction account reads และ `currentAccount` conflict snapshot โดยไม่เปลี่ยน wire DTO, request/form validation, SQL, business rules หรือ state owner.
 
-ใช้ [pipeline เดิม](../architecture/schema-generation-pilot.md) ตาม [DEC-0010 accepted](../decisions/0010-generated-schema-compatibility-pilot.md). [Account overlay](../../apps/backend/internal/ledger/adapter/http/contracts/account_summary.go) อยู่ใน build-only package และ catalog เดิม. [Account boundary](../../apps/frontend/lib/api/account.ts) export generated predicate ผ่านชื่อเดิมและคง native `Array.every` ของ list. ไม่มี runtime compiler, validator facade หรือ legacy Account shape guard สำรอง. Error envelope, version equality และ eight-field safe projection ยังคงอยู่ใน [error parser](../../apps/frontend/lib/api/error.ts).
+ใช้ [pipeline เดิม](../architecture/schema-generation-pilot.md) ตาม [DEC-0010 accepted](../decisions/0010-generated-schema-compatibility-pilot.md). [Account overlay](../../apps/backend/internal/ledger/adapter/http/contracts/account_summary_schema.go) อยู่ใน build-only package และ catalog เดิม. [Account boundary](../../apps/frontend/lib/api/account.ts) export generated predicate ผ่านชื่อเดิมและคง native `Array.every` ของ list. ไม่มี runtime compiler, validator facade หรือ legacy Account shape guard สำรอง. Error envelope, version equality และ eight-field safe projection ยังคงอยู่ใน [error parser](../../apps/frontend/lib/api/error.ts).
 
 ## Inventory ของ response boundaries
 

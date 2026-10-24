@@ -4,6 +4,10 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+type ledgerTransaction struct {
+	tx *sqlx.Tx
+}
+
 type Repository struct {
 	db *sqlx.DB
 }

@@ -91,6 +91,14 @@ Inbound Adapter ──> Application ──> Domain
 
 Ledger implementation ปัจจุบันแยก `OnboardingService` และ `AccountService` ภายใน package `application` เดียว โดยใช้ `AccountUnitOfWork`/`AccountTransaction` และ `AccountReader` ตาม capability; HTTP composition แยก `RegisterOnboarding`/`RegisterAccounts` ส่วน PostgreSQL ใช้ concrete Repository และ transaction implementation ร่วมกับ Income/Expense การแยกนี้คง consistency boundaries, owner advisory lock และ transaction sequence เดิม ดูไฟล์และ wiring ที่ [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) โฟลเดอร์ `application/port/` ใน target blueprint ด้านล่างเป็นเป้าหมายของระบบเต็ม ไม่ใช่ข้อกำหนดให้แยก Go package ใน refactor นี้
 
+## ชื่อไฟล์ใน internal
+
+[Backend internal conventions](backend-internal-conventions.md) เป็น reference ของชื่อไฟล์ production, tests และ shared helpers ใน `internal`
+
+Application และ adapters ใช้ชื่อที่ระบุ capability และ role ตาม responsibility ส่วน Domain ใช้ชื่อโมเดลหรือ invariant ทางธุรกิจ
+
+Implementation ปัจจุบันคง Go packages, public declarations, composition root และ API contract เดิม ดูตำแหน่งไฟล์ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application)
+
 ## Static analysis ที่มี implementation
 
 [Go archcheck](../../apps/backend/cmd/archcheck/main.go) ตรวจ source imports ทุก `.go` ใต้ `cmd`, `internal`, `migrations` รวม tests และ build tags ที่ไม่ active โดยไม่อาศัย compiler package selection ไฟล์ที่ parse ไม่ได้หรือ source layout ไม่รู้จักทำให้ check ไม่ผ่าน
@@ -117,7 +125,7 @@ Gate ใช้ `-checks=SA1019,DEPR1001,DEPR1002 -show-ignored -fail=all` แบ
 
 ## Data Ownership และการสื่อสารระหว่าง Module
 
-Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `account_lock.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring
+Ledger application จัด outbound interfaces ของทุก capability ไว้ใน `*_ports.go` ภายใน Go package เดิม รวม private capability ของ shared transaction creation; ไฟล์ ports เก็บ contracts ส่วน owner-lock orchestration อยู่ใน `owner_lock_workflow.go` และ services/helpers อยู่ในไฟล์ implementation รายการไฟล์อยู่ใน [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) การจัดไฟล์นี้ไม่เพิ่ม package/layer หรือเปลี่ยน ports, transaction boundaries และ wiring
 
 Auth application ใช้ convention เดียวกัน: password, registration, Sign Up/Login rate limiting, Logout, current session, Change Password และ rate-limit reservation interfaces อยู่ใน `*_ports.go` ตาม capability ภายใน package `application` เดิม ส่วน types, policies, errors และ use-case bodies อยู่ในไฟล์ implementation ไม่รวม Signup/Login rate-limit ports เข้าด้วยกันและไม่เปลี่ยน constructors, adapters, session policies หรือ transaction boundaries รายการ ports และ persisted expiry contract อยู่ใน [Backend README](../../apps/backend/README.md#http-endpoints-และ-configuration)
 

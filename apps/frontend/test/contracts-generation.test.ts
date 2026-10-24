@@ -80,7 +80,7 @@ describe("actual generated contract inventory", () => {
       await mkdir(dirname(target), { recursive: true });
       await cp(join(repository, relative), target, { recursive: true });
     }
-    const hookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/transaction_detail.go");
+    const hookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/transaction_detail_schema.go");
     const hook = await readFile(hookPath, "utf8");
     await writeFile(hookPath, `${hook}\n// Metadata-only generation input change.\n`);
     const metadata = join(fixtureRoot, "metadata");
@@ -88,7 +88,7 @@ describe("actual generated contract inventory", () => {
     expect(await readFile(join(metadata, "schemas/transaction-detail.json"), "utf8")).toBe(await readFile(join(output, "schemas/transaction-detail.json"), "utf8"));
     await expect(compareContracts(output, metadata)).rejects.toThrow("changed: contracts-manifest.json");
     await writeFile(hookPath, hook);
-    const accountHookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/account_summary.go");
+    const accountHookPath = join(source, "apps/backend/internal/ledger/adapter/http/contracts/account_summary_schema.go");
     const accountHook = await readFile(accountHookPath, "utf8");
     await writeFile(accountHookPath, `${accountHook}\n// Metadata-only generation input change.\n`);
     const accountMetadata = join(fixtureRoot, "account-metadata");
@@ -96,7 +96,7 @@ describe("actual generated contract inventory", () => {
     expect(await readFile(join(accountMetadata, "schemas/account-summary.json"), "utf8")).toBe(await readFile(join(output, "schemas/account-summary.json"), "utf8"));
     await expect(compareContracts(output, accountMetadata)).rejects.toThrow("changed: contracts-manifest.json");
     await writeFile(accountHookPath, accountHook);
-    const authPath = join(source, "apps/backend/internal/auth/adapter/http/contract.go");
+    const authPath = join(source, "apps/backend/internal/auth/adapter/http/auth_dto.go");
     const auth = await readFile(authPath, "utf8");
     await writeFile(authPath, `${auth}\n// Configured non-pilot DTO input change.\n`);
     const authMetadata = join(fixtureRoot, "auth-metadata");
@@ -111,14 +111,14 @@ describe("actual generated contract inventory", () => {
     expect(identitySchema["x-ecmascript-properties"].email).toBeUndefined();
     expect(await readFile(join(renamedIdentity, "validators/current-session.d.mts"), "utf8")).toContain('import type { CurrentSessionResponse } from "@/lib/api/generated/auth"');
     await writeFile(authPath, auth);
-    const platformPath = join(source, "apps/backend/internal/platform/httpapi/contract.go");
+    const platformPath = join(source, "apps/backend/internal/platform/httpapi/platform_dto.go");
     const platform = await readFile(platformPath, "utf8");
     await writeFile(platformPath, platform.replace('json:"token"', 'json:"csrfToken"'));
     await expect(generateContracts(join(fixtureRoot, "renamed-csrf"), source)).rejects.toThrow("schema refinement: missing token");
     await writeFile(platformPath, platform.replace("map[string][]string", "map[string][]int"));
     await expect(generateContracts(join(fixtureRoot, "changed-errors"), source)).rejects.toThrow("cannot use fieldErrors");
     await writeFile(platformPath, platform);
-    const dtoPath = join(source, "apps/backend/internal/ledger/adapter/http/contract.go");
+    const dtoPath = join(source, "apps/backend/internal/ledger/adapter/http/transaction_dto.go");
     const dto = await readFile(dtoPath, "utf8");
     await writeFile(dtoPath, dto.replace('json:"note" tstype:', 'json:"memo" tstype:'));
     const changed = join(fixtureRoot, "dto");
@@ -139,9 +139,11 @@ describe("actual generated contract inventory", () => {
     expect(nestedPage.properties.items["x-ecmascript-array-every"].properties.compatibilityProbe).toEqual({ type: "string" });
     await expect(compareContracts(output, nonnullable)).rejects.toThrow("changed: schemas/transaction-page.json");
     await writeFile(dtoPath, dto);
-    await writeFile(dtoPath, dto.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
+    const accountDTOPath = join(source, "apps/backend/internal/ledger/adapter/http/account_dto.go");
+    const accountDTO = await readFile(accountDTOPath, "utf8");
+    await writeFile(accountDTOPath, accountDTO.replace('json:"hasBeenUsed"', 'json:"wasUsed"'));
     await expect(generateContracts(join(fixtureRoot, "account-dto"), source)).rejects.toThrow("schema refinement: missing hasBeenUsed");
-    await writeFile(dtoPath, dto);
+    await writeFile(accountDTOPath, accountDTO);
     const registryPath = join(source, "apps/backend/cmd/contractschema/registry.go");
     const registry = await readFile(registryPath, "utf8");
     const multiRegistry = registry.replace('ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"', 'ledgercontracts "finance-tracker/apps/api/internal/ledger/adapter/http/contracts"\n platformhttp "finance-tracker/apps/api/internal/platform/httpapi"\n "github.com/invopop/jsonschema"').replace('ledgercontracts.TransactionDetail()', 'ledgercontracts.TransactionDetail(), contractschema.For[platformhttp.ErrorResponse]("platform-error", func(*jsonschema.Schema) error { return nil })');

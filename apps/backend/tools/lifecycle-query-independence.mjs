@@ -8,7 +8,7 @@ for (const name of ["TEST_DATABASE_URL", "TEST_MIGRATION_DATABASE_URL", "TEST_DA
 }
 
 const backend = fileURLToPath(new URL("../", import.meta.url));
-const source = fileURLToPath(new URL("../internal/ledger/adapter/postgres/transaction_edit.go", import.meta.url));
+const source = fileURLToPath(new URL("../internal/ledger/adapter/postgres/transaction_detail_repository.go", import.meta.url));
 const original = readFileSync(source, "utf8");
 const declaration = /const transactionDetailQuery = `[^`]+`/;
 const match = original.match(declaration);

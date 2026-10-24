@@ -10,10 +10,10 @@
 
 | ตำแหน่ง | หน้าที่ |
 |---|---|
-| [Go DTO](../../apps/backend/internal/ledger/adapter/http/contract.go) | Wire fields และ embedded Summary เดิม |
-| [Build renderer](../../apps/backend/internal/platform/contractschema/schema.go) | `For[T](name, refine)` ผูก actual type กับ callback; reflect fresh schema ต่อ root, derive flattened fields/pointer nullability |
-| [Detail overlay](../../apps/backend/internal/ledger/adapter/http/contracts/transaction_detail.go) | Endpoint constraints; checked lookup ปฏิเสธ target ที่หายหรือเปลี่ยน primitive |
-| [Account overlay](../../apps/backend/internal/ledger/adapter/http/contracts/account_summary.go) | Constraints ของ AccountSummary boundary เดิม แยกจาก Detail; ไม่เพิ่ม request/domain validation |
+| [Transaction DTO](../../apps/backend/internal/ledger/adapter/http/transaction_dto.go), [Account DTO](../../apps/backend/internal/ledger/adapter/http/account_dto.go) | Wire fields และ embedded Summary เดิม |
+| [Build renderer](../../apps/backend/internal/platform/contractschema/renderer.go) | `For[T](name, refine)` ผูก actual type กับ callback; reflect fresh schema ต่อ root, derive flattened fields/pointer nullability |
+| [Detail overlay](../../apps/backend/internal/ledger/adapter/http/contracts/transaction_detail_schema.go) | Endpoint constraints; checked lookup ปฏิเสธ target ที่หายหรือเปลี่ยน primitive |
+| [Account overlay](../../apps/backend/internal/ledger/adapter/http/contracts/account_summary_schema.go) | Constraints ของ AccountSummary boundary เดิม แยกจาก Detail; ไม่เพิ่ม request/domain validation |
 | [CLI catalog](../../apps/backend/cmd/contractschema/registry.go) | Explicit entries; derive DTO symbol และ package จาก actual type ไม่กำหนด TS module ซ้ำ |
 | [Go CLI](../../apps/backend/cmd/contractschema/main.go) | Render ทุก root เรียงตาม artifact name และเขียน versioned registry |
 | [tygo config](../../apps/backend/tygo.yaml) | Existing package/output mapping ของ Platform/Auth/Ledger |
