@@ -14,6 +14,9 @@ import { useTransactionLifecycle } from "@/features/transactions/lifecycle/trans
 import { changeEditType, editFormSchema, editOptions, editValues, type EditFormInput, type EditFormValues, type TransactionEditSnapshot } from "./edit-schema";
 import { editRecoveryReducer, initialRecovery, projectRecovery } from "./edit-recovery";
 import { transactionReturnTo } from "./navigation";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AdjustmentReasonContent } from "./adjustment-reason-content";
 import { TransactionEditView } from "./transaction-edit-view";
 
 export type TransactionEditInitial = { snapshot?: TransactionEditSnapshot; failure?: PresentedAPIError };
@@ -25,7 +28,36 @@ type TransactionEditContentProps = {
   update?: typeof updateTransaction; read?: typeof readTransactionEditViews; invalidate?: () => Promise<void>;
 };
 
-export function TransactionEditContent({ id, initial, returnTo, initialNow, update = updateTransaction, read = readTransactionEditViews, invalidate = invalidateTransactionViews }: TransactionEditContentProps) {
+export function TransactionEditContent(props: TransactionEditContentProps) {
+  const [initial, setInitial] = useState(props.initial);
+  const [reading, setReading] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const epoch = useRef(0), lock = useRef(false);
+  useEffect(() => {
+    const cancel = () => { epoch.current++; };
+    const unsubscribe = subscribeBrowserSessionReset(() => { cancel(); setEnded(true); });
+    return () => { cancel(); unsubscribe(); };
+  }, []);
+  async function recover() {
+    if (lock.current || ended) return;
+    lock.current = true; setReading(true); const generation = epoch.current;
+    try {
+      const snapshot = await (props.read ?? readTransactionEditViews)(props.id);
+      if (generation !== epoch.current) return;
+      if (snapshot.transaction.id.toLowerCase() !== props.id.toLowerCase()) throw APIError.protocol(200);
+      setInitial({ snapshot });
+    } catch (error) { if (generation === epoch.current) setInitial({ failure: { ...presentAPIError(error), message: "อ่านข้อมูลล่าสุดไม่ได้ กรุณาลองอ่านอีกครั้งก่อนบันทึก" } }); }
+    finally { if (generation === epoch.current) { lock.current = false; setReading(false); } }
+  }
+  if (ended) return <p role="status">เซสชันสิ้นสุดแล้ว กำลังกลับไปหน้าเข้าสู่ระบบ</p>;
+  if (!initial.snapshot) return <section className="mx-auto flex max-w-2xl flex-col gap-4"><h1 className="text-page-title font-semibold">แก้ไขรายการ</h1>
+    <Alert variant="destructive"><AlertTitle>โหลดรายการไม่ได้</AlertTitle><AlertDescription><p>{initial.failure?.message}</p>{initial.failure?.requestId && <p>รหัสอ้างอิง: {initial.failure.requestId}</p>}</AlertDescription></Alert>
+    <Button type="button" disabled={reading} onClick={() => { void recover(); }}>ตรวจผล / โหลดข้อมูลล่าสุด</Button></section>;
+  if (initial.snapshot.transaction.type === "adjustment") return <AdjustmentReasonContent transaction={initial.snapshot.transaction} returnTo={props.returnTo} invalidate={props.invalidate} />;
+  return <OrdinaryTransactionEditContent {...props} initial={initial} />;
+}
+
+function OrdinaryTransactionEditContent({ id, initial, returnTo, initialNow, update = updateTransaction, read = readTransactionEditViews, invalidate = invalidateTransactionViews }: TransactionEditContentProps) {
   const router = useRouter();
   const lifecycle = useTransactionLifecycle();
   const [recovery, dispatch] = useReducer(editRecoveryReducer, initial, initialRecovery);
@@ -61,7 +93,7 @@ export function TransactionEditContent({ id, initial, returnTo, initialNow, upda
   useEffect(() => { if (failure) failureRef.current?.focus(); }, [failure]);
 
   async function finish(generation: number) {
-    await invalidate();
+    await (lifecycle ? lifecycle.confirmedChange() : invalidate());
     if (generation !== epoch.current) return;
     router.replace(transactionReturnTo(returnTo)); router.refresh();
   }

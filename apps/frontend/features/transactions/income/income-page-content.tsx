@@ -33,7 +33,9 @@ type IncomePageContentProps = {
 
 export function IncomePageContent({ initialViews, initialNow, clock = currentTime, create = createIncome, read = readIncomeViews }: IncomePageContentProps) {
   const router = useRouter();
-  const { views, status: viewsStatus, reload } = useTransactionViews({ initialViews, read });
+  const { state: admitted, reload } = useTransactionViews({ initialViews, read });
+  const views: IncomeViews = admitted.kind === "ready" ? admitted.value : { accounts: [], categories: [], recent: [] };
+  const viewsStatus = admitted.kind === "failed" ? "error" : admitted.kind;
   const controller = useIncomeIntent();
   const { state, start, retry } = controller;
   const intent = state.phase === "pending" || state.phase === "unresolved" ? state.intent : undefined;

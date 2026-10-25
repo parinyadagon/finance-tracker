@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
 import type { AccountFailure } from "./account-form-dialog";
@@ -12,6 +13,7 @@ const typeNames: Record<string, string> = { cash: "เงินสด", bank: "�
 
 type AccountsPageViewProps = {
   accounts: AccountSummaryResponse[];
+  readState?: "ready" | "loading" | "failed";
   open: boolean;
   failure?: AccountFailure;
   notice?: string;
@@ -25,7 +27,7 @@ type AccountsPageViewProps = {
   draftConfirmation: ReactNode;
 };
 
-export function AccountsPageView({ accounts, open, failure, notice, refreshing, isSubmitting, selectionLocked, onRefresh, onCreate, onEdit, formDialog, draftConfirmation }: AccountsPageViewProps) {
+export function AccountsPageView({ accounts, readState = "ready", open, failure, notice, refreshing, isSubmitting, selectionLocked, onRefresh, onCreate, onEdit, formDialog, draftConfirmation }: AccountsPageViewProps) {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header>
@@ -45,7 +47,7 @@ export function AccountsPageView({ accounts, open, failure, notice, refreshing, 
         </AlertDescription>
       </Alert>}
       {!open && notice && <p role="status" className="text-sm">{notice}</p>}
-      {accounts.length === 0 ? <p>ยังไม่มีบัญชีการเงินที่ใช้งาน</p> : (
+      {readState !== "ready" ? <p role="status">{readState === "loading" ? "กำลังโหลดบัญชีและยอดล่าสุด…" : "โหลดบัญชีและยอดล่าสุดไม่ได้ กรุณาตรวจรายการล่าสุดอีกครั้ง"}</p> : accounts.length === 0 ? <p>ยังไม่มีบัญชีการเงินที่ใช้งาน</p> : (
         <section aria-labelledby="accounts-list-title">
           <h2 id="accounts-list-title" className="mb-3 text-base font-semibold">บัญชีที่ใช้งาน</h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -60,6 +62,7 @@ export function AccountsPageView({ accounts, open, failure, notice, refreshing, 
                   <p>ยอดตั้งต้น: <span className="tabular-nums">{formatMinorBaht(account.openingBalanceMinor)}</span></p>
                   <p>วันที่เริ่มติดตาม: {formatLocalDate(account.trackingStartDate)}</p>
                   {BigInt(account.balanceMinor) < BigInt(0) && <p>ยอดติดลบ</p>}
+                  <Link className="mt-2 text-action-foreground underline" href={`/reconciliation?accountId=${account.id}`}>กระทบยอดบัญชี</Link>
                   <Button type="button" variant="outline" className="mt-2 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={selectionLocked} onClick={(event) => onEdit(account, event.currentTarget)}>แก้ไข {account.name}</Button>
                 </CardContent>
               </Card>

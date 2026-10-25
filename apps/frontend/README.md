@@ -346,3 +346,21 @@ FT-12 full-stack fixtures อ่าน PostgreSQL time พร้อม ledger sn
 [Edit schema](features/transactions/edit/edit-schema.ts) derive input/output เป็น discriminated union ของ Income `{ destinationAccountId, categoryId }`, Expense `{ sourceAccountId, categoryId }` และ Transfer `{ sourceAccountId, destinationAccountId }`. การสลับประเภทเปลี่ยนฟอร์มโดยไม่ส่ง mutation; PATCH ละ fields ที่ไม่ใช้. Editor คง archived original ทั้งสองบัญชีไว้ได้รวมถึงสลับบทบาท แต่ไม่เพิ่ม archived account ใหม่. เมื่อ wall-clock field ไม่เปลี่ยน จะส่ง original instant ที่มี subsecond precision เดิม. Latest conflict แสดงทั้งสองบัญชีและอาจเปลี่ยนประเภทได้; unknown committed PATCH ต้องอ่าน latest และเทียบทั้งสอง roles/category ก่อนยอมรับผล โดยไม่ replay PATCH อัตโนมัติ.
 
 [Transfer HTTPS spec](test/e2e/transfer.spec.ts) เป็น opt-in ด้วย `FT16_E2E=1` บน official Preview เท่านั้น. ใช้ `FT16_OWNER_IDENTIFIER`/`FT16_OWNER_PASSWORD` กับ `FT16_FOREIGN_IDENTIFIER`/`FT16_FOREIGN_PASSWORD` เป็น dedicated fixtures ได้ โดยค่าเริ่มต้นเป็น login; ใช้ `FT16_OWNER_REGISTER=1`/`FT16_FOREIGN_REGISTER=1` เพื่อสมัคร supplied identities ใน run แรกแล้วใช้ login-only ใน run ถัดไป หรือสมัครสูงสุดสองผู้ใช้ด้วยข้อมูลสุ่มต่อ run. ไม่ตั้ง credential ใน source, ไม่เปลี่ยน quota และ seed บัญชีผ่าน public API/Onboarding. Spec ปิด automatic screenshots/video/trace ก่อนกรอก credentials และเก็บเฉพาะ explicit safe screenshots กับ structured receipts. หลักฐานรันอยู่ ignored output directory; ผลที่ยังไม่ได้รันและ owner acceptance อยู่ใน [FT-16 validation](../../docs/product/ft-16-validation.md).
+
+## FT-17B shared read admission
+
+Accounts, Dashboard เริ่มต้น และฟอร์ม Income/Expense/Transfer ใช้ admitted browser snapshot ร่วมกับ Transaction lifecycle revision ยอดปัจจุบันไม่แสดงระหว่าง loading/read failure หลัง confirmed mutation ข้อมูล RSC เดิมและ late reads ใช้คืนยอดไม่ได้ Dialog บัญชียังคงถือ draft/conflict เดิม และผล Account mutation แสดงได้เฉพาะ revision ที่เริ่มคำขอและก่อน read ใหม่
+
+## Reconciliation และเหตุผล Adjustment (FT-17B)
+
+เข้า `/reconciliation?accountId=<active-owner-account-id>` จากการ์ดบัญชีหรือข้อความช่วยเหลือของบัญชีที่เคยใช้แล้ว Server Page อ่านบัญชีและเวลา ส่วน Container ถือ RHF/schema และ View รับ props ลิงก์ที่ไม่มีบัญชีหรือมีค่าซ้ำ/ผิด/ไม่ใช่บัญชีที่ใช้งานให้เลือกบัญชีเอง ไม่เลือกอีกบัญชีโดยเงียบ
+
+`ReconciliationProvider` อยู่ใต้ `TransactionLifecycleProvider` ใน authenticated layout เก็บ normalized command, raw draft, option labels, key และ created/no-op receipt ข้าม client navigation จนเริ่มรายการใหม่อย่างชัดเจน Pending/unknown ใช้ explicit retry ด้วย key/body เดิม และเตือนก่อนออกจาก document ไม่มี persistent financial browser storage เมื่อ reset session หรือ document สิ้นสุดจะล้าง state และไม่รับ late completion
+
+ผลแสดงยอด ณ T จาก immutable receipt แยกยอดปัจจุบันที่ผ่าน shared read admission No-op ไม่มี transaction ID และการเปลี่ยน Ledger ภายหลังไม่เปลี่ยน receipt ยอดติดลบแสดงคำเตือนแต่ไม่บล็อก ข้อความอธิบายการไม่ตรึงยอดและ Undo อยู่บนฟอร์ม บันทึกสำเร็จแต่ refresh ล้มเหลว retry เฉพาะ invalidation/reads
+
+ฟอร์มใหม่ทั้งสองใช้ controlled RHF bindings และ shared hydration readiness แสดง “กำลังเตรียมฟอร์ม…” พร้อม disabled controls ใน SSR จน Client Container พร้อม จึงไม่เปิดให้กรอกแล้วถูกค่าเริ่มต้นเขียนทับหลังโหลด JavaScript ช้า
+
+Client detail dispatcher ใน `/transactions/[id]/edit` เลือก reason-only Adjustment editor ทั้ง initial success และ recovery จาก initial failure Editor ส่ง `{reason, version}` เท่านั้น Unknown PATCH ต้องอ่าน latest ก่อน retry เมื่อ version เปลี่ยนเก็บ draft/candidate/latest แยกกันและให้เลือก version ใหม่อย่างชัดเจน เหตุผลล่าสุดที่ตรงกับ candidate และ draft รับรองได้เพียงข้อความ “ข้อมูลล่าสุดมีเหตุผลนี้แล้ว” ผู้ใช้ต้องยืนยันเอง ไม่ยืนยันว่าคำขอเดิมเป็นผู้เขียน Delete ใช้ representation ที่บันทึกไว้
+
+ดู [Frontend Architecture](../../docs/architecture/frontend-architecture.md) และ [Reconciliation workflow](../../docs/product/workflows/11-reconciliation/README.md) สำหรับขอบเขตและ semantics ผล component tests ไม่แทน actual HTTPS/browser proof หรือ owner acceptance

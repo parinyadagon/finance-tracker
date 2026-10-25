@@ -1,13 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useController, useForm } from "react-hook-form";
 
 import type { AccountSummaryResponse, CreateAccountRequest, UpdateAccountRequest } from "@/lib/api/generated/ledger";
+import { subscribeBrowserSessionReset } from "@/lib/api/browser";
 import { isAPIError } from "@/lib/api/error";
 import { presentAPIError } from "@/lib/api/error-presenter";
 
+import { useTransactionLifecycle, useTransactionViews } from "@/features/transactions/client";
 import { AccountsPageView } from "./accounts-page-view";
 import { AccountDraftConfirmation, AccountFormDialog, type AccountFailure } from "./account-form-dialog";
 import { minorToBahtInput } from "./adapters";
@@ -58,7 +60,15 @@ export function AccountsPageContent({
   update = updateAccount,
   read = readBrowserAccounts,
 }: AccountsPageContentProps) {
-  const [accounts, setAccounts] = useState(initialAccounts);
+  const lifecycle = useTransactionLifecycle();
+  const revision = lifecycle?.revision ?? 0;
+  const [savedAccounts, setSavedAccounts] = useState<AccountSummaryResponse[]>([]);
+  const [savedRevision, setSavedRevision] = useState(revision);
+  const readEpoch = useRef(0);
+  const sessionEpoch = useRef(0);
+  const admittedRead = useCallback(() => { readEpoch.current++; setSavedAccounts([]); return read(); }, [read]);
+  const { state: admitted, reload } = useTransactionViews({ initialViews: initialAccounts, read: admittedRead });
+  const accounts = admitted.kind === "ready" ? (savedRevision === revision ? admitted.value.map((item) => savedAccounts.find((saved) => saved.id === item.id) ?? item).concat(savedAccounts.filter((saved) => !admitted.value.some((item) => item.id === saved.id))) : admitted.value) : [];
   const [editing, setEditing] = useState<AccountSummaryResponse>();
   const [open, setOpen] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
@@ -77,6 +87,10 @@ export function AccountsPageContent({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const nameRegistration = register("name");
   const selectionLocked = isSubmitting || refreshing;
+  useEffect(() => subscribeBrowserSessionReset(() => {
+    sessionEpoch.current++; setSavedAccounts([]); setOpen(false); setHasDraft(false); setEditing(undefined);
+    setConflict(undefined); setFailure(undefined); setNotice(undefined); reset(blankValues(today));
+  }), [reset, today]);
 
   useEffect(() => {
     if (open && !isSubmitting && focusTarget) setFocus(focusTarget.field);
@@ -84,9 +98,6 @@ export function AccountsPageContent({
 
   function selectAccount(account?: AccountSummaryResponse) {
     if (selectionLocked) return;
-    if (account && conflict?.id === account.id) {
-      setAccounts((current) => current.map((item) => item.id === account.id ? account : item));
-    }
     setHasDraft(true);
     setEditing(account);
     setConflict(undefined);
@@ -105,7 +116,6 @@ export function AccountsPageContent({
       setOpen(true);
       return;
     }
-    // A lost save response must be checked before any new mutation intent.
     if (failure?.uncertain) { triggerRef.current = trigger; setOpen(true); return; }
     if (hasDraft && isDirty) { setNextSelection({ account, trigger }); return; }
     triggerRef.current = trigger;
@@ -118,8 +128,9 @@ export function AccountsPageContent({
     setRefreshing(true);
     setFailure(undefined);
     try {
-      const current = await read();
-      setAccounts(current);
+      const current = await reload();
+      if (!current) return;
+      setSavedAccounts([]);
       if (editing) {
         const latest = current.find((account) => account.id === editing.id);
         setConflict(latest && latest.version !== editing.version ? latest : undefined);
@@ -136,6 +147,7 @@ export function AccountsPageContent({
   async function onSubmit(values: AccountFormValues) {
     if (mutationInFlight.current || refreshing || failure?.uncertain || conflict) return;
     mutationInFlight.current = true;
+    const generation = sessionEpoch.current, startedRevision = revision, startedRead = readEpoch.current;
     setFocusTarget(undefined);
     setFailure(undefined);
     setConflict(undefined);
@@ -144,15 +156,18 @@ export function AccountsPageContent({
       const saved = editing
         ? await update(editing.id, { ...values, version: editing.version })
         : await create(values);
-      setAccounts((current) => editing
-        ? current.map((account) => account.id === saved.id ? saved : account)
-        : [...current, saved]);
+      if (generation !== sessionEpoch.current) return;
+      if (startedRead === readEpoch.current) {
+        setSavedRevision(startedRevision);
+        setSavedAccounts((current) => [...current.filter((item) => item.id !== saved.id), saved]);
+      }
       setOpen(false);
       setHasDraft(false);
       setEditing(undefined);
       reset(blankValues(today));
       setNotice(editing ? "บันทึกการแก้ไขแล้ว" : "บัญชีเพิ่มแล้ว");
     } catch (error) {
+      if (generation !== sessionEpoch.current) return;
       if (isAPIError(error) && error.kind === "http") {
         if (error.status === 409 && error.code === "RESOURCE_CONFLICT") {
           setConflict(error.currentAccount);
@@ -189,7 +204,7 @@ export function AccountsPageContent({
     }
   })(event);
 
-  return <AccountsPageView accounts={accounts} open={open} failure={failure} notice={notice}
+  return <AccountsPageView accounts={accounts} readState={admitted.kind} open={open} failure={failure} notice={notice}
     refreshing={refreshing} isSubmitting={isSubmitting} selectionLocked={selectionLocked}
     onRefresh={() => void refreshAccounts()} onCreate={(trigger) => requestAccount(undefined, trigger)} onEdit={requestAccount}
     formDialog={<AccountFormDialog open={open} onOpenChange={setOpen} editing={editing} conflict={conflict} failure={failure} notice={notice}

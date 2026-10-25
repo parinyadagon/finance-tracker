@@ -72,7 +72,7 @@ sequenceDiagram
 
 ## กฎและ Error Paths
 
-- FT-17A มี Backend/API ตาม [Backend README](../../../../apps/backend/README.md#reconciliation-และเหตุผล-adjustment-ft-17a); Web ใน diagram เป็น workflow เป้าหมายและยังไม่มี Reconciliation UI ในงานนี้
+- FT-17A มี Backend/API ตาม [Backend README](../../../../apps/backend/README.md#reconciliation-และเหตุผล-adjustment-ft-17a); FT-17B เพิ่ม Web route `/reconciliation`, retained intent/receipt และ reason-only editor ตาม [Frontend README](../../../../apps/frontend/README.md#reconciliation-และเหตุผล-adjustment-ft-17b) ผลตรวจจริงแยกจาก checklist workflow
 - ยอดจริงรับ signed int64 รวมศูนย์และค่าติดลบตาม [PRD สูตร balance](../../prd-thai.md#92-สูตร-balance) ส่วน delta magnitude ยังอยู่ในเพดาน transaction เดิม ไม่แบ่งหลาย Adjustment
 - Endpoint ใหม่ normalize UTC microseconds ก่อน hash/query/insert/latest-clock validation; response ระบุ canonical instant และยอด ณ T ซึ่งอาจต่างจาก current balance หลัง backdated request
 - No-op commit immutable metadata ด้วย resource SQL NULL โดยไม่สร้าง transaction หรือ first-used marker; retry หลัง Ledger เปลี่ยนยังคืน no-op เดิม
@@ -82,7 +82,9 @@ sequenceDiagram
 - `occurred_at` ห้ามก่อน tracking start date และห้ามเกิน server time มากกว่า 5 นาที
 - Transaction ใช้ `READ COMMITTED`; ต้องได้ Account lock ก่อนแล้วจึงออก balance query เป็น statement ใหม่ และถือ lock จน commit/rollback
 - Request ที่แพ้ atomic idempotency claim ต้องอ่าน committed result ด้วย statement ใหม่แล้ว replay/conflict ก่อน Account lock
-- Lost response retry ด้วย key/payload เดิมต้องคืนผลเดิมและไม่สร้าง Adjustment ซ้ำ
+- Lost response retry ด้วย key/payload เดิมต้องคืนผลเดิมและไม่สร้าง Adjustment ซ้ำ; pending/unknown ข้าม client navigation ได้ แต่ document/session reset ล้าง memory
+- Receipt เก็บยอด ณ T จนผู้ใช้เริ่มรายการใหม่ แยกจากยอดปัจจุบันที่ผ่าน admitted browser read และ retry หลัง saved refresh failure ไม่ส่ง mutation ซ้ำ
+- Reason unknown ต้องอ่าน latest ก่อน retry; เมื่อ version เปลี่ยนให้ตัดสินใจใช้ version ล่าสุดอย่างชัดเจน Matching reason รับรองได้เพียง desired observed state ไม่พิสูจน์ผู้เขียน
 - Adjustment แก้ได้เฉพาะเหตุผล; เปลี่ยน account/amount/time ต้องลบแล้ว Reconcile ใหม่
 
 ## Postconditions และผลกระทบข้อมูล

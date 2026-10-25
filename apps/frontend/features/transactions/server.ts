@@ -17,3 +17,7 @@ export { TransactionLifecycleProvider } from "@/features/transactions/lifecycle/
 export { TransferPageContent } from "@/features/transactions/transfer/transfer-page-content";
 export { TransferIntentProvider } from "@/features/transactions/transfer/transfer-intent-provider";
 export { readTransferViews } from "@/features/transactions/api/server";
+
+export { ReconciliationProvider } from "@/features/transactions/reconciliation/operation";
+export { ReconciliationContent } from "@/features/transactions/reconciliation/reconciliation-content";
+export { reconciliationSelection } from "@/features/transactions/reconciliation/selection";

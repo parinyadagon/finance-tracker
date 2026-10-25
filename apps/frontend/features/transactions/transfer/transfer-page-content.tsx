@@ -33,7 +33,9 @@ type TransferPageContentProps = {
 
 export function TransferPageContent({ initialViews, initialNow, clock = currentTime, create = createTransfer, read = readTransferViews }: TransferPageContentProps) {
   const router = useRouter();
-  const { views, status: viewsStatus, reload } = useTransactionViews({ initialViews, read });
+  const { state: admitted, reload } = useTransactionViews({ initialViews, read });
+  const views: TransferViews = admitted.kind === "ready" ? admitted.value : { accounts: [], categories: [], recent: [] };
+  const viewsStatus = admitted.kind === "failed" ? "error" : admitted.kind;
   const controller = useTransferIntent();
   const { state, start, retry } = controller;
   const intent = state.phase === "pending" || state.phase === "unresolved" ? state.intent : undefined;
