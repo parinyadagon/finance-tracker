@@ -103,7 +103,7 @@ async function fill(page: Page, actual: string, reason: string) {
 async function openFromAccounts(page: Page, accountName: string) {
   await page.getByRole("link", { name: "กลับหน้าบัญชี", exact: true }).click();
   const card = page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: accountName, exact: true }) });
-  await card.getByRole("link", { name: "กระทบยอดบัญชี", exact: true }).click();
+  await card.getByRole("link", { name: "ปรับยอดบัญชีให้ตรงกับเงินจริง", exact: true }).click();
 }
 
 export async function runReconciliationProof(page: Page, identity: FixtureIdentity, info: TestInfo) {
@@ -125,23 +125,23 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     try {
       await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeDisabled();
       await expect(page.getByLabel("เหตุผล", { exact: true })).toBeDisabled();
-      await expect(page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "บันทึกยอดจริง", exact: true })).toBeDisabled();
       await expect(page.getByText("กำลังเตรียมฟอร์ม…", { exact: true })).toBeVisible();
       await expect.poll(formHydration.count).toBeGreaterThan(0); await captureState("reconciliation-preparing");
     } finally { await formHydration.release(); }
     await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeEnabled();
     receipts.push({ step: "controlled slow real Next chunks keep reconciliation SSR controls disabled until form owner ready", passed: true });
-    await expect(page.getByRole("heading", { name: "กระทบยอดบัญชี", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ปรับยอดบัญชีให้ตรงกับเงินจริง", exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/reconciliation"); await expect(page).toHaveTitle(/Finance Tracker/);
     await expect(page.getByLabel("บัญชี", { exact: true })).toContainText(account.name);
-    await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click();
+    await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click();
     await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toBeFocused();
     receipts.push({ step: "deep link, required validation and keyboard focus", passed: true });
     for (const width of [320, 390, 768, 1440]) for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate((theme) => { document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle("dark", theme === "dark"); }, theme);
-      await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).scrollIntoViewIfNeeded();
-      await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).focus();
+      await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).focus();
       await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
       const metrics = await page.evaluate(() => {
         const main = document.querySelector("main"), focused = document.activeElement, button = document.querySelector('button[type="submit"]');
@@ -155,38 +155,38 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
     await page.setViewportSize({ width: 390, height: 900 });
     await fill(page, "110.00", `${marker} positive`);
     const positiveResponse = page.waitForResponse((response) => response.url().endsWith(path) && response.request().method() === "POST");
-    await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click();
+    await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click();
     const positive = await positiveResponse, positiveResult: unknown = await positive.json(); expect(positive.status()).toBe(201);
     if (!isReconciliationResult(positiveResult) || positiveResult.status !== "created") throw new Error("positive result missing");
-    expect(positiveResult.differenceMinor).toBe("1000"); await expect(page.getByText("กระทบยอดสำเร็จ", { exact: true })).toBeVisible(); await add("positive created", BigInt(11000), account.id);
-    await page.getByRole("button", { name: "เริ่มกระทบยอดใหม่", exact: true }).click(); await fill(page, "-5.00", `${marker} negative`);
+    expect(positiveResult.differenceMinor).toBe("1000"); await expect(page.getByText("ปรับยอดสำเร็จ", { exact: true })).toBeVisible(); await add("positive created", BigInt(11000), account.id);
+    await page.getByRole("button", { name: "เริ่มปรับยอดใหม่", exact: true }).click(); await fill(page, "-5.00", `${marker} negative`);
     await expect(page.getByText("คำเตือน ยอดเงินจริงติดลบ", { exact: true })).toBeVisible();
     const held = await holdCommitted(page, path, "POST", 201);
-    await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await held.committed;
+    await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click(); await held.committed;
     await page.keyboard.press("Enter"); await expect(page.getByRole("button", { name: "กำลังบันทึก…", exact: true })).toBeDisabled(); await captureState("pending-retained-intent");
     await openFromAccounts(page, account.name); await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toHaveValue("-5.00");
     expect(held.attempts).toHaveLength(1); await held.finish();
-    await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("กระทบยอดสำเร็จ", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("ปรับยอดสำเร็จ", { exact: true })).toBeVisible();
     expect(held.attempts).toHaveLength(2); expect(held.attempts[0]).toEqual(held.attempts[1]); await held.close();
     receipts.push({ step: "real committed negative response lost, double-submit fenced, navigation retains intent and same-key/body/result retry", passed: true, sameKey: true, sameBody: true, sameResult: true, mutations: 2 });
     const negativeResult = held.attempts[0].result; if (!isReconciliationResult(negativeResult) || negativeResult.status !== "created") throw new Error("negative result missing");
     await add("negative created", BigInt(-500), account.id);
-    await openFromAccounts(page, account.name); await expect(page.getByText("กระทบยอดสำเร็จ", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "เริ่มกระทบยอดใหม่", exact: true }).click(); await fill(page, "-5.00", `${marker} noop`);
-    const noopHeld = await holdCommitted(page, path, "POST", 200); await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await noopHeld.committed; await noopHeld.finish();
+    await openFromAccounts(page, account.name); await expect(page.getByText("ปรับยอดสำเร็จ", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "เริ่มปรับยอดใหม่", exact: true }).click(); await fill(page, "-5.00", `${marker} noop`);
+    const noopHeld = await holdCommitted(page, path, "POST", 200); await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click(); await noopHeld.committed; await noopHeld.finish();
     const categories = await read(page, "/api/categories/income");
     if (!isIncomeCategoryList(categories) || !categories[0]) throw new Error("fixture category missing");
     const body = z.object({ occurredAt: z.string() }).parse(JSON.parse(noopHeld.attempts[0].body ?? "null"));
     expect((await mutate(page, "/api/transactions/income", "POST", { destinationAccountId: account.id, categoryId: categories[0].id, amountMinor: "123", occurredAt: body.occurredAt, note: `${marker} income` }, randomUUID())).status).toBe(201);
-    await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("ไม่ได้สร้าง Adjustment หรือรหัสธุรกรรม", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click(); await expect(page.getByText("ยอดตรงกันแล้ว จึงไม่สร้างรายการใหม่", { exact: true })).toBeVisible();
     expect(noopHeld.attempts).toHaveLength(2); expect(noopHeld.attempts[0]).toEqual(noopHeld.attempts[1]); await noopHeld.close(); await add("no-op replay after later income", BigInt(-377), account.id);
     await expect(page.getByRole("region", { name: "ยอดปัจจุบัน" })).toContainText("−฿3.77"); await captureState("noop-asof-versus-current");
     receipts.push({ step: "immutable no-op retained after ledger change", passed: true, sameKey: true, sameBody: true, sameResult: true });
-    await page.getByRole("button", { name: "เริ่มกระทบยอดใหม่", exact: true }).click(); await fill(page, "0", `${marker} read-failure`);
+    await page.getByRole("button", { name: "เริ่มปรับยอดใหม่", exact: true }).click(); await fill(page, "0", `${marker} read-failure`);
     let failReads = true;
     const failAccountRead = async (route: Route) => { if (route.request().method() === "GET" && failReads) await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "UNAVAILABLE", message: "unavailable", fieldErrors: {}, requestId: "ft17-safe-read-fault" }) }); else await route.continue(); };
     await page.route("**/api/accounts", failAccountRead);
-    await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await expect(page.getByText("บันทึกสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่ได้", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click(); await expect(page.getByText("บันทึกสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่ได้", { exact: true })).toBeVisible();
     await captureState("saved-read-failure");
     const beforeRepair = mutationCount; failReads = false; await page.unroute("**/api/accounts", failAccountRead);
     await page.getByRole("button", { name: "โหลดข้อมูลอีกครั้ง", exact: true }).first().click(); await expect(page.getByRole("region", { name: "ยอดปัจจุบัน" })).toContainText("฿0.00"); expect(mutationCount).toBe(beforeRepair);
@@ -281,11 +281,11 @@ export async function runReconciliationProof(page: Page, identity: FixtureIdenti
       receipts.push({ step: "guarded isolated foreign identity GET/PATCH/reconciliation denied", passed: true });
       await page.goto(`/reconciliation?accountId=${account.id}`); await fill(page, "1.00", `${marker} late-session`);
       const late = await holdCommitted(page, path, "POST", 201);
-      await page.getByRole("button", { name: "บันทึกการกระทบยอด", exact: true }).click(); await late.committed;
+      await page.getByRole("button", { name: "บันทึกยอดจริง", exact: true }).click(); await late.committed;
       await page.getByRole("button", { name: "ออกจากระบบ", exact: true }).click(); await expect(page).toHaveURL(/\/login$/);
       await late.finish(); await late.close(); await signInTransferFixture(page, foreignIdentity);
       await page.goto("/reconciliation"); await expect(page.getByLabel("ยอดเงินจริง (บาท)", { exact: true })).toHaveValue("");
-      await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(""); expect(await page.getByText("กระทบยอดสำเร็จ", { exact: true }).count()).toBe(0);
+      await expect(page.getByLabel("เหตุผล", { exact: true })).toHaveValue(""); expect(await page.getByText("ปรับยอดสำเร็จ", { exact: true }).count()).toBe(0);
       receipts.push({ step: "real logout during committed pending response clears old owner intent and rejects late completion in another session", passed: true });
     } finally { await foreignContext.close(); await cleanupReconciliationFixture(foreignIdentity); }
     await signInTransferFixture(page, identity); await add("late committed request remains durable only in original owner ledger", BigInt(100), account.id);
