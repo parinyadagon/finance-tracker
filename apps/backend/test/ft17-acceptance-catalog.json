@@ -1,0 +1,2167 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "A-T01",
+      "scenario": "ยอด ณ T เป็น 10,000 บาท ระบุ 9,800 บาท ได้ negative Adjustment 200 บาท; ระบุ 10,200 บาทได้ positive Adjustment 200 บาท มี logical ID เดียว category null และ balance(T) เท่ากับ target.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T01-clause-1",
+          "text": "positive negative exact rows and balances",
+          "checks": [
+            "live.positive",
+            "live.negative",
+            "go.TestReconciliationRepositoryCreatesBothSignsAndFinalizesNoOp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T02",
+      "scenario": "actual เท่ากับ calculated ได้ no-op ไม่มี transaction/usage marker ใหม่ แต่มี finalized idempotency result ที่ commit แล้ว.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T02-clause-1",
+          "text": "no-op finalized SQL NULL without row marker or version change",
+          "checks": [
+            "live.noop-unused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T03",
+      "scenario": "Balance(T) รวม occurred_at เท่ากับ T และก่อน T แต่ไม่รวมหลัง T/soft-deleted rows; current balance หลัง backdated reconcile อาจต่างจาก target โดย response ระบุเวลาของยอดชัดเจน.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T03-clause-1",
+          "text": "before equal after deleted and independent current versus as-of",
+          "checks": [
+            "live.history"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T04",
+      "scenario": "สูตรรวม opening balance, Income/Expense, Transfer เข้า/ออก และ Adjustment เก่าทั้งสองเครื่องหมายอย่างถูกต้อง พร้อม owner scope และ tracking-start filter.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T04-clause-1",
+          "text": "opening categorized transactions transfers prior signed adjustments tracking and owner scope",
+          "checks": [
+            "live.history",
+            "go.TestReconciliationRepositoryTimestampPrecisionAndHistoryFormula",
+            "component.oracle",
+            "live.ownership-csrf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T05",
+      "scenario": "actual balance ศูนย์/ติดลบ/min/max และ malformed decimal/precision ทดสอบตาม D1 ที่เจ้าของยืนยัน; checked subtraction/absolute value และ delta เกินเพดาน transaction ถูกปฏิเสธโดยไม่มี partial write หรือการแยกหลาย Adjustment เอง.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T05-clause-1",
+          "text": "signed bounds precision checked subtraction magnitude and rollback",
+          "checks": [
+            "go.TestReconciliationDifferenceExactSignedRange",
+            "go.TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+            "live.validation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T06",
+      "scenario": "เหตุผลว่าง/whitespace ถูกปฏิเสธ; trim/normalization ตาม conventions เดิม; Unicode 500 ตัวอักษรผ่านและ 501 ไม่ผ่าน พร้อม safe field errors.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T06-clause-1",
+          "text": "required normalized Unicode reason 500 and 501",
+          "checks": [
+            "go.TestAdjustmentReasonNormalizationAndLength",
+            "component.money",
+            "live.validation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T07",
+      "scenario": "เวลา ณ tracking start ตาม Asia/Bangkok และ server+5 นาทีผ่านตาม boundary; ก่อน tracking start/เกิน tolerance ไม่ผ่าน โดยตรวจ clock/state ใหม่หลังรอ lock.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T07-clause-1",
+          "text": "tracking Bangkok UTC precision and exact controlled five-minute boundary",
+          "checks": [
+            "live.validation",
+            "go.TestReconciliationCanonicalMicrosecondClockAndHash",
+            "go.TestReconciliationFullStackControlledClockBoundary/5m0s",
+            "go.TestReconciliationFullStackControlledClockBoundary/5m0.000001s"
+          ]
+        },
+        {
+          "id": "A-T07-clause-2",
+          "text": "fresh clock and tracking after actual lock wait",
+          "checks": [
+            "go.TestReconciliationRepositoryClockIsReadAfterWaitingForAccountLock",
+            "go.TestReconciliationRepositoryLatestArchivedAndTrackingStateAfterWait"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T08",
+      "scenario": "บัญชี missing/foreign/archived ถูกปฏิเสธอย่างปลอดภัย ไม่มีข้อมูลข้าม owner; account state ที่เปลี่ยนระหว่างรอ lock ถูกอ่านใหม่และ rollback claim เมื่อไม่ผ่าน.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T08-clause-1",
+          "text": "foreign missing archived and latest reference state after wait",
+          "checks": [
+            "go.TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+            "go.TestReconciliationRepositoryLatestArchivedAndTrackingStateAfterWait",
+            "live.ownership-csrf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T09",
+      "scenario": "sequential retry/lost response/concurrent same key+payload คืนผลเดิมและ mutation เดียว ทั้ง created และ no-op.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T09-clause-1",
+          "text": "created no-op concurrent sequential and committed delivery-loss replay",
+          "checks": [
+            "go.TestReconciliationRepositoryConcurrentKeysAndRollbackTakeover",
+            "live.concurrent-retry-conflict",
+            "live.noop-ledger-change",
+            "ui.loss-navigation-retry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T10",
+      "scenario": "key เดิม payload ต่างได้ 409 IDEMPOTENCY_CONFLICT ไม่เปลี่ยนยอด; user/operation scopes แยกกันและ key validation ตรง PRD.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T10-clause-1",
+          "text": "changed payload conflict owner operation scope and key validation",
+          "checks": [
+            "go.TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+            "go.TestReconciliationRepositoryUserOperationScopesAndNoOpRollback",
+            "live.concurrent-retry-conflict"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T11",
+      "scenario": "no-op commit → ledger เปลี่ยน → retry key/payload เดิมยังคืน no-op เดิม ไม่คำนวณหรือสร้าง Adjustment ใหม่.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T11-clause-1",
+          "text": "no-op immutable replay after ledger change",
+          "checks": [
+            "live.noop-ledger-change"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T12",
+      "scenario": "retry created หลังแก้เหตุผล/delete/Undo/physical cleanup ยัง replay original result จาก metadata ได้ ไม่สร้างซ้ำ; replay ไม่จำเป็นต้องล็อกบัญชีหรือผ่าน active-reference validation ใหม่.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T12-clause-1",
+          "text": "original replay after reason delete undo purge and archived references",
+          "checks": [
+            "live.reason-edit-conflict",
+            "live.delete-undo",
+            "live.expiry-worker-replay",
+            "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T13",
+      "scenario": "เจ้าของ claim rollback แล้ว waiter ได้ claim ทำต่อได้; finalize/no-op ใช้ resource_id NULL ได้จริง และไม่มี claim ค้างเมื่อ business mutation ล้มเหลว.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T13-clause-1",
+          "text": "rollback winner takeover finalized metadata and SQL NULL guard",
+          "checks": [
+            "go.TestReconciliationRepositoryConcurrentKeysAndRollbackTakeover",
+            "go.TestReconciliationRepositoryPendingMetadataGuardAndEmptyMetadata",
+            "go.TestReconciliationFullStackFailureRetry/created/query",
+            "go.TestReconciliationFullStackFailureRetry/created/insert",
+            "go.TestReconciliationFullStackFailureRetry/created/range",
+            "go.TestReconciliationFullStackFailureRetry/created/marker",
+            "go.TestReconciliationFullStackFailureRetry/created/finalize",
+            "go.TestReconciliationFullStackFailureRetry/created/deferred-commit",
+            "go.TestReconciliationFullStackFailureRetry/no-op/query",
+            "go.TestReconciliationFullStackFailureRetry/no-op/finalize",
+            "go.TestReconciliationFullStackFailureRetry/no-op/deferred-commit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T14",
+      "scenario": "PostgreSQL จริงพิสูจน์ mutation commit ระหว่าง reconciliation รอ account lock โดยใช้ barrier/lock evidence แล้วตรวจ difference จากยอดใหม่ ไม่อาศัย sleep อย่างเดียว.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T14-clause-1",
+          "text": "fresh statement after confirmed actual account blocker commit",
+          "checks": [
+            "go.TestReconciliationFullStackWriterFirst/income-create",
+            "go.TestReconciliationRepositoryFreshBalanceAfterAccountLock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T15",
+      "scenario": "Reconcile พร้อม create/edit/account move/Transfer/delete/Undo/reconcile อีก key ใช้ account locks กลไกเดียวกันและ ordered locks; ผลตรง serial execution ลำดับหนึ่งโดยไม่มี lost effect/deadlock.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T15-clause-1",
+          "text": "all seven writers exact writer-first serial outcomes",
+          "checks": [
+            "go.TestReconciliationFullStackWriterFirst/income-create",
+            "go.TestReconciliationFullStackWriterFirst/edit",
+            "go.TestReconciliationFullStackWriterFirst/account-move",
+            "go.TestReconciliationFullStackWriterFirst/transfer",
+            "go.TestReconciliationFullStackWriterFirst/delete",
+            "go.TestReconciliationFullStackWriterFirst/undo",
+            "go.TestReconciliationFullStackWriterFirst/reconcile"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T16",
+      "scenario": "UoW ใช้ READ COMMITTED ชัดเจนแม้ session default ต่างกัน; query/insert/range-check/usage-marker/finalize/deferred-commit failures rollback ทั้ง row/marker/claim.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T16-clause-1",
+          "text": "explicit READ COMMITTED and all applicable failure retry rollback",
+          "checks": [
+            "go.TestReconciliationRepositoryExplicitIsolationAndNoOpFinalizationGuard",
+            "go.TestReconciliationFullStackFailureRetry/created/query",
+            "go.TestReconciliationFullStackFailureRetry/created/insert",
+            "go.TestReconciliationFullStackFailureRetry/created/range",
+            "go.TestReconciliationFullStackFailureRetry/created/marker",
+            "go.TestReconciliationFullStackFailureRetry/created/finalize",
+            "go.TestReconciliationFullStackFailureRetry/created/deferred-commit",
+            "go.TestReconciliationFullStackFailureRetry/no-op/query",
+            "go.TestReconciliationFullStackFailureRetry/no-op/finalize",
+            "go.TestReconciliationFullStackFailureRetry/no-op/deferred-commit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T17",
+      "scenario": "Adjustment ย้อนหลังไม่ทำให้ยอดใน instant ภายหลังหรือ accepted future instant overflow; balance ติดลบที่อยู่ในขอบเขตเป็น valid data.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T17-clause-1",
+          "text": "all instant historical future overflow underflow and grouped same instant",
+          "checks": [
+            "go.TestReconciliationFullStackEveryInstantRange/-1/historical",
+            "go.TestReconciliationFullStackEveryInstantRange/-1/accepted-future",
+            "go.TestReconciliationFullStackEveryInstantRange/-1/same-instant",
+            "go.TestReconciliationFullStackEveryInstantRange/1/historical",
+            "go.TestReconciliationFullStackEveryInstantRange/1/accepted-future",
+            "go.TestReconciliationFullStackEveryInstantRange/1/same-instant"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T18",
+      "scenario": "Reason-only edit เพิ่ม version หนึ่ง คง immutable fields; stale version ได้ 409 RESOURCE_CONFLICT พร้อม currentVersion/latest readable representation; forbidden field/type changes และ foreign/deleted/missing records ไม่ถูกแก้.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T18-clause-1",
+          "text": "narrow edit immutable fields versions conflicts forbidden conversion and scope",
+          "checks": [
+            "live.reason-edit-conflict",
+            "ui.reason-conflict",
+            "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay",
+            "go.TestAdjustmentReasonUsesExistingEditLocksAndNarrowWrite"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T19",
+      "scenario": "Delete/Undo ของ positive/negative Adjustment ที่สร้างผ่าน API ย้อน/คืนผล balance ครบ; token/expiry/cleanup contract เดิมคงอยู่; first-used marker ไม่ย้อนกลับ.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T19-clause-1",
+          "text": "both signed delete undo ten second expiry purge and durable first use",
+          "checks": [
+            "live.delete-undo",
+            "live.expiry-worker-replay",
+            "live.first-used-lock",
+            "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T20",
+      "scenario": "Adjustment ไม่เปลี่ยนเป็น Income/Expense ใน reads/list/filter/detail/preferences ที่มีจริง เครื่องหมาย/เหตุผลคงถูกต้อง; ส่วน Budget/Reports/monthly aggregates ที่ยังไม่มี implementation ต้องระบุว่ายังไม่ได้ตรวจ ไม่สร้างแทนในงานนี้.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T20-clause-1",
+          "text": "implemented reads retain adjustment classification sign reason archive contract",
+          "checks": [
+            "live.read-list-recent-detail",
+            "ui.read-search-archived",
+            "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T21",
+      "scenario": "HTTP strict JSON/unknown fields/body/key/session/CSRF/Origin, safe errors/request ID และ route logging ไม่เปิดเผยยอด/เหตุผล/body/key/token; success ตอบหลัง commit เท่านั้น.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T21-clause-1",
+          "text": "strict wire auth csrf origin safe logging and success after commit",
+          "checks": [
+            "go.TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+            "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay",
+            "go.TestReconciliationHTTPDeferredCommitFailureIsSafeAndNeverSuccess",
+            "live.ownership-csrf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A-T22",
+      "scenario": "Generated types/schema/validators รับ created/no-op/conflict ที่ถูกต้อง ปฏิเสธ invalid variants และ drift ผ่าน; regression Income/Expense/Transfer/Edit/Delete/Undo/idempotency เดิมผ่านตามชุดที่ได้รับผล.",
+      "sourceIssue": "PAR-233",
+      "clauses": [
+        {
+          "id": "A-T22-clause-1",
+          "text": "generated created noop conflict malformed variants",
+          "checks": [
+            "contract.generated",
+            "component.generated"
+          ]
+        },
+        {
+          "id": "A-T22-clause-2",
+          "text": "current named ledger regressions",
+          "checks": [
+            "go.TestIncomeRepositoryCommitsCompleteMutationAndReplay",
+            "go.TestTransferRepositoryExactMoneyOracleAllConversionsReplayAndLifecycle",
+            "go.TestTransactionLifecycleFinancialEffectsAndIsolation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T01",
+      "scenario": "เปิดจากบัญชีและ deep link ตาม UX ที่ตกลง ได้ active owner-scoped accounts/ค่าตั้งต้นที่มองเห็นชัด; empty/read failure/session expiry มีทางแก้ที่ปลอดภัย.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T01-clause-1",
+          "text": "owner deep link empty selection read recovery and session reset",
+          "checks": [
+            "ui.deep-link-validation-focus",
+            "ui.invalid-selection",
+            "component.empty",
+            "ui.saved-read-repair",
+            "ui.logout-session-late",
+            "unit.required-session-401"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T02",
+      "scenario": "ส่ง positive/negative actual difference แล้วแสดง created result พร้อม sign/reason/account/time ถูกต้อง; no-op แสดงไม่พบส่วนต่างโดยไม่สร้างหรือแสดง transaction ID ปลอม.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T02-clause-1",
+          "text": "both signs and no-op no fabricated transaction identity",
+          "checks": [
+            "live.positive",
+            "live.negative",
+            "live.noop-ledger-change",
+            "component.noop"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T03",
+      "scenario": "ฟอร์ม validate actual balance ตาม D1 รวมศูนย์/ติดลบ/bounds/precision; reason required/trim/Unicode500/501; tracking/server-clock error จาก API map เข้า field โดย draft คงเดิม.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T03-clause-1",
+          "text": "signed input reason normalization and server errors keep draft",
+          "checks": [
+            "component.money",
+            "component.schema-boundaries",
+            "component.validation",
+            "live.validation",
+            "unit.signed-input.1",
+            "unit.signed-input.2",
+            "unit.signed-input.3",
+            "unit.signed-input.4",
+            "unit.signed-input.5",
+            "unit.signed-input.6",
+            "unit.signed-input.7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T04",
+      "scenario": "จำนวนเงินใช้ exact minor-unit string/BigInt adapters; แสดงยอด ณ T แยกจากยอดปัจจุบัน และแสดง negative-balance warning โดยไม่บล็อกข้อมูลที่ valid.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T04-clause-1",
+          "text": "exact minor units current versus as-of and valid negative warning",
+          "checks": [
+            "live.history",
+            "live.negative",
+            "component.exact-response",
+            "component.noop"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T05",
+      "scenario": "Double submit/Enter ระหว่าง pending ส่ง intent เดียว; lost response แล้ว explicit retry ใช้ key/body เดิมและแสดง result เดิม ไม่ automatic mutation retry หรือสร้าง key ใหม่.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T05-clause-1",
+          "text": "pending double submit and explicit frozen key body response retry",
+          "checks": [
+            "ui.loss-navigation-retry",
+            "component.intent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T06",
+      "scenario": "Pending/unknown outcome แล้วเปลี่ยนหน้า/กลับมา draft/key/body/result recovery คงตาม lifetime ที่ตกลง; ข้อจำกัด reload/document reset ถูกอธิบายตาม implementation จริง.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T06-clause-1",
+          "text": "navigation draft retention and document reset limit",
+          "checks": [
+            "ui.loss-navigation-retry",
+            "ui.unknown-document-reset",
+            "component.intent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T07",
+      "scenario": "No-op retry หลังมี mutation อื่นยังแสดงผลเดิมของ intent และอ่านยอดปัจจุบันแยก ไม่ตีความว่า no-op คำนวณใหม่หรือผูกกับยอดสด.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T07-clause-1",
+          "text": "no-op original intent and admitted fresh current read",
+          "checks": [
+            "live.noop-ledger-change",
+            "component.noop-read"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T08",
+      "scenario": "Logout/session reset ระหว่าง pending ล้าง sensitive state และ ignore late responses ไม่ให้ผลของ user เก่าปรากฏใน session ใหม่.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T08-clause-1",
+          "text": "actual logout other session and late response reset",
+          "checks": [
+            "ui.logout-session-late",
+            "component.session"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T09",
+      "scenario": "409 IDEMPOTENCY_CONFLICT/validation/rejected/uncertain network ให้ recovery ตามชนิด พร้อม safe Thai copy/request ID และ draft ที่ยังไม่บันทึกไม่หาย.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T09-clause-1",
+          "text": "conflict validation rejected uncertain recovery and safe draft",
+          "checks": [
+            "live.concurrent-retry-conflict",
+            "component.validation",
+            "component.intent",
+            "component.intent-conflict",
+            "component.intent-timeout"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T10",
+      "scenario": "บันทึกสำเร็จแต่ refresh/invalidation ล้มเหลว แสดงว่าสำเร็จแล้วและ retry เฉพาะ reads ไม่ส่ง mutation ซ้ำ; stale RSC/late reads ไม่คืนยอดหรือรายการเก่า.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T10-clause-1",
+          "text": "saved state read-only repair and late read admission",
+          "checks": [
+            "ui.saved-read-repair",
+            "component.noop-read",
+            "component.admission"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T11",
+      "scenario": "Reason editor แก้เฉพาะเหตุผล ส่ง version เดิม; success แสดง version ใหม่ ส่วน 409 RESOURCE_CONFLICT เก็บ draft/แสดง latest ให้โหลดและตัดสินใจก่อน retry.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T11-clause-1",
+          "text": "reason version success latest conflict and explicit preserved draft",
+          "checks": [
+            "ui.reason-conflict",
+            "live.reason-edit-conflict",
+            "component.reason-save",
+            "component.reason-unknown"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T12",
+      "scenario": "Unknown PATCH outcome อ่าน latest ก่อนส่ง mutation ซ้ำ; foreign/missing/deleted Adjustment เข้าแก้ไม่ได้ และไม่มี controls สำหรับ conversion/account/amount/time.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T12-clause-1",
+          "text": "unknown PATCH latest read first immutable editor and denied identities",
+          "checks": [
+            "component.reason-unknown",
+            "component.reason-observed",
+            "component.reason-session",
+            "component.reason-dispatch",
+            "live.ownership-csrf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T13",
+      "scenario": "ลบจาก saved representation แล้ว Undo/reconcile ใหม่ใช้ lifecycle เดิม; sign/reason/list/filter/search/recent และ balances หลัง reload ถูกต้องทั้ง positive/negative.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T13-clause-1",
+          "text": "saved delete additive undo signs reason supported read filters search recent and reload",
+          "checks": [
+            "live.delete-undo",
+            "live.read-list-recent-detail",
+            "ui.read-search-archived"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T14",
+      "scenario": "Keyboard/focus/error summary/loading/disabled controls และ screen reader labels ใช้งานได้; responsive320/390/768/1440px light/dark ไม่มี overflow หรือ Dock บัง controls และสถานะไม่ใช้สีอย่างเดียว.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T14-clause-1",
+          "text": "keyboard focus error disabled undo and recovery controls",
+          "checks": [
+            "ui.deep-link-validation-focus",
+            "ui.reason-conflict",
+            "live.delete-undo",
+            "ui.saved-read-repair"
+          ]
+        },
+        {
+          "id": "B-T14-clause-2",
+          "text": "four Chromium viewport widths both themes form and conflict",
+          "checks": [
+            "ui.viewport.form.320.light",
+            "ui.viewport.form.320.dark",
+            "ui.viewport.form.390.light",
+            "ui.viewport.form.390.dark",
+            "ui.viewport.form.768.light",
+            "ui.viewport.form.768.dark",
+            "ui.viewport.form.1440.light",
+            "ui.viewport.form.1440.dark",
+            "ui.viewport.reason-conflict.320.light",
+            "ui.viewport.reason-conflict.320.dark",
+            "ui.viewport.reason-conflict.390.light",
+            "ui.viewport.reason-conflict.390.dark",
+            "ui.viewport.reason-conflict.768.light",
+            "ui.viewport.reason-conflict.768.dark",
+            "ui.viewport.reason-conflict.1440.light",
+            "ui.viewport.reason-conflict.1440.dark"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T15",
+      "scenario": "Generated response validator รับ created/no-op/error/conflict ที่ถูกต้องและปฏิเสธ malformed result; ไม่เก็บ private error fields หรือข้อมูลการเงินใน persistent browser storage/logs.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T15-clause-1",
+          "text": "generated response negative controls private error logs and no persistent finance",
+          "checks": [
+            "contract.generated",
+            "component.generated",
+            "go.TestReconciliationHTTPDeferredCommitFailureIsSafeAndNeverSuccess",
+            "ui.private-storage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-T16",
+      "scenario": "Regression Income/Expense/Transfer intent/form/editor/list/Delete/Undo/read-admission รวม provider lifetime/session reset ผ่าน โดยเฉพาะกรณี shared controller ถูกปรับให้คืน result.",
+      "sourceIssue": "PAR-234",
+      "clauses": [
+        {
+          "id": "B-T16-clause-1",
+          "text": "named current regression providers forms ledger list edit delete undo read admission",
+          "checks": [
+            "component.income-regression",
+            "component.expense-regression",
+            "component.transfer-regression",
+            "component.read-regression",
+            "go.TestIncomeRepositoryCommitsCompleteMutationAndReplay",
+            "go.TestTransferRepositoryExactMoneyOracleAllConversionsReplayAndLifecycle",
+            "go.TestTransactionLifecycleFinancialEffectsAndIsolation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T01",
+      "scenario": "Browser/API/DB จริงสร้าง Adjustment บวกและลบจากยอดตั้งต้น/ธุรกรรมที่รู้ค่า ตรวจ transaction เดียว sign/category null/reason/version และ balance(T) ด้วย oracle แยก พร้อม reload.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T01-clause-1",
+          "text": "browser positive and negative declared input independent exact row oracle with reload",
+          "checks": [
+            "live.positive",
+            "live.negative",
+            "component.oracle",
+            "component.calendar",
+            "fixture.ui-time-guard"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T02",
+      "scenario": "No-op ไม่มี transaction หรือ usage marker ใหม่ มี finalized replay result; ledger เปลี่ยนแล้ว retry key/body เดิมยัง no-op เดิม ทั้ง API และข้อความ UI.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T02-clause-1",
+          "text": "no row no marker finalized SQL NULL and immutable no-op UI replay",
+          "checks": [
+            "live.noop-unused",
+            "live.noop-ledger-change"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T03",
+      "scenario": "ย้อนเวลา T ให้มี transactions ก่อน/ตรง/หลัง T รวม prior Adjustment/Transfer/deleted rows; ยอด ณ T ตรง target ส่วน current balance คำนวณตาม ledger จริง ไม่อ้างว่าต้องเท่ากัน.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T03-clause-1",
+          "text": "exact historical mix at T and independently different current",
+          "checks": [
+            "live.history"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T04",
+      "scenario": "Validation ตาม D1/D2 ครอบคลุม actual bounds/zero/negative/precision, reason500/501, tracking/Bangkok และ server+5m boundary; invalid intent ไม่เกิด mutation/claim ค้าง.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T04-clause-1",
+          "text": "actual signed validation Unicode tracking Bangkok and live near/far time",
+          "checks": [
+            "live.validation"
+          ]
+        },
+        {
+          "id": "C-T04-clause-2",
+          "text": "controlled exact plus five minutes and next microsecond",
+          "checks": [
+            "go.TestReconciliationFullStackControlledClockBoundary/5m0s",
+            "go.TestReconciliationFullStackControlledClockBoundary/5m0.000001s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T05",
+      "scenario": "Ownership/session/CSRF/foreign-account และ foreign Adjustment GET/PATCH/DELETE ถูกปฏิเสธอย่างปลอดภัย ตรวจ snapshots ของทั้งสอง owners ว่าไม่มีผลข้ามสิทธิ์.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T05-clause-1",
+          "text": "actual session CSRF and both owner financial snapshots around foreign GET PATCH DELETE",
+          "checks": [
+            "live.ownership-csrf",
+            "ui.logout-session-late"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T06",
+      "scenario": "Lost create response และ concurrent same key/body มีผลครั้งเดียว; changed body409; replay หลัง reason edit/delete/Undo/cleanup คืน original result โดยไม่ insert ซ้ำ.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T06-clause-1",
+          "text": "actual committed response loss concurrent retry conflict and lifecycle immutable replay",
+          "checks": [
+            "ui.loss-navigation-retry",
+            "live.concurrent-retry-conflict",
+            "live.reason-edit-conflict",
+            "live.delete-undo",
+            "live.expiry-worker-replay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T07",
+      "scenario": "ใช้ PostgreSQL lock/barrier evidence ยืนยัน reconciliation รอ writer แล้วเห็น mutation ที่ commit ก่อนปล่อย lock; ครอบคลุม create/edit/Transfer/account move/delete/Undo และ reconcile อีก key เทียบ serial oracle.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T07-clause-1",
+          "text": "exact actor PIDs schema account lock writer-before-reader commits all seven writers",
+          "checks": [
+            "go.TestReconciliationFullStackWriterFirst/income-create",
+            "go.TestReconciliationFullStackWriterFirst/edit",
+            "go.TestReconciliationFullStackWriterFirst/account-move",
+            "go.TestReconciliationFullStackWriterFirst/transfer",
+            "go.TestReconciliationFullStackWriterFirst/delete",
+            "go.TestReconciliationFullStackWriterFirst/undo",
+            "go.TestReconciliationFullStackWriterFirst/reconcile"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T08",
+      "scenario": "query/insert/range/usage/finalize/commit failures rollback ทุกส่วนและ retry/takeover ได้; คง all-instant overflow protection รวม backdated/future และ boundary ที่ต่างจากยอดปัจจุบัน.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T08-clause-1",
+          "text": "controlled after SQL rollback and actual deferred commit faults each followed by same key retry replay",
+          "checks": [
+            "go.TestReconciliationFullStackFailureRetry/created/query",
+            "go.TestReconciliationFullStackFailureRetry/created/insert",
+            "go.TestReconciliationFullStackFailureRetry/created/range",
+            "go.TestReconciliationFullStackFailureRetry/created/marker",
+            "go.TestReconciliationFullStackFailureRetry/created/finalize",
+            "go.TestReconciliationFullStackFailureRetry/created/deferred-commit",
+            "go.TestReconciliationFullStackFailureRetry/no-op/query",
+            "go.TestReconciliationFullStackFailureRetry/no-op/finalize",
+            "go.TestReconciliationFullStackFailureRetry/no-op/deferred-commit"
+          ]
+        },
+        {
+          "id": "C-T08-clause-2",
+          "text": "every instant overflow underflow historical future and same instant",
+          "checks": [
+            "go.TestReconciliationFullStackEveryInstantRange/-1/historical",
+            "go.TestReconciliationFullStackEveryInstantRange/-1/accepted-future",
+            "go.TestReconciliationFullStackEveryInstantRange/-1/same-instant",
+            "go.TestReconciliationFullStackEveryInstantRange/1/historical",
+            "go.TestReconciliationFullStackEveryInstantRange/1/accepted-future",
+            "go.TestReconciliationFullStackEveryInstantRange/1/same-instant"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T09",
+      "scenario": "Reason-only edit ผ่าน UI/API คง ID/type/account/amount/time และเพิ่ม version; concurrent edit ได้409/latest/draft; forbidden changes/conversion ไม่สำเร็จ.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T09-clause-1",
+          "text": "actual concurrent reason edits exact version immutable fields and forbidden conversion",
+          "checks": [
+            "live.reason-edit-conflict"
+          ]
+        },
+        {
+          "id": "C-T09-clause-2",
+          "text": "UI conflict draft latest decision and keyboard save",
+          "checks": [
+            "ui.reason-conflict"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T10",
+      "scenario": "Delete positive/negative Adjustment ย้อนยอดทันที Undo ภายใน10วินาทีคืนผล; expiry/cleanup/error contract เดิมคงอยู่. ลบแล้ว reconcile ใหม่และ Undo ของเก่าทดสอบตาม D4/PRD โดยไม่สมมติ auto replacement.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T10-clause-1",
+          "text": "both signed saved delete ordinary additive undo after new reconciliation",
+          "checks": [
+            "live.delete-undo"
+          ]
+        },
+        {
+          "id": "C-T10-clause-2",
+          "text": "actual ten second expiry worker purge original receipt survives",
+          "checks": [
+            "live.expiry-worker-replay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T11",
+      "scenario": "Adjustment แรกทำให้ opening/tracking fields ถูกล็อกตาม first-used semantics; delete/cleanup ไม่ปลด marker; no-op ไม่เปลี่ยนเป็นเคยมี transaction.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T11-clause-1",
+          "text": "first adjustment marker financial field lock persists delete purge and unused no-op editable",
+          "checks": [
+            "live.first-used-lock",
+            "live.noop-unused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T12",
+      "scenario": "รายการเต็ม/recent/filter/search/detail แสดง sign/reason/archived labels ที่ contract รองรับและยอดหลัง reload ถูกต้อง; ไม่มีการนับ Adjustment เป็น Income/Expense ใน implementation ที่มีจริง.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T12-clause-1",
+          "text": "actual list recent filter search detail exact signs reasons and implemented income expense exclusion",
+          "checks": [
+            "live.read-list-recent-detail"
+          ]
+        },
+        {
+          "id": "C-T12-clause-2",
+          "text": "UI signs reason search reload and supported archive labels",
+          "checks": [
+            "ui.read-search-archived"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T13",
+      "scenario": "Browser unknown outcome/navigation/back/refresh/logout/session reset/late responses/saved-but-read-failed ไม่สร้าง intent ซ้ำ ไม่คืนข้อมูลเก่าหรือข้าม session และ draft/retry key/body คงตาม B.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T13-clause-1",
+          "text": "frozen retry navigation back forward unknown document refresh and invalid selection",
+          "checks": [
+            "ui.loss-navigation-retry",
+            "ui.unknown-document-reset",
+            "ui.invalid-selection"
+          ]
+        },
+        {
+          "id": "C-T13-clause-2",
+          "text": "actual logout session reset late response and read only recovery",
+          "checks": [
+            "ui.logout-session-late",
+            "ui.saved-read-repair",
+            "component.admission"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T14",
+      "scenario": "Keyboard/focus/Undo controls และ320/390/768/1440px light/dark ใช้งานได้ ไม่มี overflow/Dock บัง controls; แยก Chromium viewport จาก Safari/physical device จริงตามที่รัน.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T14-clause-1",
+          "text": "keyboard focus Undo recovery and semantic labels",
+          "checks": [
+            "ui.deep-link-validation-focus",
+            "ui.reason-conflict",
+            "live.delete-undo",
+            "ui.saved-read-repair"
+          ]
+        },
+        {
+          "id": "C-T14-clause-2",
+          "text": "Chromium four widths both themes form and conflict",
+          "checks": [
+            "ui.viewport.form.320.light",
+            "ui.viewport.form.320.dark",
+            "ui.viewport.form.390.light",
+            "ui.viewport.form.390.dark",
+            "ui.viewport.form.768.light",
+            "ui.viewport.form.768.dark",
+            "ui.viewport.form.1440.light",
+            "ui.viewport.form.1440.dark",
+            "ui.viewport.reason-conflict.320.light",
+            "ui.viewport.reason-conflict.320.dark",
+            "ui.viewport.reason-conflict.390.light",
+            "ui.viewport.reason-conflict.390.dark",
+            "ui.viewport.reason-conflict.768.light",
+            "ui.viewport.reason-conflict.768.dark",
+            "ui.viewport.reason-conflict.1440.light",
+            "ui.viewport.reason-conflict.1440.dark"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T15",
+      "scenario": "Generated contract drift, Go/Frontend checks และ regression Income/Expense/Transfer/list/edit/Delete/Undo/accounts/auth ผ่านตาม scope ที่รันจริง; หาก runtime CI ยัง pause ต้องรายงานว่าไม่ได้รัน ไม่ใช้ green CI แทน runtime proof.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T15-clause-1",
+          "text": "documented current full local checks database contracts and named regressions",
+          "checks": [
+            "check.full",
+            "contract.generated",
+            "go.TestFIX07ActualIdempotencyDeadlockPreservesVictimCause"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C-T16",
+      "scenario": "Fixture cleanup เป็น idempotent/owner guarded ตรวจหลังจบว่าไม่มีข้อมูลนอก fixture ถูกแก้; evidence redact ไม่เหลือ credentials/session/undo tokens/idempotency keys/private financial payloads.",
+      "sourceIssue": "PAR-235",
+      "clauses": [
+        {
+          "id": "C-T16-clause-1",
+          "text": "real commit before binding recovery strict target/resource scope and repeat-safe cleanup",
+          "checks": [
+            "fixture.target-binding",
+            "fixture.uncertain-write-recovery",
+            "fixture.recovery-row-guard",
+            "fixture.cleanup-twice",
+            "component.cleanup-guard",
+            "component.cleanup-twice"
+          ]
+        },
+        {
+          "id": "C-T16-clause-2",
+          "text": "nonfixture exact baseline permitted worker removals and local export private material refusal; external delivery remains AC5 pending",
+          "checks": [
+            "fixture.nonfixture",
+            "ui.private-storage",
+            "compiler.control.1",
+            "compiler.control.2",
+            "compiler.control.3",
+            "compiler.control.4",
+            "compiler.export-safety"
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "go.TestReconciliationRepositoryCreatesBothSignsAndFinalizesNoOp",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryCreatesBothSignsAndFinalizesNoOp",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryConcurrentKeysAndRollbackTakeover",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryConcurrentKeysAndRollbackTakeover",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryFreshBalanceAfterAccountLock",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryFreshBalanceAfterAccountLock",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryLatestArchivedAndTrackingStateAfterWait",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryLatestArchivedAndTrackingStateAfterWait",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryClockIsReadAfterWaitingForAccountLock",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryClockIsReadAfterWaitingForAccountLock",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryExplicitIsolationAndNoOpFinalizationGuard",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryExplicitIsolationAndNoOpFinalizationGuard",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryTimestampPrecisionAndHistoryFormula",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryTimestampPrecisionAndHistoryFormula",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositorySignedBoundsAndFutureOverflow",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositorySignedBoundsAndFutureOverflow",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryUserOperationScopesAndNoOpRollback",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryUserOperationScopesAndNoOpRollback",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationRepositoryPendingMetadataGuardAndEmptyMetadata",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationRepositoryPendingMetadataGuardAndEmptyMetadata",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay",
+      "runner": "go",
+      "proofKind": "http-postgresql-session-stub",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_http_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationHTTPCreatedRowsReasonConflictReadDeleteUndoPurgeReplay",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+      "runner": "go",
+      "proofKind": "http-postgresql-session-stub",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_http_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationHTTPNoOpReplayAfterLedgerChangeAndStrictValidation",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationHTTPDeferredCommitFailureIsSafeAndNeverSuccess",
+      "runner": "go",
+      "proofKind": "actual-db-commit-failure",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_http_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationHTTPDeferredCommitFailureIsSafeAndNeverSuccess",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationDifferenceExactSignedRange",
+      "runner": "go",
+      "proofKind": "unit",
+      "source": "apps/backend/internal/ledger/domain/reconciliation_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/domain",
+      "test": "TestReconciliationDifferenceExactSignedRange",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestAdjustmentReasonNormalizationAndLength",
+      "runner": "go",
+      "proofKind": "unit",
+      "source": "apps/backend/internal/ledger/domain/reconciliation_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/domain",
+      "test": "TestAdjustmentReasonNormalizationAndLength",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationCanonicalMicrosecondClockAndHash",
+      "runner": "go",
+      "proofKind": "unit",
+      "source": "apps/backend/internal/ledger/application/reconciliation_service_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/application",
+      "test": "TestReconciliationCanonicalMicrosecondClockAndHash",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestAdjustmentReasonUsesExistingEditLocksAndNarrowWrite",
+      "runner": "go",
+      "proofKind": "unit",
+      "source": "apps/backend/internal/ledger/application/reconciliation_service_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/application",
+      "test": "TestAdjustmentReasonUsesExistingEditLocksAndNarrowWrite",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationReplayRejectsCorruption",
+      "runner": "go",
+      "proofKind": "unit",
+      "source": "apps/backend/internal/ledger/application/reconciliation_service_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/application",
+      "test": "TestReconciliationReplayRejectsCorruption",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestIncomeRepositoryCommitsCompleteMutationAndReplay",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/income_create_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestIncomeRepositoryCommitsCompleteMutationAndReplay",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestTransferRepositoryExactMoneyOracleAllConversionsReplayAndLifecycle",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/transfer_repository_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestTransferRepositoryExactMoneyOracleAllConversionsReplayAndLifecycle",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestTransactionLifecycleFinancialEffectsAndIsolation",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/transaction_lifecycle_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestTransactionLifecycleFinancialEffectsAndIsolation",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestFIX07ActualIdempotencyDeadlockPreservesVictimCause",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/diagnostics_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestFIX07ActualIdempotencyDeadlockPreservesVictimCause",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/income-create",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/income-create",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/edit",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/edit",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/account-move",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/account-move",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/transfer",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/transfer",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/delete",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/delete",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/undo",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/undo",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackWriterFirst/reconcile",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackWriterFirst/reconcile",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/query",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/query",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/insert",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/insert",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/range",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/range",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/marker",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/marker",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/finalize",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/finalize",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/created/deferred-commit",
+      "runner": "go",
+      "proofKind": "actual-db-commit-failure",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/created/deferred-commit",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/no-op/query",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/no-op/query",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/no-op/finalize",
+      "runner": "go",
+      "proofKind": "controlled-repository-fault",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/no-op/finalize",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackFailureRetry/no-op/deferred-commit",
+      "runner": "go",
+      "proofKind": "actual-db-commit-failure",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackFailureRetry/no-op/deferred-commit",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/-1/historical",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/-1/historical",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/-1/accepted-future",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/-1/accepted-future",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/-1/same-instant",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/-1/same-instant",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/1/historical",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/1/historical",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/1/accepted-future",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/1/accepted-future",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackEveryInstantRange/1/same-instant",
+      "runner": "go",
+      "proofKind": "postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackEveryInstantRange/1/same-instant",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackControlledClockBoundary/5m0s",
+      "runner": "go",
+      "proofKind": "controlled-clock-postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackControlledClockBoundary/5m0s",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "go.TestReconciliationFullStackControlledClockBoundary/5m0.000001s",
+      "runner": "go",
+      "proofKind": "controlled-clock-postgresql",
+      "source": "apps/backend/internal/ledger/adapter/postgres/reconciliation_full_stack_integration_test.go",
+      "package": "finance-tracker/apps/api/internal/ledger/adapter/postgres",
+      "test": "TestReconciliationFullStackControlledClockBoundary/5m0.000001s",
+      "command": "go test -json -count=1 ./..."
+    },
+    {
+      "id": "component.empty",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/reconciliation-content.test.tsx",
+      "test": "keeps an empty owner account list explicit and prevents a mutation without a selection",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.noop",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/reconciliation-content.test.tsx",
+      "test": "shows signed no-op receipt without a fake ID and preserves separate current balance",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.validation",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/reconciliation-content.test.tsx",
+      "test": "maps rejected tracking validation while keeping raw draft and focuses client validation errors",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.intent",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "freezes one intent synchronously and retains original key/body across unknown, navigation and explicit retry",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.intent-conflict",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "retains unresolved key/body after 'idempotency conflict' and permits only explicit same-intent retry",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.intent-timeout",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "retains unresolved key/body after 'request timeout' and permits only explicit same-intent retry",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.required-session-401",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/lib/api/browser.test.ts",
+      "test": "notifies user-state reset before redirecting a required-session 401",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.noop-read",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "keeps immutable no-op receipt and retries only reads after invalidation failure",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.session",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "confirms off-page, rejects late read repair after startNew and clears late mutation on reset",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.admission",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/reconciliation/operation.test.tsx",
+      "test": "does not label an in-flight admitted browser read ready just because invalidation completed",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.reason-save",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/edit/adjustment-reason-content.test.tsx",
+      "test": "sends only normalized reason/version and retries saved invalidation without another PATCH",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.reason-unknown",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/edit/adjustment-reason-content.test.tsx",
+      "test": "requires latest GET after unknown, keeps edited draft separately and uses latest version only after explicit choice",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.reason-observed",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/edit/adjustment-reason-content.test.tsx",
+      "test": "acknowledges desired observed state explicitly without claiming original request won",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.reason-session",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/edit/adjustment-reason-content.test.tsx",
+      "test": "permits explicit retry on same version, retains unknown on read failure and ignores late save after session reset",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.reason-dispatch",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/edit/adjustment-reason-content.test.tsx",
+      "test": "dispatches Adjustment after an initial detail failure instead of exposing ordinary conversion controls",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.generated",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/api.test.ts",
+      "test": "accepts exact created/no-op variants and rejects malformed relationships",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.exact-response",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/api.test.ts",
+      "test": "rejects valid-shaped receipts for another account, actual balance or instant",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.money",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "normalizes required reason by trim/NFC and counts Unicode codepoints",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.schema-boundaries",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "rejects inactive/foreign accounts, tracking and future time",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.1",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "accepts signed actual 0",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.2",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "accepts signed actual -0.01",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.3",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "accepts signed actual 92233720368547758.07",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.4",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "accepts signed actual -92233720368547758.08",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.5",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "rejects invalid actual 1.001",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.6",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "rejects invalid actual 92233720368547758.08",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.signed-input.7",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/reconciliation/schema.test.ts",
+      "test": "rejects invalid actual -92233720368547758.09",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.income-regression",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/income/income-page-content.test.tsx",
+      "test": "saves exact Income payload and refreshes server-derived recent rows and balance",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.expense-regression",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/expense/expense-page-content.test.tsx",
+      "test": "creates Expense and refreshes the server balance without changing Income fields",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.transfer-regression",
+      "runner": "vitest",
+      "proofKind": "component",
+      "source": "apps/frontend/features/transactions/transfer/transfer-page-content.test.tsx",
+      "test": "isolates all three providers while Transfer retains one frozen retry",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.read-regression",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/features/transactions/lifecycle/transaction-read-state.test.ts",
+      "test": "retires accumulated IDs after a fresh filtered read without reviving either initial or mounted browser data",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.oracle",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "refuses amount+1, identity, assignment, timestamp, version, category and marker corruption",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.cleanup-guard",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "guards full owner tuple/resource/key sets including SQL NULL and purged resource claims",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.cleanup-twice",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "accepts cleanup twice only after all registered children/claims are absent and refuses orphans",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "component.calendar",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "rejects impossible calendar instants and 24:00 instead of normalizing observed rows",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "ui.deep-link-validation-focus",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.deep-link-validation-focus",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.positive",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.positive",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.negative",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.negative",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.loss-navigation-retry",
+      "runner": "browser",
+      "proofKind": "controlled-delivery-loss",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.loss-navigation-retry",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.noop-ledger-change",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.noop-ledger-change",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.noop-unused",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.noop-unused",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.history",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.history",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.validation",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.validation",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.concurrent-retry-conflict",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.concurrent-retry-conflict",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.reason-edit-conflict",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.reason-edit-conflict",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.reason-conflict",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.reason-conflict",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.delete-undo",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.delete-undo",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.expiry-worker-replay",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.expiry-worker-replay",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.first-used-lock",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.first-used-lock",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.read-list-recent-detail",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.read-list-recent-detail",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.read-search-archived",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.read-search-archived",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.saved-read-repair",
+      "runner": "browser",
+      "proofKind": "controlled-ui-response",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.saved-read-repair",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.unknown-document-reset",
+      "runner": "browser",
+      "proofKind": "controlled-delivery-loss",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.unknown-document-reset",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.invalid-selection",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.invalid-selection",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "live.ownership-csrf",
+      "runner": "browser",
+      "proofKind": "https-api-db",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "live.ownership-csrf",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.logout-session-late",
+      "runner": "browser",
+      "proofKind": "controlled-delivery-loss",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.logout-session-late",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.private-storage",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.private-storage",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.uncertain-write-recovery",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.uncertain-write-recovery",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.cleanup-twice",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.cleanup-twice",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.nonfixture",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.nonfixture",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.ui-time-guard",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.ui-time-guard",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.target-binding",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.target-binding",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "fixture.recovery-row-guard",
+      "runner": "browser",
+      "proofKind": "fixture-isolation",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "fixture.recovery-row-guard",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.320.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.320.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.320.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.320.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.390.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.390.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.390.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.390.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.768.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.768.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.768.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.768.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.1440.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.1440.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.form.1440.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.form.1440.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.320.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.320.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.320.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.320.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.390.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.390.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.390.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.390.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.768.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.768.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.768.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.768.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.1440.light",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.1440.light",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "ui.viewport.reason-conflict.1440.dark",
+      "runner": "browser",
+      "proofKind": "https-browser",
+      "source": "apps/frontend/test/e2e/reconciliation-full-stack-fixture.ts",
+      "test": "ui.viewport.reason-conflict.1440.dark",
+      "command": "corepack pnpm exec playwright test test/e2e/reconciliation-full-stack.spec.ts --workers=1 --reporter=json"
+    },
+    {
+      "id": "contract.generated",
+      "runner": "contract",
+      "proofKind": "schema-contract",
+      "source": "apps/backend/test/reconciliation_contract_check.mjs",
+      "test": "standalone validator exact signed variants and negative controls",
+      "command": "node test/reconciliation_contract_check.mjs",
+      "expectedAssertions": 85
+    },
+    {
+      "id": "check.full",
+      "runner": "full",
+      "proofKind": "aggregate-check",
+      "source": "infra/app.sh",
+      "test": "documented full check --database including generated drift and local runtime suites",
+      "command": "C:/Program Files/Git/bin/bash.exe infra/app.sh check --database"
+    },
+    {
+      "id": "compiler.control.1",
+      "runner": "compiler",
+      "proofKind": "unit",
+      "source": "apps/backend/test/ft17_acceptance_check.test.mjs",
+      "test": "canonical 54-case compiler keeps human and external acceptance pending",
+      "command": "node --test --test-reporter=tap test/ft17_acceptance_check.test.mjs"
+    },
+    {
+      "id": "compiler.control.2",
+      "runner": "compiler",
+      "proofKind": "unit",
+      "source": "apps/backend/test/ft17_acceptance_check.test.mjs",
+      "test": "compiler refuses missing clauses, broad package PASS, duplicate and unknown check IDs",
+      "command": "node --test --test-reporter=tap test/ft17_acceptance_check.test.mjs"
+    },
+    {
+      "id": "compiler.control.3",
+      "runner": "compiler",
+      "proofKind": "unit",
+      "source": "apps/backend/test/ft17_acceptance_check.test.mjs",
+      "test": "compiler refuses stale source harness hashes, wrong proof source class command and unexpected skip",
+      "command": "node --test --test-reporter=tap test/ft17_acceptance_check.test.mjs"
+    },
+    {
+      "id": "compiler.control.4",
+      "runner": "compiler",
+      "proofKind": "unit",
+      "source": "apps/backend/test/ft17_acceptance_check.test.mjs",
+      "test": "compiler refuses missing changed unsafe artifacts and secret or fabricated human receipts",
+      "command": "node --test --test-reporter=tap test/ft17_acceptance_check.test.mjs"
+    },
+    {
+      "id": "compiler.export-safety",
+      "runner": "export-scan",
+      "proofKind": "fixture-isolation",
+      "source": "apps/backend/test/ft17_acceptance_check.mjs",
+      "test": "safe local export paths hashes and private-material scan",
+      "command": "node test/ft17_acceptance_check.mjs audit-export --export <export>"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "text": "A/B scope revision contracts and accepted D1–D4 grounding"
+    },
+    {
+      "id": "AC2",
+      "text": "54 cases every required clause carries actual current proof"
+    },
+    {
+      "id": "AC3",
+      "text": "Actual HTTPS API PostgreSQL browser and controlled fault classes separated"
+    },
+    {
+      "id": "AC4",
+      "text": "Documentation generated output indexes PR branch commit CI status agree"
+    },
+    {
+      "id": "AC5",
+      "text": "Necessary sanitized evidence externally attached downloaded opened and hashed"
+    },
+    {
+      "id": "AC6",
+      "text": "Actual human aggregate acceptance and limits confirmed in C and parent"
+    },
+    {
+      "id": "AC7",
+      "text": "Parent reflects proved work; Done and merge require their separate gates"
+    }
+  ]
+}

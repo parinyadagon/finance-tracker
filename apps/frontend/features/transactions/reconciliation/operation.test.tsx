@@ -19,7 +19,7 @@ function Probe() {
     <button onClick={() => { void operation.retryReads(); }}>reads</button><button onClick={operation.startNew}>new</button></>;
 }
 describe("retained reconciliation operation", () => {
-  it.each([APIError.http(409, "IDEMPOTENCY_CONFLICT", {}, "safe-conflict"), APIError.http(408, "REQUEST_TIMEOUT")])("retains unresolved key/body after %s and permits only explicit same-intent retry", async (failure) => {
+  it.each([{ name: "idempotency conflict", failure: APIError.http(409, "IDEMPOTENCY_CONFLICT", {}, "safe-conflict") }, { name: "request timeout", failure: APIError.http(408, "REQUEST_TIMEOUT") }])("retains unresolved key/body after $name and permits only explicit same-intent retry", async ({ failure }) => {
     const create = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(receipt);
     render(<ReconciliationProvider create={create} read={async () => [account]}><Probe /></ReconciliationProvider>);
     fireEvent.click(screen.getByText("submit")); await screen.findByText("unresolved");

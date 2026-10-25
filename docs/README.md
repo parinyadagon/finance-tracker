@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-17 Full-stack validation](product/ft-17-validation.md) รวม exact ledger oracle, deterministic PostgreSQL proofs, C-owned HTTPS/browser fixture และ strict 54-case compiler โดยแยก local proof, external evidence delivery และ human acceptance
+
 [FT-17B validation](product/ft-17b-validation.md) บันทึก Reconciliation UI, retained recovery, reason-only Adjustment, shared read admission และ actual HTTPS proof โดยแยก controlled cases, pending evidence attachment และ owner acceptance
 
 [FT-17A validation](product/ft-17a-validation.md) บันทึก Backend Reconciliation/Adjustment, concurrency/rollback/contracts และ actual HTTPS proof โดยแยกหลักฐานอัตโนมัติ การแนบ issue และ owner acceptance

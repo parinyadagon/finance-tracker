@@ -8,6 +8,14 @@ import type { ReconciliationResult } from "./api";
 
 const now = "2026-10-24T10:00:00Z";
 describe("reconciliation form", () => {
+  it("keeps an empty owner account list explicit and prevents a mutation without a selection", async () => {
+    const create = vi.fn();
+    render(<ReconciliationProvider create={create}><ReconciliationContent initialAccounts={[]} accountId="" invalidSelection initialNow={now} /></ReconciliationProvider>);
+    await screen.findByText("บัญชีจากลิงก์ใช้ไม่ได้");
+    expect(screen.getByRole("button", { name: "บันทึกการกระทบยอด" })).toBeDisabled();
+    expect(screen.getByLabelText("บัญชี", { exact: true })).toHaveTextContent("เลือกบัญชี");
+    expect(create).not.toHaveBeenCalled();
+  });
   it("shows signed no-op receipt without a fake ID and preserves separate current balance", async () => {
     const receipt: ReconciliationResult = { status: "no-op", accountId: account.id, occurredAt: now, calculatedBalanceMinor: "-23", actualBalanceMinor: "-23", differenceMinor: "0", adjustment: null };
     const create = vi.fn().mockResolvedValue(receipt), read = vi.fn().mockResolvedValue([{ ...account, balanceMinor: "42" }]);
