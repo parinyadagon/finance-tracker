@@ -107,7 +107,7 @@ func New(checker *health.Checker, logger *slog.Logger, security SecurityOptions)
 				}
 				route := "unmatched"
 				switch c.RouteInfo().Path {
-				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session", "/api/auth/sign-up", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/api/onboarding/prepare", "/api/onboarding/complete", "/api/accounts", "/api/accounts/:id", "/api/transactions/income", "/api/categories/income", "/api/transactions/expense", "/api/categories/expense", "/api/transactions/transfer", "/api/transactions/recent", "/api/transactions/form-preferences", "/api/transactions", "/api/transactions/filter-options", "/api/transactions/:id", "/api/transactions/undo", "/api/accounts/:id/reconciliations", "/api/transactions/:id/adjustment-reason":
+				case "/api/health/live", "/api/health/ready", "/api/auth/csrf", "/api/auth/session", "/api/auth/sign-up", "/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/api/onboarding/prepare", "/api/onboarding/complete", "/api/accounts", "/api/accounts/:id", "/api/transactions/income", "/api/categories/income", "/api/transactions/expense", "/api/categories/expense", "/api/transactions/transfer", "/api/transactions/recent", "/api/transactions/form-preferences", "/api/transactions", "/api/transactions/filter-options", "/api/transactions/:id", "/api/transactions/undo", "/api/accounts/:id/reconciliations", "/api/accounts/management", "/api/accounts/:id/archive", "/api/accounts/:id/unarchive", "/api/accounts/:id/archived-metadata", "/api/transactions/:id/adjustment-reason":
 					route = c.RouteInfo().Path
 				}
 				attrs := []slog.Attr{slog.String("requestId", requestID), slog.String("route", route),

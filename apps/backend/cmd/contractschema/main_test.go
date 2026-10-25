@@ -22,6 +22,7 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 	names := []string{"account-summary.json", "delete-transaction.json", "expense-category.json", "expense-response.json", "income-category.json", "income-response.json", "registry.json", "transaction-detail.json", "transaction-filter-options.json", "transaction-form-preferences.json", "transaction-page.json", "transaction-summary.json"}
 	names = append(names, "csrf-response.json", "current-session.json", "error-response.json", "health-response.json", "login-response.json", "readiness-error.json", "sign-up-availability.json", "sign-up-response.json")
 	names = append(names, "transfer-response.json", "reconciliation-created.json", "reconciliation-no-op.json", "transaction-conflict.json")
+	names = append(names, "managed-account.json", "managed-account-snapshot.json", "managed-accounts.json", "managed-account-conflict.json")
 	sort.Strings(names)
 	files, err := os.ReadDir(a)
 	if err != nil {
@@ -53,6 +54,10 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := contractschema.Registry{Version: 1, Entries: []contractschema.Descriptor{
+		{Name: "managed-account", DTO: "ManagedAccountResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-account-snapshot", DTO: "ManagedAccountSnapshotResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-accounts", DTO: "ManagedAccountsResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-account-conflict", DTO: "ManagedAccountConflictResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "reconciliation-created", DTO: "ReconciliationCreatedResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "reconciliation-no-op", DTO: "ReconciliationNoOpResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "transaction-conflict", DTO: "TransactionConflictResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},

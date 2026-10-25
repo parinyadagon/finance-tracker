@@ -3,6 +3,7 @@ package domain
 import "errors"
 
 var (
+	ErrAccountHasBeenUsed       = errors.New("account has been used")
 	ErrInvalidAmount            = errors.New("invalid transaction amount")
 	ErrInvalidTransactionNote   = errors.New("invalid transaction note")
 	ErrInvalidIncomeReference   = errors.New("invalid Income account or category reference")

@@ -49,6 +49,44 @@ export interface AccountSummaryResponse {
 }
 
 //////////
+// source: account_lifecycle_dto.go
+
+export interface ArchiveAccountRequest {
+  version: number /* int32 */;
+  acknowledgedBalanceMinor: string;
+}
+export interface AccountVersionRequest {
+  version: number /* int32 */;
+}
+export interface ArchivedAccountMetadataRequest {
+  version: number /* int32 */;
+  name: string;
+  type: string;
+}
+export interface ManagedAccountResponse {
+  AccountSummaryResponse: AccountSummaryResponse;
+  archived: boolean;
+}
+export interface ManagedAccountSnapshotResponse {
+  asOf: string;
+  account: ManagedAccountResponse;
+}
+export interface ManagedAccountsResponse {
+  asOf: string;
+  accounts: ManagedAccountResponse[];
+}
+export interface ManagedAccountConflictResponse {
+  code: string;
+  message: string;
+  fieldErrors: { [key: string]: string[]};
+  requestId: string;
+  currentVersion: number /* int32 */;
+  reason: string;
+  asOf: string;
+  currentAccount: ManagedAccountResponse;
+}
+
+//////////
 // source: onboarding_dto.go
 
 /**

@@ -1,5 +1,7 @@
 # Local Development
 
+[FT-18A validation](../docs/product/ft-18a-validation.md) บันทึก Backend/PostgreSQL lifecycle checks, generated contracts, full `check --database`, Preview/smoke และ [verified HTTPS driver](../apps/backend/test/account_lifecycle_https_check.py) ที่ผ่านจริง 78 requests ตรวจ Compose owner และลบเฉพาะ unique synthetic fixtures หลักฐานคัด/redact และดาวน์โหลดกลับจาก PAR-236 แล้ว ผลนี้ไม่แทน FT-18B UI/FT-18C หรือ owner acceptance
+
 [FT-17 Full-stack validation](../docs/product/ft-17-validation.md) รวม C-owned runtime target binding, exact PostgreSQL writer-first/rollback proofs, HTTPS/browser และ 54-case compiler. รัน `check --database` ให้จบก่อน Preview/browser เพราะคำสั่ง provision/migrate Dev และ recreate Caddy; หลักฐาน local, external attachment และ human acceptance แยกกัน
 
 ผลตรวจและ inventory ของ PAR-223 อยู่ใน [Transaction response validation](../docs/architecture/transaction-response-validation.md). งานนี้ใช้ generation/drift gate เดิม และแยก actual Next browser/server proof กับ dedicated local HTTPS regression ออกจาก owner acceptance.

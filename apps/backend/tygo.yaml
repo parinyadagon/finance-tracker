@@ -61,3 +61,5 @@ packages:
       - "transaction_delete_undo_handler_test.go"
       - "reconciliation_handler.go"
       - "adjustment_reason_handler.go"
+      - "account_lifecycle_handler.go"
+      - "account_lifecycle_handler_test.go"

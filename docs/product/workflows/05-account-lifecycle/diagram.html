@@ -11,10 +11,10 @@
 <body><main>
   <p class="eyebrow">State Machine · Account Lifecycle · ACC-01–17</p>
   <h1>สถานะบัญชีรักษา ledger ไว้เสมอ</h1>
-  <p class="subtitle">บัญชีเริ่มจาก active ที่ยังไม่มีรายการ; transaction แรกจะล็อก opening balance และ tracking start date ส่วน Archive ยังคงประวัติและ balance โดยยอดยังรวมใน total และ Delete ทำได้เฉพาะบัญชีที่ไม่เคยมี transaction และไม่ใช่บัญชี active สุดท้าย และไม่ใช่บัญชี active สุดท้าย และไม่ใช่บัญชี active สุดท้าย และไม่ใช่บัญชี active สุดท้าย</p>
+  <p class="subtitle">บัญชีเริ่มจาก active ที่ยังไม่มีรายการ; transaction แรกจะล็อก opening balance และ tracking start date ส่วน Archive ยังคงประวัติและ balance โดยยอดยังรวมใน total และ Delete ทำได้เฉพาะบัญชีที่ไม่เคยมี transaction และยังเหลือ active อย่างน้อยหนึ่งบัญชี</p>
   <div class="wrap"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc">
     <title id="diagram-title">Account Lifecycle State Machine</title>
-    <desc id="diagram-desc">State machine showing account creation, the transition after a first transaction, permitted edits and reconciliation, archive that preserves balance and history, unarchive paths, and permanent deletion only before any transaction exists.</desc>
+    <desc id="diagram-desc">State machine showing account creation, the transition after a first transaction, permitted edits and reconciliation, archive that preserves balance and history, archived name/type metadata edits, unarchive paths, and permanent deletion of active or archived accounts only when never used and without retained references.</desc>
     <defs>
       <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker>
       <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#eb6c36"/></marker>
@@ -22,6 +22,8 @@
     </defs>
     <rect width="1280" height="720" fill="#f5f5f5"/>
     <!-- transitions -->
+<path data-transition="archived-metadata" d="M 1120 264 H 1168 Q 1176 264 1176 272 V 312 Q 1176 320 1168 320 H 1120" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><text x="1212" y="284" class="edge">EDIT</text><text x="1212" y="300" class="edge">NAME / TYPE</text>
+<path data-transition="archived-unused-delete" d="M 1040 336 V 488 Q 1040 496 1032 496 H 784 Q 776 496 776 488 V 464 H 760" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/><text x="932" y="520" class="edge">DELETE · NEVER USED · NO REFS</text>
     <line data-transition="start-empty" x1="96" y1="288" x2="200" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
     <line data-transition="empty-used" x1="440" y1="288" x2="520" y2="288" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
     <path data-transition="empty-delete" d="M 320 336 V 440 Q 320 448 328 448 H 520" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
@@ -52,5 +54,5 @@
     <circle data-state="end" cx="1176" cy="448" r="8" fill="none" stroke="#2d3142" stroke-width="1.2"/><circle cx="1176" cy="448" r="4" fill="#2d3142"/>
     <line x1="40" y1="656" x2="1240" y2="656" stroke="rgba(45,49,66,.10)" stroke-width=".8"/><text x="40" y="676" class="tech" text-anchor="start">LEGEND</text><circle cx="152" cy="684" r="8" fill="#2d3142"/><text x="172" y="688" class="legend">เริ่ม</text><rect x="320" y="676" width="48" height="16" rx="8" fill="#fff" stroke="#2d3142"/><text x="384" y="688" class="legend">state</text><path d="M 520 684 H 576" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/><text x="592" y="688" class="legend">จุดเปลี่ยนสำคัญ</text><rect x="824" y="676" width="48" height="16" rx="8" fill="rgba(45,49,66,.05)" stroke="#4f5d75"/><text x="888" y="688" class="legend">เก็บประวัติ</text>
   </svg></div>
-  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 6 states / 11 transitions → DRAWN 6 states / 10 transitions</span><span>FIDELITY · MERGED ActiveUsed edit + reconcile self-transitions</span><span>README SCOPE · ACC-01–17 · CON-01–05 · VAL-01 · VAL-03 · VAL-08 · VAL-10–11</span></footer>
-</main></body></html>
+  <footer><span>FORMAT html · SIZE doc-wide · DETAIL balanced · AUDIENCE mixed</span><span>SOURCE 6 states / 13 transitions → DRAWN 6 states / 12 transitions</span><span>FIDELITY · MERGED ActiveUsed edit + reconcile self-transitions</span><span>README SCOPE · ACC-01–17 · CON-01–05 · VAL-01 · VAL-03 · VAL-08 · VAL-10–11</span></footer>
+<p class="subtitle">FT-18A มี Backend/API ตาม lifecycle นี้แล้ว Archived แก้ name/type ด้วย version ล่าสุดได้ โดยคง opening/date/permanent first_used_at Archive/Unarchive ที่ desired state และ version ปัจจุบันไม่เขียนหรือเพิ่ม version Stale intent ยังคืน 409 Archive ต้องส่งยอดที่ยืนยันและเทียบ fresh balance หลัง locks รวมศูนย์/ติดลบ ส่วน lifecycle UI และผลตรวจรวมยังรอ FT-18B/C ดู <a href="README.md">workflow source</a></p></main></body></html>

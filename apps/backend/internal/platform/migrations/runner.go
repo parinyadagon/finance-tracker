@@ -112,7 +112,7 @@ func (r *Runner) applyRuntimeGrants(ctx context.Context) error {
 		 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s.sessions TO %s;
 		 GRANT SELECT, INSERT ON TABLE %s.security_events TO %s;
 		 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s.auth_rate_limit_attempts TO %s;
-		 GRANT SELECT, INSERT, UPDATE ON TABLE %s.accounts TO %s;
+		 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s.accounts TO %s;
 		 GRANT SELECT, INSERT ON TABLE %s.categories TO %s;
 		 GRANT UPDATE (first_used_at) ON TABLE %s.categories TO %s;
 		 GRANT SELECT, INSERT, DELETE ON TABLE %s.transactions TO %s;

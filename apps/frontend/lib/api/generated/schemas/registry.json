@@ -57,6 +57,26 @@
       "goPackage": "finance-tracker/apps/api/internal/auth/adapter/http"
     },
     {
+      "name": "managed-account",
+      "dto": "ManagedAccountResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-account-conflict",
+      "dto": "ManagedAccountConflictResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-account-snapshot",
+      "dto": "ManagedAccountSnapshotResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-accounts",
+      "dto": "ManagedAccountsResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
       "name": "readiness-error",
       "dto": "ErrorResponse",
       "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"

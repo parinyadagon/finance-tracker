@@ -18,7 +18,7 @@ func publicLedgerError(err error) error {
 			switch name {
 			case "accountType":
 				fields["type"] = append([]string(nil), codes...)
-			case "name", "trackingStartDate", "openingBalanceMinor", "version":
+			case "name", "trackingStartDate", "openingBalanceMinor", "version", "accountId":
 				fields[name] = append([]string(nil), codes...)
 			}
 		}

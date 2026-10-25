@@ -360,8 +360,8 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		{`SELECT has_table_privilege($1, current_schema() || '.security_events', 'UPDATE,DELETE')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'SELECT')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'INSERT,UPDATE,DELETE')`, []any{role}, false},
-		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT,UPDATE')`, []any{role}, true},
-		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT,UPDATE,DELETE')`, []any{role}, true},
+		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'SELECT,INSERT')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 	}
@@ -393,8 +393,8 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		WHERE user_id = $1`, userID); err != nil {
 		t.Fatalf("runtime role could not update accounts: %v", err)
 	}
-	if _, err := runtime.Exec(`DELETE FROM accounts WHERE user_id = $1`, userID); err == nil {
-		t.Fatal("runtime role unexpectedly deleted accounts")
+	if _, err := runtime.Exec(`DELETE FROM accounts WHERE user_id = $1`, userID); err != nil {
+		t.Fatalf("runtime account delete: %v", err)
 	}
 	if _, err := runtime.Exec(`DELETE FROM categories WHERE user_id = $1`, userID); err == nil {
 		t.Fatal("runtime role unexpectedly deleted categories")

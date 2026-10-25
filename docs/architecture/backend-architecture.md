@@ -91,6 +91,8 @@ Inbound Adapter ──> Application ──> Domain
 
 Ledger implementation ปัจจุบันแยก `OnboardingService` และ `AccountService` ภายใน package `application` เดียว โดยใช้ `AccountUnitOfWork`/`AccountTransaction` และ `AccountReader` ตาม capability; HTTP composition แยก `RegisterOnboarding`/`RegisterAccounts` ส่วน PostgreSQL ใช้ concrete Repository และ transaction implementation ร่วมกับ Income/Expense การแยกนี้คง consistency boundaries, owner advisory lock และ transaction sequence เดิม ดูไฟล์และ wiring ที่ [Backend README](../../apps/backend/README.md#ledger-onboarding-และ-accounts-application) โฟลเดอร์ `application/port/` ใน target blueprint ด้านล่างเป็นเป้าหมายของระบบเต็ม ไม่ใช่ข้อกำหนดให้แยก Go package ใน refactor นี้
 
+FT-18A เพิ่ม `AccountLifecycleService` พร้อม `AccountLifecycleStore`/`AccountLifecycleTransaction` สำหรับ management reads และ Archive/Unarchive/Delete/archived metadata โดยใช้ Repository เดิม Membership mutations ใช้ owner fence ก่อน fresh ordered account locks ใน `READ COMMITTED` และ application ตัดสิน last-active กับ balance acknowledgment หลัง locks Domain ถือ pure versioned transitions กับ permanent usage guard ส่วน management list ใช้ read-only `REPEATABLE READ` และ cutoff ร่วมกัน รายละเอียด [API และขอบเขต](../../apps/backend/README.md#account-lifecycle-และ-management-reads-ft-18a) และ [ฐานข้อมูล](../database/database-design.md#transaction-locking-และ-consistency) ไม่เปลี่ยน boundaries ของ Auth หรือ active readers เดิม
+
 ## ชื่อไฟล์ใน internal
 
 [Backend internal conventions](backend-internal-conventions.md) เป็น reference ของชื่อไฟล์ production, tests และ shared helpers ใน `internal`

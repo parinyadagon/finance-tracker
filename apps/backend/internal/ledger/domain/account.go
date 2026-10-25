@@ -68,6 +68,69 @@ func (a FinancialAccount) TrackingStartDate() LocalDate             { return a.t
 func (a FinancialAccount) Version() Version                         { return a.version }
 func (a FinancialAccount) IsActive() bool                           { return a.archivedAt == nil }
 func (a FinancialAccount) HasBeenUsed() bool                        { return a.firstUsedAt != nil }
+func (a FinancialAccount) ArchivedAt() *time.Time                   { return cloneTime(a.archivedAt) }
+
+func (a FinancialAccount) CheckVersion(expected Version) error {
+	if !expected.Valid() || a.version != expected {
+		return ErrAccountVersionConflict
+	}
+	return nil
+}
+
+func (a FinancialAccount) Archive(expected Version, at time.Time) (FinancialAccount, error) {
+	if err := a.CheckVersion(expected); err != nil {
+		return FinancialAccount{}, err
+	}
+	if !a.IsActive() {
+		return a, nil
+	}
+	if at.IsZero() || a.version == math.MaxInt32 {
+		return FinancialAccount{}, ErrInvalidVersion
+	}
+	a.archivedAt = cloneTime(&at)
+	a.version++
+	return a, nil
+}
+
+func (a FinancialAccount) Unarchive(expected Version) (FinancialAccount, error) {
+	if err := a.CheckVersion(expected); err != nil {
+		return FinancialAccount{}, err
+	}
+	if a.IsActive() {
+		return a, nil
+	}
+	if a.version == math.MaxInt32 {
+		return FinancialAccount{}, ErrInvalidVersion
+	}
+	a.archivedAt = nil
+	a.version++
+	return a, nil
+}
+
+func (a FinancialAccount) EditArchivedMetadata(expected Version, name AccountName, kind AccountType) (FinancialAccount, error) {
+	if err := a.CheckVersion(expected); err != nil {
+		return FinancialAccount{}, err
+	}
+	if a.IsActive() || !name.Valid() || !kind.Valid() {
+		return FinancialAccount{}, ErrInvalidFinancialAccount
+	}
+	if a.version == math.MaxInt32 {
+		return FinancialAccount{}, ErrInvalidVersion
+	}
+	a.name, a.accountType = name, kind
+	a.version++
+	return a, nil
+}
+
+func (a FinancialAccount) CheckDeletion(expected Version) error {
+	if err := a.CheckVersion(expected); err != nil {
+		return err
+	}
+	if a.HasBeenUsed() {
+		return ErrAccountHasBeenUsed
+	}
+	return nil
+}
 
 func (a FinancialAccount) Edit(
 	expected Version,
