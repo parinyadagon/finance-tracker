@@ -73,7 +73,7 @@ export function AccountFormDialog({ open, onOpenChange, editing, conflict, failu
                 <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
                 <DatePicker id="accounts-date" label="วันที่เริ่มติดตาม" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error"  {...dateBinding} />
                 <FieldDescription id="accounts-date-help">{usedAccount ? "บัญชีนี้เคยมีธุรกรรมแล้ว จึงแก้ยอดตั้งต้นและวันที่เริ่มติดตามไม่ได้" : "หลังมีธุรกรรมแล้วจะแก้วันที่เริ่มติดตามไม่ได้"}</FieldDescription>
-                {usedAccount && editing && <Link href={`/reconciliation?accountId=${editing.id}`} className="text-action-foreground underline">กระทบยอดบัญชีเพื่อปรับส่วนต่าง</Link>}
+                {usedAccount && editing && <Link href={`/reconciliation?accountId=${editing.id}`} className="text-action-foreground underline">ปรับยอดบัญชีให้ตรงกับเงินจริง</Link>}
                 <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
               </Field>
               {failure && (

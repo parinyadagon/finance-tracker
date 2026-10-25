@@ -355,6 +355,8 @@ Accounts, Dashboard เริ่มต้น และฟอร์ม Income/Exp
 
 เข้า `/reconciliation?accountId=<active-owner-account-id>` จากการ์ดบัญชีหรือข้อความช่วยเหลือของบัญชีที่เคยใช้แล้ว Server Page อ่านบัญชีและเวลา ส่วน Container ถือ RHF/schema และ View รับ props ลิงก์ที่ไม่มีบัญชีหรือมีค่าซ้ำ/ผิด/ไม่ใช่บัญชีที่ใช้งานให้เลือกบัญชีเอง ไม่เลือกอีกบัญชีโดยเงียบ
 
+หน้าฟอร์มและลิงก์จากบัญชีใช้ข้อความ “ปรับยอดบัญชีให้ตรงกับเงินจริง” ให้กรอกยอดที่มีอยู่จริง ณ วันและเวลาที่เลือก ระบบเพิ่มหรือลดส่วนต่างให้ยอดตรงกัน ถ้ายอดตรงกันอยู่แล้วจะไม่สร้างรายการใหม่ ฟอร์มมีตัวอย่างยอดในระบบ 1,000 บาท เทียบกับเงินจริง 950 บาท จึงสร้างรายการปรับยอด −50 บาท ชื่อ Reconciliation/Adjustment ใน API และ domain คงเดิม
+
 `ReconciliationProvider` อยู่ใต้ `TransactionLifecycleProvider` ใน authenticated layout เก็บ normalized command, raw draft, option labels, key และ created/no-op receipt ข้าม client navigation จนเริ่มรายการใหม่อย่างชัดเจน Pending/unknown ใช้ explicit retry ด้วย key/body เดิม และเตือนก่อนออกจาก document ไม่มี persistent financial browser storage เมื่อ reset session หรือ document สิ้นสุดจะล้าง state และไม่รับ late completion
 
 ผลแสดงยอด ณ T จาก immutable receipt แยกยอดปัจจุบันที่ผ่าน shared read admission No-op ไม่มี transaction ID และการเปลี่ยน Ledger ภายหลังไม่เปลี่ยน receipt ยอดติดลบแสดงคำเตือนแต่ไม่บล็อก ข้อความอธิบายการไม่ตรึงยอดและ Undo อยู่บนฟอร์ม บันทึกสำเร็จแต่ refresh ล้มเหลว retry เฉพาะ invalidation/reads

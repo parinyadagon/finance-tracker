@@ -12,7 +12,7 @@ describe("reconciliation form", () => {
     const create = vi.fn();
     render(<ReconciliationProvider create={create}><ReconciliationContent initialAccounts={[]} accountId="" invalidSelection initialNow={now} /></ReconciliationProvider>);
     await screen.findByText("บัญชีจากลิงก์ใช้ไม่ได้");
-    expect(screen.getByRole("button", { name: "บันทึกการกระทบยอด" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "บันทึกยอดจริง" })).toBeDisabled();
     expect(screen.getByLabelText("บัญชี", { exact: true })).toHaveTextContent("เลือกบัญชี");
     expect(create).not.toHaveBeenCalled();
   });
@@ -23,20 +23,20 @@ describe("reconciliation form", () => {
     fireEvent.change(screen.getByLabelText("ยอดเงินจริง (บาท)"), { target: { value: "-0.23" } });
     expect(await screen.findByText("คำเตือน ยอดเงินจริงติดลบ")).toBeVisible();
     fireEvent.change(screen.getByLabelText("เหตุผล"), { target: { value: " ตรวจนับ " } });
-    fireEvent.click(screen.getByText("บันทึกการกระทบยอด"));
-    await screen.findByText("ไม่ได้สร้าง Adjustment หรือรหัสธุรกรรม");
+    fireEvent.click(screen.getByText("บันทึกยอดจริง"));
+    await screen.findByText("ยอดตรงกันแล้ว จึงไม่สร้างรายการใหม่");
     expect(screen.getByRole("status")).toHaveTextContent("ไม่พบส่วนต่าง");
-    expect(screen.queryByText("แก้เหตุผล Adjustment")).not.toBeInTheDocument();
+    expect(screen.queryByText("แก้เหตุผลการปรับยอด")).not.toBeInTheDocument();
     expect(create.mock.calls[0][1]).toEqual({ actualBalanceMinor: "-23", occurredAt: now.replace("Z", ".000Z"), reason: "ตรวจนับ" });
-    fireEvent.click(screen.getByText("เริ่มกระทบยอดใหม่"));
+    fireEvent.click(screen.getByText("เริ่มปรับยอดใหม่"));
     expect(screen.getByLabelText("ยอดเงินจริง (บาท)")).toHaveValue("");
   });
   it("maps rejected tracking validation while keeping raw draft and focuses client validation errors", async () => {
     const create = vi.fn().mockRejectedValue(APIError.http(422, "VALIDATION_ERROR", { occurredAt: ["before_tracking"] }, "safe-ref"));
     render(<ReconciliationProvider create={create}><ReconciliationContent initialAccounts={[account]} accountId={account.id} invalidSelection={false} initialNow={now} /></ReconciliationProvider>);
-    fireEvent.click(screen.getByText("บันทึกการกระทบยอด")); await waitFor(() => expect(screen.getByLabelText("ยอดเงินจริง (บาท)")).toHaveFocus());
+    fireEvent.click(screen.getByText("บันทึกยอดจริง")); await waitFor(() => expect(screen.getByLabelText("ยอดเงินจริง (บาท)")).toHaveFocus());
     fireEvent.change(screen.getByLabelText("ยอดเงินจริง (บาท)"), { target: { value: "0" } }); fireEvent.change(screen.getByLabelText("เหตุผล"), { target: { value: " เหตุผลดิบ " } });
-    fireEvent.click(screen.getByText("บันทึกการกระทบยอด"));
+    fireEvent.click(screen.getByText("บันทึกยอดจริง"));
     await screen.findByText("ตรวจวันเวลา วันเริ่มติดตาม และเวลาปัจจุบันของเซิร์ฟเวอร์");
     await waitFor(() => expect(screen.getByLabelText("เวลา (Asia/Bangkok)", { exact: true })).toHaveFocus());
     expect(screen.getByLabelText("เหตุผล")).toHaveValue(" เหตุผลดิบ "); expect(screen.getByText("รหัสอ้างอิง: safe-ref")).toBeVisible();

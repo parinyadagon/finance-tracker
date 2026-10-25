@@ -34,9 +34,10 @@ export function ReconciliationView({ state, fields, errors, options, accounts, r
   const failure = state.kind === "unresolved" || state.kind === "rejected" ? state.failure : undefined;
   const saved = state.kind === "saved" ? state : undefined;
   return <section className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-4">
-    <header><h1 className="text-page-title font-semibold">กระทบยอดบัญชี</h1><p className="text-sm text-muted-foreground">ปรับส่วนต่างระหว่างยอดตามระบบกับยอดเงินจริง ณ วันและเวลาที่เลือก</p></header>
+    <header><h1 className="text-page-title font-semibold">ปรับยอดบัญชีให้ตรงกับเงินจริง</h1><p className="text-sm text-muted-foreground">กรอกยอดเงินที่มีอยู่จริง ณ วันและเวลาที่เลือก ระบบจะเพิ่มหรือลดส่วนต่างให้ยอดตรงกัน ถ้ายอดตรงกันอยู่แล้ว จะไม่สร้างรายการใหม่</p></header>
     {preparing && <p role="status">กำลังเตรียมฟอร์ม…</p>}
-    <p className="text-sm text-muted-foreground">การกระทบยอดไม่ล็อกยอดย้อนหลัง การเพิ่ม ลบ หรือ Undo ภายหลังยังมีผลต่อยอดตาม Ledger</p>
+    <p className="text-sm text-muted-foreground">ตัวอย่าง ยอดในระบบ 1,000 บาท แต่มีเงินจริง 950 บาท ระบบจะสร้างรายการปรับยอด −50 บาท</p>
+    <p className="text-sm text-muted-foreground">หลังปรับยอดแล้ว หากเพิ่ม ลบ หรือกู้คืนรายการที่ลบ ยอดบัญชีรวมถึงยอดย้อนหลังยังเปลี่ยนได้ตามรายการเหล่านั้น</p>
     {invalidSelection && !locked && <Alert variant="destructive"><AlertTitle>บัญชีจากลิงก์ใช้ไม่ได้</AlertTitle><AlertDescription>กรุณาเลือกบัญชีที่ใช้งานด้วยตนเอง</AlertDescription></Alert>}
     {readState === "failed" && <Alert variant="destructive"><AlertTitle>โหลดบัญชีและยอดปัจจุบันไม่ได้</AlertTitle><AlertDescription><Button type="button" variant="outline" onClick={onReload}>โหลดข้อมูลอีกครั้ง</Button></AlertDescription></Alert>}
     {readState === "loading" && <p role="status">กำลังโหลดบัญชีและยอดปัจจุบัน…</p>}
@@ -60,21 +61,21 @@ export function ReconciliationView({ state, fields, errors, options, accounts, r
           <Textarea id="reconcile-reason" {...fields.reason} disabled={locked} aria-invalid={Boolean(errors.reason)} aria-describedby="reconcile-reason-help reconcile-reason-error" />
           <FieldDescription id="reconcile-reason-help">จำเป็น 1–500 ตัวอักษร</FieldDescription><FieldError id="reconcile-reason-error" errors={[errors.reason]} />
         </Field>
-        {failure && <Alert variant="destructive"><AlertTitle>ตรวจผลการกระทบยอด</AlertTitle><AlertDescription><p>{failure.message}</p>{failure.requestId && <p>รหัสอ้างอิง: {failure.requestId}</p>}
+        {failure && <Alert variant="destructive"><AlertTitle>ตรวจผลการปรับยอด</AlertTitle><AlertDescription><p>{failure.message}</p>{failure.requestId && <p>รหัสอ้างอิง: {failure.requestId}</p>}
           {state.kind === "unresolved" && <Button type="button" onClick={onRetry}>ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม</Button>}
         </AlertDescription></Alert>}
-        <Button type="submit" disabled={locked || readState !== "ready" || options.length === 0}>{state.kind === "pending" ? "กำลังบันทึก…" : "บันทึกการกระทบยอด"}</Button>
-        {(state.kind === "pending" || state.kind === "unresolved") && <p role="status">เก็บคำขอเดิมขณะเปลี่ยนหน้า การโหลดเอกสารใหม่จะล้างคำขอที่ยังยืนยันผลไม่ได้</p>}
+        <Button type="submit" disabled={locked || readState !== "ready" || options.length === 0}>{state.kind === "pending" ? "กำลังบันทึก…" : "บันทึกยอดจริง"}</Button>
+        {(state.kind === "pending" || state.kind === "unresolved") && <p role="status">เมื่อเปลี่ยนหน้าในแอป ระบบยังเก็บข้อมูลที่ส่งไว้ หากโหลดหน้าใหม่ ข้อมูลที่ยังไม่ยืนยันผลจะถูกล้าง</p>}
       </FieldGroup></form>
     </CardContent></Card>}
-    {saved && <Card><CardHeader><CardTitle><span role="status">{saved.result.status === "created" ? "กระทบยอดสำเร็จ" : "ไม่พบส่วนต่าง"}</span></CardTitle><CardDescription>ผลของคำขอเดิม ไม่คำนวณผลใหม่เมื่อโหลดข้อมูลปัจจุบัน</CardDescription></CardHeader><CardContent className="flex flex-col gap-3">
+    {saved && <Card><CardHeader><CardTitle><span role="status">{saved.result.status === "created" ? "ปรับยอดสำเร็จ" : "ไม่พบส่วนต่าง"}</span></CardTitle><CardDescription>ผลนี้เป็นของการบันทึกครั้งเดิม แม้ยอดปัจจุบันเปลี่ยน ผลนี้จะยังเหมือนเดิม</CardDescription></CardHeader><CardContent className="flex flex-col gap-3">
       <p className="break-words">บัญชี {saved.submitted.options.find((item) => item.id === saved.submitted.accountId)?.name}</p>
       <p>ยอด ณ <time dateTime={saved.result.occurredAt}>{formatTransactionInstant(saved.result.occurredAt)}</time> (Asia/Bangkok)</p>
       <dl className="grid grid-cols-[auto_1fr] gap-2"><dt>ยอดตามระบบ</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.calculatedBalanceMinor)}</dd><dt>ยอดเงินจริง</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.actualBalanceMinor)}</dd><dt>ส่วนต่าง</dt><dd className="break-all tabular-nums">{BigInt(saved.result.differenceMinor) > BigInt(0) ? "+" : ""}{formatTransactionMoney(saved.result.differenceMinor)}</dd></dl>
       <p className="whitespace-pre-wrap break-words">เหตุผล {saved.submitted.command.reason}</p>
-      {saved.result.status === "created" ? <Link className="text-action-foreground underline" href={`/transactions/${saved.result.adjustment.id}/edit?returnTo=%2Ftransactions`}>แก้เหตุผล Adjustment</Link> : <p>ไม่ได้สร้าง Adjustment หรือรหัสธุรกรรม</p>}
+      {saved.result.status === "created" ? <Link className="text-action-foreground underline" href={`/transactions/${saved.result.adjustment.id}/edit?returnTo=%2Ftransactions`}>แก้เหตุผลการปรับยอด</Link> : <p>ยอดตรงกันแล้ว จึงไม่สร้างรายการใหม่</p>}
       {saved.reads.kind !== "ready" && <Alert><AlertTitle>บันทึกสำเร็จแล้ว {saved.reads.kind === "failed" ? "แต่โหลดข้อมูลล่าสุดไม่ได้" : "กำลังตรวจข้อมูลล่าสุด"}</AlertTitle><AlertDescription><Button type="button" variant="outline" onClick={onReload}>โหลดข้อมูลอีกครั้ง</Button></AlertDescription></Alert>}
-      <Button type="button" variant="outline" onClick={onNew}>เริ่มกระทบยอดใหม่</Button>
+      <Button type="button" variant="outline" onClick={onNew}>เริ่มปรับยอดใหม่</Button>
     </CardContent></Card>}
     {accounts && <section aria-labelledby="reconcile-current-title"><h2 id="reconcile-current-title" className="mb-2 font-semibold">ยอดปัจจุบัน</h2><ul className="flex flex-col gap-2">{accounts.map((account) => <li key={account.id} className="flex flex-wrap justify-between gap-2"><span className="break-words">{account.name}</span><span className="break-all tabular-nums">{formatTransactionMoney(account.balanceMinor)}</span></li>)}</ul></section>}
     <Link className="text-action-foreground underline" href="/settings/accounts">กลับหน้าบัญชี</Link>

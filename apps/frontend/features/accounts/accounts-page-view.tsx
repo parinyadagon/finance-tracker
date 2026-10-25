@@ -62,7 +62,7 @@ export function AccountsPageView({ accounts, readState = "ready", open, failure,
                   <p>ยอดตั้งต้น: <span className="tabular-nums">{formatMinorBaht(account.openingBalanceMinor)}</span></p>
                   <p>วันที่เริ่มติดตาม: {formatLocalDate(account.trackingStartDate)}</p>
                   {BigInt(account.balanceMinor) < BigInt(0) && <p>ยอดติดลบ</p>}
-                  <Link className="mt-2 text-action-foreground underline" href={`/reconciliation?accountId=${account.id}`}>กระทบยอดบัญชี</Link>
+                  <Link className="mt-2 text-action-foreground underline" href={`/reconciliation?accountId=${account.id}`}>ปรับยอดบัญชีให้ตรงกับเงินจริง</Link>
                   <Button type="button" variant="outline" className="mt-2 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={selectionLocked} onClick={(event) => onEdit(account, event.currentTarget)}>แก้ไข {account.name}</Button>
                 </CardContent>
               </Card>
