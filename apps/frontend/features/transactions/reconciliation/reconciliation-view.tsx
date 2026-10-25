@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "cn";
 import type { SubmitEventHandler } from "react";
 import type { ControllerRenderProps, FieldErrors } from "react-hook-form";
 import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
@@ -9,7 +10,7 @@ import type { ReconciliationState } from "./operation";
 import { formatTransactionInstant, formatTransactionMoney } from "@/features/transactions/recent/presentation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -73,11 +74,11 @@ export function ReconciliationView({ state, fields, errors, options, accounts, r
       <p>ยอด ณ <time dateTime={saved.result.occurredAt}>{formatTransactionInstant(saved.result.occurredAt)}</time> (Asia/Bangkok)</p>
       <dl className="grid grid-cols-[auto_1fr] gap-2"><dt>ยอดตามระบบ</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.calculatedBalanceMinor)}</dd><dt>ยอดเงินจริง</dt><dd className="break-all tabular-nums">{formatTransactionMoney(saved.result.actualBalanceMinor)}</dd><dt>ส่วนต่าง</dt><dd className="break-all tabular-nums">{BigInt(saved.result.differenceMinor) > BigInt(0) ? "+" : ""}{formatTransactionMoney(saved.result.differenceMinor)}</dd></dl>
       <p className="whitespace-pre-wrap break-words">เหตุผล {saved.submitted.command.reason}</p>
-      {saved.result.status === "created" ? <Link className="text-action-foreground underline" href={`/transactions/${saved.result.adjustment.id}/edit?returnTo=%2Ftransactions`}>แก้เหตุผลการปรับยอด</Link> : <p>ยอดตรงกันแล้ว จึงไม่สร้างรายการใหม่</p>}
+      {saved.result.status === "created" ? <Link className={cn(buttonVariants({ variant: "outline" }), "max-w-full whitespace-normal [overflow-wrap:anywhere]")} href={`/transactions/${saved.result.adjustment.id}/edit?returnTo=%2Ftransactions`}>แก้เหตุผลการปรับยอด</Link> : <p>ยอดตรงกันแล้ว จึงไม่สร้างรายการใหม่</p>}
       {saved.reads.kind !== "ready" && <Alert><AlertTitle>บันทึกสำเร็จแล้ว {saved.reads.kind === "failed" ? "แต่โหลดข้อมูลล่าสุดไม่ได้" : "กำลังตรวจข้อมูลล่าสุด"}</AlertTitle><AlertDescription><Button type="button" variant="outline" onClick={onReload}>โหลดข้อมูลอีกครั้ง</Button></AlertDescription></Alert>}
       <Button type="button" variant="outline" onClick={onNew}>เริ่มปรับยอดใหม่</Button>
     </CardContent></Card>}
     {accounts && <section aria-labelledby="reconcile-current-title"><h2 id="reconcile-current-title" className="mb-2 font-semibold">ยอดปัจจุบัน</h2><ul className="flex flex-col gap-2">{accounts.map((account) => <li key={account.id} className="flex flex-wrap justify-between gap-2"><span className="break-words">{account.name}</span><span className="break-all tabular-nums">{formatTransactionMoney(account.balanceMinor)}</span></li>)}</ul></section>}
-    <Link className="text-action-foreground underline" href="/settings/accounts">กลับหน้าบัญชี</Link>
+    <Link className={cn(buttonVariants({ variant: "outline" }), "max-w-full self-start whitespace-normal [overflow-wrap:anywhere]")} href="/settings/accounts">กลับหน้าบัญชี</Link>
   </section>;
 }

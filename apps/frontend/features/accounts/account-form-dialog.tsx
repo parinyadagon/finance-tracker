@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { cn } from "cn";
 
 import { useRef, type ComponentProps, type Ref, type RefObject } from "react";
 import type { FieldErrors } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -73,7 +74,7 @@ export function AccountFormDialog({ open, onOpenChange, editing, conflict, failu
                 <FieldLabel htmlFor="accounts-date">วันที่เริ่มติดตาม</FieldLabel>
                 <DatePicker id="accounts-date" label="วันที่เริ่มติดตาม" disabled={isSubmitting || usedAccount} aria-invalid={Boolean(errors.trackingStartDate)} aria-describedby="accounts-date-help accounts-date-error"  {...dateBinding} />
                 <FieldDescription id="accounts-date-help">{usedAccount ? "บัญชีนี้เคยมีธุรกรรมแล้ว จึงแก้ยอดตั้งต้นและวันที่เริ่มติดตามไม่ได้" : "หลังมีธุรกรรมแล้วจะแก้วันที่เริ่มติดตามไม่ได้"}</FieldDescription>
-                {usedAccount && editing && <Link href={`/reconciliation?accountId=${editing.id}`} className="text-action-foreground underline">ปรับยอดบัญชีให้ตรงกับเงินจริง</Link>}
+                {usedAccount && editing && <Link href={`/reconciliation?accountId=${editing.id}`} className={cn(buttonVariants({ variant: "link" }), "max-w-full self-start whitespace-normal [overflow-wrap:anywhere]")}>ปรับยอดบัญชีให้ตรงกับเงินจริง</Link>}
                 <FieldError id="accounts-date-error" errors={[errors.trackingStartDate]} />
               </Field>
               {failure && (
