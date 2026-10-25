@@ -47,6 +47,7 @@ export type ObservedRow = {
   reason: string | null;
   version: number;
   deleted: boolean;
+  undoExpiresAt: string | null;
 };
 export type ObservedAccount = {
   id: string;
@@ -72,6 +73,11 @@ export type CleanupObservation = {
   entries: string[];
   claims: ObservedClaim[];
 };
+type PurgeDeadline = { expiresAt: bigint };
+export type PurgeRegistration = Pick<ExpectedEntry, "id" | "owner" | "version"> & PurgeDeadline;
+type FixtureLedgerObservation = { rows: ObservedRow[]; observedAt: string };
+export type FixtureObservation = CleanupObservation & FixtureLedgerObservation;
+type WorkerPurgeScope = { action: "delete" | "absent"; eligible: string[] };
 const minimum = -(BigInt("1") << BigInt("63")), maximum = (BigInt("1") << BigInt("63")) - BigInt("1");
 
 export function instant(value: string): bigint {
@@ -169,4 +175,25 @@ export function assertCleanupScope(manifest: FixtureManifest, observed: CleanupO
   const claimKey = (claim: ObservedClaim) => JSON.stringify([claim.owner, claim.operation, claim.key, claim.resource, claim.finalized]);
   if (!sameSet(manifest.claims.map(claimKey), observed.claims.map(claimKey))) throw new Error("cleanup claim manifest mismatch");
   return "delete";
+}
+
+export function assertWorkerPurgeScope(manifest: FixtureManifest, expected: readonly ExpectedEntry[], registrations: readonly PurgeRegistration[], observed: FixtureObservation): WorkerPurgeScope {
+  const eligible: string[] = [];
+  const registered = new Set<string>();
+  for (const registration of registrations) {
+    const row = expected.find((entry) => entry.id === registration.id);
+    if (!row || registration.owner !== manifest.owner.id || row.owner !== registration.owner || row.version !== registration.version || row.lifecycle === "active" || registered.has(row.id)) throw new Error("purge registration tuple mismatch");
+    const retained = observed.rows.find((entry) => entry.id === row.id);
+    if (retained && (retained.undoExpiresAt === null || instant(retained.undoExpiresAt) !== registration.expiresAt)) throw new Error("purge registration expiry mismatch");
+    registered.add(row.id);
+    if (registration.expiresAt < instant(observed.observedAt)) eligible.push(row.id);
+  }
+  if (!observed.owner) {
+    assertRows([], observed.rows);
+    return { action: assertCleanupScope(manifest, observed), eligible };
+  }
+  const missing = eligible.filter((id) => !observed.entries.includes(id));
+  const action = assertCleanupScope({ ...manifest, entries: manifest.entries.filter((id) => !missing.includes(id)) }, observed);
+  assertRows(expected.map((row) => missing.includes(row.id) ? { ...row, lifecycle: "purged" } : row), observed.rows);
+  return { action, eligible };
 }

@@ -885,6 +885,16 @@
           "checks": [
             "live.expiry-worker-replay"
           ]
+        },
+        {
+          "id": "C-T10-clause-3",
+          "text": "preregistered deleted expiry permits only eligible absence and keeps surviving rows exact",
+          "checks": [
+            "unit.worker-purge.1",
+            "unit.worker-purge.2",
+            "unit.worker-purge.3",
+            "unit.worker-purge.4"
+          ]
         }
       ]
     },
@@ -1032,6 +1042,14 @@
             "compiler.control.3",
             "compiler.control.4",
             "compiler.export-safety"
+          ]
+        },
+        {
+          "id": "C-T16-clause-3",
+          "text": "worker purge preserves exact owner resources claims and repeat-safe orphan refusal",
+          "checks": [
+            "unit.worker-purge.5",
+            "unit.worker-purge.6"
           ]
         }
       ]
@@ -2132,6 +2150,54 @@
       "source": "apps/backend/test/ft17_acceptance_check.mjs",
       "test": "safe local export paths hashes and private-material scan",
       "command": "node test/ft17_acceptance_check.mjs audit-export --export <export>"
+    },
+    {
+      "id": "unit.worker-purge.1",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "accepts only the preregistered expired disappearance rejected by the former exact set check",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.worker-purge.2",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "checks every field of expired rows still present before the worker runs",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.worker-purge.3",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "refuses missing active, unregistered, unexpired and exact-expiry rows",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.worker-purge.4",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "refuses registration owner, identity, version, lifecycle and duplicate corruption",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.worker-purge.5",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "keeps all owner, account, category and claim guards exact after purge",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.worker-purge.6",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "accepts empty cleanup twice and rejects orphan rows with an absent owner",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
     }
   ],
   "acceptance": [

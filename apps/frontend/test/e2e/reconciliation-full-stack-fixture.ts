@@ -10,15 +10,16 @@ import { isReconciliationResult } from "@/features/transactions/reconciliation/a
 import { isIncomeCategoryList, isExpenseCategoryList, isTransactionPage } from "@/features/transactions/api/contract";
 import { resolveAPIRequestTarget } from "./request-target";
 import { chooseDate, chooseTime } from "./controls";
-import { adjustmentFor, assertAccounts, assertCleanupScope, assertRows, balanceAt, instant, isoInstant, planReconciliation, type AccountExpectation, type CleanupObservation, type ExpectedEntry, type ExpectedReceipt, type FixtureManifest } from "./reconciliation-full-stack-oracle";
+import { adjustmentFor, assertAccounts, assertCleanupScope, assertRows, assertWorkerPurgeScope, balanceAt, instant, isoInstant, planReconciliation, type AccountExpectation, type ExpectedEntry, type ExpectedReceipt, type FixtureManifest, type PurgeRegistration } from "./reconciliation-full-stack-oracle";
 
 const root = resolve(process.cwd(), "../..");
 const origin = "https://preview.finance-tracker.localhost";
-const rowSchema = z.object({ id: z.uuid(), owner: z.uuid(), kind: z.string(), amount: z.string(), at: z.string(), source: z.uuid().nullable(), destination: z.uuid().nullable(), category: z.uuid().nullable(), reason: z.string().nullable(), version: z.number().int(), deleted: z.boolean() });
+const rowSchema = z.object({ id: z.uuid(), owner: z.uuid(), kind: z.string(), amount: z.string(), at: z.string(), source: z.uuid().nullable(), destination: z.uuid().nullable(), category: z.uuid().nullable(), reason: z.string().nullable(), version: z.number().int(), deleted: z.boolean(), undoExpiresAt: z.string().nullable() });
 const accountSchema = z.object({ id: z.uuid(), owner: z.uuid(), opening: z.string(), trackingStart: z.string(), version: z.number().int(), firstUsed: z.boolean() });
 const claimSchema = z.object({ owner: z.uuid(), operation: z.string(), key: z.string(), resource: z.uuid().nullable(), finalized: z.boolean() });
 const ownerSchema = z.object({ id: z.uuid(), username: z.string(), email: z.string() });
 const cleanupSchema = z.object({ owner: ownerSchema.nullable(), accounts: z.array(z.uuid()), categories: z.array(z.uuid()), entries: z.array(z.uuid()), claims: z.array(claimSchema) });
+const fixtureObservationSchema = cleanupSchema.extend({ rows: z.array(rowSchema), observedAt: z.string() });
 const targetSchema = z.object({ runtimeRoot: z.string(), origin: z.literal(origin), project: z.literal("finance-tracker-backend"), configFile:z.string(), database: z.literal("finance_preview"), schema: z.literal("public"), migration: z.number().int(), sourceCommit: z.string().regex(/^[0-9a-f]{40}$/), productionInputHash: z.string().regex(/^[0-9a-f]{64}$/), services: z.array(z.object({ service: z.string(), container: z.string(), image: z.string() })) }).strict();
 type Target = z.infer<typeof targetSchema>;
 type ProofKind = "https-api-db" | "https-browser" | "controlled-delivery-loss" | "controlled-ui-response" | "fixture-isolation";
@@ -61,6 +62,7 @@ class ReconciliationFixture {
   readonly intents: Intent[] = [];
   readonly accounts: AccountExpectation[] = [];
   readonly entries: ExpectedEntry[] = [];
+  readonly deletions = new Map<string, PurgeRegistration>();
   readonly archived = new Set<string>();
   readonly checks: Check[] = [];
   readonly marker = `FT17C ${this.runId.slice(0, 8)}`;
@@ -103,7 +105,7 @@ class ReconciliationFixture {
   async journal() {
     await mkdir(this.output, { recursive: true });
     const path = resolve(this.output, "private-manifest.json");
-    await writeFile(`${path}.tmp`, JSON.stringify({ runId: this.runId, target: this.target, identities: this.identities, intents: this.intents, accounts:this.accounts, entries:this.entries }, (_key,value)=>typeof value==="bigint"?value.toString():value, 2), { mode: 0o600 });
+    await writeFile(`${path}.tmp`, JSON.stringify({ runId: this.runId, target: this.target, identities: this.identities, intents: this.intents, accounts:this.accounts, entries:this.entries, deletions:[...this.deletions.values()], baseline:this.baseline }, (_key,value)=>typeof value==="bigint"?value.toString():value, 2), { mode: 0o600 });
     await rename(`${path}.tmp`, path);
   }
   checkpoint(id: string, proofKind: ProofKind, facts: Record<string, string | number | boolean> = {}, limitations: string[] = []) {
@@ -217,14 +219,21 @@ class ReconciliationFixture {
   async delete(page:Page,identity:Identity,entry:ExpectedEntry):Promise<Deletion> {
     const intent=await this.plan(identity,"DELETE",`/api/transactions/${entry.id}`,{version:entry.version});
     const wire=await this.send(page,intent); ensure(wire.status===200,"delete-status");
-    const result=z.object({undoToken:z.string().min(1),undoExpiresAt:z.string(),serverTime:z.string()}).parse(wire.payload);
-    ensure(instant(result.undoExpiresAt)-instant(result.serverTime)<=BigInt("10000000") && instant(result.undoExpiresAt)>instant(result.serverTime),"undo-live-window");
-    entry.lifecycle="deleted"; entry.version++; intent.outcome="bound"; await this.journal(); this.assertLedger(identity); return {entry,undoToken:result.undoToken,expiresAt:instant(result.undoExpiresAt)};
+    const result=this.bindDeletion(identity,entry,wire.payload);intent.outcome="bound"; await this.journal(); this.assertLedger(identity); return result;
+  }
+  bindDeletion(identity:Identity,entry:ExpectedEntry,payload:unknown):Deletion {
+    const result=z.object({undoToken:z.string().min(1),undoExpiresAt:z.string(),serverTime:z.string()}).parse(payload);
+    const expiresAt=instant(result.undoExpiresAt),serverTime=instant(result.serverTime);
+    ensure(entry.owner===this.owner(identity).id&&entry.lifecycle==="active"&&!this.deletions.has(entry.id),"delete-registered-active-owner");
+    ensure(expiresAt-serverTime<=BigInt("10000000")&&expiresAt>serverTime,"undo-live-window");
+    entry.lifecycle="deleted";entry.version++;
+    this.deletions.set(entry.id,{id:entry.id,owner:entry.owner,version:entry.version,expiresAt});
+    return {entry,undoToken:result.undoToken,expiresAt};
   }
   async undo(page:Page,identity:Identity,deletion:Deletion,expectedStatus=200) {
     const intent=await this.plan(identity,"POST","/api/transactions/undo",{undoToken:deletion.undoToken});
     const wire=await this.send(page,intent); ensure(wire.status===expectedStatus,"undo-status");
-    if(expectedStatus===200) { deletion.entry.lifecycle="active"; deletion.entry.version++; intent.outcome="bound"; } else intent.outcome="rejected";
+    if(expectedStatus===200) { deletion.entry.lifecycle="active"; deletion.entry.version++;this.deletions.delete(deletion.entry.id); intent.outcome="bound"; } else intent.outcome="rejected";
     await this.journal(); this.assertLedger(identity);
   }
   async uiReconciliation(page:Page,identity:Identity,account:AccountExpectation,actual:bigint,reason:string,expectedAt:bigint,loss=false):Promise<UIFlow> {
@@ -262,12 +271,11 @@ class ReconciliationFixture {
     ensure(intent.key && intent.operation,"ordinary-claim"); owner.manifest.claims.push({owner:owner.id,operation:intent.operation,key:intent.key,resource:result.id,finalized:true}); intent.outcome="bound"; intent.resource=result.id; await this.journal(); this.assertLedger(identity); return bound;
   }
   rows(identity: Identity) {
-    return z.array(rowSchema).parse(this.json(`SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'owner',user_id,'kind',type,'amount',amount_minor::text,'at',to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'source',source_account_id,'destination',destination_account_id,'category',category_id,'reason',note,'version',version,'deleted',deleted_at IS NOT NULL) ORDER BY id),'[]') FROM transactions WHERE user_id=${literal(this.owner(identity).id)};`));
+    return z.array(rowSchema).parse(this.json(`SELECT ${this.rowObservationSQL(`user_id=${literal(this.owner(identity).id)}`)};`));
   }
   assertLedger(identity: Identity) {
     const owner=this.owner(identity);
-    ensure(assertCleanupScope(owner.manifest,this.cleanupObservation(identity))==="delete","complete-owned-resource-claim-manifest");
-    assertRows(this.entries.filter((row)=>row.owner===owner.id),this.rows(identity));
+    ensure(assertWorkerPurgeScope(owner.manifest,this.entries.filter((row)=>row.owner===owner.id),this.deletionRegistrations(identity),this.cleanupObservation(identity)).action==="delete","complete-owned-resource-claim-manifest");
     const accounts=z.array(accountSchema).parse(this.json(`SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'owner',user_id,'opening',opening_balance_minor::text,'trackingStart',tracking_start_date::text,'version',version,'firstUsed',first_used_at IS NOT NULL) ORDER BY id),'[]') FROM accounts WHERE user_id=${literal(owner.id)};`));
     assertAccounts(this.accounts.filter((row)=>row.owner===owner.id),accounts);
     for(const account of accounts) {
@@ -283,11 +291,22 @@ class ReconciliationFixture {
       const observed=values.find((row)=>row.id===account.id); ensure(observed && BigInt(observed.balanceMinor)===balanceAt(account,this.entries,instant(new Date().toISOString())),"independent-current-balance");
     }
   }
-  cleanupObservation(identity:Identity):CleanupObservation {
+  cleanupObservation(identity:Identity) {
+    return fixtureObservationSchema.parse(this.json(this.cleanupObservationSQL(identity,true)));
+  }
+  private deletionRegistrations(identity:Identity) {
+    const owner=this.owner(identity).id;
+    return [...this.deletions.values()].filter((registration)=>registration.owner===owner||this.entries.some((entry)=>entry.owner===owner&&entry.id===registration.id));
+  }
+  private cleanupObservationSQL(identity:Identity,includeClock:boolean) {
     const owner=this.owner(identity);
     const registered=(ids:string[])=>ids.length?` OR id IN (${ids.map(literal).join(",")})`:"";
+    const entryIds=[...new Set([...owner.manifest.entries,...this.entries.filter((entry)=>entry.owner===owner.id).map((entry)=>entry.id)])];
     const tuples=owner.manifest.claims.map((claim)=>`(user_id=${literal(claim.owner)} AND operation=${literal(claim.operation)} AND idempotency_key=${literal(claim.key)})`).join(" OR ");
-    return cleanupSchema.parse(this.json(`SELECT jsonb_build_object('owner',(SELECT jsonb_build_object('id',id,'username',username,'email',email) FROM users WHERE id=${literal(owner.id)}),'accounts',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM accounts WHERE user_id=${literal(owner.id)}${registered(owner.manifest.accounts)}),'categories',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM categories WHERE user_id=${literal(owner.id)}${registered(owner.manifest.categories)}),'entries',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM transactions WHERE user_id=${literal(owner.id)}${registered(owner.manifest.entries)}),'claims',(SELECT COALESCE(jsonb_agg(jsonb_build_object('owner',user_id,'operation',operation,'key',idempotency_key,'resource',resource_id,'finalized',response_metadata<>'{}'::jsonb) ORDER BY operation,idempotency_key),'[]') FROM idempotency_records WHERE user_id=${literal(owner.id)}${tuples?` OR ${tuples}`:""}));`));
+    return `SELECT jsonb_build_object('owner',(SELECT jsonb_build_object('id',id,'username',username,'email',email) FROM users WHERE id=${literal(owner.id)}),'accounts',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM accounts WHERE user_id=${literal(owner.id)}${registered(owner.manifest.accounts)}),'categories',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM categories WHERE user_id=${literal(owner.id)}${registered(owner.manifest.categories)}),'entries',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM transactions WHERE user_id=${literal(owner.id)}${registered(entryIds)}),'claims',(SELECT COALESCE(jsonb_agg(jsonb_build_object('owner',user_id,'operation',operation,'key',idempotency_key,'resource',resource_id,'finalized',response_metadata<>'{}'::jsonb) ORDER BY operation,idempotency_key),'[]') FROM idempotency_records WHERE user_id=${literal(owner.id)}${tuples?` OR ${tuples}`:""}),'rows',${this.rowObservationSQL(`user_id=${literal(owner.id)}${registered(entryIds)}`)}${includeClock?`, 'observedAt',to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`:""})`;
+  }
+  private rowObservationSQL(scope:string) {
+    return `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'owner',user_id,'kind',type,'amount',amount_minor::text,'at',to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'source',source_account_id,'destination',destination_account_id,'category',category_id,'reason',note,'version',version,'deleted',deleted_at IS NOT NULL,'undoExpiresAt',CASE WHEN undo_expires_at IS NULL THEN NULL ELSE to_char(undo_expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END) ORDER BY id),'[]') FROM transactions WHERE ${scope})`;
   }
   async recoverPlannedCreates(identity:Identity) {
     const owner=this.owner(identity);
@@ -340,10 +359,19 @@ class ReconciliationFixture {
       }
       await this.recoverPlannedCreates(identity);
       const owner=this.owner(identity), observation=this.cleanupObservation(identity);
-      if(assertCleanupScope(owner.manifest,observation)==="absent") continue;
-      const guard=literal(JSON.stringify(observation));
+      const registrations=this.deletionRegistrations(identity);
+      const scope=assertWorkerPurgeScope(owner.manifest,this.entries.filter((row)=>row.owner===owner.id),registrations,observation);
+      if(scope.action==="absent") continue;
+      const guard=literal(JSON.stringify(observation)),registered=literal(JSON.stringify(registrations.map((row)=>({id:row.id,expiresAt:isoInstant(row.expiresAt)}))));
       this.sql(`BEGIN; LOCK TABLE users,accounts,categories,transactions,idempotency_records IN SHARE ROW EXCLUSIVE MODE;
-DO $$ BEGIN IF (SELECT jsonb_build_object('owner',(SELECT jsonb_build_object('id',id,'username',username,'email',email) FROM users WHERE id=${literal(owner.id)}),'accounts',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM accounts WHERE user_id=${literal(owner.id)}),'categories',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM categories WHERE user_id=${literal(owner.id)}),'entries',(SELECT COALESCE(jsonb_agg(id ORDER BY id),'[]') FROM transactions WHERE user_id=${literal(owner.id)}),'claims',(SELECT COALESCE(jsonb_agg(jsonb_build_object('owner',user_id,'operation',operation,'key',idempotency_key,'resource',resource_id,'finalized',response_metadata<>'{}'::jsonb) ORDER BY operation,idempotency_key),'[]') FROM idempotency_records WHERE user_id=${literal(owner.id)})))<>${guard}::jsonb THEN RAISE EXCEPTION 'fixture changed after guard'; END IF; END $$;
+DO $$ DECLARE actual jsonb; expected jsonb := ${guard}::jsonb-'observedAt'; candidate text; BEGIN
+actual := (${this.cleanupObservationSQL(identity,false)});
+FOR candidate IN SELECT id FROM jsonb_to_recordset(${registered}::jsonb) AS registration(id text,"expiresAt" text) WHERE "expiresAt"::timestamptz<clock_timestamp() LOOP
+IF NOT (actual->'entries' ? candidate) THEN
+expected := jsonb_set(expected,'{entries}',(SELECT COALESCE(jsonb_agg(value ORDER BY value),'[]') FROM jsonb_array_elements(expected->'entries') WHERE value<>to_jsonb(candidate)));
+expected := jsonb_set(expected,'{rows}',(SELECT COALESCE(jsonb_agg(value ORDER BY value->>'id'),'[]') FROM jsonb_array_elements(expected->'rows') WHERE value->>'id'<>candidate));
+END IF; END LOOP;
+IF actual<>expected THEN RAISE EXCEPTION 'fixture changed after guard'; END IF; END $$;
 DELETE FROM idempotency_records WHERE user_id=${literal(owner.id)}; DELETE FROM transactions WHERE user_id=${literal(owner.id)}; DELETE FROM accounts WHERE user_id=${literal(owner.id)}; DELETE FROM categories WHERE user_id=${literal(owner.id)}; DELETE FROM sessions WHERE user_id=${literal(owner.id)}; DELETE FROM security_events WHERE user_id=${literal(owner.id)}; DELETE FROM users WHERE id=${literal(owner.id)} AND username=${literal(identity.username)} AND email=${literal(identity.email)}; COMMIT;`);
       ensure(assertCleanupScope(owner.manifest,this.cleanupObservation(identity))==="absent","cleanup-empty");
     }
@@ -597,11 +625,11 @@ async function lifecycleJourney(f:ReconciliationFixture,page:Page,owner:Identity
   const deleteIntent=await f.plan(owner,"DELETE",`/api/transactions/${negativeEntry.id}`,{version:negativeEntry.version});
   const deleteResponse=page.waitForResponse((response)=>response.url().endsWith(deleteIntent.path)&&response.request().method()==="DELETE");
   await page.getByRole("button",{name:"ลบ Adjustment ที่บันทึก",exact:true}).focus();await page.keyboard.press("Enter");
-  await expect(page.getByRole("button",{name:"ยกเลิก",exact:true})).toBeFocused();await page.keyboard.press("Tab");await expect(page.getByRole("button",{name:"ยืนยันลบ",exact:true})).toBeFocused();await page.keyboard.press("Enter");const deletedResponse=await deleteResponse;ensure(deletedResponse.status()===200,"ui-delete");const uiDeleted=z.object({undoToken:z.string().min(1)}).parse(await deletedResponse.json());negativeEntry.lifecycle="deleted";negativeEntry.version++;deleteIntent.outcome="bound";await f.journal();f.assertLedger(owner);await f.replay(page,negative);
+  await expect(page.getByRole("button",{name:"ยกเลิก",exact:true})).toBeFocused();await page.keyboard.press("Tab");await expect(page.getByRole("button",{name:"ยืนยันลบ",exact:true})).toBeFocused();await page.keyboard.press("Enter");const deletedResponse=await deleteResponse;ensure(deletedResponse.status()===200,"ui-delete");const uiDeleted=f.bindDeletion(owner,negativeEntry,await deletedResponse.json());deleteIntent.outcome="bound";await f.journal();f.assertLedger(owner);await f.replay(page,negative);
   const undo=page.locator(`button[aria-describedby="undo-summary-${negativeEntry.id}"]`);await expect(undo).toBeEnabled();
   await f.reconcile(page,owner,cash,BigInt("0"),instant(new Date().toISOString()),`${f.marker} after-delete`);await f.assertBalances(page,owner);
   const undoIntent=await f.plan(owner,"POST","/api/transactions/undo",{undoToken:uiDeleted.undoToken});
-  const undoResponse=page.waitForResponse((response)=>response.url().endsWith(undoIntent.path)&&response.request().method()==="POST");await undo.focus();await page.keyboard.press("Enter");const restoredResponse=await undoResponse;ensure(restoredResponse.status()===200&&z.object({undoToken:z.literal(uiDeleted.undoToken)}).safeParse(JSON.parse(restoredResponse.request().postData()??"null")).success,"ui-undo-declared-capability");negativeEntry.lifecycle="active";negativeEntry.version++;undoIntent.outcome="bound";await f.journal();f.assertLedger(owner);await f.assertBalances(page,owner);await f.replay(page,negative);await page.reload();await f.assertBalances(page,owner);
+  const undoResponse=page.waitForResponse((response)=>response.url().endsWith(undoIntent.path)&&response.request().method()==="POST");await undo.focus();await page.keyboard.press("Enter");const restoredResponse=await undoResponse;ensure(restoredResponse.status()===200&&z.object({undoToken:z.literal(uiDeleted.undoToken)}).safeParse(JSON.parse(restoredResponse.request().postData()??"null")).success,"ui-undo-declared-capability");negativeEntry.lifecycle="active";negativeEntry.version++;f.deletions.delete(negativeEntry.id);undoIntent.outcome="bound";await f.journal();f.assertLedger(owner);await f.assertBalances(page,owner);await f.replay(page,negative);await page.reload();await f.assertBalances(page,owner);
   f.checkpoint("live.delete-undo","https-browser",{bothSigns:true,ordinaryAdditiveUndoAfterNewReconciliation:true,exactVersions:true,keyboardDeleteUndo:true,reload:true,originalReplayAfterEveryStage:true});
 
   const markerAccount=await f.account(page,owner,"first-used",BigInt("100"),tracking);
