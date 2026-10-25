@@ -123,6 +123,8 @@ FT-13 แยกเป็น [FT-13A / PAR-192](https://linear.app/parinyadagon/i
 | `FT-18` | Financial Account lifecycle หลังมีธุรกรรม: edit guards, archive/unarchive และ delete eligibility | `FT-09`, `FT-16`, `FT-17` | กฎบัญชี active สุดท้าย, ชื่อชน, archived references, ยอดตั้งต้น/วันที่เริ่มติดตาม และคำเตือนครบ; ประวัติและยอดคงเดิม; mutation พร้อมกันไม่ทำให้ invariant หลุด |
 | `FT-19` | Category lifecycle: สร้าง ปรับแต่ง archive/unarchive และ delete eligibility | `FT-11`, `FT-13`, `FT-14` | หมวดระบบและ uniqueness ถูกบังคับ; รายการใหม่/เก่ารองรับ archived references ตาม PRD; validation และ concurrent category/transaction mutation ผ่าน; budget interaction ตรวจร่วมกับ `FT-21`–`FT-22` |
 
+FT-17A/B มี Backend/UI แล้ว. C เพิ่มเครื่องมือตรวจรับ 54 cases กับ independent money/row/version oracle และ native lock/failure proofs ตาม [FT-17 validation](ft-17-validation.md). Parent ยังเปิดจน current evidence และ owner aggregate acceptance ครบ ไม่ใช้การมี source tests หรือ green CI ขณะพัก runtime แทนการตรวจรับ
+
 ### E. Dashboard, Budget และ Reports — 21–25 ก.ย.
 
 อ้างอิง `DASH-*`, `BUD-*`, `REP-*`, `SET-*` และ workflows [Budget](workflows/12-budget/README.md), [Dashboard/Reports](workflows/14-dashboard-reports/README.md)

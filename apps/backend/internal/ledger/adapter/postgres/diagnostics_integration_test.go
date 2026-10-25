@@ -344,30 +344,46 @@ func TestFIX07ActualIdempotencyDeadlockPreservesVictimCause(t *testing.T) {
 		t.Fatal("second claim failed")
 	}
 	type outcome struct {
-		victim bool
-		err    error
+		transactionA bool
+		err          error
 	}
 	results := make(chan outcome, 2)
-	go func() { _, err := sa.Claim(ctx, second); results <- outcome{true, err} }()
-	go func() { _, err := sb.Claim(ctx, first); results <- outcome{false, err} }()
-	select {
-	case failed := <-results:
-		assertFIX07Diagnostic(t, failed.err, "idempotency.claim", "deadlock", "40P01")
-		if failed.victim {
-			_ = a.Rollback()
-		} else {
-			_ = b.Rollback()
+	survivorDelivered := make(chan struct{})
+	deliver := func(transactionA bool, err error) {
+		if err != nil {
+			select {
+			case <-survivorDelivered:
+			case <-ctx.Done():
+			}
 		}
-	case <-ctx.Done():
-		t.Fatal("real deadlock did not resolve")
+		results <- outcome{transactionA, err}
+		if err == nil {
+			close(survivorDelivered)
+		}
 	}
-	select {
-	case survivor := <-results:
-		if survivor.err != nil {
-			t.Fatal("survivor failed after victim rollback")
+	go func() { _, err := sa.Claim(ctx, second); deliver(true, err) }()
+	go func() { _, err := sb.Claim(ctx, first); deliver(false, err) }()
+	victims, survivors := 0, 0
+	for range 2 {
+		select {
+		case result := <-results:
+			if result.err == nil {
+				survivors++
+				continue
+			}
+			victims++
+			assertFIX07Diagnostic(t, result.err, "idempotency.claim", "deadlock", "40P01")
+			if result.transactionA {
+				_ = a.Rollback()
+			} else {
+				_ = b.Rollback()
+			}
+		case <-ctx.Done():
+			t.Fatal("real deadlock outcomes did not both finish")
 		}
-	case <-ctx.Done():
-		t.Fatal("survivor did not finish")
+	}
+	if victims != 1 || survivors != 1 {
+		t.Fatal("deadlock requires exactly one 40P01 victim and one successful survivor")
 	}
 	_ = a.Rollback()
 	_ = b.Rollback()
