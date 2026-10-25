@@ -1049,7 +1049,9 @@
           "text": "worker purge preserves exact owner resources claims and repeat-safe orphan refusal",
           "checks": [
             "unit.worker-purge.5",
-            "unit.worker-purge.6"
+            "unit.worker-purge.6",
+            "unit.resource-owner.1",
+            "unit.resource-owner.2"
           ]
         }
       ]
@@ -2197,6 +2199,22 @@
       "proofKind": "unit",
       "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
       "test": "accepts empty cleanup twice and rejects orphan rows with an absent owner",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.resource-owner.1",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "refuses account and category ownership changes without changing the expected manifest",
+      "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
+    },
+    {
+      "id": "unit.resource-owner.2",
+      "runner": "vitest",
+      "proofKind": "unit",
+      "source": "apps/frontend/test/reconciliation-full-stack-oracle.test.ts",
+      "test": "refuses missing duplicate extra and orphan resource-owner bindings",
       "command": "corepack pnpm exec vitest run features/transactions/reconciliation features/transactions/edit/adjustment-reason-content.test.tsx features/transactions/income/income-page-content.test.tsx features/transactions/expense/expense-page-content.test.tsx features/transactions/transfer/transfer-page-content.test.tsx features/transactions/lifecycle/transaction-read-state.test.ts test/reconciliation-full-stack-oracle.test.ts lib/api/browser.test.ts --reporter=json --outputFile=<result>"
     }
   ],

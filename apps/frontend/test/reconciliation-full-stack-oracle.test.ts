@@ -64,7 +64,7 @@ describe("FT17C preregistered worker purge", () => {
   const row: ObservedRow = { ...observed, deleted: true, version: 2, undoExpiresAt: isoInstant(at) };
   const registration: PurgeRegistration = { id: income.id, owner: income.owner, version: 2, expiresAt: at };
   const manifest: FixtureManifest = { owner: { id: "owner", username: "par235_synthetic", email: "par235_synthetic@example.com" }, accounts: ["cash"], categories: ["category"], entries: [income.id], claims: [{ owner: "owner", operation: "reconcile_account", key: "retained", resource: income.id, finalized: true }] };
-  const snapshot: FixtureObservation = { ...manifest, rows: [row], observedAt: isoInstant(at + BigInt("1")) };
+  const snapshot: FixtureObservation = { ...manifest, rows: [row], observedAt: isoInstant(at + BigInt("1")), accountOwners: [{ id: "cash", owner: "owner" }], categoryOwners: [{ id: "category", owner: "owner" }] };
   const purged: FixtureObservation = { ...snapshot, entries: [], rows: [] };
 
   it("accepts only the preregistered expired disappearance rejected by the former exact set check", () => {
@@ -102,7 +102,8 @@ describe("FT17C preregistered worker purge", () => {
   it("keeps all owner, account, category and claim guards exact after purge", () => {
     expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...purged, owner: { ...manifest.owner, email: "foreign@example.com" } })).toThrow("cleanup identity tuple mismatch");
     for (const resource of ["accounts", "categories", "entries"] as const) {
-      expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...purged, [resource]: [...purged[resource], "extra"] })).toThrow("cleanup resource manifest mismatch");
+      const corrupt = { ...purged, [resource]: [...purged[resource], "extra"], accountOwners: resource === "accounts" ? [...purged.accountOwners, { id: "extra", owner: "owner" }] : purged.accountOwners, categoryOwners: resource === "categories" ? [...purged.categoryOwners, { id: "extra", owner: "owner" }] : purged.categoryOwners };
+      expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], corrupt)).toThrow("cleanup resource manifest mismatch");
     }
     for (const claims of [[], [...manifest.claims, { ...manifest.claims[0], key: "extra" }], [{ ...manifest.claims[0], owner: "foreign" }], [{ ...manifest.claims[0], operation: "create_income" }], [{ ...manifest.claims[0], resource: null }], [{ ...manifest.claims[0], finalized: false }]]) {
       expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...purged, claims })).toThrow("cleanup claim manifest mismatch");
@@ -111,8 +112,25 @@ describe("FT17C preregistered worker purge", () => {
     expect(() => assertWorkerPurgeScope({ ...manifest, entries: [] }, [{ ...deleted, lifecycle: "purged" }], [registration], { ...snapshot, rows: [{ ...row, owner: "foreign" }] })).toThrow("cleanup resource manifest mismatch");
   });
 
+  it("refuses account and category ownership changes without changing the expected manifest", () => {
+    const before = structuredClone(manifest);
+    for (const resource of ["accountOwners", "categoryOwners"] as const) {
+      expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...snapshot, [resource]: snapshot[resource].map((item) => ({ ...item, owner: "foreign" })) })).toThrow("cleanup resource owner mismatch");
+      expect(manifest).toEqual(before);
+    }
+  });
+
+  it("refuses missing duplicate extra and orphan resource-owner bindings", () => {
+    for (const resource of ["accountOwners", "categoryOwners"] as const) {
+      for (const bindings of [[], [...snapshot[resource], ...snapshot[resource]], [...snapshot[resource], { id: "extra", owner: "owner" }]]) {
+        expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...snapshot, [resource]: bindings })).toThrow("cleanup resource owner binding mismatch");
+      }
+    }
+    expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...purged, owner: null, accounts: [], categories: [], claims: [] })).toThrow("cleanup resource owner binding mismatch");
+  });
+
   it("accepts empty cleanup twice and rejects orphan rows with an absent owner", () => {
-    const empty: FixtureObservation = { ...purged, owner: null, accounts: [], categories: [], claims: [] };
+    const empty: FixtureObservation = { ...purged, owner: null, accounts: [], categories: [], claims: [], accountOwners: [], categoryOwners: [] };
     expect(assertWorkerPurgeScope(manifest, [deleted], [registration], empty).action).toBe("absent");
     expect(assertWorkerPurgeScope(manifest, [deleted], [registration], empty).action).toBe("absent");
     expect(() => assertWorkerPurgeScope(manifest, [deleted], [registration], { ...empty, rows: [row] })).toThrow("row identity set mismatch");

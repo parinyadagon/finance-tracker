@@ -75,7 +75,8 @@ export type CleanupObservation = {
 };
 type PurgeDeadline = { expiresAt: bigint };
 export type PurgeRegistration = Pick<ExpectedEntry, "id" | "owner" | "version"> & PurgeDeadline;
-type FixtureLedgerObservation = { rows: ObservedRow[]; observedAt: string };
+export type ResourceOwner = { id: string; owner: string };
+type FixtureLedgerObservation = { rows: ObservedRow[]; observedAt: string; accountOwners: ResourceOwner[]; categoryOwners: ResourceOwner[] };
 export type FixtureObservation = CleanupObservation & FixtureLedgerObservation;
 type WorkerPurgeScope = { action: "delete" | "absent"; eligible: string[] };
 const minimum = -(BigInt("1") << BigInt("63")), maximum = (BigInt("1") << BigInt("63")) - BigInt("1");
@@ -178,6 +179,8 @@ export function assertCleanupScope(manifest: FixtureManifest, observed: CleanupO
 }
 
 export function assertWorkerPurgeScope(manifest: FixtureManifest, expected: readonly ExpectedEntry[], registrations: readonly PurgeRegistration[], observed: FixtureObservation): WorkerPurgeScope {
+  if (!sameSet(observed.accounts, observed.accountOwners.map((resource) => resource.id)) || !sameSet(observed.categories, observed.categoryOwners.map((resource) => resource.id))) throw new Error("cleanup resource owner binding mismatch");
+  if ([...observed.accountOwners, ...observed.categoryOwners].some((resource) => resource.owner !== manifest.owner.id)) throw new Error("cleanup resource owner mismatch");
   const eligible: string[] = [];
   const registered = new Set<string>();
   for (const registration of registrations) {
