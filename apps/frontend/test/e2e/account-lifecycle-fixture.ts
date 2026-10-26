@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { ManagedAccountResponse, ManagedAccountsResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { isAccountSummary, isManagedAccounts } from "@/lib/api/account";
 import { isTransactionDetail } from "@/lib/api/transaction";
+import { isExpenseResponse, isIncomeResponse, isTransferResponse } from "@/features/transactions/api/contract";
 import { chooseOption } from "./controls";
 import { resolveAPIRequestTarget } from "./request-target";
 import { assertLiteralAccounts, verifyOracleControls, type LiteralAccount } from "./account-lifecycle-oracle";
@@ -256,7 +257,9 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     await page.goto("/settings/accounts"); await page.getByRole("button", { name: `เก็บบัญชี ${positive.name}`, exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText("ยอดไม่เป็นศูนย์");
     const income = await fixture.send(page, { method: "POST", path: "/api/transactions/income", key: randomUUID(), body: { destinationAccountId: positive.id, categoryId: category.income.id, amountMinor: "500", note: `${fixture.marker} balance change`, occurredAt: new Date().toISOString() } });
-    ensure(income.status === 201 && isTransactionDetail(income.payload), "real balance transaction");
+    ensure(income.status === 201 && isIncomeResponse(income.payload), "real balance transaction receipt");
+    const incomeDetail = await fixture.read(page, `/api/transactions/${income.payload.id}`);
+    ensure(isTransactionDetail(incomeDetail), "real balance transaction detail");
     expect(await fixture.read(page, "/api/transactions/form-preferences?type=income")).toMatchObject({ lastAccountId: positive.id });
     fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1500", version: 1, archived: false });
     const conflict = page.waitForResponse((response) => response.url().endsWith(`/api/accounts/${positive.id}/archive`) && response.status() === 409);
@@ -283,7 +286,7 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click(); await expect(page.getByLabel("ชื่อบัญชี", { exact: true })).toHaveValue(`${fixture.marker} พัก draft`); await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await fixture.uiAction(page, { ...negative, name: renamed }, "unarchive"); fixture.record("TC3.collision-rename-parked-draft", { duplicate: 422, metadataOnly: true, draftPreserved: true, explicitUnarchive: true });
     await verifyPresentation(fixture, page, { ...negative, name: renamed });
-    await verifyRemainingFlows(fixture, page, category, base, positive, { ...negative, name: renamed }, collision, income.payload);
+    await verifyRemainingFlows(fixture, page, category, base, positive, { ...negative, name: renamed }, collision, incomeDetail);
     for (const required of ["TC1.groups-lifecycle", "TC2.fresh-balance", "TC3.last-active", "TC3.collision-rename-parked-draft", "TC4.pending-focus", "TC5.version-validation-draft", "TC6.external-lifecycle", "TC7.committed-response-loss", "TC7.failed-latest", "TC7.late-session", "TC8.actual-generated-contracts", "TC9.stale-unsubmitted", "TC10.retained-income", "TC10.retained-reconciliation", "TC11.historical-references", "TC12.literal-total", "TC12.dashboard-failed-read", "TC13.shared-revision-pre-fence-read"]) ensure(fixture.checks.some((check) => check.scenario === required), `required receipt ${required}`);
     ensure(fixture.checks.filter((check) => check.scenario.startsWith("TC14.")).length === 10, "all presentation receipts");
     expect(pageErrors).toEqual([]); expect(unexpectedConsole).toEqual([]);
@@ -449,7 +452,7 @@ async function verifyHistory(fixture: LifecycleFixture, page: Page, category: Ca
   const at = new Date().toISOString();
   const expense = await fixture.send(page, { method: "POST", path: "/api/transactions/expense", key: randomUUID(), body: { sourceAccountId: positive.id, categoryId: category.expense.id, amountMinor: "100", occurredAt: at, note: `${fixture.marker} history expense` } });
   const transfer = await fixture.send(page, { method: "POST", path: "/api/transactions/transfer", key: randomUUID(), body: { sourceAccountId: positive.id, destinationAccountId: base.id, amountMinor: "50", occurredAt: at, note: `${fixture.marker} history transfer` } });
-  ensure(expense.status === 201 && isTransactionDetail(expense.payload) && transfer.status === 201 && isTransactionDetail(transfer.payload), "historical fixture transactions");
+  ensure(expense.status === 201 && isExpenseResponse(expense.payload) && transfer.status === 201 && isTransferResponse(transfer.payload), "historical fixture transaction receipts");
   const adjusted = await fixture.send(page, { method: "POST", path: `/api/accounts/${positive.id}/reconciliations`, key: randomUUID(), body: { actualBalanceMinor: "1400", occurredAt: new Date().toISOString(), reason: `${fixture.marker} history adjustment` } });
   const adjustment = z.object({ status: z.literal("created"), adjustment: z.object({ id: z.string(), version: z.literal(1) }), differenceMinor: z.literal("50") }).parse(adjusted.payload);
   fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1400", version: 3, archived: false }); fixture.expected.set(base.id, { id: base.id, balanceMinor: "50", version: 5, archived: false });
@@ -533,7 +536,7 @@ async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, 
   const categories = z.array(z.object({ id: z.string() })).parse(await fixture.read(remote, "/api/categories/income")); ensure(categories[0], "revision category");
   const note = `${fixture.marker} shared revision`;
   const created = await fixture.send(remote, { method: "POST", path: "/api/transactions/income", key: randomUUID(), body: { destinationAccountId: active.id, categoryId: categories[0].id, amountMinor: "1", occurredAt: new Date().toISOString(), note } });
-  ensure(created.status === 201 && isTransactionDetail(created.payload), "revision income"); const id = created.payload.id;
+  ensure(created.status === 201 && isIncomeResponse(created.payload), "revision income receipt"); const id = created.payload.id;
   for (const destination of ["accounts", "dashboard"] as const) {
     await page.goto(`/transactions?search=${encodeURIComponent(note)}`); const row = page.getByRole("listitem").filter({ hasText: note });
     await row.getByRole("button", { name: /^ลบรายการ/ }).click(); await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
