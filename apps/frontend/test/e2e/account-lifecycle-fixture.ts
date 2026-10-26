@@ -197,8 +197,8 @@ async function verifyPresentation(fixture: LifecycleFixture, page: Page, account
     const dialog = page.getByRole("alertdialog"); await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("มียอดติดลบ");
     await expect(dialog.getByRole("button", { name: "ยกเลิก", exact: true })).toBeFocused();
-    await page.keyboard.press("Shift+Tab"); expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-    await page.keyboard.press("Tab"); expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Shift+Tab"); await expect(dialog.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab"); await expect(dialog.getByRole("button", { name: "ยกเลิก", exact: true })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     for (const button of await dialog.getByRole("button").all()) { await button.scrollIntoViewIfNeeded(); const box = await button.boundingBox(); ensure(box, "visible button"); expect(box.height).toBeGreaterThanOrEqual(width < 768 ? 44 : 36); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width); expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 900); }
