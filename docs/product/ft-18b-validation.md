@@ -63,7 +63,7 @@ Local Preview ใช้ Sign Up attempt budget 100 ชั่วคราวเ�
 | 3 Archived total/active-only | ผ่าน | TC9/12/13 โดยไม่เพิ่ม monthly Dashboard/Budget/Reports |
 | 4 Existing behavior ไม่ regression | ผ่าน | Full runtime 3,424 tests และ TC10/11/13 actual/layered proof |
 | 5 Tests/checks/HTTPS/browser | ผ่าน | Full checks, bounded-await regression, official build/smoke, 46 receipts และ visual inspection |
-| 6 PR/evidence/docs/In Review | รอขั้นส่งตรวจ | หลักฐานหลักแนบและดาวน์โหลดกลับแล้ว รอ PR main และ final Linear/audit delivery; owner acceptance ผลรวมยังเป็น FT-18C/parent |
+| 6 PR/evidence/docs/In Review | ผ่าน | [PR #65](https://github.com/parinyadagon/finance-tracker/pull/65) ready เข้า main, หลักฐานหลักดาวน์โหลดกลับตรวจแล้ว และเอกสารผลรายข้อครบ; สถานะส่งตรวจล่าสุดอยู่ PAR-237 ส่วน owner acceptance ผลรวมยังเป็น FT-18C/parent |
 
 ## ประวัติความล้มเหลวและข้อจำกัด
 
