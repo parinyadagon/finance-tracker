@@ -19,7 +19,7 @@ const targetSchema = z.object({ namespace: z.literal("FT18B"), runtimeRoot: z.st
 type Target = z.infer<typeof targetSchema>;
 type Wire = { status: number; payload: unknown };
 type Mutation = { method: "POST" | "PATCH" | "DELETE"; path: string; body: unknown; key?: string };
-type Receipt = { scenario: string; proofKind: "actual-http-db-browser" | "controlled-network" | "fixture-isolation"; facts: Record<string, string | number | boolean> };
+type Receipt = { scenario: string; proofKind: "actual-http-db-browser" | "controlled-network" | "controlled-browser" | "fixture-isolation"; facts: Record<string, string | number | boolean> };
 type Options = { page: Page; info: TestInfo };
 type Held = { committed: Promise<Wire>; release: () => void; close: () => Promise<void>; attempts: Mutation[] };
 type Delivery = "hold" | "loss" | "protocol";
@@ -598,8 +598,10 @@ async function verifyLateSession(fixture: LifecycleFixture, page: Page, remote: 
     await page.getByRole("button", { name: `นำกลับมาใช้งาน ${base.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click();
     expect((await awaitProof(hold.committed, "late-session Unarchive commit")).status).toBe(200); fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 7, archived: false });
     expect((await fixture.send(remote, { method: "POST", path: "/api/auth/logout", body: {} })).status).toBe(204);
-    await page.getByRole("button", { name: "ออกจากระบบ", exact: true }).click(); await expect(page).toHaveURL(/\/login$/);
+    const expired = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/auth/logout" && response.request().method() === "POST", { timeout: 10_000 });
+    await page.locator('button[aria-label="ออกจากระบบ"]').evaluate((button: HTMLButtonElement) => button.click());
+    expect((await expired).status()).toBe(401); await expect(page).toHaveURL(/\/login$/);
     hold.release(); await expect(page.getByRole("alertdialog")).toHaveCount(0); await expect(page.getByText("นำบัญชีกลับมาใช้งานแล้ว", { exact: true })).toHaveCount(0);
-    fixture.record("TC7.late-session", { actualLogout: true, heldCommittedResponse: true, stateNotRevived: true });
+    fixture.record("TC7.late-session", { actualLogout: true, actualUnauthorized: 401, nativeClickDuringModal: true, heldCommittedResponse: true, stateNotRevived: true }, "controlled-browser");
   } finally { await hold.close(); }
 }
