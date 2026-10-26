@@ -421,7 +421,11 @@ async function verifyRetainedIntents(fixture: LifecycleFixture, page: Page, remo
       const balance = kind === "income" ? "125" : "200";
       expect((await fixture.send(remote, { method: "POST", path: `/api/accounts/${account.id}/archive`, body: { version: 1, acknowledgedBalanceMinor: balance } })).status).toBe(200);
       fixture.expected.set(account.id, { id: account.id, balanceMinor: balance, version: 2, archived: true });
-      if (kind === "income") await navigation.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click(); else await page.goBack();
+      if (kind === "income") await navigation.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click();
+      else {
+        const destination = (await fixture.management(remote)).accounts.find((item) => !item.archived && item.id !== account.id); ensure(destination, "active Reconciliation return route");
+        await page.locator(`a[href="/reconciliation?accountId=${destination.id}"]`).click();
+      }
       await expect(page).toHaveURL(kind === "income" ? /\/transactions\/new(?:\?|$)/ : /\/reconciliation\?accountId=/);
       await expect(selectedAccount).toHaveText(selectedLabel); await expect(selectedAccount).toBeDisabled();
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
@@ -430,9 +434,10 @@ async function verifyRetainedIntents(fixture: LifecycleFixture, page: Page, remo
       const replay = page.waitForResponse((response) => new URL(response.url()).pathname === path && response.request().method() === "POST");
       await page.getByRole("button", { name: kind === "income" ? "ตรวจผล / ลองอีกครั้ง" : "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true }).click();
       const repeated = await replay; expect(repeated.status()).toBe(201); expect(await repeated.json()).toEqual(original.payload);
+      await expect(page.getByText(kind === "income" ? "บันทึกรายรับแล้ว" : "ปรับยอดสำเร็จ", { exact: true })).toBeVisible();
       expect(held.attempts).toHaveLength(2); expect(held.attempts[1].key).toBe(held.attempts[0].key); expect(held.attempts[1].body).toEqual(held.attempts[0].body);
       expect(fixture.sql(`SELECT count(*) FROM transactions WHERE user_id=${literal(fixture.owner ?? "")} AND note=${literal(note)};`)).toBe("1");
-      fixture.record(`TC10.retained-${kind}`, { realCommit: true, spaLifetimePreserved: true, sameKey: true, sameBody: true, selectedLabelFrozen: true, selectionLocked: true, removedFromCurrentActiveOptions: true, immutableReceipt: true, rows: 1, bodyHash: hash(JSON.stringify(held.attempts[0].body)), keyHash: hash(held.attempts[0].key ?? "") });
+      fixture.record(`TC10.retained-${kind}`, { realCommit: true, spaLifetimePreserved: true, explicitReturnLink: true, sameKey: true, sameBody: true, selectedLabelFrozen: true, selectionLocked: true, removedFromCurrentActiveOptions: true, immutableReceipt: true, rows: 1, bodyHash: hash(JSON.stringify(held.attempts[0].body)), keyHash: hash(held.attempts[0].key ?? "") });
     } finally { await held.close(); }
   }
   await fixture.assertMoney(page, "฿13.25");
