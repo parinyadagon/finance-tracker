@@ -1,6 +1,6 @@
 # Frontend
 
-FT-18B เพิ่ม Accounts active/archived groups, Archive/Unarchive/Delete, archived metadata และ Dashboard total ที่รวมบัญชีที่เก็บไว้แล้ว ใช้ `useAccountsWorkspace` เป็นเจ้าของ RHF/draft/recovery และ management snapshot เดียวจาก generated validators Active-only options และ retained transaction providers คงเดิม ผล focused checks และสถานะ actual HTTPS/browser อยู่ใน [FT-18B validation](../../docs/product/ft-18b-validation.md) ซึ่งยังแยกผลที่ไม่ได้รันและ owner acceptance ไว้
+FT-18B เพิ่ม Accounts active/archived groups, Archive/Unarchive/Delete, archived metadata และ Dashboard total ที่รวมบัญชีที่เก็บไว้แล้ว ใช้ `useAccountsWorkspace` เป็นเจ้าของ RHF/draft/recovery และ management snapshot เดียวจาก generated validators Active-only options และ retained transaction providers คงเดิม ผล full checks และ actual HTTPS/browser ที่ผ่านพร้อมข้อจำกัดอยู่ใน [FT-18B validation](../../docs/product/ft-18b-validation.md) ซึ่งยังแยกผลที่ไม่ได้รันและ owner acceptance ไว้
 
 PAR-225 ย้าย Auth/CSRF/health/error response shapes ไป generated Go DTO validators แล้ว คง header correlation, safe snapshots, 204 และ state lifetime เดิม ดู [inventory, compatibility และผลตรวจ](../../docs/architecture/auth-platform-response-validation.md). Owner acceptance ของ migration รวมยังรอ.
 
