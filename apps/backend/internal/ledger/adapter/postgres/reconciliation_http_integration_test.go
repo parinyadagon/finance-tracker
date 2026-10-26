@@ -43,7 +43,126 @@ func newReconciliationHTTPFixture(t *testing.T) reconciliationHTTPFixture {
 	ledgerhttp.RegisterTransactionList(server, application.NewTransactionListService(f.repo), sessions, cookies)
 	ledgerhttp.RegisterFormPreferences(server, application.NewFormPreferencesService(f.repo), sessions, cookies)
 	ledgerhttp.RegisterReadViews(server, application.NewReadService(f.repo), sessions, cookies)
+	ledgerhttp.RegisterAccounts(server, application.NewAccountService(f.repo, f.repo), sessions, cookies)
+	ledgerhttp.RegisterAccountLifecycle(server, application.NewAccountLifecycleService(f.repo), sessions, cookies)
 	return reconciliationHTTPFixture{reconciliationFixture: f, server: server, logs: logs, other: other}
+}
+
+func TestAccountLifecycleHTTPStrictContractsOwnershipAndRecovery(t *testing.T) {
+	f := newReconciliationHTTPFixture(t)
+	other, err := application.NewAccountService(f.repo, f.repo).CreateAccount(incomeContext(t), f.owner, application.CreateAccountInput{Name: "Bank", AccountType: "bank", OpeningBalanceMinor: 200, TrackingStartDate: "2026-09-28"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/accounts/" + f.input.AccountID
+	list := decodeReconciliationHTTP[ledgerhttp.ManagedAccountsResponse](t, f.request(t, "GET", "/api/accounts/management", "owner-session", "", nil, 200))
+	if len(list.Accounts) != 2 || list.AsOf == "" {
+		t.Fatal("management snapshot contract")
+	}
+	foreign := decodeReconciliationHTTP[ledgerhttp.ManagedAccountsResponse](t, f.request(t, "GET", "/api/accounts/management", "other-session", "", nil, 200))
+	if len(foreign.Accounts) != 0 || foreign.AsOf == "" {
+		t.Fatal("management ownership")
+	}
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{"POST", base + "/archive", `{"version":1}`, 422},
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":null}`, 422},
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":"9223372036854775808"}`, 422},
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":"+0"}`, 422},
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":"1.2"}`, 422},
+		{"POST", base + "/archive", `{"version":0,"acknowledgedBalanceMinor":"-1000"}`, 422},
+		{"POST", base + "/archive", `{"version":2147483648,"acknowledgedBalanceMinor":"-1000"}`, 400},
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":"-1000","ownerId":"other"}`, 400},
+		{"POST", base + "/unarchive", `{"version":1,"archived":false}`, 400},
+		{"PATCH", base + "/archived-metadata", `{"version":1,"name":"Cash","type":"cash","openingBalanceMinor":"0"}`, 400},
+		{"PATCH", base + "/archived-metadata", `{"version":1,"name":"Cash","type":"cash","trackingStartDate":"2026-09-28"}`, 400},
+		{"DELETE", base, `{"version":1,"userId":"other"}`, 400},
+		{"DELETE", "/api/accounts/not-a-uuid", `{"version":1}`, 404},
+	} {
+		t.Run(tc.body+tc.path, func(t *testing.T) { f.request(t, tc.method, tc.path, "owner-session", "", tc.body, tc.status) })
+	}
+	for _, tc := range []struct{ method, path, body string }{
+		{"POST", base + "/archive", `{"version":1,"acknowledgedBalanceMinor":"-1000"}`},
+		{"POST", base + "/unarchive", `{"version":1}`},
+		{"PATCH", base + "/archived-metadata", `{"version":1,"name":"Cash","type":"cash"}`},
+		{"DELETE", base, `{"version":1}`},
+	} {
+		f.request(t, tc.method, tc.path, "other-session", "", tc.body, 404)
+		f.request(t, tc.method, tc.path, "", "", tc.body, 401)
+	}
+	conflict := decodeReconciliationHTTP[ledgerhttp.ManagedAccountConflictResponse](t, f.request(t, "POST", base+"/archive", "owner-session", "", `{"version":1,"acknowledgedBalanceMinor":"0"}`, 409))
+	if conflict.Reason != "balance_changed" || conflict.CurrentVersion != 1 || conflict.CurrentAccount.BalanceMinor != "-1000" || conflict.CurrentAccount.Archived || conflict.AsOf == "" || conflict.RequestID == "" {
+		t.Fatal("same-version balance conflict")
+	}
+	archived := decodeReconciliationHTTP[ledgerhttp.ManagedAccountSnapshotResponse](t, f.request(t, "POST", base+"/archive", "owner-session", "", `{"version":1,"acknowledgedBalanceMinor":"-1000"}`, 200))
+	if !archived.Account.Archived || archived.Account.Version != 2 || archived.Account.BalanceMinor != "-1000" {
+		t.Fatal("archive response")
+	}
+	stale := decodeReconciliationHTTP[ledgerhttp.ManagedAccountConflictResponse](t, f.request(t, "POST", base+"/archive", "owner-session", "", `{"version":1,"acknowledgedBalanceMinor":"0"}`, 409))
+	if stale.Reason != "version_changed" || stale.CurrentVersion != 2 || !stale.CurrentAccount.Archived {
+		t.Fatal("version precedence")
+	}
+	repeated := decodeReconciliationHTTP[ledgerhttp.ManagedAccountSnapshotResponse](t, f.request(t, "POST", base+"/archive", "owner-session", "", `{"version":2,"acknowledgedBalanceMinor":"0"}`, 200))
+	if repeated.Account != archived.Account {
+		t.Fatal("repeat response")
+	}
+	active := decodeReconciliationHTTP[[]map[string]any](t, f.request(t, "GET", "/api/accounts", "owner-session", "", nil, 200))
+	if len(active) != 1 || active[0]["id"] != other.ID || len(active[0]) != 8 {
+		t.Fatal("legacy active-only contract changed")
+	}
+	f.request(t, "PATCH", base, "owner-session", "", `{"version":2,"name":"Cash","type":"cash","openingBalanceMinor":"-1000","trackingStartDate":"2026-09-28"}`, 404)
+	renamed := decodeReconciliationHTTP[ledgerhttp.ManagedAccountSnapshotResponse](t, f.request(t, "PATCH", base+"/archived-metadata", "owner-session", "", `{"version":2,"name":" Renamed ","type":"bank"}`, 200))
+	if renamed.Account.Version != 3 || renamed.Account.Name != "Renamed" || renamed.Account.OpeningBalanceMinor != "-1000" {
+		t.Fatal("metadata mapping")
+	}
+	f.request(t, "POST", base+"/unarchive", "owner-session", "", `{"version":3}`, 200)
+	f.request(t, "POST", base+"/unarchive", "owner-session", "", `{"version":4}`, 200)
+	f.request(t, "DELETE", base, "owner-session", "", `{"version":3}`, 409)
+	f.request(t, "DELETE", base, "owner-session", "", `{"version":4}`, 204)
+	f.request(t, "DELETE", base, "owner-session", "", `{"version":4}`, 404)
+	f.request(t, "DELETE", "/api/accounts/"+other.ID, "owner-session", "", `{"version":1}`, 422)
+	for _, route := range []string{"/api/accounts/management", "/api/accounts/:id/archive", "/api/accounts/:id/unarchive", "/api/accounts/:id/archived-metadata"} {
+		if !strings.Contains(f.logs.String(), `"route":"`+route+`"`) {
+			t.Fatalf("route not safely logged %s", route)
+		}
+	}
+}
+
+func TestAccountLifecycleHTTPGlobalCSRFAndOriginGuards(t *testing.T) {
+	f := newReconciliationHTTPFixture(t)
+	for _, path := range []string{"/api/accounts/" + f.input.AccountID + "/archive", "/api/accounts/" + f.input.AccountID + "/unarchive", "/api/accounts/" + f.input.AccountID + "/archived-metadata", "/api/accounts/" + f.input.AccountID} {
+		for _, guard := range []string{"csrf", "origin"} {
+			t.Run(path+guard, func(t *testing.T) {
+				method := "POST"
+				if strings.HasSuffix(path, "metadata") {
+					method = "PATCH"
+				}
+				if strings.HasSuffix(path, f.input.AccountID) {
+					method = "DELETE"
+				}
+				r := httptest.NewRequest(method, path, strings.NewReader(`{"version":1,"acknowledgedBalanceMinor":"-1000"}`))
+				r.AddCookie(&http.Cookie{Name: "finance_session", Value: "owner-session"})
+				token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{'x'}, 32))
+				r.AddCookie(&http.Cookie{Name: "finance_csrf", Value: token})
+				r.Header.Set("Origin", "http://127.0.0.1:3000")
+				if guard == "origin" {
+					r.Header.Set("Origin", "https://attacker.example")
+					r.Header.Set("X-CSRF-Token", token)
+				}
+				response := httptest.NewRecorder()
+				f.server.ServeHTTP(response, r)
+				if response.Code != 403 {
+					t.Fatalf("guard %s %d %s", guard, response.Code, response.Body.String())
+				}
+			})
+		}
+	}
+	var count int
+	if err := f.migrator.Get(&count, `SELECT count(*) FROM accounts WHERE user_id=$1 AND archived_at IS NULL AND version=1`, f.owner); err != nil || count != 1 {
+		t.Fatal("guard mutated account", err)
+	}
 }
 func (f reconciliationHTTPFixture) request(t *testing.T, method, path, session, key string, body any, status int) *httptest.ResponseRecorder {
 	t.Helper()

@@ -37,7 +37,7 @@ flowchart TD
     Check --> Open
 ```
 
-รายละเอียด API/concurrency ด้านล่างยังเป็น source ของ workflow; Archive/Unarchive/Delete เป็นขอบเขตที่กำหนดใน PRD และไม่ได้เพิ่ม implementation ในรอบ Dialog ผลตรวจจริงดู [UI validation](../../ui-foundation-validation.md)
+Dialog เดิมยังไม่มี Archive/Unarchive/Delete UI ผลตรวจของ Dialog อยู่ใน [UI validation](../../ui-foundation-validation.md) ส่วน FT-18A เพิ่ม lifecycle Backend/API ตาม contract ด้านล่างแล้ว รายละเอียดผลตรวจและขอบเขต UI/ผลรวมที่ยังรอ FT-18B/C อยู่ใน [FT-18A validation](../../ft-18a-validation.md)
 
 ## Lifecycle State
 
@@ -58,6 +58,8 @@ stateDiagram-v2
     ActiveUsed --> Archived: Confirm warning และไม่ใช่ active account สุดท้าย
     Archived --> ActiveEmpty: Unarchive บัญชีที่ยังไม่เคยมี transaction
     Archived --> ActiveUsed: Unarchive บัญชีที่มีประวัติ
+    Archived --> Archived: Edit name/type ด้วย version ล่าสุด
+    Archived --> Deleted: Delete เมื่อไม่เคยใช้และไม่มี retained reference
     Deleted --> [*]
 ```
 
@@ -65,7 +67,7 @@ stateDiagram-v2
 
 ทุกคำสั่ง Edit, Archive, Unarchive และ Delete ส่ง version ที่อ่านล่าสุด และผ่านขั้นตอน `BEGIN → ordered account locks → fresh state/version check` เดียวกันก่อนเข้า flow ย่อยด้านล่าง หาก version ไม่ตรง ให้ ROLLBACK และตอบ `409 RESOURCE_CONFLICT` พร้อม `currentVersion` และข้อมูลล่าสุด โดยคงค่าฟอร์ม การตรวจและเขียนต้องอยู่ใน transaction เดียว; failure ใดก่อน COMMIT ต้อง ROLLBACK
 
-Account lifecycle ล็อก target account และ active accounts ของ User ตาม [Database Design](../../../database/database-design.md#transaction-locking-และ-consistency) ก่อนตรวจจำนวน active accounts และสถานะล่าสุด
+Archive/Unarchive/Delete ใช้ owner advisory fence เดียวกับ Create/Onboarding ก่อนค้น target รวม active accounts ล่าสุด แล้วล็อก ID จากน้อยไปมากตาม [Database Design](../../../database/database-design.md#transaction-locking-และ-consistency) จากนั้นอ่าน state/count/balance ด้วย statement ใหม่ Metadata ที่ไม่เปลี่ยน membership ล็อกเฉพาะ target
 
 ### Edit
 
@@ -89,13 +91,19 @@ flowchart TD
     Balance -- ใช่ --> Warn[แสดงยอดและคำเตือนก่อนยืนยัน]
     Balance -- ไม่ใช่ --> Confirm[User ยืนยัน Archive]
     Warn --> Confirm
-    Confirm --> Gate[BEGIN ล็อกบัญชี อ่าน state และตรวจ version ล่าสุด]
-    Gate --> Last{เป็น active account สุดท้ายหรือไม่}
+    Confirm --> Gate[BEGIN owner fence แล้ว ordered locks ตรวจ version ล่าสุด]
+    Gate --> Desired{archived อยู่แล้วและ version ปัจจุบันหรือไม่}
+    Desired -- ใช่ --> NoOp[200 snapshot ไม่เขียนหรือเพิ่ม version]
+    Desired -- ไม่ใช่ --> Fresh{ยอดที่ยืนยันตรง fresh balance ณ asOf หรือไม่}
+    Fresh -- ไม่ตรง --> Changed[409 balance_changed พร้อม snapshot แล้วให้ยืนยันใหม่]
+    Fresh -- ตรง --> Last{เป็น active account สุดท้ายหรือไม่}
     Last -- ใช่ --> Block[ปฏิเสธ Archive และ ROLLBACK]
     Last -- ไม่ใช่ --> Save[Archive แบบตรวจ version เพิ่ม 1 และ COMMIT]
 ```
 
 คำเตือนไม่บล็อกการ Archive หากยอดเปลี่ยนจนต้องแสดงคำเตือนใหม่ ให้จบ transaction โดยไม่เขียนและกลับไปยืนยันจากข้อมูลล่าสุด ไม่ถือ database lock ระหว่างรอ User
+
+API รับ `{version,acknowledgedBalanceMinor}` โดย acknowledgment เป็น required signed int64 decimal string รวมศูนย์/ติดลบ ตรวจ stale version ก่อน no-op และยอดเสมอ `409 RESOURCE_CONFLICT` คืน `reason`, `currentVersion`, `asOf`, `currentAccount` ยอดเปลี่ยนได้แม้ version เดิม Decision cutoff อ่านหลัง locks และใช้ซ้ำใน response จึงไม่เปลี่ยนยอดเพราะ future transaction เริ่มมีผลระหว่าง write กับ response
 
 ### Delete
 
@@ -112,10 +120,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Unarchive[Unarchive ผ่าน lock และ version gate แล้ว] --> Name{ชื่อชน active account หรือไม่}
+    Unarchive[Unarchive ผ่าน lock และ version gate แล้ว] --> Desired{active อยู่แล้วหรือไม่}
+    Desired -- ใช่ --> NoOp[200 snapshot ไม่เขียนหรือเพิ่ม version]
+    Desired -- ไม่ใช่ --> Name{ชื่อชน active account หรือไม่}
     Name -- ชน --> Rename[ROLLBACK และให้เปลี่ยนชื่อก่อน]
     Name -- ไม่ชน --> Save[กลับ Active เพิ่ม version 1 และ COMMIT]
 ```
+
+Unarchive รับ `{version}` ชื่อชนคืน `422 name: ["duplicate"]` โดยไม่เพิ่ม version เปลี่ยนชื่อ/ประเภทผ่าน `PATCH /api/accounts/:id/archived-metadata` ด้วย `{version,name,type}` แล้วลอง Unarchive ใหม่ Metadata คง opening/date/first_used_at เดิมและไม่รับ fields อื่น ส่วน full active PATCH ยังตอบ archived เป็น `404`
+
+Archive/Unarchive ที่ desired state และ version ปัจจุบันไม่เขียนหรือเพิ่ม version แม้ version เต็ม ส่วน stale intent ยัง `409` Delete ส่ง `{version}` แล้วสำเร็จเป็น `204` ซ้ำหลังหายเป็น `404` เมื่อ response ไม่แน่ชัด ให้ `GET /api/accounts/management` ตรวจล่าสุดก่อนตัดสินใจใหม่ ไม่ refresh version/ยอดแล้วส่งซ้ำอัตโนมัติ และไม่มี command receipt store Management list รวม active/archived พร้อม `asOf` เดียว ส่วน `GET /api/accounts` กับตัวเลือกใหม่คง active-only
 
 ## กฎและ Error Paths
 
@@ -141,7 +155,7 @@ flowchart TD
 - [ ] หลัง Archive ยอดบัญชีไม่เปลี่ยนและยังรวมอยู่ในยอดเงินรวม
 - [ ] Archived account ไม่อยู่ในตัวเลือกใหม่แต่ยังแสดงย้อนหลัง
 - [ ] Conflict ไม่ทำให้ค่าฟอร์มหายหรือเพิ่ม version
-- [ ] Create เริ่ม version ที่ 1; Edit/Archive/Unarchive เพิ่ม version ทีละ 1 และ Delete ตรวจ version ก่อนลบ
+- [ ] Create เริ่ม version ที่ 1; Edit และ lifecycle ที่เปลี่ยน state เพิ่ม version ทีละ 1; desired-state no-op ไม่เพิ่ม version และ Delete ตรวจ version ก่อนลบ
 - [ ] Delete active account สุดท้ายถูกปฏิเสธ แม้ยังไม่เคยมี transaction
 - [ ] Archive/Delete พร้อมกันต้องตรวจจำนวน active accounts ภายใต้ lock และไม่ทำให้เหลือศูนย์บัญชี
 - [ ] Version ตรงและแก้ field ที่อนุญาตไปสู่ Save; version ไม่ตรงไปสู่ 409 โดยไม่มี partial write
