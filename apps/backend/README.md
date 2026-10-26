@@ -16,6 +16,8 @@ FT-18A เพิ่ม Account lifecycle Backend และ management reads แ�
 
 `ManagedAccountResponse` มีแปด fields เดิมของ `AccountSummaryResponse` และ `archived` boolean จาก `archived_at` โดย balance เป็น signed int64 decimal string ที่ derive จาก ledger ไม่มี mutable `current_balance` ส่วน `GET /api/accounts` และ DTO เดิมยังคืน active เท่านั้นและมีแปด fields เท่าเดิม ตัวเลือกสร้างรายการใหม่, Reconciliation, form preferences และ Onboarding gate คง active-only
 
+FT-18B กำหนด `tstype:",extends"` บน embedded summary เพื่อให้ generated TypeScript เป็น flat representation เดียวกับ JSON และ generated validator โดยมี [compile/runtime contract fixture](../frontend/test/managed-account-contract.test.ts) ป้องกัน regression
+
 Archive ต้องส่ง `acknowledgedBalanceMinor` เป็น signed decimal string ภายใน int64 รวมศูนย์และค่าติดลบ เมื่อได้ locks ครบ transaction `READ COMMITTED` อ่าน decision `asOf` จาก statement ใหม่ แล้วคำนวณยอดที่ cutoff นั้น หลังเขียนอ่าน response ด้วย cutoff เดิม จึงไม่รวม future transaction ที่เริ่มมีผลระหว่าง decision กับ response ต่างจาก management list ที่ใช้ read-only `REPEATABLE READ`, อ่าน cutoff ก่อน แล้วอ่านทุกบัญชีใน MVCC snapshot เดียว รวมกรณียังไม่มีบัญชี
 
 ตรวจ stale version ก่อน state/no-op และ acknowledgment เสมอ `409 RESOURCE_CONFLICT` คืน `{code,message,fieldErrors,requestId,currentVersion,reason,asOf,currentAccount}` โดย `reason` เป็น `version_changed` หรือ `balance_changed` กรณี balance เปลี่ยนจากธุรกรรมหรือเวลาผ่านอาจมี `currentVersion` เท่าเดิม และไม่มี write ต้องให้ผู้ใช้ตรวจยอดและยืนยันใหม่ ไม่ refresh version หรือยอดแล้ว resubmit อัตโนมัติ และไม่ถือ locks ระหว่างรอผู้ใช้

@@ -16,8 +16,8 @@ type ArchivedAccountMetadataRequest struct {
 }
 
 type ManagedAccountResponse struct {
-	AccountSummaryResponse
-	Archived bool `json:"archived"`
+	AccountSummaryResponse `tstype:",extends"`
+	Archived               bool `json:"archived"`
 }
 
 type ManagedAccountSnapshotResponse struct {

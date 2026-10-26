@@ -63,8 +63,7 @@ export interface ArchivedAccountMetadataRequest {
   name: string;
   type: string;
 }
-export interface ManagedAccountResponse {
-  AccountSummaryResponse: AccountSummaryResponse;
+export interface ManagedAccountResponse extends AccountSummaryResponse {
   archived: boolean;
 }
 export interface ManagedAccountSnapshotResponse {
