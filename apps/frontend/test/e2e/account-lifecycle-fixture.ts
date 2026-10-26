@@ -603,11 +603,11 @@ async function verifyLateSession(fixture: LifecycleFixture, page: Page, remote: 
     await page.getByRole("button", { name: `นำกลับมาใช้งาน ${base.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click();
     expect((await awaitProof(hold.committed, "late-session Unarchive commit")).status).toBe(200); fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 7, archived: false });
     expect((await fixture.send(remote, { method: "POST", path: "/api/auth/logout", body: {} })).status).toBe(204);
-    const sessionStatus = await awaitProof(page.evaluate(async () => (await fetch("/api/auth/session", { cache: "no-store", signal: AbortSignal.timeout(10_000) })).status), "expired session read");
-    expect(sessionStatus).toBe(401);
     const expired = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/auth/logout" && response.request().method() === "POST", { timeout: 10_000 });
     await page.locator('button[aria-label="ออกจากระบบ"]').evaluate((button: HTMLButtonElement) => button.click());
     expect((await expired).status()).toBe(204); await expect(page).toHaveURL(/\/login$/);
+    const sessionStatus = await awaitProof(page.evaluate(async () => (await fetch("/api/auth/session", { cache: "no-store", signal: AbortSignal.timeout(10_000) })).status), "expired session read");
+    expect(sessionStatus).toBe(401);
     hold.release(); await expect(page.getByRole("alertdialog")).toHaveCount(0); await expect(page.getByText("นำบัญชีกลับมาใช้งานแล้ว", { exact: true })).toHaveCount(0);
     fixture.record("TC7.late-session", { actualLogout: true, logoutStatus: 204, actualUnauthorized: sessionStatus, nativeClickDuringModal: true, heldCommittedResponse: true, stateNotRevived: true }, "controlled-browser");
   } finally { await hold.close(); }
