@@ -422,8 +422,9 @@ async function verifyRetainedIntents(fixture: LifecycleFixture, page: Page, remo
       expect((await fixture.send(remote, { method: "POST", path: `/api/accounts/${account.id}/archive`, body: { version: 1, acknowledgedBalanceMinor: balance } })).status).toBe(200);
       fixture.expected.set(account.id, { id: account.id, balanceMinor: balance, version: 2, archived: true });
       if (kind === "income") await navigation.getByRole("link", { name: "เพิ่มรายการ", exact: true }).click(); else await page.goBack();
-      expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+      await expect(page).toHaveURL(kind === "income" ? /\/transactions\/new(?:\?|$)/ : /\/reconciliation\?accountId=/);
       await expect(selectedAccount).toHaveText(selectedLabel); await expect(selectedAccount).toBeDisabled();
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
       const active = z.array(z.object({ id: z.string() })).parse(await fixture.read(remote, "/api/accounts"));
       expect(active.some((item) => item.id === account.id)).toBe(false);
       const replay = page.waitForResponse((response) => new URL(response.url()).pathname === path && response.request().method() === "POST");
