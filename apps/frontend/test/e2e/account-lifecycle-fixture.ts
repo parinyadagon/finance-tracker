@@ -275,7 +275,7 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     await page.goto("/settings/accounts"); await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click(); await page.getByLabel("ชื่อบัญชี", { exact: true }).fill(`${fixture.marker} พัก draft`); await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await page.getByRole("button", { name: `นำกลับมาใช้งาน ${negative.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText("ชื่อบัญชีชน"); await page.getByRole("button", { name: "เปลี่ยนชื่อบัญชีที่เก็บไว้", exact: true }).click();
-    const renamed = `${fixture.marker} เปลี่ยนชื่อ`;
+    const renamed = `${fixture.marker} เปลี่ยนชื่อบัญชีติดลบสำหรับเงินสำรองและค่าใช้จ่ายของครอบครัว`;
     await page.getByLabel("ชื่อบัญชี", { exact: true }).fill(renamed); await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
     fixture.writes.push({ method: "PATCH", path: `/api/accounts/${negative.id}/archived-metadata`, body: { name: renamed } }); await fixture.journal();
     await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
