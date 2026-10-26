@@ -16,7 +16,7 @@
 
 ## ผลตรวจรอบส่งตรวจ
 
-หลักฐานอยู่ใน Resources ของ [PAR-237](https://linear.app/parinyadagon/issue/PAR-237) ชื่อ **FT-18B actual validation and failure history** (`par-237-validation-20261026.zip`, 168 files) ดาวน์โหลดกลับตรวจ SHA-256 `abfc6994f7c9c8ce009bc543d3ad7226e88676bf3c584a778808dc8e5b02248c` และทุก entry ใน manifest ตรงกันแล้ว ไม่ commit หลักฐานการรัน
+หลักฐานอยู่ใน Resources ของ [PAR-237](https://linear.app/parinyadagon/issue/PAR-237) ชื่อ **FT-18B validation v2 (paths redacted)** (`par-237-validation-20261026-v2.zip`, 177 files) ดาวน์โหลดกลับตรวจ SHA-256 `35c054f4be3f19715dc4fae0e595592ef21b1124975c5021227a9019e237d31e` และทุก entry ใน manifest ตรงกันแล้ว ไม่ commit หลักฐานการรัน
 
 Actual run `f540f500-1e75-42b9-b3fa-720addee94d7` ผ่าน 1 spec, 46 receipts, 10 viewport/theme combinations และ cleanup หลังปิด page บน source commit `f0c74bca06bd4e995e22dcfad7cf736ab2cc754f` Production-input hash `8ea5bd133b0b92cfcb21665657d068f0a647ab012d7e714c88d7c4fb45ecc86d` ตรงกับก่อน build และ container/image IDs ตรงก่อน/หลังรัน
 
@@ -66,6 +66,8 @@ Local Preview ใช้ Sign Up attempt budget 100 ชั่วคราวเ�
 | 6 PR/evidence/docs/In Review | ผ่าน | [PR #65](https://github.com/parinyadagon/finance-tracker/pull/65) ready เข้า main, หลักฐานหลักดาวน์โหลดกลับตรวจแล้ว และเอกสารผลรายข้อครบ; สถานะส่งตรวจล่าสุดอยู่ PAR-237 ส่วน owner acceptance ผลรวมยังเป็น FT-18C/parent |
 
 ## ประวัติความล้มเหลวและข้อจำกัด
+
+ฉบับ v2 แทน absolute local roots ด้วย logical aliases ตลอด text และรักษา source hash/runtime IDs/ผลจริงไว้ ฉบับแรกถูกถอด Resource link แล้ว เครื่องมือไม่รองรับ permanent purge ของ stored asset จึงไม่อ้างว่าลบไฟล์เดิมถาวร ส่วน Accounts receipt TC12.read-failure-retry ของรอบที่ผ่านแสดง error และกด retry แต่ไม่ได้ assert การหายของยอดเดิมหรือรอ ready โดยตรง ข้ออ้างส่วนนั้นเป็น source/layered proof; Dashboard มี actual absence/ready assertions ครบ Producer รอบถัดไปปรับชื่อ facts ให้ตรงสิ่งที่วัด ไม่มีการอ้าง actual run ใหม่จากการแก้ metadata นี้
 
 เก็บรอบล้มเหลวไว้แยกจากรอบที่ผ่าน รวม initial validator ownership gate, wrong create-receipt guard, transient Base UI focus handoff, browser Back/route readiness และ Auth test sequencing ผิด contract แก้ driver ไม่เปลี่ยน product rules Logout เป็น idempotent 204; session 401 expire CSRF cookies จึงตรวจหลัง Logout เสร็จ ไม่สมมติว่า Logout ต้องคืน 401
 
