@@ -1,4 +1,5 @@
-import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import type { ManagedAccount } from "@/features/accounts/client";
+import { Badge } from "@/components/ui/badge";
 import { CircleAlertIcon, WalletCardsIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,7 @@ function monthLabel(month: string) {
   return new Intl.DateTimeFormat("th-TH", { calendar: "gregory", numberingSystem: "latn", timeZone: "Asia/Bangkok", year: "numeric", month: "long" }).format(new Date(`${month}-01T12:00:00+07:00`));
 }
 
-type DashboardProps = { accounts: AccountSummaryResponse[]; month: string };
+type DashboardProps = { accounts: readonly ManagedAccount[]; month: string };
 
 export function Dashboard({ accounts, month }: DashboardProps) {
   const total = accounts.reduce((sum, account) => sum + BigInt(account.balanceMinor), BigInt(0));
@@ -34,12 +35,12 @@ export function Dashboard({ accounts, month }: DashboardProps) {
     <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="text-page-title font-semibold">ภาพรวมเดือน{monthLabel(month)}</h1>
-        <p className="text-muted-foreground">ยอดคงเหลือปัจจุบันจากบัญชีการเงินที่ใช้งาน</p>
+        <p className="text-muted-foreground">ยอดคงเหลือปัจจุบันจากบัญชีที่ใช้งานและบัญชีที่เก็บไว้</p>
       </header>
       <Card variant="hero">
         <CardHeader>
           <CardTitle>ยอดเงินรวม</CardTitle>
-          <CardDescription>รวมยอดคงเหลือของบัญชีที่ใช้งาน</CardDescription>
+          <CardDescription>รวมยอดคงเหลือของบัญชีที่ใช้งานและบัญชีที่เก็บไว้</CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-dashboard-total font-medium break-all tabular-nums" aria-label={`ยอดเงินรวม ${formatBaht(total)}`}>
@@ -54,15 +55,15 @@ export function Dashboard({ accounts, month }: DashboardProps) {
           <AlertDescription>ยอดติดลบสามารถบันทึกได้ กรุณาตรวจสอบยอดบัญชีด้านล่าง</AlertDescription>
         </Alert>
       )}
-      <section aria-labelledby="active-accounts-title">
+      {([false, true] as const).map((archived) => <section key={String(archived)} aria-labelledby={archived ? "archived-accounts-title" : "active-accounts-title"}>
         <Card>
           <CardHeader>
-            <CardTitle><h2 id="active-accounts-title">บัญชีที่ใช้งาน</h2></CardTitle>
+            <CardTitle><h2 id={archived ? "archived-accounts-title" : "active-accounts-title"}>{archived ? "บัญชีที่เก็บไว้" : "บัญชีที่ใช้งาน"}</h2></CardTitle>
             <CardDescription>ยอดคงเหลือปัจจุบันแยกตามบัญชี</CardDescription>
           </CardHeader>
           <CardContent>
-            <ul aria-labelledby="active-accounts-title" className="flex flex-col divide-y divide-border">
-              {accounts.map((account) => (
+            <ul aria-labelledby={archived ? "archived-accounts-title" : "active-accounts-title"} className="flex flex-col divide-y divide-border">
+              {accounts.filter((account) => account.archived === archived).map((account) => (
                 <li key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 first:pt-0 last:pb-0">
                   <div className="flex min-w-0 flex-1 basis-[140px] items-center gap-2">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-muted text-action-foreground">
@@ -70,6 +71,7 @@ export function Dashboard({ accounts, month }: DashboardProps) {
                     </span>
                     <div className="min-w-0">
                       <p className="font-medium [overflow-wrap:anywhere]">{account.name}</p>
+                      <Badge variant="secondary">{account.archived ? "เก็บไว้" : "ใช้งาน"}</Badge>
                       <p className="text-xs text-muted-foreground">{accountTypeNames[account.type] ?? account.type}</p>
                     </div>
                   </div>
@@ -86,7 +88,7 @@ export function Dashboard({ accounts, month }: DashboardProps) {
             </ul>
           </CardContent>
         </Card>
-      </section>
+      </section>)}
     </div>
   );
 }

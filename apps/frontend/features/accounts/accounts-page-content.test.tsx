@@ -6,10 +6,28 @@ import { describe, expect, it, vi } from "vitest";
 
 import { APIError } from "@/lib/api/error";
 
-import { AccountsPageContent } from "./accounts-page-content";
+import { AccountsPageContent as AccountWorkspace } from "./accounts-page-content";
+import type { AccountSummaryResponse } from "@/lib/api/generated/ledger";
+import type { AccountsWorkspaceArgs } from "./use-accounts-workspace";
 
-const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
-const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false };
+function snapshot(accounts: readonly AccountSummaryResponse[]) {
+  return { asOf: "2026-09-29T00:00:00Z", accounts: accounts.map((account) => ({ ...account, archived: false })) };
+}
+type TestAccountInputs = { initialAccounts: AccountSummaryResponse[]; read?: () => Promise<AccountSummaryResponse[]> };
+type TestAccountsProps = Omit<AccountsWorkspaceArgs, "initialManagement" | "read"> & TestAccountInputs;
+function AccountsPageContent({ initialAccounts, create, update, read, ...props }: TestAccountsProps) {
+  const current = { accounts: initialAccounts };
+  const createAndRead: NonNullable<AccountsWorkspaceArgs["create"]> | undefined = create && (async (values) => {
+    const saved = await create(values); current.accounts = [...current.accounts, saved]; return saved;
+  });
+  const updateAndRead: NonNullable<AccountsWorkspaceArgs["update"]> | undefined = update && (async (id, values) => {
+    const saved = await update(id, values); current.accounts = current.accounts.map((account) => account.id === id ? saved : account); return saved;
+  });
+  return <AccountWorkspace {...props} initialManagement={snapshot(initialAccounts)} create={createAndRead} update={updateAndRead} read={async () => snapshot(read ? await read() : current.accounts)} />;
+}
+
+const first = { id: "11111111-1111-4111-8111-111111111111", name: "เงินสด", type: "cash", openingBalanceMinor: "-125075", balanceMinor: "-125075", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false, archived: false };
+const second = { id: "22222222-2222-4222-8222-222222222222", name: "ธนาคาร", type: "bank", openingBalanceMinor: "0", balanceMinor: "0", trackingStartDate: "2026-09-24", version: 1, hasBeenUsed: false, archived: false };
 
 describe("AccountsPageContent", () => {
   it("locks original balance and tracking date for a used account while allowing name and type edits", async () => {
@@ -166,7 +184,7 @@ describe("AccountsPageContent", () => {
     const latest = { ...first, name: "เงินสดใหม่", version: 2 };
     const update = vi.fn().mockRejectedValue(APIError.http(409, "RESOURCE_CONFLICT", {}, "req-1", latest));
     const user = userEvent.setup();
-    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" update={update} />);
+    render(<AccountsPageContent initialAccounts={[first]} today="2026-09-26" update={update} read={async () => [latest]} />);
 
     await user.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
     const name = screen.getByLabelText("ชื่อบัญชี");
@@ -176,7 +194,8 @@ describe("AccountsPageContent", () => {
 
     expect(update).toHaveBeenCalledWith(first.id, expect.objectContaining({ name: "ชื่อที่ฉันแก้", version: 1 }));
     expect(await screen.findByText(/ข้อมูลถูกแก้จากอุปกรณ์อื่น/)).toBeVisible();
-    expect(screen.getByText(/เงินสดใหม่ ·/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "ตรวจสถานะบัญชี" }));
+    expect(await screen.findByText(/เงินสดใหม่ ·/)).toBeVisible();
     expect(name).toHaveValue("ชื่อที่ฉันแก้");
     await user.click(screen.getByRole("button", { name: "โหลดข้อมูลล่าสุด" }));
     expect(name).toHaveValue("เงินสดใหม่");
@@ -326,15 +345,17 @@ describe("AccountsPageContent", () => {
     for (const control of controls) expect(control).toBeDisabled();
     await act(async () => rejectSave(APIError.network()));
 
-    expect(await screen.findByText(/ยังยืนยันผลการบันทึกไม่ได้/)).toBeVisible();
+    expect(await screen.findByText(/ยังยืนยันผลไม่ได้/)).toBeVisible();
     for (const control of controls) expect(control).toBeEnabled();
     expect(screen.getByLabelText("ชื่อบัญชี")).toHaveValue("ธนาคาร");
     expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "ตรวจสถานะบัญชี" }));
     expect(read).toHaveBeenCalledOnce();
     expect(screen.getByText("บัญชีที่ใช้งาน")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "โหลดข้อมูลล่าสุด" }));
     expect(screen.getByRole("button", { name: "เพิ่มบัญชี" })).toBeEnabled();
-    expect(screen.getByRole("status")).toHaveTextContent("รายการบัญชีเป็นข้อมูลล่าสุดแล้ว ตรวจสอบก่อนส่งอีกครั้ง");
+    expect(screen.getByRole("status")).toHaveTextContent("อ่านข้อมูลล่าสุดแล้ว");
     expect(screen.getByRole("status")).toBeVisible();
     expect(create).toHaveBeenCalledOnce();
   });

@@ -1,10 +1,12 @@
 import { validate as validateErrorResponse } from "@/lib/api/generated/validators/error-response.mjs";
 import type { ErrorResponse } from "@/lib/api/generated/platform";
-import type { AccountSummaryResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
-import { isAccountSummary } from "./account";
+import type { AccountSummaryResponse, ManagedAccountConflictResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
+import { validate as isManagedConflict } from "@/lib/api/generated/validators/managed-account-conflict.mjs";
+import { isAccountSummary, safeAccount, safeManagedAccount } from "./account";
 import { isTransactionDetail, safeTransactionDetail } from "./transaction";
 
 export type FieldErrors = ErrorResponse["fieldErrors"];
+export type ManagedAccountConflict = Pick<ManagedAccountConflictResponse, "asOf" | "currentAccount" | "currentVersion" | "reason">;
 
 /** A safe transport error that never retains raw response or configuration data. */
 export class APIError extends Error {
@@ -20,8 +22,9 @@ export class APIError extends Error {
     requestId?: string,
     currentAccount?: AccountSummaryResponse,
     currentTransaction?: TransactionDetailResponse,
+    managedAccountConflict?: ManagedAccountConflict,
   ) {
-    return new HTTPAPIError(status, code, fieldErrors, requestId, currentAccount, currentTransaction);
+    return new HTTPAPIError(status, code, fieldErrors, requestId, currentAccount, currentTransaction, managedAccountConflict);
   }
 
   static network() {
@@ -43,6 +46,7 @@ export class HTTPAPIError extends APIError {
     readonly requestId?: string,
     readonly currentAccount?: AccountSummaryResponse,
     readonly currentTransaction?: TransactionDetailResponse,
+    readonly managedAccountConflict?: ManagedAccountConflict,
   ) {
     super("http");
   }
@@ -96,6 +100,14 @@ export async function readAPIError(
     return APIError.protocol(response.status);
   }
 
+  const managedMarker = "asOf" in payload || "reason" in payload ||
+    ("currentAccount" in payload && typeof payload.currentAccount === "object" && payload.currentAccount !== null && "archived" in payload.currentAccount);
+  let managed: ManagedAccountConflict | undefined;
+  if (managedMarker) {
+    if (response.status !== 409 || !isManagedConflict(payload) || payload.currentVersion !== payload.currentAccount.version) return APIError.protocol(response.status);
+    managed = { asOf: payload.asOf, reason: payload.reason, currentVersion: payload.currentVersion, currentAccount: safeManagedAccount(payload.currentAccount) };
+  }
+
   return APIError.http(
     response.status,
     payload.code,
@@ -104,20 +116,12 @@ export async function readAPIError(
     response.status === 409 && payload.code === "RESOURCE_CONFLICT" &&
       "currentVersion" in payload && "currentAccount" in payload &&
       isAccountSummary(payload.currentAccount) && payload.currentVersion === payload.currentAccount.version
-      ? {
-        id: payload.currentAccount.id,
-        name: payload.currentAccount.name,
-        type: payload.currentAccount.type,
-        openingBalanceMinor: payload.currentAccount.openingBalanceMinor,
-        balanceMinor: payload.currentAccount.balanceMinor,
-        trackingStartDate: payload.currentAccount.trackingStartDate,
-        version: payload.currentAccount.version,
-        hasBeenUsed: payload.currentAccount.hasBeenUsed,
-      }
+      ? safeAccount(payload.currentAccount)
       : undefined,
     response.status === 409 && payload.code === "RESOURCE_CONFLICT" &&
       "currentVersion" in payload && "currentTransaction" in payload &&
       isTransactionDetail(payload.currentTransaction) && payload.currentVersion === payload.currentTransaction.version
       ? safeTransactionDetail(payload.currentTransaction) : undefined,
+    managed,
   );
 }

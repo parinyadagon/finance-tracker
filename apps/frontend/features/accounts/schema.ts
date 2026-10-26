@@ -17,7 +17,7 @@ export const accountFormSchema = z.object({
   name: z.string().transform((value) => value.trim().normalize("NFC")).pipe(
     z.string().refine((value) => !value.includes("\0") && Array.from(value).length >= 1 && Array.from(value).length <= 80, "ชื่อบัญชีต้องมี 1–80 ตัวอักษร"),
   ),
-  type: z.enum(["cash", "bank", "e_wallet"], { error: "กรุณาเลือกประเภทบัญชี" }),
+  type: z.union([z.literal(""), z.enum(["cash", "bank", "e_wallet"])]).pipe(z.enum(["cash", "bank", "e_wallet"], { error: "กรุณาเลือกประเภทบัญชี" })),
   openingBalance: z.string().transform((value, context) => {
     const minor = parseSignedBalance(value);
     if (minor === undefined) {

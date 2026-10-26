@@ -132,6 +132,8 @@ describe("generated TransactionDetail production compatibility", () => {
     const entries: [string, string][] = [
       [resolve(generatedDirectory, "transaction-detail.mjs"), owner],
       [resolve(generatedDirectory, "account-summary.mjs"), resolve("lib/api/account.ts")],
+      ...["managed-account", "managed-accounts", "managed-account-snapshot"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("lib/api/account.ts")]),
+      [resolve(generatedDirectory, "managed-account-conflict.mjs"), resolve("lib/api/error.ts")],
       ...["income-response", "expense-response", "transfer-response", "income-category", "expense-category", "transaction-summary", "transaction-page", "transaction-filter-options", "transaction-form-preferences"].map((name): [string, string] => [resolve(generatedDirectory, `${name}.mjs`), resolve("features/transactions/api/contract.ts")]),
       [resolve(generatedDirectory, "delete-transaction.mjs"), resolve("features/transactions/api/lifecycle.ts")],
       [resolve(generatedDirectory, "reconciliation-created.mjs"), resolve("features/transactions/reconciliation/api.ts")],
