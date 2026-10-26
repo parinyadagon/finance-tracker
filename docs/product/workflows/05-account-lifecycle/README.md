@@ -44,10 +44,10 @@ flowchart TD
     Current -- loading / failed --> Current
     Current -- ready --> Decide[แสดง latest active / archived / absent ให้ตัดสินใจใหม่]
     Decide -- โหลดล่าสุดโดยชัดแจ้ง --> Open
-    Check --> Open
+    Check -- admitted read พร้อมและไม่พบ external change --> Decide
 ```
 
-Dialog เดิมยังไม่มี Archive/Unarchive/Delete UI ผลตรวจของ Dialog อยู่ใน [UI validation](../../ui-foundation-validation.md) ส่วน FT-18A เพิ่ม lifecycle Backend/API ตาม contract ด้านล่างแล้ว รายละเอียดผลตรวจและขอบเขต UI/ผลรวมที่ยังรอ FT-18B/C อยู่ใน [FT-18A validation](../../ft-18a-validation.md)
+FT-18B เพิ่ม Archive/Unarchive/Delete UI แล้ว พร้อมผล [FT-18B validation](../../ft-18b-validation.md) ส่วน Backend/API และ contract ของ FT-18A อยู่ใน [FT-18A validation](../../ft-18a-validation.md) ผลตรวจ Dialog เดิมอยู่ใน [UI validation](../../ui-foundation-validation.md) การตรวจรับผลรวมยังเป็น FT-18C/parent
 
 ## Lifecycle State
 

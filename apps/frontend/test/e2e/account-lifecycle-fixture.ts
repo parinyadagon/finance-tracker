@@ -545,7 +545,7 @@ async function verifyReadAdmission(fixture: LifecycleFixture, page: Page, remote
   await page.route("**/api/accounts/management", (route) => route.abort("failed"));
   await page.getByRole("navigation", { name: "เมนูหลัก", exact: true }).getByRole("link", { name: "ตั้งค่า", exact: true }).click(); await page.locator('a[href="/settings/accounts"]').click();
   await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await expect(page.getByText(/โหลดบัญชีและยอดล่าสุดไม่ได้/)).toBeVisible(); await page.unroute("**/api/accounts/management"); await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click();
-  fixture.record("TC12.read-failure-retry", { oldCurrentBalancesHidden: true, explicitReadRetry: true }, "controlled-network");
+  fixture.record("TC12.read-failure-retry", { accountsErrorVisible: true, retryReadRequested: true, oldBalancesEvidence: "source/component" }, "controlled-network");
 }
 
 async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, remote: Page) {
