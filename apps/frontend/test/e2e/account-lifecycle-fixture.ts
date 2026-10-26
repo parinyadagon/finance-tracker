@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, type Page, type Route, type TestInfo } from "@playwright/test";
@@ -11,6 +12,7 @@ import { isExpenseResponse, isIncomeResponse, isTransferResponse } from "@/featu
 import { chooseOption } from "./controls";
 import { resolveAPIRequestTarget } from "./request-target";
 import { assertLiteralAccounts, verifyOracleControls, type LiteralAccount } from "./account-lifecycle-oracle";
+import { awaitProof, proofSignal } from "./account-lifecycle-await";
 
 const root = resolve(process.cwd(), "../..");
 const targetSchema = z.object({ namespace: z.literal("FT18B"), runtimeRoot: z.string(), productionInputHash: z.string().regex(/^[a-f0-9]{64}$/), sourceCommit: z.string().regex(/^[a-f0-9]{40}$/), origin: z.literal("https://preview.finance-tracker.localhost"), project: z.literal("finance-tracker-backend"), configFile: z.string(), database: z.literal("finance_preview"), services: z.array(z.object({ service: z.string(), container: z.string(), image: z.string(), created: z.string() })) });
@@ -68,20 +70,23 @@ class LifecycleFixture {
   }
   async journal() {
     await mkdir(this.output, { recursive: true });
-    await writeFile(resolve(this.output, "private-manifest.json"), JSON.stringify({ namespace: "FT18B", runId: this.runId, target: this.target, username: this.username, email: this.email, password: this.password, owner: this.owner, writes: this.writes, expected: [...this.expected.values()] }, null, 2), { mode: 0o600 });
+    writeFileSync(resolve(this.output, "private-manifest.json"), JSON.stringify({ namespace: "FT18B", runId: this.runId, target: this.target, baselineFingerprint: this.baseline, username: this.username, email: this.email, password: this.password, owner: this.owner, writes: this.writes, expected: [...this.expected.values()] }, null, 2), { mode: 0o600 });
   }
-  record(scenario: string, facts: Receipt["facts"], proofKind: Receipt["proofKind"] = "actual-http-db-browser") { this.checks.push({ scenario, proofKind, facts }); }
+  record(scenario: string, facts: Receipt["facts"], proofKind: Receipt["proofKind"] = "actual-http-db-browser") {
+    this.checks.push({ scenario, proofKind, facts });
+    writeFileSync(resolve(this.output, "progress.json"), JSON.stringify({ namespace: "FT18B", runId: this.runId, checks: this.checks }, null, 2), { mode: 0o600 });
+  }
   async send(page: Page, mutation: Mutation): Promise<Wire> {
     ensure(new URL(page.url()).origin === this.target.origin, "mutation page origin mismatch");
     this.writes.push(mutation); await this.journal();
-    return page.evaluate(async (command) => {
-      const bootstrap = await fetch("/api/auth/csrf", { cache: "no-store" }); const csrf = await bootstrap.json();
-      const response = await fetch(command.path, { method: command.method, headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, ...(command.key ? { "Idempotency-Key": command.key } : {}) }, body: JSON.stringify(command.body) });
+    return awaitProof(page.evaluate(async (command) => {
+      const bootstrap = await fetch("/api/auth/csrf", { cache: "no-store", signal: AbortSignal.timeout(10_000) }); const csrf = await bootstrap.json();
+      const response = await fetch(command.path, { method: command.method, signal: AbortSignal.timeout(10_000), headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, ...(command.key ? { "Idempotency-Key": command.key } : {}) }, body: JSON.stringify(command.body) });
       return { status: response.status, payload: response.status === 204 ? null : await response.json() as unknown };
-    }, mutation);
+    }, mutation), "fixture mutation");
   }
   async read(page: Page, path: string): Promise<unknown> {
-    return page.evaluate(async (path) => { const response = await fetch(path, { cache: "no-store" }); if (!response.ok) throw new Error(`read ${response.status}`); return response.json() as unknown; }, path);
+    return awaitProof(page.evaluate(async (path) => { const response = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`read ${response.status}`); return response.json() as unknown; }, path), "fixture read");
   }
   async management(page: Page): Promise<ManagedAccountsResponse> { const value = await this.read(page, "/api/accounts/management"); ensure(isManagedAccounts(value), "management contract"); return value; }
   async account(page: Page, alias: string, balanceMinor: string, onboarding = false) {
@@ -133,8 +138,8 @@ class LifecycleFixture {
   }
   async hold(page: Page, path: string, delivery: Delivery): Promise<Held> {
     const target = resolveAPIRequestTarget(this.target.origin), attempts: Mutation[] = [];
-    let release!: () => void, committed!: (wire: Wire) => void;
-    const wait = new Promise<void>((yes) => { release = yes; }), result = new Promise<Wire>((yes) => { committed = yes; });
+    let release!: () => void;
+    const wait = new Promise<void>((yes) => { release = yes; }), result = proofSignal<Wire>();
     const pattern = `**${path}`;
     const handler = async (route: Route) => {
       ensure(new URL(route.request().url()).origin === this.target.origin, "held request origin mismatch");
@@ -143,18 +148,20 @@ class LifecycleFixture {
       const method = z.enum(["POST", "PATCH", "DELETE"]).parse(route.request().method());
       const mutation = { method, path, body: JSON.parse(route.request().postData() ?? "null") as unknown, key: headers["idempotency-key"] };
       attempts.push(mutation); this.writes.push(mutation); await this.journal();
-      const response = await route.fetch({ url: `${target.baseURL}${path}`, headers: { ...headers, Host: target.host } });
-      const wire = { status: response.status(), payload: response.status() === 204 ? null : await response.json() as unknown };
-      if (attempts.length === 1) {
-        committed(wire); await wait;
-        if (delivery === "loss") { await route.abort("failed"); return; }
-        if (delivery === "protocol") { await route.fulfill({ response, json: { malformed: true } }); return; }
-      }
-      try { await route.fulfill({ response }); }
-      catch (error) { if (new URL(page.url()).pathname !== "/login") throw error; }
+      try {
+        const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}${path}`, headers: { ...headers, Host: target.host } });
+        const wire = { status: response.status(), payload: response.status() === 204 ? null : await response.json() as unknown };
+        if (attempts.length === 1) {
+          result.resolve(wire); await wait;
+          if (delivery === "loss") { await route.abort("failed"); return; }
+          if (delivery === "protocol") { await route.fulfill({ response, json: { malformed: true } }); return; }
+        }
+        try { await route.fulfill({ response }); }
+        catch (error) { if (new URL(page.url()).pathname !== "/login") throw error; }
+      } catch (error) { result.reject(error); if (!page.isClosed()) throw error; }
     };
     await page.route(pattern, handler);
-    return { attempts, committed: result, release, close: async () => { release(); await page.unroute(pattern, handler); } };
+    return { attempts, committed: result.promise, release, close: async () => { release(); try { if (!page.isClosed()) await page.unroute(pattern, handler); } catch (error) { if (!page.isClosed()) throw error; } } };
   }
   async screenshot(page: Page, name: string) {
     const path = resolve(this.output, `${name}.png`); await page.screenshot({ path, fullPage: false, mask: [page.locator("aside p"), page.locator("input[readonly]")] }); this.screenshots.push(name);
@@ -293,12 +300,14 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     fixture.record("page.health", { noFrameworkErrors: true, unexpectedConsoleErrors: unexpectedConsole.length, expectedNetworkConsole });
     run("node", ["apps/frontend/tools/account-lifecycle-runtime.mjs", "--capture", "--output", sourceNow]);
     expect(z.object({ productionInputHash: z.string() }).parse(JSON.parse(await readFile(sourceNow, "utf8"))).productionInputHash).toBe(target.productionInputHash);
+    await page.close(); fixture.record("fixture.closed-page", { closedBeforeDatabaseCleanup: true }, "fixture-isolation");
   } catch (error) { primary = error instanceof Error ? error.message : "unknown failure"; throw error; }
   finally {
-    await page.unroute("**/api/**");
+    let detachFailure = false;
+    try { if (!page.isClosed()) await page.unroute("**/api/**"); } catch { detachFailure = !page.isClosed(); }
     try { await fixture.cleanup(); } catch (error) { cleanup = error instanceof Error ? error.message : "cleanup failure"; }
-    await writeFile(resolve(fixture.output, "report.json"), JSON.stringify({ namespace: "FT18B", runId: fixture.runId, sourceCommit: target.sourceCommit, productionInputHash: target.productionInputHash, images: target.services.map(({ service, image }) => ({ service, image })), primary: primary ? "failed" : null, cleanup: cleanup ? "failed" : "passed", checks: fixture.checks, screenshots: fixture.screenshots, limitations: ["Chromium emulation; physical devices, Safari, assistive technology and owner acceptance remain unverified.", "Controlled network faults are labeled separately from forwarded real commits."] }, null, 2));
-    if (!primary && cleanup) throw new Error("FT18B cleanup failed; retain private manifest for recovery");
+    await writeFile(resolve(fixture.output, "report.json"), JSON.stringify({ namespace: "FT18B", runId: fixture.runId, sourceCommit: target.sourceCommit, productionInputHash: target.productionInputHash, images: target.services.map(({ service, image }) => ({ service, image })), primary: primary || detachFailure ? "failed" : null, cleanup: cleanup ? "failed" : "passed", browserDetachFailure: detachFailure, checks: fixture.checks, screenshots: fixture.screenshots, limitations: ["Chromium emulation; physical devices, Safari, assistive technology and owner acceptance remain unverified.", "Controlled network faults are labeled separately from forwarded real commits."] }, null, 2));
+    if (!primary && (cleanup || detachFailure)) throw new Error("FT18B cleanup failed; retain private manifest for recovery");
   }
 }
 
@@ -308,7 +317,7 @@ async function verifyRemainingFlows(fixture: LifecycleFixture, page: Page, categ
   try {
     await page.getByRole("button", { name: `เก็บบัญชี ${negative.name}`, exact: true }).click();
     await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
-    expect((await held.committed).status).toBe(200); expect(held.attempts).toHaveLength(1);
+    expect((await awaitProof(held.committed, "pending Archive commit")).status).toBe(200); expect(held.attempts).toHaveLength(1);
     await page.keyboard.press("Escape"); await expect(page.getByRole("alertdialog")).toBeVisible(); await expect(page.getByRole("button", { name: "ยกเลิก", exact: true })).toBeDisabled();
     held.release(); await expect(page.getByRole("alertdialog")).toHaveCount(0);
     fixture.expected.set(negative.id, { id: negative.id, balanceMinor: "-500", version: 5, archived: true });
@@ -318,7 +327,7 @@ async function verifyRemainingFlows(fixture: LifecycleFixture, page: Page, categ
   const unknown = await fixture.hold(page, `/api/accounts/${collision.id}/archive`, "loss");
   try {
     await page.getByRole("button", { name: `เก็บบัญชี ${collision.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click();
-    expect((await unknown.committed).status).toBe(200); unknown.release();
+    expect((await awaitProof(unknown.committed, "response-loss commit")).status).toBe(200); unknown.release();
     await expect(page.getByText(/ยังยืนยันผลไม่ได้/)).toBeVisible();
     await page.route("**/api/accounts/management", (route) => route.abort("failed"));
     await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click(); await expect(page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true })).toBeDisabled();
@@ -335,7 +344,7 @@ async function verifyRemainingFlows(fixture: LifecycleFixture, page: Page, categ
   const corrupt = await fixture.hold(page, `/api/accounts/${malformed.id}/archive`, "protocol");
   try {
     await page.getByRole("button", { name: `เก็บบัญชี ${malformed.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click();
-    expect((await corrupt.committed).status).toBe(200); corrupt.release(); await expect(page.getByText(/ยังยืนยันผลไม่ได้/)).toBeVisible();
+    expect((await awaitProof(corrupt.committed, "protocol-fault commit")).status).toBe(200); corrupt.release(); await expect(page.getByText(/ยังยืนยันผลไม่ได้/)).toBeVisible();
     await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click(); await expect(page.getByRole("button", { name: "ใช้ข้อมูลล่าสุดเพื่อตัดสินใจใหม่", exact: true })).toBeVisible();
     expect(corrupt.attempts).toHaveLength(1); await page.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     fixture.expected.set(malformed.id, { id: malformed.id, balanceMinor: "0", version: 2, archived: true }); fixture.record("TC7.protocol-response", { forwardedRealCommit: 200, malformedDelivery: true, latestRequired: true, noReplay: true }, "controlled-network");
@@ -403,7 +412,7 @@ async function verifyRetainedIntents(fixture: LifecycleFixture, page: Page, remo
     const path = kind === "income" ? "/api/transactions/income" : `/api/accounts/${account.id}/reconciliations`;
     const held = await fixture.hold(page, path, "loss");
     try {
-      await page.getByRole("button", { name: kind === "income" ? "บันทึกรายรับ" : "บันทึกยอดจริง", exact: true }).click(); const original = await held.committed; expect(original.status).toBe(201); held.release();
+      await page.getByRole("button", { name: kind === "income" ? "บันทึกรายรับ" : "บันทึกยอดจริง", exact: true }).click(); const original = await awaitProof(held.committed, `retained ${kind} commit`); expect(original.status).toBe(201); held.release();
       await expect(page.getByRole("button", { name: kind === "income" ? "ตรวจผล / ลองอีกครั้ง" : "ตรวจผล / ลองอีกครั้งด้วยคำขอเดิม", exact: true })).toBeVisible();
       const navigation = page.getByRole("navigation", { name: "เมนูหลัก", exact: true });
       const timeOrigin = await page.evaluate(() => performance.timeOrigin);
@@ -506,14 +515,17 @@ async function verifyHistory(fixture: LifecycleFixture, page: Page, category: Ca
 async function verifyReadAdmission(fixture: LifecycleFixture, page: Page, remote: Page, base: ManagedAccountResponse) {
   await page.goto("/settings/accounts");
   const oldSnapshot = await fixture.management(page); const target = resolveAPIRequestTarget(fixture.target.origin);
-  let release!: () => void, observed!: () => void;
-  const held = new Promise<void>((yes) => { release = yes; }), started = new Promise<void>((yes) => { observed = yes; }); let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>((yes) => { release = yes; }), started = proofSignal<void>(); let reads = 0;
   await page.route("**/api/accounts/management", async (route) => {
-    reads++; const headers = await route.request().allHeaders(); const response = await route.fetch({ url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } });
-    if (reads === 1) { observed(); await held; await route.fulfill({ response, json: oldSnapshot }); } else await route.fulfill({ response });
+    const first = ++reads === 1;
+    try {
+      const headers = await route.request().allHeaders(); const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } });
+      if (first) { started.resolve(); await held; await route.fulfill({ response, json: oldSnapshot }); } else await route.fulfill({ response });
+    } catch (error) { if (first) started.reject(error); if (!page.isClosed()) throw error; }
   });
   try {
-    await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await started;
+    await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await awaitProof(started.promise, "external management read start");
     expect((await fixture.send(remote, { method: "POST", path: `/api/accounts/${base.id}/archive`, body: { version: 5, acknowledgedBalanceMinor: "450" } })).status).toBe(200);
     release(); await expect(page.getByRole("button", { name: `เก็บบัญชี ${base.name}`, exact: true })).toBeVisible();
     await page.getByRole("button", { name: `เก็บบัญชี ${base.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click();
@@ -521,7 +533,7 @@ async function verifyReadAdmission(fixture: LifecycleFixture, page: Page, remote
     await page.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 6, archived: true });
     fixture.record("TC13.external-read-fence", { staleForwardedRead: true, actualBackendConflict: true, latestRequired: true, postFenceReadCount: reads });
-  } finally { release(); await page.unroute("**/api/accounts/management"); }
+  } finally { release(); try { if (!page.isClosed()) await page.unroute("**/api/accounts/management"); } catch (error) { if (!page.isClosed()) throw error; } }
   await verifySharedRevisionFence(fixture, page, remote);
   await page.goto("/");
   await page.route("**/api/accounts/management", (route) => route.abort("failed"));
@@ -544,14 +556,21 @@ async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, 
     if (destination === "accounts") { await page.getByRole("navigation", { name: "เมนูหลัก", exact: true }).getByRole("link", { name: "ตั้งค่า", exact: true }).click(); await page.locator('a[href="/settings/accounts"]').click(); }
     else await page.getByRole("navigation", { name: "เมนูหลัก", exact: true }).getByRole("link", { name: "หน้าแรก", exact: true }).click();
     if (destination === "accounts") {
-      const target = resolveAPIRequestTarget(fixture.target.origin); let release!: () => void, observed!: () => void;
-      let oldFinished!: () => void;
-      const delivered = new Promise<void>((yes) => { oldFinished = yes; });
-      const held = new Promise<void>((yes) => { release = yes; }), started = new Promise<void>((yes) => { observed = yes; }); let count = 0;
-      await page.route("**/api/accounts/management", async (route) => { count++; const first = count === 1; const headers = await route.request().allHeaders(); const response = await route.fetch({ url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } }); if (first) { observed(); await held; } await route.fulfill({ response }); if (first) oldFinished(); });
+      const target = resolveAPIRequestTarget(fixture.target.origin); let release!: () => void;
+      const delivered = proofSignal<void>();
+      const held = new Promise<void>((yes) => { release = yes; }), started = proofSignal<void>(); let count = 0;
+      await page.route("**/api/accounts/management", async (route) => {
+        const first = ++count === 1;
+        try {
+          const headers = await route.request().allHeaders(); const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } });
+          if (first) { started.resolve(); await held; } await route.fulfill({ response }); if (first) delivered.resolve();
+        } catch (error) { if (first) { started.reject(error); delivered.reject(error); } if (!page.isClosed()) throw error; }
+      });
       try {
-        await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await started; await undo.click();
-        await expect.poll(() => count).toBeGreaterThanOrEqual(2); release(); await delivered;
+        await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await awaitProof(started.promise, "shared revision read start");
+        const [undone] = await Promise.all([page.waitForResponse((response) => new URL(response.url()).pathname === "/api/transactions/undo" && response.request().method() === "POST", { timeout: 10_000 }), undo.click()]);
+        expect(undone.status()).toBe(200);
+        await expect.poll(() => count).toBeGreaterThanOrEqual(2); release(); await awaitProof(delivered.promise, "old management response delivery");
         const before = fixture.expected.get(active.id); ensure(before, "revision expected account");
         expect(before.balanceMinor).toBe("0"); fixture.expected.set(active.id, { ...before, balanceMinor: "1" });
         await expect(page.getByRole("region", { name: "บัญชีที่ใช้งาน", exact: true })).toContainText(active.name);
@@ -559,9 +578,11 @@ async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, 
         await expect(card.getByText("ยอดคงเหลือ: ฿0.01", { exact: true })).toBeVisible();
         assertLiteralAccounts([...fixture.expected.values()], (await fixture.management(remote)).accounts);
         fixture.record("TC13.shared-revision-pre-fence-read", { forwardedOldRead: true, realUndoRevision: true, readCount: count, oldReadRejected: true });
-      } finally { release(); await page.unroute("**/api/accounts/management"); }
+      } finally { release(); try { if (!page.isClosed()) await page.unroute("**/api/accounts/management"); } catch (error) { if (!page.isClosed()) throw error; } }
     } else {
-      await page.route("**/api/accounts/management", (route) => route.abort("failed")); await undo.click();
+      await page.route("**/api/accounts/management", (route) => route.abort("failed"));
+      const [undone] = await Promise.all([page.waitForResponse((response) => new URL(response.url()).pathname === "/api/transactions/undo" && response.request().method() === "POST", { timeout: 10_000 }), undo.click()]);
+      expect(undone.status()).toBe(200);
       await expect(page.getByText("โหลดยอดปัจจุบันไม่ได้", { exact: true })).toBeVisible(); await expect(page.getByLabel(/^ยอดเงินรวม /)).toHaveCount(0);
       await page.unroute("**/api/accounts/management"); await page.getByRole("button", { name: "โหลดอีกครั้ง", exact: true }).click();
       await expect(page.getByLabel(/^ยอดเงินรวม /)).toBeVisible(); fixture.record("TC12.dashboard-failed-read", { realUndoTriggeredRead: true, failedReadHidesTotal: true, explicitRetry: true }, "controlled-network");
@@ -574,7 +595,7 @@ async function verifyLateSession(fixture: LifecycleFixture, page: Page, remote: 
   const hold = await fixture.hold(page, `/api/accounts/${base.id}/unarchive`, "hold");
   try {
     await page.getByRole("button", { name: `นำกลับมาใช้งาน ${base.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click();
-    expect((await hold.committed).status).toBe(200); fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 7, archived: false });
+    expect((await awaitProof(hold.committed, "late-session Unarchive commit")).status).toBe(200); fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 7, archived: false });
     expect((await fixture.send(remote, { method: "POST", path: "/api/auth/logout", body: {} })).status).toBe(204);
     await page.getByRole("button", { name: "ออกจากระบบ", exact: true }).click(); await expect(page).toHaveURL(/\/login$/);
     hold.release(); await expect(page.getByRole("alertdialog")).toHaveCount(0); await expect(page.getByText("นำบัญชีกลับมาใช้งานแล้ว", { exact: true })).toHaveCount(0);
