@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 
 import { RouteUnavailable } from "@/components/errors/route-unavailable";
 import { classifyProtectedSessionFailure } from "@/features/auth/server";
-import { AccountsPageContent, readAccounts } from "@/features/accounts/server";
+import { AccountsPageContent, readManagedAccounts } from "@/features/accounts/server";
 
 export default async function AccountsPage() {
   let accounts;
   try {
-    accounts = await readAccounts();
+    accounts = await readManagedAccounts();
   } catch (error) {
     const failure = classifyProtectedSessionFailure(error);
     if (failure.kind === "redirect-login") redirect("/login");
@@ -17,5 +17,5 @@ export default async function AccountsPage() {
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
-  return <AccountsPageContent initialAccounts={accounts} today={today} />;
+  return <AccountsPageContent initialManagement={accounts} today={today} />;
 }

@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-18B validation](product/ft-18b-validation.md) บันทึก Accounts lifecycle UI, archived Dashboard, draft/recovery/admission และ B-owned proof driver โดยแยก focused checks จาก actual HTTPS/browser และ owner acceptance ที่ยังรอ
+
 [FT-18A validation](product/ft-18a-validation.md) บันทึก Account lifecycle Backend/API, management reads, deterministic PostgreSQL races/rollback/cutoff, runtime grants, generated contracts และ actual HTTPS พร้อมหลักฐานที่ PAR-236 โดยแยกจาก FT-18B UI/FT-18C ผลรวมที่ยังรอ
 
 [FT-17 Full-stack validation](product/ft-17-validation.md) รวม exact ledger oracle, deterministic PostgreSQL proofs, C-owned HTTPS/browser fixture และ strict 54-case compiler โดยแยก local proof, external evidence delivery และ human acceptance

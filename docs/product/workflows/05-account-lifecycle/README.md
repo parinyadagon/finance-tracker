@@ -17,9 +17,13 @@
 - ทุก account เป็นของ authenticated `user_id` และมี `version` เริ่มต้นที่ 1
 - Account name ต้อง unique แบบ case-insensitive เฉพาะบัญชี active
 
-## UI เพิ่ม/แก้บัญชีที่ implement แล้ว
+## UI เพิ่ม/แก้และ lifecycle ที่ implement แล้ว
 
 หน้า `/settings/accounts` เปิดฟอร์มสี่ field ใน Dialog จากปุ่มเพิ่มหรือแก้ ปิดแล้วเก็บ draft/errors/conflict ของงานเดิมใน memory ของ Container; ไม่กู้หลังออกจากหน้าหรือ reload เปลี่ยนงานที่มี dirty draft ใช้ Alert Dialog ยืนยันก่อน reset ส่วนบัญชีที่เคยมีธุรกรรมยังล็อกยอดตั้งต้น/วันที่เริ่มติดตามตาม guards เดิม
+
+FT-18B แยกกลุ่ม active/archived จาก complete management snapshot เดียว ใช้ lifecycle confirmation พร้อมยอดที่ยืนยันและ version โดย nonzero รวมค่าติดลบยัง Archive ได้ Archive/Unarchive/Delete และ archived metadata ใช้ synchronous command lock ร่วมกับฟอร์ม Pending บล็อกปิด/เปลี่ยนงาน และคืน focus ไป action เดิมหรือหัวข้อหน้าหาก action ย้ายกลุ่ม/หาย
+
+Unknown outcome ไม่ replay คำสั่งและ latest desired state ไม่ยืนยันผลคำขอเดิม การเปลี่ยนชื่อเพื่อแก้ Unarchive collision ใช้ draft แยกจาก primary editor และต้องกด Unarchive ใหม่อย่างชัดแจ้ง Dashboard รวม archived ส่วนตัวเลือกสร้างรายการใหม่ยัง active-only ดู [ขอบเขตและผลตรวจ FT-18B](../../ft-18b-validation.md)
 
 ```mermaid
 flowchart TD
@@ -30,14 +34,20 @@ flowchart TD
     Confirm -- กรอกต่อ --> Open
     Confirm -- ทิ้งข้อมูล --> New[reset ตามงานที่เลือกแล้วเปิด Dialog]
     Open -- submit --> Pending[ล็อก fields และการปิด]
-    Pending -- success --> Saved[อัปเดตรายการจาก API response และปิด Dialog]
+    Pending -- success --> Saved[ยืนยันผลคำสั่งและปิด Dialog รอ complete management read]
     Saved --> List
     Pending -- validation / conflict / failure --> Open
-    Pending -- response ไม่แน่ชัด --> Check[คง draft ตรวจรายการก่อน mutation ใหม่]
-    Check --> Open
+    Pending -- response ไม่แน่ชัด / editor 404 --> Check[คง draft อ่าน management ล่าสุดก่อน mutation ใหม่]
+    Check -- อ่านล้มเหลว / superseded --> Check
+    Check -- พบ external change --> Fence[invalidate revision หนึ่งครั้ง]
+    Fence --> Current[รอ admitted read หลัง fence]
+    Current -- loading / failed --> Current
+    Current -- ready --> Decide[แสดง latest active / archived / absent ให้ตัดสินใจใหม่]
+    Decide -- โหลดล่าสุดโดยชัดแจ้ง --> Open
+    Check -- admitted read พร้อมและไม่พบ external change --> Decide
 ```
 
-Dialog เดิมยังไม่มี Archive/Unarchive/Delete UI ผลตรวจของ Dialog อยู่ใน [UI validation](../../ui-foundation-validation.md) ส่วน FT-18A เพิ่ม lifecycle Backend/API ตาม contract ด้านล่างแล้ว รายละเอียดผลตรวจและขอบเขต UI/ผลรวมที่ยังรอ FT-18B/C อยู่ใน [FT-18A validation](../../ft-18a-validation.md)
+FT-18B เพิ่ม Archive/Unarchive/Delete UI แล้ว พร้อมผล [FT-18B validation](../../ft-18b-validation.md) ส่วน Backend/API และ contract ของ FT-18A อยู่ใน [FT-18A validation](../../ft-18a-validation.md) ผลตรวจ Dialog เดิมอยู่ใน [UI validation](../../ui-foundation-validation.md) การตรวจรับผลรวมยังเป็น FT-18C/parent
 
 ## Lifecycle State
 

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TransactionLifecycleProvider, useTransactionLifecycle } from "@/features/transactions/lifecycle/transaction-lifecycle-provider";
 import { useTransactionViews } from "@/features/transactions/model/use-transaction-views";
@@ -18,12 +18,29 @@ function Probe({ read, initial = "old balance" }: ProbeProps) {
     <button onClick={() => { void reload().catch(() => {}); }}>read</button></>;
 }
 describe("admitted balances", () => {
+  it("checks admission synchronously before rerender during loading, invalidation, supersession and reset", async () => {
+    const first = deferred(), second = deferred();
+    const read = vi.fn().mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise);
+    const { result } = renderHook(() => ({ witness: useTransactionViews({ initialViews: "initial", read }), lifecycle: useTransactionLifecycle() }), {
+      wrapper: ({ children }) => <TransactionLifecycleProvider invalidate={async () => {}}>{children}</TransactionLifecycleProvider>,
+    });
+    expect(result.current.witness.getCurrent()).toBe("initial");
+    let pending!: Promise<string | undefined>;
+    act(() => { pending = result.current.witness.reload(); expect(result.current.witness.getCurrent()).toBeUndefined(); });
+    act(() => { void result.current.lifecycle?.confirmedChange(); expect(result.current.witness.getCurrent()).toBeUndefined(); });
+    await act(async () => {});
+    await act(async () => first.resolve("superseded"));
+    expect(await pending).toBeUndefined(); expect(result.current.witness.getCurrent()).toBeUndefined();
+    await act(async () => second.resolve("current"));
+    expect(result.current.witness.getCurrent()).toBe("current");
+    act(() => { clearBrowserSessionState(); expect(result.current.witness.getCurrent()).toBeUndefined(); });
+  });
   it("does not restamp a delayed account-save balance after a confirmed ledger change", async () => {
     let resolveSave!: (value: typeof account) => void;
     const update = vi.fn(() => new Promise<typeof account>((yes) => { resolveSave = yes; }));
-    const read = vi.fn().mockResolvedValue([{ ...account, balanceMinor: "9000" }]);
+    const read = vi.fn().mockResolvedValue({ asOf: "2026-09-29T00:00:00Z", accounts: [{ ...account, archived: false, balanceMinor: "9000" }] });
     render(<TransactionLifecycleProvider invalidate={async () => {}}><Probe read={async () => "probe"} />
-      <AccountsPageContent initialAccounts={[account]} today="2026-09-29" read={read} update={update} /></TransactionLifecycleProvider>);
+      <AccountsPageContent initialManagement={{ asOf: "2026-09-29T00:00:00Z", accounts: [{ ...account, archived: false }] }} today="2026-09-29" read={read} update={update} /></TransactionLifecycleProvider>);
     fireEvent.click(screen.getByRole("button", { name: "แก้ไข เงินสด" }));
     fireEvent.change(screen.getByLabelText("ชื่อบัญชี"), { target: { value: "ชื่อใหม่" } });
     fireEvent.click(screen.getByRole("button", { name: "บันทึกการแก้ไข" }));

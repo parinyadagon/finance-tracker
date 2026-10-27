@@ -56,7 +56,7 @@
     "apps/backend/internal/auth/application/signup_service.go": "c30d4a917999781a428ec4ea60578bad548c486f20dc4eaf43efa62ae8dc778f",
     "apps/backend/internal/ledger/adapter/http/account_dto.go": "08ae56df844d883a1c1df02352753f921bbaef62007320ac37922b4c2425fa59",
     "apps/backend/internal/ledger/adapter/http/account_handler.go": "cc62b7c7b5f15e825c6954d0f230e5ede776440be440e29edfbc1767079107b6",
-    "apps/backend/internal/ledger/adapter/http/account_lifecycle_dto.go": "59a6b7f0686a3de38da25959deea1c950fe6f0e6860b8173eda0a24902317055",
+    "apps/backend/internal/ledger/adapter/http/account_lifecycle_dto.go": "e5304b96ef795b7371916bc3988bdd394fdb96daa1e7bd83e05cdb9b4fb06aaa",
     "apps/backend/internal/ledger/adapter/http/account_lifecycle_handler.go": "b1eb155b47e98c600072ed536f1852733ae10b6ae105c8e4591ce79966d13275",
     "apps/backend/internal/ledger/adapter/http/account_mapping.go": "847ef383e476152bafb7bddf77bb3caa151064a9915e874cd965f95014537fdf",
     "apps/backend/internal/ledger/adapter/http/adjustment_reason_handler.go": "57f1d7845be00f84e3bbf6a305e1888aa220137a00688d1db6dfbecf6232fb2b",
@@ -163,7 +163,7 @@
   },
   "artifacts": {
     "auth.ts": "9b66b78d5759d6674c7402ebb0af73f8337a7583be45e45ca577ff995bb02554",
-    "ledger.ts": "167ad64ac73e4acc5d20bd2215e13e295b8b0a4ba971832c18d36e9d4b1bb612",
+    "ledger.ts": "ed288fe9147d3c9640f791e30022ce7bd7e1b0cb597ceda7f53c548b9d299b79",
     "platform.ts": "9d461ad17e504d831ab3c77375d2ca97234503a78cfed5adb1c9174612ab91da",
     "schemas/account-summary.json": "b4cb9b8d1189033d5355ff4b76d33f09383dec02adb5c6161ee3da9b291f4178",
     "schemas/csrf-response.json": "7e926ace95220e81e3a4d00f0947ffd213227e35cc7aab8e201ef854ef17ce3d",
