@@ -2,6 +2,8 @@
 
 Full-stack CI ของ `parinyadagon/finance-tracker` ใช้ Windows และ Linux runners บนเครื่อง self-hosted Source สำหรับติดตั้ง image, ลงทะเบียน และจัดการ lifecycle อยู่ใน `self-hosted-runner-manager` กลางที่ `$env:USERPROFILE/Documents/Software/dev/github-runner` อ่านคำสั่งและข้อกำหนดจาก `README.md` ใน manager นั้น Production publish/deploy ใช้ routing เดิมตาม [Production delivery](../production/README.md)
 
+PR ไป `main` รัน Full-stack CI อัตโนมัติเมื่อเปิด อัปเดต commit หรือเปิดอีกครั้ง โดย jobs รับเฉพาะ PR จาก repository เดียวกัน การ push branch ที่ไม่มี PR ไม่รัน CI อัตโนมัติ Manual dispatch ใช้ตรวจเพิ่มเติมตาม [ขอบเขต CI และ PR gate](../README.md#ผลตรวจและ-github-actions)
+
 | Runner platform | ระบบที่รันจริง | Labels ที่ workflow ต้องใช้ |
 |---|---|---|
 | Windows | Windows 11 native และ Git Bash | `self-hosted`, `Windows`, `X64`, `finance-tracker-ci` |
