@@ -2,6 +2,8 @@
 
 FT-18B เพิ่ม Accounts active/archived groups, Archive/Unarchive/Delete, archived metadata และ Dashboard total ที่รวมบัญชีที่เก็บไว้แล้ว ใช้ `useAccountsWorkspace` เป็นเจ้าของ RHF/draft/recovery และ management snapshot เดียวจาก generated validators Active-only options และ retained transaction providers คงเดิม ผล full checks และ actual HTTPS/browser ที่ผ่านพร้อมข้อจำกัดอยู่ใน [FT-18B validation](../../docs/product/ft-18b-validation.md) ซึ่งยังแยกผลที่ไม่ได้รันและ owner acceptance ไว้
 
+FT-18C ใช้ B regression เดิมกับ C สามกลุ่มใน `test/e2e/account-lifecycle.spec.ts` ผ่าน fixture/binder เดิม `FT18B_E2E=1` กับ `FT18B_TARGET_FILE` และ retries 0 ผู้ควบคุม runtime มีคนเดียว ครบชุดใช้ห้า signup identities จึงตรวจ remaining quota ก่อนรันโดยไม่เปลี่ยน product limit ช่วง 5 รัน full checks, verified HTTPS และ actual B/C ครบสี่กลุ่มพร้อม cleanup แล้ว แนบหลักฐานและดาวน์โหลดกลับตรวจครบแล้ว โดย PR และ owner acceptance ยังรอ ดู [ผลและข้อจำกัดล่าสุด](../../docs/product/ft-18c-browser-proof-source.md#ผลช่วง-5) ไม่มี production UI change จากงานตรวจนี้
+
 PAR-225 ย้าย Auth/CSRF/health/error response shapes ไป generated Go DTO validators แล้ว คง header correlation, safe snapshots, 204 และ state lifetime เดิม ดู [inventory, compatibility และผลตรวจ](../../docs/architecture/auth-platform-response-validation.md). Owner acceptance ของ migration รวมยังรอ.
 
 PAR-223 ย้าย create/category/recent/list/filter/preferences/Delete response guards ไปใช้ generated Go DTO schemas แล้ว คง native collection checks, pagination relations และ state ownership เดิม ดู [inventory และ validation](../../docs/architecture/transaction-response-validation.md).
