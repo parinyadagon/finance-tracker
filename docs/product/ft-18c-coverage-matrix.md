@@ -16,6 +16,8 @@
 
 ## อ่านสถานะของหลักฐาน
 
+สถานะส่งตรวจช่วง 6 วันที่ 5 พฤศจิกายน 2026: C เป็น In Review พร้อม [PR #66](https://github.com/parinyadagon/finance-tracker/pull/66) สรุปผลใน [C validation](ft-18c-validation.md) ส่วน CI และ delivery checklist ล่าสุดติดตามใน PAR-238 ตารางผลช่วงก่อนหน้าเป็นผล ณ เวลาที่ระบุ
+
 | ประเภท | ความหมายและวิธีใช้ |
 |---|---|
 | Source coverage | อ่าน assertions และ flow ใน source ที่ฐานข้างต้นแล้ว ใช้เลือก tests ที่ต้องรัน ไม่ใช่ผลผ่านใหม่ |
@@ -194,7 +196,7 @@ Source assertions อยู่ใน [C journeys](../../apps/frontend/test/e2e/a
 | AC-02 | A/B ส่งมอบครบ และ full-stack success/validation/ownership/failure/retry/concurrency/regression มีผลจริง | A/B เป็น Done; fresh B และ C ทั้งสามกลุ่มผ่านครบ พร้อม final preservation |
 | AC-03 | ผล focused/full/PostgreSQL/HTTPS/browser พร้อม limitations ตามจริง | Focused/full/PG/HTTPS และ browser ครบสี่กลุ่มผ่านตามขอบเขต มี source provenance หลังแก้ test harness; fresh remote CI NOT RUN และ configured runtime CI PAUSED |
 | AC-04 | หลักฐานที่ redact แนบและเปิดหรือ download กลับได้ | Phase 2–5 แนบและตรวจดาวน์โหลดกลับแล้ว ช่วง 5 ครบ 200 files/199 manifest entries |
-| AC-05 | PR/branch/commit/docs/index/generated output ที่จำเป็นครบ และ parent update ถูกขอบเขต | Go หกไฟล์และ Frontend เจ็ดไฟล์กับเอกสารยัง local ไม่มี root commit/push/PR; ไม่มี contract change ที่ต้อง generate ช่วง 6 ยังไม่เริ่ม |
+| AC-05 | PR/branch/commit/docs/index/generated output ที่จำเป็นครบ และ parent update ถูกขอบเขต | Source และเอกสารถูก commit/push ส่ง PR #66 เข้า main แล้ว C เป็น In Review และ parent C row อัปเดตโดยยังไม่ติ๊กผลรวม ไม่มี contract change ที่ต้อง generate ผล CI และ final checklist readback อยู่ใน PAR-238 |
 | AC-06 | เจ้าของยืนยัน owner acceptance ผลรวมและบันทึก C/parent ก่อน Done | ยังรอคำยืนยันจริงของเจ้าของ แยกจากคำสั่งเริ่มช่วงงานและคำอนุญาต merge A/B |
 
 ## เลือกใช้จาก C เดิมโดยไม่ยก framework

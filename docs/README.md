@@ -10,7 +10,7 @@
 
 [Coverage matrix FT-18C](product/ft-18c-coverage-matrix.md) เทียบ 14 Test cases และ 6 acceptance criteria กับ source assertions และหลักฐาน A/B พร้อมผลทางเทคนิคครบตามชั้นที่รันจริงในช่วง 3–5
 
-[แผนตรวจรับ FT-18C จาก main](product/ft-18c-validation-plan.md) ช่วง 1–4 เสร็จแล้ว ช่วง 5 เสร็จแล้วทั้ง full checks และ actual HTTPS/browser พร้อมหลักฐาน ส่วนการส่งตรวจช่วง 6 และ owner acceptance ยังรอ
+[แผนตรวจรับ FT-18C จาก main](product/ft-18c-validation-plan.md) ช่วง 1–5 เสร็จแล้ว และช่วง 6 ส่งตรวจพร้อม PR #66 เป็น In Review ผล CI ล่าสุดติดตามใน PAR-238 ส่วน owner acceptance และ merge ยังรอ
 
 [FT-18B validation](product/ft-18b-validation.md) บันทึก Accounts lifecycle UI, archived Dashboard, draft/recovery/admission และ B-owned proof driver โดยแยก focused checks จาก actual HTTPS/browser และ owner acceptance ที่ยังรอ
 

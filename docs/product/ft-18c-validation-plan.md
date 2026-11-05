@@ -16,7 +16,7 @@ Category lifecycle ของ FT-19, monthly Dashboard ของ FT-20, Budget, R
 
 ## ดำเนินการตามช่วงงาน
 
-ช่วง 1 ถึง 5 เสร็จแล้วตามเอกสารที่เชื่อมไว้ ช่วง 6 เริ่มวันที่ 5 พฤศจิกายน 2026 เพื่อรวบผลและส่งตรวจ ติ๊กเมื่อมีหลักฐานของผลลัพธ์ที่ระบุเท่านั้น ช่วง 4 เป็น source/focused readiness ส่วน actual browser execution อยู่ช่วง 5 การติ๊กช่วงงานไม่แทนผลผ่านของ Test cases หรือ acceptance criteria รวมใน Linear
+ช่วง 1 ถึง 5 เสร็จแล้วตามเอกสารที่เชื่อมไว้ ช่วง 6 ส่งตรวจวันที่ 5 พฤศจิกายน 2026 พร้อม [PR #66](https://github.com/parinyadagon/finance-tracker/pull/66) และ C เป็น In Review ผล CI/final delivery ล่าสุดติดตามใน PAR-238 ส่วน owner acceptance และ merge ยังรอ ช่วง 4 เป็น source/focused readiness ส่วน actual browser execution อยู่ช่วง 5 การติ๊กช่วงงานไม่แทนผลผ่านของ Test cases หรือ acceptance criteria รวมใน Linear
 
 | ช่วง | งาน | เงื่อนไขจบช่วง |
 |---|---|---|
@@ -89,10 +89,10 @@ Source เจ็ดไฟล์พร้อม B เดิมหนึ่ง tes
 - [x] เพิ่ม [validation document ของ C](ft-18c-validation.md) และอัปเดต [documentation index](../README.md) พร้อมผลราย TC และ AC
 - [x] เก็บ logs, reports, screenshots, receipts และ archives ใน `.audit/` หรือ ignored output ตาม AGENTS.md ไม่ commit หลักฐานการรัน
 - [x] คัดและ redact หลักฐาน แนบ Linear หรือ PR แล้วเปิดหรือดาวน์โหลดกลับตรวจ ก่อนอ้างว่าส่งหลักฐานครบ
-- [ ] ตรวจ source diff, relative links และ staged files ให้มีเฉพาะงานนี้ แล้วสร้าง atomic commits และเปิด PR เข้า main
-- [ ] ให้ reviewer แยกจากผู้แก้ตรวจ coverage และ regression โดยใช้ `gpt-6.1-sol` ตามกติกา repository และรายงานว่าใช้โมเดลเดียวกัน
-- [ ] อัปเดต PAR-238 เป็น In Review พร้อม PR, branch, commit และผล checks ติ๊กเฉพาะ Test cases และเกณฑ์ที่มีหลักฐานผ่านจริง
-- [ ] อัปเดตเฉพาะรายการของ C ใน parent โดยยังไม่ติ๊ก owner acceptance หรือปิด parent จากผล agent และ CI
+- [x] ตรวจ source diff, relative links และ staged files ให้มีเฉพาะงานนี้ แล้วสร้าง atomic commits และเปิด PR เข้า main
+- [x] ให้ reviewer แยกจากผู้แก้ตรวจ coverage และ regression โดยใช้ `gpt-6.1-sol` ตามกติกา repository และรายงานว่าใช้โมเดลเดียวกัน
+- [x] อัปเดต PAR-238 เป็น In Review พร้อม PR, branch, commit และผล checks ติ๊กเฉพาะ Test cases และเกณฑ์ที่มีหลักฐานผ่านจริง
+- [x] อัปเดตเฉพาะรายการของ C ใน parent โดยยังไม่ติ๊ก owner acceptance หรือปิด parent จากผล agent และ CI
 - [ ] รอคำยืนยัน owner acceptance ของผลรวม และคำอนุญาต merge ตามขอบเขตจริงก่อนดำเนินการขั้นนั้น
 
 ## จำกัดการขยายเครื่องมือ

@@ -2,7 +2,7 @@
 
 วันที่สรุป 5 พฤศจิกายน 2026 สำหรับ [FT-18C / PAR-238](https://linear.app/parinyadagon/issue/PAR-238) และ parent [FT-18 / PAR-133](https://linear.app/parinyadagon/issue/PAR-133) บน branch `codex/ft18c-fresh-validation` ฐาน main `7a478bb7b363107ee67533664657548a075b71cb`
 
-Technical validation ของ 14 Test cases และ AC-01 ถึง AC-04 ผ่านตามขอบเขตที่รันจริงแล้ว ผลนี้ยังรอ owner acceptance ของผลรวม FT-18 การสั่งเริ่มช่วงงานและผล agent หรือ CI ไม่แทนคำยืนยันนั้น รายละเอียด PR, delivery commit, CI ล่าสุด และสถานะ AC-05 ติดตามใน PAR-238 ส่วน AC-06 ยังรอเจ้าของ ไม่มี merge หรือปิด C กับ parent ในรอบส่งตรวจนี้
+Technical validation ของ 14 Test cases และ AC-01 ถึง AC-04 ผ่านตามขอบเขตที่รันจริงแล้ว ส่งตรวจเป็น In Review พร้อม [PR #66](https://github.com/parinyadagon/finance-tracker/pull/66) เข้า main รายละเอียด delivery commit, CI ล่าสุด และสถานะ AC-05 ติดตามใน PAR-238 ส่วน AC-06 owner acceptance ของผลรวมยังรอเจ้าของ การสั่งเริ่มช่วงงานและผล agent หรือ CI ไม่แทนคำยืนยันนั้น ไม่มี merge หรือปิด C กับ parent ในรอบส่งตรวจนี้
 
 ## ขอบเขตที่ส่งมอบ
 
@@ -24,7 +24,7 @@ Technical validation ของ 14 Test cases และ AC-01 ถึง AC-04 ผ
 | Test changes หลัง full checks | Full checks รันก่อนแก้ test harness ภายหลัง Production input hash คงเดิม ใช้ affected focused 20 tests, lint, typed deprecation lint, typecheck, causal probes และ actual groups ที่ได้รับผลแทน ไม่อ้างว่า full suite รันซ้ำบน final test hashes |
 | Preview และ verified HTTPS smoke | PASS source/image binding หลัง API rebuild และ TLS chain/hostname, Web/assets/API/readiness/routing รวม smoke หลัง browser วันที่ 4 พฤศจิกายน |
 | Data preservation | PASS Dev 349 และ Preview 2,185 financial rows มี exact hashes ตรง baseline ส่วน Preview expired claims 324 รายการมีจำนวนเท่าเดิม Known fixture owners 13 รายและ resources เจ็ดตารางเป็น 0 ไม่มี isolated schemas หรือ headless processes ค้าง Services สี่ชุดกับ volumes สี่ชุดมี identities เดิม |
-| CI | Remote CI ยังไม่ได้รันก่อน push/PR ผลของ exact head จะติดตามใน PAR-238 แยกจาก local checks Runtime CI เป็น PAUSED ตาม configuration เดิม ไม่มีการเปิด runtime jobs เพื่อแทนผล local |
+| CI | เปิด PR แล้วและ remote CI อยู่ระหว่างรอผล ณ snapshot ส่งตรวจ ผลของ exact head ติดตามใน PR และ PAR-238 แยกจาก local checks Runtime CI เป็น PAUSED ตาม configuration เดิม ไม่มีการเปิด runtime jobs เพื่อแทนผล local |
 
 Production input SHA-256 คือ `8ea5bd133b0b92cfcb21665657d068f0a647ab012d7e714c88d7c4fb45ecc86d` Final fixture hash คือ `364388fffb8ce18d8f0c1c4b08c5dad5cbbfc916af77be290b369a5e41c42c38` และ C journeys hash คือ `5b71557ad888eb9046b39b7b42d73c1300cb59476e7f8caefc58bc9b2a16999b` Manifest ของ source ทั้ง 13 ไฟล์อยู่ในหลักฐานช่วง 5
 
