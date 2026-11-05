@@ -1,7 +1,12 @@
 import { expect } from "@playwright/test";
-import type { ManagedAccountResponse } from "@/lib/api/generated/ledger";
+import type { ManagedAccountResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
+import { instant } from "./reconciliation-full-stack-oracle";
 
 export type LiteralAccount = Pick<ManagedAccountResponse, "id" | "balanceMinor" | "version" | "archived">;
+
+export function financialTuple(detail: TransactionDetailResponse) {
+  return { type: detail.type, amountMinor: detail.amountMinor, sourceAccountId: detail.sourceAccountId, destinationAccountId: detail.destinationAccountId, categoryId: detail.categoryId, occurredAt: instant(detail.occurredAt).toString() };
+}
 
 export function compareLiteralAccounts(expected: readonly LiteralAccount[], actual: readonly LiteralAccount[]): boolean {
   return expected.length === actual.length && expected.every((wanted) => actual.some((received) =>

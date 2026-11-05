@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { expect, type Page, type Route, type TestInfo } from "@playwright/test";
+import { expect, type BrowserContext, type Page, type Request, type Route, type TestInfo } from "@playwright/test";
 import { z } from "zod";
 import type { ManagedAccountResponse, ManagedAccountsResponse, TransactionDetailResponse } from "@/lib/api/generated/ledger";
 import { isAccountSummary, isManagedAccounts } from "@/lib/api/account";
@@ -12,17 +12,20 @@ import { isExpenseResponse, isIncomeResponse, isTransferResponse } from "@/featu
 import { chooseOption } from "./controls";
 import { resolveAPIRequestTarget } from "./request-target";
 import { assertLiteralAccounts, verifyOracleControls, type LiteralAccount } from "./account-lifecycle-oracle";
-import { awaitProof, proofSignal } from "./account-lifecycle-await";
+import { awaitProof, proofSignal, SettlementGate, type CleanupOutcome } from "./account-lifecycle-await";
 
 const root = resolve(process.cwd(), "../..");
 const targetSchema = z.object({ namespace: z.literal("FT18B"), runtimeRoot: z.string(), productionInputHash: z.string().regex(/^[a-f0-9]{64}$/), sourceCommit: z.string().regex(/^[a-f0-9]{40}$/), origin: z.literal("https://preview.finance-tracker.localhost"), project: z.literal("finance-tracker-backend"), configFile: z.string(), database: z.literal("finance_preview"), services: z.array(z.object({ service: z.string(), container: z.string(), image: z.string(), created: z.string() })) });
 type Target = z.infer<typeof targetSchema>;
-type Wire = { status: number; payload: unknown };
-type Mutation = { method: "POST" | "PATCH" | "DELETE"; path: string; body: unknown; key?: string };
+export type Wire = { status: number; payload: unknown };
+export type Mutation = { method: "POST" | "PATCH" | "DELETE"; path: string; body: unknown; key?: string };
 type Receipt = { scenario: string; proofKind: "actual-http-db-browser" | "controlled-network" | "controlled-browser" | "fixture-isolation"; facts: Record<string, string | number | boolean> };
 type Options = { page: Page; info: TestInfo };
 type Held = { committed: Promise<Wire>; release: () => void; close: () => Promise<void>; attempts: Mutation[] };
 type Delivery = "hold" | "loss" | "protocol";
+type ObservedMutationCompleted = { kind: "completed" };
+type ObservedMutationFailed = { kind: "failed"; error: Error };
+type ObservedMutationOutcome = ObservedMutationCompleted | ObservedMutationFailed;
 type Category = { id: string; name: string };
 type Categories = { income: Category; expense: Category };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -33,7 +36,7 @@ function run(command: string, args: string[], input?: string) {
   ensure(!result.error && result.status === 0, "local observation failed"); return result.stdout.trim();
 }
 
-class LifecycleFixture {
+export class LifecycleFixture {
   readonly runId = randomUUID();
   readonly marker = `B${this.runId.slice(0, 8)}`;
   readonly username = `par237_${this.runId.replaceAll("-", "").slice(0, 16)}`;
@@ -47,6 +50,10 @@ class LifecycleFixture {
   owner?: string;
   private readonly database: string;
   private readonly baseline: string;
+  readonly settlement = new SettlementGate();
+  private readonly releases = new Set<() => void>();
+  private readonly observedMutations = new WeakMap<Request, ReturnType<typeof proofSignal<void>>>();
+  private readonly contexts = new Set<BrowserContext>();
 
   constructor(readonly target: Target, productionInputHash: string) {
     ensure(target.productionInputHash === productionInputHash, "production source mismatch");
@@ -68,6 +75,53 @@ class LifecycleFixture {
     const scope = this.owner ? ` WHERE user_id<>${literal(this.owner)}` : "";
     return hash(this.sql(`SELECT COALESCE(jsonb_agg(x ORDER BY key),'[]') FROM (SELECT 'a:'||id AS key,to_jsonb(a) AS value FROM accounts a${scope} UNION ALL SELECT 'c:'||id,to_jsonb(c) FROM categories c${scope} UNION ALL SELECT 't:'||id,to_jsonb(t) FROM transactions t${scope}) x;`));
   }
+  ownContext(context: BrowserContext) { this.contexts.add(context); }
+  private settleObservedMutation(request: Request, outcome: ObservedMutationOutcome) {
+    const signal = this.observedMutations.get(request);
+    if (!signal) return;
+    this.observedMutations.delete(request);
+    if (outcome.kind === "completed") signal.resolve();
+    else signal.reject(outcome.error);
+  }
+  async observe(page: Page) {
+    this.ownContext(page.context());
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== this.target.origin || !url.pathname.startsWith("/api/") || !["POST", "PATCH", "DELETE"].includes(request.method())) return;
+      const signal = proofSignal<void>(); this.observedMutations.set(request, signal); this.settlement.track(signal.promise);
+    });
+    page.on("response", (response) => {
+      if (response.status() !== 204) return;
+      this.settleObservedMutation(response.request(), { kind: "completed" });
+    });
+    page.on("requestfinished", (request) => { this.settleObservedMutation(request, { kind: "completed" }); });
+    page.on("requestfailed", (request) => {
+      this.settleObservedMutation(request, { kind: "failed", error: new Error(`unsettled browser mutation ${request.method()} ${new URL(request.url()).pathname}`) });
+    });
+    await this.route(page, "**/api/**", async (route) => {
+      ensure(new URL(route.request().url()).origin === this.target.origin, "browser request origin mismatch");
+      if (["POST", "PATCH", "DELETE"].includes(route.request().method())) {
+        const headers = await route.request().allHeaders();
+        this.writes.push({ method: z.enum(["POST", "PATCH", "DELETE"]).parse(route.request().method()), path: new URL(route.request().url()).pathname, body: JSON.parse(route.request().postData() ?? "null") as unknown, key: headers["idempotency-key"] }); await this.journal();
+      }
+      await route.continue();
+    });
+  }
+  async route(page: Page, pattern: string, handler: (route: Route) => Promise<void>) {
+    await page.route(pattern, (route) => this.settlement.track(handler(route)));
+  }
+  retainRelease(release: () => void) { this.releases.add(release); }
+  releaseAll() { for (const release of this.releases) release(); }
+  async closeOwnedContexts(): Promise<CleanupOutcome> {
+    this.releaseAll();
+    let result = await this.settlement.quiescence();
+    for (const context of [...this.contexts].reverse()) {
+      try { await awaitProof(context.close(), "owned context close"); }
+      catch (error) { result = { kind: "withheld", reason: error instanceof Error ? error.message : "owned context close failed" }; }
+    }
+    const afterClose = await this.settlement.quiescence();
+    return result.kind === "passed" ? afterClose : result;
+  }
   async journal() {
     await mkdir(this.output, { recursive: true });
     writeFileSync(resolve(this.output, "private-manifest.json"), JSON.stringify({ namespace: "FT18B", runId: this.runId, target: this.target, baselineFingerprint: this.baseline, username: this.username, email: this.email, password: this.password, owner: this.owner, writes: this.writes, expected: [...this.expected.values()] }, null, 2), { mode: 0o600 });
@@ -79,11 +133,11 @@ class LifecycleFixture {
   async send(page: Page, mutation: Mutation): Promise<Wire> {
     ensure(new URL(page.url()).origin === this.target.origin, "mutation page origin mismatch");
     this.writes.push(mutation); await this.journal();
-    return awaitProof(page.evaluate(async (command) => {
+    return awaitProof(this.settlement.track(page.evaluate(async (command) => {
       const bootstrap = await fetch("/api/auth/csrf", { cache: "no-store", signal: AbortSignal.timeout(10_000) }); const csrf = await bootstrap.json();
       const response = await fetch(command.path, { method: command.method, signal: AbortSignal.timeout(10_000), headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.token, ...(command.key ? { "Idempotency-Key": command.key } : {}) }, body: JSON.stringify(command.body) });
       return { status: response.status, payload: response.status === 204 ? null : await response.json() as unknown };
-    }, mutation), "fixture mutation");
+    }, mutation)), "fixture mutation");
   }
   async read(page: Page, path: string): Promise<unknown> {
     return awaitProof(page.evaluate(async (path) => { const response = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`read ${response.status}`); return response.json() as unknown; }, path), "fixture read");
@@ -104,6 +158,9 @@ class LifecycleFixture {
     const saved = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-up") && response.request().method() === "POST");
     await page.getByRole("button", { name: "สร้างบัญชี", exact: true }).click(); expect((await saved).status()).toBe(201);
     await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByRole("button", { name: "สร้างบัญชีแรก", exact: true })).toBeVisible();
+    const preparationSettlement = await this.settlement.quiescence();
+    ensure(preparationSettlement.kind === "passed", "onboarding preparation settlement");
     this.owner = z.uuid().parse(this.sql(`SELECT id FROM users WHERE username=${literal(this.username)} AND email=${literal(this.email)};`)); await this.journal();
   }
   async assertMoney(page: Page, total: string) {
@@ -140,6 +197,7 @@ class LifecycleFixture {
     const target = resolveAPIRequestTarget(this.target.origin), attempts: Mutation[] = [];
     let release!: () => void;
     const wait = new Promise<void>((yes) => { release = yes; }), result = proofSignal<Wire>();
+    this.releases.add(release);
     const pattern = `**${path}`;
     const handler = async (route: Route) => {
       ensure(new URL(route.request().url()).origin === this.target.origin, "held request origin mismatch");
@@ -151,6 +209,7 @@ class LifecycleFixture {
       try {
         const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}${path}`, headers: { ...headers, Host: target.host } });
         const wire = { status: response.status(), payload: response.status() === 204 ? null : await response.json() as unknown };
+        this.settleObservedMutation(route.request(), { kind: "completed" });
         if (attempts.length === 1) {
           result.resolve(wire); await wait;
           if (delivery === "loss") { await route.abort("failed"); return; }
@@ -158,10 +217,23 @@ class LifecycleFixture {
         }
         try { await route.fulfill({ response }); }
         catch (error) { if (new URL(page.url()).pathname !== "/login") throw error; }
-      } catch (error) { result.reject(error); if (!page.isClosed()) throw error; }
+      } catch (error) { result.reject(error); throw error; }
     };
-    await page.route(pattern, handler);
-    return { attempts, committed: result.promise, release, close: async () => { release(); try { if (!page.isClosed()) await page.unroute(pattern, handler); } catch (error) { if (!page.isClosed()) throw error; } } };
+    const handlers = new Set<Promise<void>>();
+    const tracked = (route: Route) => {
+      const pending = this.settlement.track(handler(route)); handlers.add(pending);
+      void pending.then(() => handlers.delete(pending), () => handlers.delete(pending));
+      return pending;
+    };
+    await page.route(pattern, tracked);
+    return { attempts, committed: result.promise, release, close: async () => {
+      release();
+      try {
+        if (!page.isClosed()) await awaitProof(page.unroute(pattern, tracked), "held handler detach");
+        await awaitProof(Promise.allSettled([...handlers]), "held handler settlement");
+      } catch (error) { this.settlement.track(Promise.reject(error)); }
+      finally { this.releases.delete(release); }
+    } };
   }
   async screenshot(page: Page, name: string) {
     const path = resolve(this.output, `${name}.png`); await page.screenshot({ path, fullPage: false, mask: [page.locator("aside p"), page.locator("input[readonly]")] }); this.screenshots.push(name);
@@ -214,8 +286,25 @@ async function verifyPresentation(fixture: LifecycleFixture, page: Page, account
   }
 }
 
+export async function lifecycleSourceHashes() {
+  const paths = ["test/e2e/account-lifecycle.spec.ts", "test/e2e/account-lifecycle-fixture.ts", "test/e2e/account-lifecycle-await.ts", "test/e2e/account-lifecycle-oracle.ts", "test/e2e/account-lifecycle-c-journeys.ts", "test/account-lifecycle-await.test.ts", "test/account-lifecycle-oracle.test.ts"];
+  return Object.fromEntries(await Promise.all(paths.map(async (path) => [path, hash(await readFile(resolve(root, "apps/frontend", path), "utf8"))])));
+}
+
+export async function bindLifecycleFixture(info: TestInfo) {
+  const targetFile = process.env.FT18B_TARGET_FILE; ensure(targetFile, "explicit target required");
+  const target = targetSchema.parse(JSON.parse(await readFile(resolve(targetFile), "utf8")));
+  ensure(info.project.use.baseURL === target.origin, "browser baseURL mismatch before authentication");
+  const sourceNow = resolve(root, ".audit/ft18b", `private-current-inputs-${randomUUID()}.json`);
+  run("node", ["apps/frontend/tools/account-lifecycle-runtime.mjs", "--capture", "--output", sourceNow]);
+  const productionInputHash = z.object({ productionInputHash: z.string() }).parse(JSON.parse(await readFile(sourceNow, "utf8"))).productionInputHash;
+  expect(info.retry).toBe(0); expect(info.config.workers).toBe(1);
+  return new LifecycleFixture(target, productionInputHash);
+}
+
 export async function runAccountLifecycleProof({ page, info }: Options) {
   verifyOracleControls();
+  const testSourceHashes = await lifecycleSourceHashes();
   const targetFile = process.env.FT18B_TARGET_FILE; ensure(targetFile, "explicit target required");
   const target = targetSchema.parse(JSON.parse(await readFile(resolve(targetFile), "utf8")));
   ensure(info.project.use.baseURL === target.origin, "browser baseURL mismatch before authentication");
@@ -231,14 +320,7 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
   expect(info.retry).toBe(0); expect(info.config.workers).toBe(1);
   fixture.record("runner.identity", { project: info.project.name, retry: info.retry, workers: info.config.workers });
   fixture.record("fixture.binding-controls", { wrongSourceHash: true, wrongCommit: true, wrongConfig: true, wrongImage: true }, "fixture-isolation");
-  await page.route("**/api/**", async (route) => {
-    ensure(new URL(route.request().url()).origin === fixture.target.origin, "browser request origin mismatch");
-    if (["POST", "PATCH", "DELETE"].includes(route.request().method())) {
-      const headers = await route.request().allHeaders();
-      fixture.writes.push({ method: z.enum(["POST", "PATCH", "DELETE"]).parse(route.request().method()), path: new URL(route.request().url()).pathname, body: JSON.parse(route.request().postData() ?? "null") as unknown, key: headers["idempotency-key"] }); await fixture.journal();
-    }
-    await route.continue();
-  });
+  await fixture.observe(page);
   const pageErrors: string[] = []; page.on("pageerror", (error) => pageErrors.push(error.name));
   const unexpectedConsole: string[] = []; let expectedNetworkConsole = 0;
   page.on("console", (message) => {
@@ -269,11 +351,12 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     ensure(isTransactionDetail(incomeDetail), "real balance transaction detail");
     expect(await fixture.read(page, "/api/transactions/form-preferences?type=income")).toMatchObject({ lastAccountId: positive.id });
     fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1500", version: 1, archived: false });
-    const conflict = page.waitForResponse((response) => response.url().endsWith(`/api/accounts/${positive.id}/archive`) && response.status() === 409);
+    const conflict = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/accounts/${positive.id}/archive` && response.request().method() === "POST");
     await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click();
-    expect(await (await conflict).json()).toMatchObject({ reason: "balance_changed", currentVersion: 1 });
+    const conflictResponse = await conflict; expect(conflictResponse.status()).toBe(409); expect(await conflictResponse.json()).toMatchObject({ reason: "balance_changed", currentVersion: 1 });
     await latestAndDecide(page); await expect(page.getByRole("alertdialog")).toContainText("฿15.00");
-    await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click(); await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    const reconfirmedArchive = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/accounts/${positive.id}/archive` && response.request().method() === "POST");
+    await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click(); expect((await reconfirmedArchive).status()).toBe(200); await expect(page.getByRole("alertdialog")).toHaveCount(0);
     fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1500", version: 2, archived: true });
     expect(await fixture.read(page, "/api/transactions/form-preferences?type=income")).toMatchObject({ lastAccountId: null });
     fixture.record("TC13.archived-preference", { lastAccountBeforeArchiveMatched: true, archivedHintCleared: true });
@@ -283,12 +366,15 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     await fixture.uiAction(page, negative, "archive");
     const collision = await fixture.account(page, negative.name.slice(fixture.marker.length + 1), "0");
     await page.goto("/settings/accounts"); await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click(); await page.getByLabel("ชื่อบัญชี", { exact: true }).fill(`${fixture.marker} พัก draft`); await page.getByRole("button", { name: "ปิด", exact: true }).click();
-    await page.getByRole("button", { name: `นำกลับมาใช้งาน ${negative.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click();
+    await page.getByRole("button", { name: `นำกลับมาใช้งาน ${negative.name}`, exact: true }).click();
+    const collisionResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/accounts/${negative.id}/unarchive` && response.request().method() === "POST");
+    await page.getByRole("button", { name: "ยืนยันนำกลับมาใช้งาน", exact: true }).click(); expect((await collisionResponse).status()).toBe(422);
     await expect(page.getByRole("alertdialog")).toContainText("ชื่อบัญชีชน"); await page.getByRole("button", { name: "เปลี่ยนชื่อบัญชีที่เก็บไว้", exact: true }).click();
     const renamed = `${fixture.marker} เปลี่ยนชื่อบัญชีติดลบสำหรับเงินสำรองและค่าใช้จ่ายของครอบครัว`;
     await page.getByLabel("ชื่อบัญชี", { exact: true }).fill(renamed); await expect(page.getByLabel("ยอดตั้งต้น (บาท)")).toBeDisabled();
     fixture.writes.push({ method: "PATCH", path: `/api/accounts/${negative.id}/archived-metadata`, body: { name: renamed } }); await fixture.journal();
-    await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
+    const metadataResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/accounts/${negative.id}/archived-metadata` && response.request().method() === "PATCH");
+    await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); expect((await metadataResponse).status()).toBe(200); await expect(page.getByRole("dialog")).toHaveCount(0);
     fixture.expected.set(negative.id, { id: negative.id, balanceMinor: "-500", version: 3, archived: true });
     await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click(); await expect(page.getByLabel("ชื่อบัญชี", { exact: true })).toHaveValue(`${fixture.marker} พัก draft`); await page.getByRole("button", { name: "ปิด", exact: true }).click();
     await fixture.uiAction(page, { ...negative, name: renamed }, "unarchive"); fixture.record("TC3.collision-rename-parked-draft", { duplicate: 422, metadataOnly: true, draftPreserved: true, explicitUnarchive: true });
@@ -300,14 +386,18 @@ export async function runAccountLifecycleProof({ page, info }: Options) {
     fixture.record("page.health", { noFrameworkErrors: true, unexpectedConsoleErrors: unexpectedConsole.length, expectedNetworkConsole });
     run("node", ["apps/frontend/tools/account-lifecycle-runtime.mjs", "--capture", "--output", sourceNow]);
     expect(z.object({ productionInputHash: z.string() }).parse(JSON.parse(await readFile(sourceNow, "utf8"))).productionInputHash).toBe(target.productionInputHash);
-    await page.close(); fixture.record("fixture.closed-page", { closedBeforeDatabaseCleanup: true }, "fixture-isolation");
   } catch (error) { primary = error instanceof Error ? error.message : "unknown failure"; throw error; }
   finally {
-    let detachFailure = false;
-    try { if (!page.isClosed()) await page.unroute("**/api/**"); } catch { detachFailure = !page.isClosed(); }
-    try { await fixture.cleanup(); } catch (error) { cleanup = error instanceof Error ? error.message : "cleanup failure"; }
-    await writeFile(resolve(fixture.output, "report.json"), JSON.stringify({ namespace: "FT18B", runId: fixture.runId, sourceCommit: target.sourceCommit, productionInputHash: target.productionInputHash, images: target.services.map(({ service, image }) => ({ service, image })), primary: primary || detachFailure ? "failed" : null, cleanup: cleanup ? "failed" : "passed", browserDetachFailure: detachFailure, checks: fixture.checks, screenshots: fixture.screenshots, limitations: ["Chromium emulation; physical devices, Safari, assistive technology and owner acceptance remain unverified.", "Controlled network faults are labeled separately from forwarded real commits."] }, null, 2));
-    if (!primary && (cleanup || detachFailure)) throw new Error("FT18B cleanup failed; retain private manifest for recovery");
+    let cleanupOutcome = await fixture.closeOwnedContexts();
+    if (cleanupOutcome.kind === "passed") {
+      try { await fixture.cleanup(); }
+      catch (error) { cleanup = error instanceof Error ? error.message : "cleanup failure"; cleanupOutcome = { kind: "failed", reason: cleanup }; }
+    }
+    try {
+      expect(await lifecycleSourceHashes()).toEqual(testSourceHashes);
+      await writeFile(resolve(fixture.output, "report.json"), JSON.stringify({ namespace: "FT18B", runId: fixture.runId, sourceCommit: target.sourceCommit, productionInputHash: target.productionInputHash, testSourceHashes, images: target.services.map(({ service, image }) => ({ service, image })), primary: primary || cleanupOutcome.kind !== "passed" ? "failed" : null, failure: primary, expected: "all named assertions and owned settlement pass", actual: primary ?? "all assertions completed", cleanup: cleanupOutcome.kind, cleanupOutcome, checks: fixture.checks, screenshots: fixture.screenshots, limitations: ["Chromium emulation; physical devices, Safari, assistive technology and owner acceptance remain unverified.", "Controlled network faults are labeled separately from forwarded real commits."] }, null, 2));
+    } catch (error) { if (!primary) throw error; }
+    if (!primary && cleanupOutcome.kind !== "passed") throw new Error("FT18B cleanup failed or withheld; retain private manifest for recovery");
   }
 }
 
@@ -329,7 +419,7 @@ async function verifyRemainingFlows(fixture: LifecycleFixture, page: Page, categ
     await page.getByRole("button", { name: `เก็บบัญชี ${collision.name}`, exact: true }).click(); await page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true }).click();
     expect((await awaitProof(unknown.committed, "response-loss commit")).status).toBe(200); unknown.release();
     await expect(page.getByText(/ยังยืนยันผลไม่ได้/)).toBeVisible();
-    await page.route("**/api/accounts/management", (route) => route.abort("failed"));
+    await fixture.route(page, "**/api/accounts/management", (route) => route.abort("failed"));
     await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click(); await expect(page.getByRole("button", { name: "ยืนยันเก็บบัญชี", exact: true })).toBeDisabled();
     await page.unroute("**/api/accounts/management");
     await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click();
@@ -351,15 +441,16 @@ async function verifyRemainingFlows(fixture: LifecycleFixture, page: Page, categ
   } finally { await corrupt.close(); }
   const browser = page.context().browser(); ensure(browser, "browser available");
   const second = await browser.newContext({ baseURL: fixture.target.origin, ignoreHTTPSErrors: true, storageState: await page.context().storageState(), timezoneId: "Asia/Bangkok" });
-  const remote = await second.newPage(); await remote.goto("/settings/accounts");
+  fixture.ownContext(second);
+  const remote = await second.newPage(); await fixture.observe(remote); await remote.goto("/settings/accounts");
   try {
     await page.reload(); await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click();
     await page.getByLabel("ชื่อบัญชี", { exact: true }).fill(`${fixture.marker} local draft`);
     const remoteName = `${fixture.marker} remote`;
     expect((await fixture.send(remote, { method: "PATCH", path: `/api/accounts/${base.id}`, body: { version: 1, name: remoteName, type: base.type, openingBalanceMinor: "0", trackingStartDate: base.trackingStartDate } })).status).toBe(200);
     fixture.expected.set(base.id, { id: base.id, balanceMinor: "0", version: 2, archived: false });
-    const staleResponse = page.waitForResponse((response) => response.url().endsWith(`/api/accounts/${base.id}`) && response.status() === 409);
-    await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); await staleResponse;
+    const staleResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/accounts/${base.id}` && response.request().method() === "PATCH");
+    await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); expect((await staleResponse).status()).toBe(409);
     await expect(page.getByLabel("ชื่อบัญชี", { exact: true })).toHaveValue(`${fixture.marker} local draft`);
     await page.getByRole("button", { name: "ตรวจสถานะบัญชี", exact: true }).click();
     await expect(page.getByLabel("ชื่อบัญชี", { exact: true })).toHaveValue(`${fixture.marker} local draft`);
@@ -491,7 +582,9 @@ async function verifyHistory(fixture: LifecycleFixture, page: Page, category: Ca
   await expect(page.getByRole("region", { name: "รายการล่าสุด", exact: true }).getByRole("listitem").filter({ hasText: expenseNote })).toContainText(positive.name);
   await page.goto(`/transactions/${originalIncome.id}/edit?returnTo=%2Ftransactions`); await expect(page.getByLabel("บัญชีปลายทาง", { exact: true })).toContainText(positive.name);
   await page.getByLabel("บัญชีปลายทาง", { exact: true }).click(); await expect(page.getByRole("option").and(page.locator(`[data-value="${positive.id}"]`))).toBeVisible(); await expect(page.getByRole("option").and(page.locator(`[data-value="${otherArchived.id}"]`))).toHaveCount(0); await page.keyboard.press("Escape");
-  await page.getByLabel("หมายเหตุ (ไม่บังคับ)", { exact: true }).fill(`${fixture.marker} original edited`); await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
+  await page.getByLabel("หมายเหตุ (ไม่บังคับ)", { exact: true }).fill(`${fixture.marker} original edited`);
+  const incomeEdited = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/transactions/${originalIncome.id}` && response.request().method() === "PATCH");
+  await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); expect((await incomeEdited).status()).toBe(200);
   await expect(page).toHaveURL(/\/transactions(?:\?|$)/);
   await page.goto(`/transactions/${transfer.payload.id}/edit?returnTo=%2Ftransactions`);
   await chooseOption(page, page.getByLabel("บัญชีต้นทาง", { exact: true }), base.id); await chooseOption(page, page.getByLabel("บัญชีปลายทาง", { exact: true }), positive.id);
@@ -499,7 +592,9 @@ async function verifyHistory(fixture: LifecycleFixture, page: Page, category: Ca
   const swap = page.waitForResponse((response) => response.url().endsWith(`/api/transactions/${transferID}`) && response.request().method() === "PATCH");
   await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); expect((await swap).status()).toBe(200);
   fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1500", version: 4, archived: true }); fixture.expected.set(base.id, { id: base.id, balanceMinor: "-50", version: 5, archived: false });
-  await page.goto(`/transactions/${originalIncome.id}/edit?returnTo=%2Ftransactions`); await chooseOption(page, page.getByLabel("บัญชีปลายทาง", { exact: true }), base.id); await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
+  await page.goto(`/transactions/${originalIncome.id}/edit?returnTo=%2Ftransactions`); await chooseOption(page, page.getByLabel("บัญชีปลายทาง", { exact: true }), base.id);
+  const incomeReplacement = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/transactions/${originalIncome.id}` && response.request().method() === "PATCH");
+  await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(); expect((await incomeReplacement).status()).toBe(200);
   fixture.expected.set(positive.id, { id: positive.id, balanceMinor: "1000", version: 4, archived: true }); fixture.expected.set(base.id, { id: base.id, balanceMinor: "450", version: 5, archived: false });
   await page.goto(`/transactions/${adjustment.adjustment.id}/edit?returnTo=%2Ftransactions`); await expect(page.getByRole("heading", { name: "แก้เหตุผล Adjustment", exact: true })).toBeVisible();
   await page.getByLabel("เหตุผล", { exact: true }).fill(`${fixture.marker} archived reason updated`);
@@ -510,8 +605,12 @@ async function verifyHistory(fixture: LifecycleFixture, page: Page, category: Ca
     const detail = await fixture.read(page, `/api/transactions/${id}`); ensure(isTransactionDetail(detail), "history detail");
     await page.goto(`/transactions?search=${encodeURIComponent(detail.note ?? fixture.marker)}`);
     const row = page.getByRole("listitem").filter({ hasText: detail.note ?? fixture.marker }); await expect(row).toHaveCount(1);
-    await row.getByRole("button", { name: /^ลบรายการ/ }).click(); await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click();
-    const undo = page.locator(`button[aria-describedby="undo-summary-${id}"]`); await expect(undo).toBeVisible(); await undo.click();
+    await row.getByRole("button", { name: /^ลบรายการ/ }).click();
+    const deleting = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/transactions/${id}` && response.request().method() === "DELETE");
+    await page.getByRole("button", { name: "ยืนยันลบ", exact: true }).click(); expect((await deleting).status()).toBe(200);
+    const undo = page.locator(`button[aria-describedby="undo-summary-${id}"]`); await expect(undo).toBeVisible();
+    const undoing = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/transactions/undo" && response.request().method() === "POST");
+    await undo.click(); expect((await undoing).status()).toBe(200);
     await expect(row).toHaveCount(1); const restored = await fixture.read(page, `/api/transactions/${id}`); ensure(isTransactionDetail(restored), "restored detail"); expect(restored.version).toBe(detail.version + 2);
   }
   await fixture.assertMoney(page, "฿12.75");
@@ -523,7 +622,8 @@ async function verifyReadAdmission(fixture: LifecycleFixture, page: Page, remote
   const oldSnapshot = await fixture.management(page); const target = resolveAPIRequestTarget(fixture.target.origin);
   let release!: () => void;
   const held = new Promise<void>((yes) => { release = yes; }), started = proofSignal<void>(); let reads = 0;
-  await page.route("**/api/accounts/management", async (route) => {
+  fixture.retainRelease(release);
+  await fixture.route(page, "**/api/accounts/management", async (route) => {
     const first = ++reads === 1;
     try {
       const headers = await route.request().allHeaders(); const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } });
@@ -542,7 +642,7 @@ async function verifyReadAdmission(fixture: LifecycleFixture, page: Page, remote
   } finally { release(); try { if (!page.isClosed()) await page.unroute("**/api/accounts/management"); } catch (error) { if (!page.isClosed()) throw error; } }
   await verifySharedRevisionFence(fixture, page, remote);
   await page.goto("/");
-  await page.route("**/api/accounts/management", (route) => route.abort("failed"));
+  await fixture.route(page, "**/api/accounts/management", (route) => route.abort("failed"));
   await page.getByRole("navigation", { name: "เมนูหลัก", exact: true }).getByRole("link", { name: "ตั้งค่า", exact: true }).click(); await page.locator('a[href="/settings/accounts"]').click();
   await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click(); await expect(page.getByText(/โหลดบัญชีและยอดล่าสุดไม่ได้/)).toBeVisible(); await page.unroute("**/api/accounts/management"); await page.getByRole("button", { name: "ตรวจรายการล่าสุด", exact: true }).click();
   fixture.record("TC12.read-failure-retry", { accountsErrorVisible: true, retryReadRequested: true, oldBalancesEvidence: "source/component" }, "controlled-network");
@@ -565,7 +665,8 @@ async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, 
       const target = resolveAPIRequestTarget(fixture.target.origin); let release!: () => void;
       const delivered = proofSignal<void>();
       const held = new Promise<void>((yes) => { release = yes; }), started = proofSignal<void>(); let count = 0;
-      await page.route("**/api/accounts/management", async (route) => {
+      fixture.retainRelease(release);
+      await fixture.route(page, "**/api/accounts/management", async (route) => {
         const first = ++count === 1;
         try {
           const headers = await route.request().allHeaders(); const response = await route.fetch({ timeout: 10_000, url: `${target.baseURL}/api/accounts/management`, headers: { ...headers, Host: target.host } });
@@ -586,7 +687,7 @@ async function verifySharedRevisionFence(fixture: LifecycleFixture, page: Page, 
         fixture.record("TC13.shared-revision-pre-fence-read", { forwardedOldRead: true, realUndoRevision: true, readCount: count, oldReadRejected: true });
       } finally { release(); try { if (!page.isClosed()) await page.unroute("**/api/accounts/management"); } catch (error) { if (!page.isClosed()) throw error; } }
     } else {
-      await page.route("**/api/accounts/management", (route) => route.abort("failed"));
+      await fixture.route(page, "**/api/accounts/management", (route) => route.abort("failed"));
       const [undone] = await Promise.all([page.waitForResponse((response) => new URL(response.url()).pathname === "/api/transactions/undo" && response.request().method() === "POST", { timeout: 10_000 }), undo.click()]);
       expect(undone.status()).toBe(200);
       await expect(page.getByText("โหลดยอดปัจจุบันไม่ได้", { exact: true })).toBeVisible(); await expect(page.getByLabel(/^ยอดเงินรวม /)).toHaveCount(0);
