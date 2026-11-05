@@ -255,6 +255,7 @@ func TestAccountLifecycleLastActiveConcurrent(t *testing.T) {
 		t.Run(pair[0]+"-"+pair[1], func(t *testing.T) {
 			f := newAccountLifecycleFixture(t)
 			ctx := incomeContext(t)
+			before := freshLifecycleSnapshot(t, f)
 			firstRepo, firstName := reconciliationActor(t, f.reconciliationFixture, "lifecycle_first")
 			secondRepo, secondName := reconciliationActor(t, f.reconciliationFixture, "lifecycle_second")
 			hold := &heldAccountLifecycle{Repository: firstRepo, reached: make(chan struct{}), release: make(chan struct{})}
@@ -287,6 +288,23 @@ func TestAccountLifecycleLastActiveConcurrent(t *testing.T) {
 			if err := f.migrator.Get(&count, `SELECT count(*) FROM accounts WHERE user_id=$1 AND archived_at IS NULL`, f.owner); err != nil || count != 1 {
 				t.Fatalf("active count %d %v", count, err)
 			}
+			after := freshLifecycleSnapshot(t, f)
+			if pair[0] == "archive" {
+				var preserved bool
+				if err := f.migrator.Get(&preserved, `SELECT version=2 AND archived_at IS NOT NULL AND (to_jsonb(a)-ARRAY['version','updated_at','archived_at'])=($2::jsonb-ARRAY['version','updated_at','archived_at']) FROM accounts a WHERE id=$1`, f.input.AccountID, before.Accounts[f.input.AccountID]); err != nil || !preserved {
+					t.Fatalf("winning Archive changed columns beyond lifecycle state %v", err)
+				}
+				if a := f.account(t, f.input.AccountID); !a.Archived || a.HasBeenUsed || a.Version != 2 || a.BalanceMinor != -1000 {
+					t.Fatalf("winning Archive financial state %#v", a)
+				}
+				delete(after.Accounts, f.input.AccountID)
+			} else if _, exists := after.Accounts[f.input.AccountID]; exists {
+				t.Fatal("winning Delete retained its target")
+			}
+			delete(before.Accounts, f.input.AccountID)
+			if !reflect.DeepEqual(before, after) {
+				t.Fatal("last-active loser changed its complete row or other owned rows")
+			}
 		})
 	}
 }
@@ -307,6 +325,7 @@ func TestAccountLifecycleConcurrentNameRecovery(t *testing.T) {
 			if _, err := f.lifecycle.ArchiveAccount(ctx, f.owner, b.ID, 1, 0); err != nil {
 				t.Fatal(err)
 			}
+			before := freshLifecycleSnapshot(t, f)
 			firstRepo, firstName := reconciliationActor(t, f.reconciliationFixture, "name_first")
 			secondRepo, secondName := reconciliationActor(t, f.reconciliationFixture, "name_second")
 			hold := &heldAccountLifecycle{Repository: firstRepo, reached: make(chan struct{}), release: make(chan struct{})}
@@ -343,6 +362,19 @@ func TestAccountLifecycleConcurrentNameRecovery(t *testing.T) {
 			}
 			if b := f.account(t, b.ID); !b.Archived || b.Version != 2 {
 				t.Fatal("losing archived candidate changed")
+			}
+			var preserved bool
+			if err := f.migrator.Get(&preserved, `SELECT version=3 AND archived_at IS NULL AND (to_jsonb(a)-ARRAY['version','updated_at','archived_at'])=($2::jsonb-ARRAY['version','updated_at','archived_at']) FROM accounts a WHERE id=$1`, a.Account.ID, before.Accounts[a.Account.ID]); err != nil || !preserved {
+				t.Fatalf("winning Unarchive changed columns beyond lifecycle state %v", err)
+			}
+			if winner := f.account(t, a.Account.ID); winner.Archived || winner.HasBeenUsed || winner.Version != 3 || winner.BalanceMinor != -1000 {
+				t.Fatalf("winning Unarchive financial state %#v", winner)
+			}
+			after := freshLifecycleSnapshot(t, f)
+			delete(before.Accounts, a.Account.ID)
+			delete(after.Accounts, a.Account.ID)
+			if !reflect.DeepEqual(before, after) {
+				t.Fatal("name-race loser changed its complete row, added an account or changed other owned rows")
 			}
 		})
 	}
