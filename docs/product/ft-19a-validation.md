@@ -1,6 +1,16 @@
 # FT-19A Category lifecycle Backend/API validation
 
-งาน [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) ส่ง Backend/API ของ CAT-01–12 ตาม [PRD](prd-thai.md) โดยเจ้าของกำหนดให้สร้าง local commit แล้วหยุด ไม่มี PR/push/merge ในรอบนี้ Category UI อยู่ B ผลรวมอยู่ C และ Budget reference interaction รอ FT-21–22 ไม่มี Budget fixture/table ที่อ้างว่าใช้งานจริง
+งาน [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) ส่ง Backend/API ของ CAT-01–12 ตาม [PRD](prd-thai.md) และ middleware refactor ใน [PR #67](https://github.com/parinyadagon/finance-tracker/pull/67) ตามคำสั่งล่าสุดให้ push/ส่งตรวจและหยุดก่อน merge Owner acceptance ยังรอ Category UI อยู่ B ผลรวมอยู่ C และ Budget reference interaction รอ FT-21–22 ไม่มี Budget fixture/table ที่อ้างว่าใช้งานจริง
+
+## การแก้ CI manifest drift
+
+[CI run 42240890141](https://github.com/parinyadagon/finance-tracker/actions/runs/42240890141) ไม่ผ่านบน Ubuntu ที่ `changed: contracts-manifest.json` หลัง commit `aee95a1` แยก `routeForLog` โดยไม่ได้ regenerate manifest ตรวจบน Windows ด้วย `node tools/contracts.mjs check` ได้ failure เดียวกันและพบว่า inputs 144 รายการต่างเฉพาะ hash ของ `server.go` ซึ่งยังตรง commit `0ce488c` ก่อน refactor
+
+`sourceFingerprint` รวม Go dependencies ของ schema generator ผ่าน `go list -deps` จึงครอบคลุม `httpapi/server.go` แม้ DTO ไม่เปลี่ยน และ normalize CRLF เป็น LF ก่อน hash แล้ว การแก้ใช้ `bash infra/app.sh generate-contracts` ตามเดิม ได้ 107 artifacts โดยเปลี่ยนเพียง input hash หนึ่งรายการ ส่วนอีก 106 artifacts คง bytes เดิม ไม่แก้ generator, drift guard หรือ CI workflow ตรวจซ้ำด้วย `node tools/contracts.mjs check` ผ่าน exit 0 และ inputs ทั้ง 144 รายการตรง source ปัจจุบัน
+
+รัน `corepack pnpm exec vitest run --config vitest.runtime.config.mts test/contracts-generation.test.ts` จาก Frontend ผ่าน 14/14 รวม deterministic generation, metadata-only drift และ check ที่ไม่แก้ tracked outputs โดยใช้ tests เดิม ไม่เพิ่ม test ที่คัดลอก hash ของ generated file
+
+ผล CI ของ head ล่าสุดและหลักฐานก่อน/หลังให้ยึด [PR #67](https://github.com/parinyadagon/finance-tracker/pull/67) และ Resources ของ [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) Workflow ปัจจุบันตั้ง `FINANCE_CI_PAUSE_RUNTIME_TESTS=true` จึงต้องแยก runtime tests ที่พักไว้จาก checks/builds ที่รันจริง ผล CI สีเขียวไม่แทน full-stack runtime proof หรือ owner acceptance ผล FT-19A ด้านล่างเป็นรอบ local ก่อน middleware refactor ส่วน refactor มีผล related HTTP tests และ equivalence แยกใน issue
 
 ## Contract และขอบเขต
 
@@ -27,7 +37,7 @@ Category commands ไม่มี idempotency receipt เมื่อ commit/res
 | `bash infra/app.sh smoke --mode preview` | ผ่าน exit 0: verified TLS, Web/Next asset, liveness/readiness 200, routing/error envelope |
 | Markdown/relative targets, HTML notes และ `git diff --check` | ผ่าน manual content/diff checks และ relative targets ไม่มีไฟล์หาย |
 
-Full command ไม่ได้ exit 0 ในรอบ font fetch failure ผล component checks และ build retry รายงานแยกตามจริง ไม่มี TLS bypass หรือ font mock. Full local checks ไม่แทน CI; รอบนี้ไม่มี PR หรือ CI run ใหม่
+Full command ไม่ได้ exit 0 ในรอบ font fetch failure ผล component checks และ build retry รายงานแยกตามจริง ไม่มี TLS bypass หรือ font mock ผล local รอบนี้ไม่แทน CI ของ PR #67 ให้ดูผลล่าสุดตามส่วนการแก้ CI ด้านบน
 
 แนบ `par-239-validation-20261106.zip` ใน Resources ของ [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) แล้ว มีหลักฐาน 38 ไฟล์และ `manifest.json` ดาวน์โหลดกลับตรวจ CRC, hashes รายไฟล์ และ SHA-256 ของ archive ตรงกันที่ `fd48aeda59571c8d5464993ab9b9c50ab690a19c84a99650256ede009377df0b` ขนาด 83,263 bytes หลักฐานการรันอยู่ใน ignored local artifacts และ attachment เท่านั้น ไม่มี logs/reports จากแต่ละรอบใน commit
 
@@ -75,6 +85,6 @@ Fault wrapper หลัง write และก่อน transaction callback ค�
 | 2 | lifecycle/protection/normalization/usage/history มี actual Domain/application/HTTP/PostgreSQL tests; final Ledger regressions และ actual HTTPS ผ่าน |
 | 3 | concurrency/rollback ผ่าน focused PostgreSQL; generated validators/runtime grants/drift ผ่าน; native build retry ผ่านหลัง transient font fetch failure |
 | 4 | Backend/database/architecture/workflow/index ปรับตาม implementation; manual validation/link/diff checks ผ่าน |
-| 5 | พร้อมส่งตรวจบน local branch `codex/ft19a-category-lifecycle` พร้อม verified attachment ข้างต้น ข้อมูล local commit และสถานะส่งตรวจให้ยึดบันทึกล่าสุดใน [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) ไม่มี PR/push/merge ตามจุดหยุดที่เจ้าของกำหนด และ owner acceptance ยังรอ |
+| 5 | ส่งตรวจใน [PR #67](https://github.com/parinyadagon/finance-tracker/pull/67) จาก branch `codex/ft19a-category-lifecycle` พร้อม verified attachments ข้อมูล commits, CI และสถานะส่งตรวจให้ยึดบันทึกล่าสุดใน [PAR-239](https://linear.app/parinyadagon/issue/PAR-239) หยุดก่อน merge และ owner acceptance ยังรอ |
 
 Owner acceptance ไม่ถูกแทนด้วย agent/CI และไม่ติ๊กเกณฑ์รวม parent/B/C ไม่เปลี่ยนเป็น Done หรือ merge จากผลชุดนี้

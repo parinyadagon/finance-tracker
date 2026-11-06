@@ -151,7 +151,7 @@
     "apps/backend/internal/platform/health/schema_readiness_checker.go": "64c62d4e2978042d73be974626ae415a906413a82e41be03ae2084c9dc1c95d2",
     "apps/backend/internal/platform/httpapi/contracts/platform_response_schema.go": "e82295929cb474f8d11dcc853791f7b4995003e769b6894c4cf9804482326f61",
     "apps/backend/internal/platform/httpapi/platform_dto.go": "4dc6f7e99e1dc9bf75b75c90973f75953c3bed5e380d6c5562cbece884ce9133",
-    "apps/backend/internal/platform/httpapi/server.go": "128cab9528dd374f5d8de59acb5b8d41bdc1a82f269937266371ee7b48edae78",
+    "apps/backend/internal/platform/httpapi/server.go": "7fa22ad714e74543649c1adc822c51fff5f88d691282eb929a0e4b75d8133c85",
     "apps/backend/internal/platform/idempotency/key_validation.go": "c7ae3a4d35809c9947b6ff5c36125d5affcc95590d7b9c1e32a20ca0c9eda431",
     "apps/backend/internal/platform/idempotency/postgres_store_adapter.go": "1495a8dc6893a850435b9b5189d488265dfb7276b8216f1e48c27e149f516cf8",
     "apps/backend/internal/platform/idempotency/schema_readiness_checker.go": "ba1dc67ea7f2ba316e19da2c4e3c4ff73feb66abe1dc8ef37805d01a7b65e955",
