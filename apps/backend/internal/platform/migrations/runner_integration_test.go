@@ -362,8 +362,8 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 		{`SELECT has_table_privilege($1, current_schema() || '.goose_db_version', 'INSERT,UPDATE,DELETE')`, []any{role}, false},
 		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'SELECT,INSERT,UPDATE,DELETE')`, []any{role}, true},
 		{`SELECT has_table_privilege($1, current_schema() || '.accounts', 'TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
-		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'SELECT,INSERT')`, []any{role}, true},
-		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
+		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'SELECT,INSERT,DELETE')`, []any{role}, true},
+		{`SELECT has_table_privilege($1, current_schema() || '.categories', 'UPDATE,TRUNCATE,REFERENCES,TRIGGER')`, []any{role}, false},
 	}
 	for _, check := range checks {
 		var got bool
@@ -396,8 +396,16 @@ func assertRuntimePrivileges(t *testing.T, migrator, runtime *sqlx.DB) {
 	if _, err := runtime.Exec(`DELETE FROM accounts WHERE user_id = $1`, userID); err != nil {
 		t.Fatalf("runtime account delete: %v", err)
 	}
-	if _, err := runtime.Exec(`DELETE FROM categories WHERE user_id = $1`, userID); err == nil {
-		t.Fatal("runtime role unexpectedly deleted categories")
+	for _, column := range []string{"id", "user_id", "type", "is_system_default", "created_at"} {
+		if _, err := runtime.Exec(`UPDATE categories SET `+column+`=`+column+` WHERE user_id=$1`, userID); err == nil {
+			t.Fatalf("runtime role unexpectedly updated %s", column)
+		}
+	}
+	if _, err := runtime.Exec(`UPDATE categories SET name='Renamed', name_normalized='renamed', color='#16A34A',icon='gift',archived_at=now(),version=version+1,updated_at=now(),first_used_at=now() WHERE user_id=$1`, userID); err != nil {
+		t.Fatal("runtime lifecycle update", err)
+	}
+	if _, err := runtime.Exec(`DELETE FROM categories WHERE user_id = $1`, userID); err != nil {
+		t.Fatal("runtime category delete", err)
 	}
 }
 

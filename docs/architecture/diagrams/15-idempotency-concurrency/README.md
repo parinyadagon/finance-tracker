@@ -1,5 +1,8 @@
 # 15 — Idempotency และ Concurrency
 
+Category lifecycle ของ FT-19A ใช้ version conflict และอ่าน latest state เมื่อ outcome ไม่แน่ชัด ไม่มี idempotency receipt สำหรับ Create/Edit/Archive/Unarchive/Delete การ claim active name ใช้ owner/type advisory partition ก่อน Category row ส่วน financial writers คง Account → Category → Transaction และ lifecycle ไม่ล็อกย้อนกลับ ราย contract/หลักฐานอยู่ใน [FT-19A validation](../../../product/ft-19a-validation.md)
+
+
 ## วัตถุประสงค์
 
 อธิบายการป้องกัน duplicate mutation จาก network retry, การป้องกัน lost update ระหว่างหลายอุปกรณ์ และการ serialize mutation ที่กระทบ account balance

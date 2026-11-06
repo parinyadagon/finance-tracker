@@ -16,6 +16,7 @@
 - Actors: `User`, `Next.js Web`, `Go API`, `PostgreSQL`
 - Category ผูกกับ type เดียวคือ `income` หรือ `expense`
 - Category มีชั้นเดียว ไม่มี parent/child ใน MVP
+- Create ต้องผ่าน default-category preparation ก่อน; หากยังไม่เตรียมตอบ 409 `ONBOARDING_REQUIRED` โดยไม่เขียน row การเตรียมแล้วสร้างหมวดก่อนบัญชีแรกทำได้ และทั้ง preparation retry/first-account completion กับ lifecycle write ไม่ re-seed หมวดทั่วไปที่ rename/delete ไปแล้ว
 
 ## Lifecycle State
 
@@ -36,6 +37,10 @@ stateDiagram-v2
     ActiveUnused --> Deleted: Delete เมื่อไม่เคยใช้
     ActiveUsed --> ActiveUsed: Edit name/color/icon
     ActiveUsed --> Archived: Archive
+    note right of Archived
+        Archive/Unarchive เมื่อ state ตรงและ version ปัจจุบันเป็น no-op
+        stale ทุก mutation เป็น 409 ก่อน state/protection
+    end note
     Archived --> ActiveUnused: Unarchive หมวดที่ไม่เคยใช้
     Archived --> ActiveUsed: Unarchive หมวดที่มีประวัติ
     Deleted --> [*]
@@ -52,7 +57,9 @@ flowchart TD
     Create[กรอก type ชื่อ สี และ icon] --> Validate[Normalize NFC และ trim แล้วตรวจ fields]
     Validate --> Valid{Fields และ active-name uniqueness ผ่านหรือไม่}
     Valid -- ไม่ผ่าน --> Error[422 VALIDATION_ERROR ไม่สร้าง category]
-    Valid -- ผ่าน --> Save[สร้าง Category ด้วย version 1 และ COMMIT]
+    Valid -- ผ่าน --> Prepared{เตรียม default categories แล้วหรือไม่}
+    Prepared -- ไม่ --> NotReady[409 ONBOARDING_REQUIRED ไม่สร้าง category]
+    Prepared -- ใช่ --> Save[สร้าง Category ด้วย version 1 และ COMMIT]
 ```
 
 ### Edit
@@ -74,7 +81,7 @@ flowchart TD
     Action[Archive หรือ Delete ผ่าน lock และ version gate แล้ว] --> Other{เป็นหมวดระบบ อื่น ๆ หรือไม่}
     Other -- ใช่ --> Protected[ปฏิเสธทั้ง Archive และ Delete แล้ว ROLLBACK]
     Other -- ไม่ใช่ --> Delete{คำสั่งเป็น Delete หรือไม่}
-    Delete -- ไม่ใช่ --> Archive[Archive เพิ่ม version 1 และ COMMIT แม้เคยใช้]
+    Delete -- ไม่ใช่ --> Archive[Archive เปลี่ยน state เพิ่ม version 1 และ COMMIT แม้เคยใช้]
     Delete -- ใช่ --> Used{เคยใช้หรือมี reference คงอยู่หรือไม่}
     Used -- มี --> Block[ปฏิเสธ Delete และ ROLLBACK]
     Used -- ไม่มี --> Purge[Delete แบบตรวจ version แล้ว COMMIT]
@@ -115,3 +122,13 @@ flowchart TD
 - [ ] หมวดทั่วไปที่เคยใช้ Archive สำเร็จได้ แต่ Delete ถูกปฏิเสธ
 - [ ] Create ไม่ต้องส่ง version และได้ version 1
 - [ ] Edit/Archive/Unarchive/Delete ด้วย stale version ได้ 409 พร้อมข้อมูลล่าสุดและไม่เขียนข้อมูล
+
+## Contract ที่ implement ใน FT-19A
+
+Backend/API และ management reads implement แล้วตาม [Backend README](../../../../apps/backend/README.md#category-lifecycle-และ-management-reads-ft-19a) และ [ผลตรวจ](../../ft-19a-validation.md) ส่วน checklist ด้าน UI และ Budget ยังรอ implementation ที่เกี่ยวข้อง
+
+Edit metadata เพิ่ม version แม้ค่าหลัง normalize เหมือนเดิม Archive/Unarchive ด้วย version ปัจจุบันเมื่อ state ตรงแล้วเป็น no-op โดยไม่เขียน row แต่ stale ทุก operation ต้อง 409 ก่อนตรวจ state หรือ system protection Delete ซ้ำได้ 404 ชื่อระบบต้องตรง canonical เดิมแบบ exact หลัง trim/NFC ไม่ใช้ comparison-key equality เป็นสิทธิ์เปลี่ยนชื่อ
+
+Create/Edit รับ appearance จาก supported catalog เท่านั้น ขณะที่ historical response/conflict อ่านค่าเดิมได้ หมวด active ต้อง unique ต่อ owner/type ด้วย existing trim/NFC/full case fold การใช้ครั้งแรกเปลี่ยน usage marker ได้โดยไม่เพิ่ม lifecycle version จึงต้องตรวจ marker/reference ใหม่หลัง lock เสมอ
+
+หาก commit/response ไม่แน่ชัด ให้ GET detail/management ก่อนตัดสินใจส่ง intent ใหม่ ไม่มี automatic mutation retry หรือ category receipt ชื่อที่ตรงกันหลัง Create ไม่พิสูจน์ว่าเป็นคำสั่งเดิม และ 404 หลัง Delete ไม่ระบุว่าคำสั่งใดเป็นผู้ลบ

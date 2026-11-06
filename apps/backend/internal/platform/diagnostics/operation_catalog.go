@@ -97,6 +97,10 @@ const (
 	LedgerIncomeCommit
 	LedgerOnboardingOwnerLock
 	LedgerDefaultCategoryPreparation
+	LedgerCategoryNameLock
+	LedgerCategoryQuery
+	LedgerCategoryWrite
+	LedgerCategoryWriteInvariant
 	LedgerRecentTransactionQuery
 	LedgerIncomeCategoryQuery
 	LedgerExpenseCategoryQuery
@@ -268,6 +272,10 @@ var operations = [...]operationSpec{
 	LedgerIncomeReplayRollback:             {"ledger.income_replay_rollback", "income replay rollback failed", "database"},
 	LedgerIncomeCommit:                     {"ledger.income_commit", "income commit failed", "database"},
 	LedgerOnboardingOwnerLock:              {"ledger.onboarding_owner_lock", "onboarding owner lock failed", "database"},
+	LedgerCategoryNameLock:                 {"ledger.category_name_lock", "category name lock failed", "database"},
+	LedgerCategoryQuery:                    {"ledger.category_query", "category query failed", "database"},
+	LedgerCategoryWrite:                    {"ledger.category_write", "category write failed", "database"},
+	LedgerCategoryWriteInvariant:           {"ledger.category_write_invariant", "category write invariant failed", "internal"},
 	LedgerDefaultCategoryPreparation:       {"ledger.default_category_preparation", "default category preparation failed", "database"},
 	LedgerRecentTransactionQuery:           {"ledger.recent_transaction_query", "recent transaction query failed", "database"},
 	LedgerIncomeCategoryQuery:              {"ledger.income_category_query", "income category query failed", "database"},

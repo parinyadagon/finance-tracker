@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/managed-category",
+  "properties": {
+    "id": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "income",
+        "expense"
+      ]
+    },
+    "name": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "color": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "icon": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "maximum": 2147483647,
+      "minimum": 1
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "systemDefault": {
+      "type": "boolean"
+    },
+    "hasBeenUsed": {
+      "type": "boolean"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "name",
+    "color",
+    "icon",
+    "version",
+    "archived",
+    "systemDefault",
+    "hasBeenUsed"
+  ]
+}

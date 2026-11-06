@@ -63,3 +63,5 @@ packages:
       - "adjustment_reason_handler.go"
       - "account_lifecycle_handler.go"
       - "account_lifecycle_handler_test.go"
+      - "category_lifecycle_handler.go"
+      - "category_lifecycle_handler_test.go"

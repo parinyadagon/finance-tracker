@@ -9,6 +9,7 @@ import (
 
 func endpointRoots() []contractschema.Entry {
 	return []contractschema.Entry{
+		ledgercontracts.ManagedCategory(), ledgercontracts.ManagedCategorySnapshot(), ledgercontracts.ManagedCategories(), ledgercontracts.ManagedCategoryConflict(), ledgercontracts.CreateCategoryRequest(), ledgercontracts.EditCategoryRequest(), ledgercontracts.CategoryVersionRequest(),
 		ledgercontracts.ManagedAccount(), ledgercontracts.ManagedAccountSnapshot(), ledgercontracts.ManagedAccounts(), ledgercontracts.ManagedAccountConflict(),
 		authcontracts.CurrentSession(), authcontracts.LoginResponse(), authcontracts.SignUpResponse(), authcontracts.SignUpAvailability(),
 		platformcontracts.CSRFResponse(), platformcontracts.HealthResponse(), platformcontracts.ErrorResponse(), platformcontracts.ReadinessError(),

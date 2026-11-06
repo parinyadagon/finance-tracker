@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/contracts/edit-category-request",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "maximum": 2147483647,
+      "minimum": 1
+    },
+    "name": {
+      "not": {
+        "const": ""
+      },
+      "type": "string"
+    },
+    "color": {
+      "not": {
+        "const": ""
+      },
+      "type": "string",
+      "enum": [
+        "#0891B2",
+        "#0D9488",
+        "#16A34A",
+        "#2563EB",
+        "#475569",
+        "#4F46E5",
+        "#737373",
+        "#7C3AED",
+        "#9333EA",
+        "#B45309",
+        "#CA8A04",
+        "#DB2777",
+        "#DC2626",
+        "#EA580C"
+      ]
+    },
+    "icon": {
+      "not": {
+        "const": ""
+      },
+      "type": "string",
+      "enum": [
+        "badge-dollar-sign",
+        "briefcase-business",
+        "bus",
+        "chart-no-axes-combined",
+        "circle-ellipsis",
+        "gift",
+        "graduation-cap",
+        "heart-pulse",
+        "house",
+        "landmark",
+        "lightbulb",
+        "popcorn",
+        "receipt",
+        "rotate-ccw",
+        "shopping-bag",
+        "sparkles",
+        "utensils"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "version",
+    "name",
+    "color",
+    "icon"
+  ]
+}

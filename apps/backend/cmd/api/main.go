@@ -185,6 +185,7 @@ func newAPIHandler(cfg config.Config, db *sqlx.DB, logger *slog.Logger) (*echo.E
 	onboarding := ledgerapplication.NewOnboardingService(ledgerRepository)
 	ledgerhttp.RegisterOnboarding(handler, onboarding, sessions, cookiePolicy)
 	ledgerhttp.RegisterAccounts(handler, accounts, sessions, cookiePolicy)
+	ledgerhttp.RegisterCategoryLifecycle(handler, ledgerapplication.NewCategoryLifecycleService(ledgerRepository), sessions, cookiePolicy)
 	ledgerhttp.RegisterAccountLifecycle(handler, ledgerapplication.NewAccountLifecycleService(ledgerRepository), sessions, cookiePolicy)
 	income := ledgerapplication.NewIncomeService(ledgerRepository, time.Now)
 	ledgerhttp.RegisterIncome(handler, income, sessions, cookiePolicy)
