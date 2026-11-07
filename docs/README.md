@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-19B validation](product/ft-19b-validation.md) บันทึก Category Settings UI, generated boundary, retained draft/read-adopt-submit recovery, existing transaction regression และ B-owned actual browser proof โดยแยก controlled faults, owner acceptance และผลรวมที่ C ยังต้องตรวจ
+
 [FT-19A validation](product/ft-19a-validation.md) บันทึก Category lifecycle Backend/API, deterministic PostgreSQL race/rollback, contracts และ verified HTTPS โดยแยกผลทางเทคนิคจาก owner acceptance และขอบเขต UI/Budget
 
 [FT-18C validation](product/ft-18c-validation.md) รวมผลทางเทคนิค 14 Test cases และ 6 acceptance criteria พร้อม source provenance, หลักฐานที่แนบ และ owner acceptance ที่ยังรอ รายละเอียด PR/CI ล่าสุดติดตามใน PAR-238
