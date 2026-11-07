@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"errors"
+	"math"
 	"strings"
 	"time"
 )
@@ -100,3 +102,88 @@ func (c Category) IsSystemDefault() bool { return c.systemDefault }
 func (c Category) Version() Version      { return c.version }
 func (c Category) IsActive() bool        { return c.archivedAt == nil }
 func (c Category) HasBeenUsed() bool     { return c.firstUsedAt != nil }
+
+var (
+	ErrCategoryVersionConflict = errors.New("category version conflict")
+	ErrCategoryProtected       = errors.New("system category is protected")
+	ErrCategoryHasBeenUsed     = errors.New("category has been used")
+)
+
+type CategoryMetadata struct {
+	Name  CategoryName
+	Color CategoryColor
+	Icon  CategoryIcon
+}
+
+func (c Category) ArchivedAt() *time.Time { return cloneTime(c.archivedAt) }
+
+func (c Category) CheckVersion(expected Version) error {
+	if !expected.Valid() || c.version != expected {
+		return ErrCategoryVersionConflict
+	}
+	return nil
+}
+
+func (c Category) EditMetadata(expected Version, metadata CategoryMetadata) (Category, error) {
+	if err := c.CheckVersion(expected); err != nil {
+		return Category{}, err
+	}
+	if !metadata.Name.Valid() || !metadata.Color.Valid() || !metadata.Icon.Valid() {
+		return Category{}, ErrInvalidCategory
+	}
+	if c.systemDefault && metadata.Name.Value() != c.name.Value() {
+		return Category{}, ErrCategoryProtected
+	}
+	if c.version == math.MaxInt32 {
+		return Category{}, ErrInvalidVersion
+	}
+	c.name, c.color, c.icon = metadata.Name, metadata.Color, metadata.Icon
+	c.version++
+	return c, nil
+}
+
+func (c Category) Archive(expected Version, at time.Time) (Category, error) {
+	if err := c.CheckVersion(expected); err != nil {
+		return Category{}, err
+	}
+	if c.systemDefault {
+		return Category{}, ErrCategoryProtected
+	}
+	if !c.IsActive() {
+		return c, nil
+	}
+	if at.IsZero() || c.version == math.MaxInt32 {
+		return Category{}, ErrInvalidVersion
+	}
+	c.archivedAt = cloneTime(&at)
+	c.version++
+	return c, nil
+}
+
+func (c Category) Unarchive(expected Version) (Category, error) {
+	if err := c.CheckVersion(expected); err != nil {
+		return Category{}, err
+	}
+	if c.IsActive() {
+		return c, nil
+	}
+	if c.version == math.MaxInt32 {
+		return Category{}, ErrInvalidVersion
+	}
+	c.archivedAt = nil
+	c.version++
+	return c, nil
+}
+
+func (c Category) CheckDeletion(expected Version) error {
+	if err := c.CheckVersion(expected); err != nil {
+		return err
+	}
+	if c.systemDefault {
+		return ErrCategoryProtected
+	}
+	if c.HasBeenUsed() {
+		return ErrCategoryHasBeenUsed
+	}
+	return nil
+}

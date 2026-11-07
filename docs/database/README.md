@@ -1,10 +1,13 @@
 # Database
 
+FT-19A เพิ่ม Category lifecycle และ management reads จาก schema เดิม พร้อม narrow runtime grants และ retained-reference/permanent-marker guard ดู [Database Design](database-design.md) และ [FT-19A validation](../product/ft-19a-validation.md) Budget tables/API ยังไม่ implement
+
+
 FT-14 implement Delete/Undo และ physical cleanup ด้วย ordered account locks แล้ว ดู [ผล validation](../product/ft-14-validation.md) และ [migration 8](../../apps/backend/migrations/00008_transaction_undo_lookup.sql); Budget/Reports queries ยังเป็น target design
 
 หมวดนี้รวบรวม data model, schema, constraints และ ERD ของ Finance Tracker ปัจจุบันมี embedded migrations versions 1–3 สำหรับ Auth persistence, version 4 สำหรับ `accounts`/`categories`, version 5 สำหรับ `transactions`, version 6 สำหรับ `idempotency_records` และ version 7 สำหรับ Transaction list indexes และ version 8 สำหรับ Undo lookup index พร้อม migration/Auth/Ledger/Platform idempotency schema readiness
 
-FT-10A เพิ่ม Income Domain foundation และบังคับ Transaction ownership/shape/amount/version/note/Undo metadata กับ scoped idempotency key/hash/replay metadata/retention แล้ว FT-10B เพิ่ม create Income use case/PostgreSQL adapters พร้อม atomic claim/replay/account-category locking/rollback และ one-time usage markers ต่อด้วย Income/Expense API/UI ใน FT-10C/D และ FT-11 และ Transaction list API/filter options ใน FT-12A; list UI/URL state ยังอยู่ FT-12B ส่วน `budgets`/`budget_items` และ archive/unarchive/delete บัญชียังไม่ implement รายละเอียด runtime grants อยู่ใน [Backend README](../../apps/backend/README.md) และผล validation ของแต่ละรอบอยู่ใน [Local Development](../../infra/README.md) กับ [FT-12A validation](../product/ft-12a-validation.md)
+FT-10A เพิ่ม Income Domain foundation และบังคับ Transaction ownership/shape/amount/version/note/Undo metadata กับ scoped idempotency key/hash/replay metadata/retention แล้ว FT-10B เพิ่ม create Income use case/PostgreSQL adapters พร้อม atomic claim/replay/account-category locking/rollback และ one-time usage markers ต่อด้วย Income/Expense API/UI ใน FT-10C/D และ FT-11 และ Transaction list API/filter options ใน FT-12A; list UI/URL state ยังอยู่ FT-12B ส่วน `budgets`/`budget_items` ยังไม่ implement; Account lifecycle อยู่ใน FT-18A และ Category lifecycle อยู่ใน FT-19A รายละเอียด runtime grants อยู่ใน [Backend README](../../apps/backend/README.md) และผล validation ของแต่ละรอบอยู่ใน [Local Development](../../infra/README.md) กับ [FT-12A validation](../product/ft-12a-validation.md)
 
 ## เอกสารหลัก
 

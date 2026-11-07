@@ -1,5 +1,7 @@
 # Finance Tracker Documentation
 
+[FT-19A validation](product/ft-19a-validation.md) บันทึก Category lifecycle Backend/API, deterministic PostgreSQL race/rollback, contracts และ verified HTTPS โดยแยกผลทางเทคนิคจาก owner acceptance และขอบเขต UI/Budget
+
 [FT-18C validation](product/ft-18c-validation.md) รวมผลทางเทคนิค 14 Test cases และ 6 acceptance criteria พร้อม source provenance, หลักฐานที่แนบ และ owner acceptance ที่ยังรอ รายละเอียด PR/CI ล่าสุดติดตามใน PAR-238
 
 [FT-18C browser proof source](product/ft-18c-browser-proof-source.md) บันทึก source/focused readiness ช่วง 4 และผลจริงช่วง 5 ที่ผ่านครบสี่กลุ่มพร้อม cleanup และ attachment ที่ตรวจดาวน์โหลดกลับแล้ว พร้อม test-harness fixes, cleanup และข้อจำกัด

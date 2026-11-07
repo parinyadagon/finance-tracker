@@ -1,5 +1,7 @@
 # Architecture
 
+[FT-19A validation](../product/ft-19a-validation.md) บันทึก Category lifecycle Backend/API, PostgreSQL race/rollback, contracts และ HTTPS โดยแยก owner acceptance และ UI/Budget
+
 [Auth และ Platform response validation](auth-platform-response-validation.md) รวม response inventory, compatibility และการตรวจ PAR-225 โดยยังรอ owner acceptance ผลรวม.
 
 หมวดนี้รวบรวมภาพรวมและ diagrams เชิงเทคนิคของ Finance Tracker โดยรายละเอียดสถาปัตยกรรมหลักยังอ้างอิงจาก [PRD ภาษาไทย](../product/prd-thai.md)

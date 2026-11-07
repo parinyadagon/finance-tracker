@@ -136,8 +136,8 @@ func TestIncomeFoundationRuntimePrivileges(t *testing.T) {
 	if err := f.db.Get(&canMark, `SELECT has_column_privilege($1, current_schema() || '.categories','first_used_at','UPDATE')`, role); err != nil || !canMark {
 		t.Fatalf("category usage marker grant = %v, %v", canMark, err)
 	}
-	if err := f.db.Get(&canRename, `SELECT has_column_privilege($1, current_schema() || '.categories','name','UPDATE')`, role); err != nil || canRename {
-		t.Fatalf("unexpected category rename grant = %v, %v", canRename, err)
+	if err := f.db.Get(&canRename, `SELECT has_column_privilege($1, current_schema() || '.categories','name','UPDATE')`, role); err != nil || !canRename {
+		t.Fatalf("category lifecycle rename grant = %v, %v", canRename, err)
 	}
 	if _, err := f.runtime.Exec(insertIncome, f.owner, "income", 1, nil, incomeAccount, incomeCategory, nil, 1); err != nil {
 		t.Fatalf("runtime create: %v", err)

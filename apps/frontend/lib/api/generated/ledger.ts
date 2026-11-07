@@ -86,6 +86,50 @@ export interface ManagedAccountConflictResponse {
 }
 
 //////////
+// source: category_lifecycle_dto.go
+
+export interface CreateCategoryRequest {
+  type: string;
+  name: string;
+  color: string;
+  icon: string;
+}
+export interface EditCategoryRequest {
+  version: number /* int32 */;
+  name: string;
+  color: string;
+  icon: string;
+}
+export interface CategoryVersionRequest {
+  version: number /* int32 */;
+}
+export interface ManagedCategoryResponse {
+  id: string;
+  type: string;
+  name: string;
+  color: string;
+  icon: string;
+  version: number /* int32 */;
+  archived: boolean;
+  systemDefault: boolean;
+  hasBeenUsed: boolean;
+}
+export interface ManagedCategorySnapshotResponse {
+  category: ManagedCategoryResponse;
+}
+export interface ManagedCategoriesResponse {
+  categories: ManagedCategoryResponse[];
+}
+export interface ManagedCategoryConflictResponse {
+  code: string;
+  message: string;
+  fieldErrors: { [key: string]: string[]};
+  requestId: string;
+  currentVersion: number /* int32 */;
+  currentCategory: ManagedCategoryResponse;
+}
+
+//////////
 // source: onboarding_dto.go
 
 /**

@@ -23,6 +23,7 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 	names = append(names, "csrf-response.json", "current-session.json", "error-response.json", "health-response.json", "login-response.json", "readiness-error.json", "sign-up-availability.json", "sign-up-response.json")
 	names = append(names, "transfer-response.json", "reconciliation-created.json", "reconciliation-no-op.json", "transaction-conflict.json")
 	names = append(names, "managed-account.json", "managed-account-snapshot.json", "managed-accounts.json", "managed-account-conflict.json")
+	names = append(names, "managed-category.json", "managed-category-snapshot.json", "managed-categories.json", "managed-category-conflict.json", "create-category-request.json", "edit-category-request.json", "category-version-request.json")
 	sort.Strings(names)
 	files, err := os.ReadDir(a)
 	if err != nil {
@@ -54,6 +55,13 @@ func TestWriteSchemasDeterministicRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := contractschema.Registry{Version: 1, Entries: []contractschema.Descriptor{
+		{Name: "managed-category", DTO: "ManagedCategoryResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-category-snapshot", DTO: "ManagedCategorySnapshotResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-categories", DTO: "ManagedCategoriesResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "managed-category-conflict", DTO: "ManagedCategoryConflictResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "create-category-request", DTO: "CreateCategoryRequest", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "edit-category-request", DTO: "EditCategoryRequest", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
+		{Name: "category-version-request", DTO: "CategoryVersionRequest", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "managed-account", DTO: "ManagedAccountResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "managed-account-snapshot", DTO: "ManagedAccountSnapshotResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},
 		{Name: "managed-accounts", DTO: "ManagedAccountsResponse", GoPackage: "finance-tracker/apps/api/internal/ledger/adapter/http"},

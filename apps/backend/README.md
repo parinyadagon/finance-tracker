@@ -1,5 +1,32 @@
 # Backend
 
+FT-19A เพิ่ม Category lifecycle Backend/API และ management reads แล้ว รายละเอียด contract และขอบเขตหลักฐานอยู่ใน [FT-19A validation](../../docs/product/ft-19a-validation.md) ส่วน Category UI, ผลรวม B/C และ Budget ยังไม่อยู่ในงานนี้
+
+## Category lifecycle และ management reads (FT-19A)
+
+[CategoryLifecycleService](internal/ledger/application/category_lifecycle.go) ใช้ transaction/store เฉพาะ Category และ [Domain Category](internal/ledger/domain/category.go) ถือ metadata/state transitions, system protection, version bounds และ permanent usage guard [PostgreSQL adapter](internal/ledger/adapter/postgres/category_lifecycle_repository.go) ใช้ READ COMMITTED, owner/type name-admission advisory lock ก่อน Category row lock สำหรับ Create/Edit/Unarchive รวม default preparation โดยไม่ล็อก Account หรือ Transaction หลัง Category
+
+| Method | Path | Request และ success |
+|---|---|---|
+| POST | `/api/categories` | `{type,name,color,icon}` → 201 `{category}` |
+| GET | `/api/categories/management` | 200 `{categories:[]}` ทั้ง income/expense และ active/archived ของ owner |
+| GET | `/api/categories/:id` | 200 `{category}` |
+| PATCH | `/api/categories/:id` | `{version,name,color,icon}` → 200 `{category}` ทั้ง active/archived |
+| POST | `/api/categories/:id/archive` | `{version}` → 200 `{category}` |
+| POST | `/api/categories/:id/unarchive` | `{version}` → 200 `{category}` |
+| DELETE | `/api/categories/:id` | `{version}` → 204 |
+
+Managed Category มี `id,type,name,color,icon,version,archived,systemDefault,hasBeenUsed` ไม่มี owner หรือ timestamps ส่วน 409 `RESOURCE_CONFLICT` มี `currentVersion,currentCategory` เพิ่มจาก public error envelope การเขียนใหม่รับสี 14 ค่าและ icon 17 ค่าใน [catalog](internal/ledger/application/default_category_catalog.go) ส่วน response/conflict และ reconstitution อ่าน appearance เดิมได้ Request JSON ปฏิเสธ unknown fields และไม่รับการเปลี่ยน type/system flag/usage marker
+
+Edit เพิ่ม version แม้ metadata เหมือนเดิม Archive/Unarchive ที่ state เดิมกับ version ปัจจุบันคืนค่าเดิมโดยไม่ UPDATE แต่ stale ทุกคำสั่งได้ 409 ก่อนตรวจ state/protection Delete ซ้ำได้ 404 เมื่อไม่พบ หมวดระบบ `อื่น ๆ` ทั้งสอง type คงชื่อ canonical แบบ exact หลัง trim/NFC และห้าม Archive/Delete แต่แก้ appearance ได้ การใช้ครั้งแรกอาจเปลี่ยน `hasBeenUsed` โดยไม่เพิ่ม lifecycle version
+
+Create ต้องเตรียม default categories ผ่าน `/api/onboarding/prepare` ก่อน มิฉะนั้นตอบ 409 `ONBOARDING_REQUIRED` โดยไม่เขียน row เพื่อป้องกัน custom category ยึดชื่อระบบก่อน seed การเตรียมแล้วสร้างหมวดก่อนบัญชีแรกทำได้ตาม ONB-01/04 เมื่อพบหมวดระบบทั้งสอง type แล้ว preparation retry และ first-account completion ไม่ seed ซ้ำ จึงรักษาหมวดทั่วไปที่ rename/delete ระหว่าง Onboarding; Lifecycle writes ไม่ re-seed หมวดทั่วไปที่ผู้ใช้ลบไปแล้ว
+
+ไม่มี category idempotency receipt หาก commit/response ไม่แน่ชัดให้ GET detail/management ก่อนตัดสินใจ intent ใหม่ ห้าม retry mutation อัตโนมัติ ชื่อที่ตรงหลัง Create ไม่พิสูจน์ command identity และ 404 หลัง Delete บอกเพียงว่าไม่มี resource แล้ว Picker routes เดิม `/api/categories/income` และ `/api/categories/expense` คง active-only shape
+
+Runtime categories มี SELECT/INSERT/DELETE และ UPDATE เฉพาะ `name,name_normalized,color,icon,archived_at,version,updated_at,first_used_at` โดย immutable columns, table-wide UPDATE, DDL และ TRUNCATE ยังถูกปฏิเสธ ไม่มี schema migration ใหม่
+
+
 FT-18A เพิ่ม Account lifecycle Backend และ management reads แล้ว รายละเอียด contract และข้อจำกัดของ FT-18B/C อยู่ใน [FT-18A validation](../../docs/product/ft-18a-validation.md) โดยไม่มี schema migration ใหม่
 
 ## Account lifecycle และ management reads (FT-18A)
@@ -274,7 +301,7 @@ migrate up
 migrate status
 ```
 
-ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE, DELETE`; `categories` ได้ `SELECT, INSERT` และ `UPDATE (first_used_at)` สำหรับล็อก/ตั้ง usage marker ใน FT-10B; `transactions` ได้ `SELECT, INSERT` และ column-level `UPDATE` เฉพาะ editable fields ตาม [FT-13A](#edit-incomeexpense-backendapi-ft-13a); `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata Account และ Transaction มี `DELETE` ตาม lifecycle/cleanup ส่วนทุกตารางข้างต้นไม่มี DDL หรือ TRUNCATE Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
+ไม่มี `down`; การเปลี่ยน schema หลังเผยแพร่ต้องเพิ่ม version ใหม่ Migrator ถือ DDL ส่วน API runtime ได้ `USAGE` และสิทธิ์รายตารางเท่าที่แต่ละ capability ต้องใช้ โดย `accounts` ได้ `SELECT, INSERT, UPDATE, DELETE`; `categories` ได้ `SELECT, INSERT, DELETE` และ column-level `UPDATE (name, name_normalized, color, icon, archived_at, version, updated_at, first_used_at)` สำหรับ lifecycle/usage marker ใน FT-19A; `transactions` ได้ `SELECT, INSERT` และ column-level `UPDATE` เฉพาะ editable fields ตาม [FT-13A](#edit-incomeexpense-backendapi-ft-13a); `idempotency_records` ได้ `SELECT, INSERT, UPDATE` สำหรับ claim/replay metadata Account/Category/Transaction มี `DELETE` ตาม lifecycle/cleanup ส่วนทุกตารางข้างต้นไม่มี DDL หรือ TRUNCATE Connection string และ driver error ไม่ถูกพิมพ์จาก CLI
 
 API responses มี `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` และ `X-Request-ID` ที่ server สร้างใหม่ต่อ request ทั้ง success และ errors ดู DTO และ middleware ใน [server.go](internal/platform/httpapi/server.go) Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) ต้องส่ง trusted `Origin`, `Sec-Fetch-Site` ต้องเป็น `same-origin` เมื่อ browser ส่ง header นี้ และ CSRF cookie ต้องตรงกับ `X-CSRF-Token` โดยตรวจแบบ constant time ส่วน Sign Up, Login และ Change Password รับ request body สูงสุด 16 KiB และตอบ `413 REQUEST_TOO_LARGE` ก่อนเรียก use case เมื่อเกินขนาด
 

@@ -9,7 +9,7 @@ import { compareContracts, filesIn, generateContracts, generatedTypeModule } fro
 let fixtureRoot: string;
 let output: string;
 const repository = resolve("../..");
-const endpointNames = ["account-summary", "csrf-response", "current-session", "delete-transaction", "error-response", "expense-category", "expense-response", "health-response", "income-category", "income-response", "login-response", "managed-account", "managed-account-conflict", "managed-account-snapshot", "managed-accounts", "readiness-error", "reconciliation-created", "reconciliation-no-op", "sign-up-availability", "sign-up-response", "transaction-conflict", "transaction-detail", "transaction-filter-options", "transaction-form-preferences", "transaction-page", "transaction-summary", "transfer-response"];
+const endpointNames = ["category-version-request", "create-category-request", "edit-category-request", "managed-categories", "managed-category", "managed-category-conflict", "managed-category-snapshot", "account-summary", "csrf-response", "current-session", "delete-transaction", "error-response", "expense-category", "expense-response", "health-response", "income-category", "income-response", "login-response", "managed-account", "managed-account-conflict", "managed-account-snapshot", "managed-accounts", "readiness-error", "reconciliation-created", "reconciliation-no-op", "sign-up-availability", "sign-up-response", "transaction-conflict", "transaction-detail", "transaction-filter-options", "transaction-form-preferences", "transaction-page", "transaction-summary", "transfer-response"];
 
 beforeAll(async () => {
   fixtureRoot = await mkdtemp(join(tmpdir(), "finance-contract-test-"));

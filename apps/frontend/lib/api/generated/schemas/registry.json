@@ -7,6 +7,16 @@
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
+      "name": "category-version-request",
+      "dto": "CategoryVersionRequest",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "create-category-request",
+      "dto": "CreateCategoryRequest",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
       "name": "csrf-response",
       "dto": "CSRFResponse",
       "goPackage": "finance-tracker/apps/api/internal/platform/httpapi"
@@ -19,6 +29,11 @@
     {
       "name": "delete-transaction",
       "dto": "DeleteTransactionResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "edit-category-request",
+      "dto": "EditCategoryRequest",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
@@ -74,6 +89,26 @@
     {
       "name": "managed-accounts",
       "dto": "ManagedAccountsResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-categories",
+      "dto": "ManagedCategoriesResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-category",
+      "dto": "ManagedCategoryResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-category-conflict",
+      "dto": "ManagedCategoryConflictResponse",
+      "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
+    },
+    {
+      "name": "managed-category-snapshot",
+      "dto": "ManagedCategorySnapshotResponse",
       "goPackage": "finance-tracker/apps/api/internal/ledger/adapter/http"
     },
     {
