@@ -160,8 +160,13 @@ func TestCategoryLifecycleFinancialAdmissionRaceMatrix(t *testing.T) {
 								t.Fatal(le)
 							}
 						} else {
-							if le != nil || fe == nil {
-								t.Fatalf("lifecycle winner finance=%v lifecycle=%v", fe, le)
+							if le != nil {
+								t.Fatal("lifecycle winner", le)
+							}
+							if move {
+								assertLifecycleField(t, fe, "categoryId", "invalid")
+							} else if !errors.Is(fe, application.ErrCategoryNotFound) {
+								t.Fatal("financial create admission must return category not found, not deadlock/timeout/storage failure", fe)
 							}
 						}
 						var count int
@@ -201,6 +206,7 @@ func TestCategoryLifecycleFinancialAdmissionRaceMatrix(t *testing.T) {
 						if !financialFirst && financialBefore != categoryFinancialSnapshot(t, f) {
 							t.Fatal("rejected financial writer changed transaction, account/usage marker or idempotency claim")
 						}
+						categoryNoDangling(t, f)
 						if !financialFirst && move {
 							var v int32
 							if e := f.migrator.Get(&v, `SELECT version FROM transactions WHERE id=$1`, id); e != nil || v != 1 {
@@ -244,6 +250,21 @@ func TestCategoryLifecyclePermanentUsageAndRetainedReferenceFallback(t *testing.
 			if e := categoryFinancial(f, kind, used.ID, "", 0)(); e != nil {
 				t.Fatal(e)
 			}
+			markers := map[string]time.Time{}
+			assertMarkers := func(stage string) {
+				t.Helper()
+				for id, marker := range markers {
+					var exact bool
+					if err := f.migrator.Get(&exact, `SELECT first_used_at=$2 FROM categories WHERE id=$1`, id, marker); err != nil || !exact {
+						t.Fatalf("%s changed permanent first_used_at: %v", stage, err)
+					}
+				}
+			}
+			var marker time.Time
+			if e := f.migrator.Get(&marker, `SELECT first_used_at FROM categories WHERE id=$1`, used.ID); e != nil {
+				t.Fatal(e)
+			}
+			markers[used.ID] = marker
 			var id string
 			if e := f.migrator.Get(&id, `SELECT id::text FROM transactions WHERE user_id=$1`, f.owner); e != nil {
 				t.Fatal(e)
@@ -266,6 +287,11 @@ func TestCategoryLifecyclePermanentUsageAndRetainedReferenceFallback(t *testing.
 			if e := categoryFinancial(f, kind, replacement.ID, id, 2)(); e != nil {
 				t.Fatal("reference move", e)
 			}
+			if e := f.migrator.Get(&marker, `SELECT first_used_at FROM categories WHERE id=$1`, replacement.ID); e != nil {
+				t.Fatal(e)
+			}
+			markers[replacement.ID] = marker
+			assertMarkers("move")
 			assertLifecycleField(t, f.lifecycle.DeleteCategory(ctx, f.owner, used.ID, 3), "categoryId", "used")
 			life := lifecycleService(editFixture{incomeFixture: f.incomeFixture})
 			d, e := life.DeleteTransaction(ctx, f.owner, id, 3)
@@ -273,11 +299,26 @@ func TestCategoryLifecyclePermanentUsageAndRetainedReferenceFallback(t *testing.
 				t.Fatal(e)
 			}
 			assertLifecycleField(t, f.lifecycle.DeleteCategory(ctx, f.owner, replacement.ID, 1), "categoryId", "used")
+			assertMarkers("soft delete")
 			if _, e := life.UndoTransaction(ctx, f.owner, d.UndoToken); e != nil {
 				t.Fatal("undo", e)
 			}
-			if _, e := f.migrator.Exec(`DELETE FROM transactions WHERE id=$1`, id); e != nil {
+			assertMarkers("undo")
+			var clock time.Time
+			if e := f.migrator.Get(&clock, `SELECT clock_timestamp()`); e != nil {
 				t.Fatal(e)
+			}
+			if _, e := application.NewTransactionLifecycleService(freshLifecycleDeleteClock{f.repo, clock.Add(-11 * time.Second)}, reconciliationTestTokens{}).DeleteTransaction(ctx, f.owner, id, 5); e != nil {
+				t.Fatal("real expired delete", e)
+			}
+			assertMarkers("expired delete")
+			if count, e := f.repo.CleanupExpiredTransactions(ctx, 10); e != nil || count != 1 {
+				t.Fatal("real cleanup", count, e)
+			}
+			assertMarkers("physical cleanup")
+			var remaining int
+			if e := f.migrator.Get(&remaining, `SELECT count(*) FROM transactions WHERE id=$1`, id); e != nil || remaining != 0 {
+				t.Fatal("cleanup retained transaction", remaining, e)
 			}
 			for _, c := range []application.ManagedCategory{used, replacement} {
 				current := f.read(t, c.ID)

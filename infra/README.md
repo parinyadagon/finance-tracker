@@ -1,5 +1,7 @@
 # Local Development
 
+[FT-19C validation](../docs/product/ft-19c-validation.md) บันทึก full database checks ที่เปิด runtime suites, local Linux race, owned no-cache Preview/verified HTTPS smoke และ C fixture cleanup โดยแยก remote CI/Budget/owner acceptance ที่ยังรอ
+
 [FT-18B validation](../docs/product/ft-18b-validation.md) บันทึก Accounts/Dashboard UI, full checks, source/runtime binding, verified HTTPS smoke และ actual browser 14 TC พร้อม controlled faults/keyboard/viewport/cleanup หลักฐานหลักใน PAR-237 ดาวน์โหลดกลับตรวจ manifest แล้ว งานนี้หยุดก่อน merge และไม่แทน FT-18C/owner acceptance
 
 [FT-18A validation](../docs/product/ft-18a-validation.md) บันทึก Backend/PostgreSQL lifecycle checks, generated contracts, full `check --database`, Preview/smoke และ [verified HTTPS driver](../apps/backend/test/account_lifecycle_https_check.py) ที่ผ่านจริง 78 requests ตรวจ Compose owner และลบเฉพาะ unique synthetic fixtures หลักฐานคัด/redact และดาวน์โหลดกลับจาก PAR-236 แล้ว ผลนี้ไม่แทน FT-18B UI/FT-18C หรือ owner acceptance
