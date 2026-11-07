@@ -8,6 +8,8 @@
 
 ## Styled HTML
 
+FT-19B มีหน้า Settings Category management แล้ว UI คงค่ากรอกเมื่อ 422/conflict/unknown และแยก **อ่านข้อมูลล่าสุด**, **เลือกใช้ข้อมูลล่าสุด**, **ยืนยันส่งคำขอ** โดยไม่ replay อัตโนมัติ ไม่มี Category receipt จากการพบชื่อเดียวกันหรือไม่พบหมวดหลัง Delete การปฏิเสธ Delete ไม่ลบ row แบบ optimistic หมวด `อื่น ๆ` ทั้งสอง type แก้สี/icon ได้ และ preparation re-entry คง customization ตาม API ราย commands/ผลจริงและ owner acceptance อยู่ใน [FT-19B validation](../../ft-19b-validation.md) State machine/business rules ด้านล่างคงเดิม ส่วน Budget/Reports และผลรวม full-stack ยังอยู่ขอบเขต C
+
 - [Lifecycle State Machine](diagram.html)
 - [Category Decision Flow](category-decision-flow.html)
 

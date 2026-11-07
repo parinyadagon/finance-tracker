@@ -206,6 +206,8 @@ export function createBrowserTransport({
 
 let defaultTransport: ReturnType<typeof createBrowserTransport> | undefined;
 const sessionResetListeners = new Set<() => void>();
+let browserSessionRevision = 0;
+export function getBrowserSessionRevision() { return browserSessionRevision; }
 
 export function subscribeBrowserSessionReset(listener: () => void) {
   sessionResetListeners.add(listener);
@@ -213,6 +215,7 @@ export function subscribeBrowserSessionReset(listener: () => void) {
 }
 
 function notifySessionReset() {
+  browserSessionRevision++;
   for (const listener of sessionResetListeners) {
     try { listener(); }
     catch { /* User-state observers must not prevent the authentication redirect. */ }

@@ -573,6 +573,16 @@ Full Stack Foundation ทำ same-origin routing, server/browser health transpor
 - [ ] Browser ได้ security headers จาก owner เดียวตาม response type โดยไม่มีค่าซ้ำหรือขัดกัน
 - [ ] Tests ที่รายงานว่าผ่านแยกจาก tests ที่ยังไม่ติดตั้งหรือยังไม่ได้รันอย่างชัดเจน
 
+## Category management ของ FT-19B
+
+Server Page `/settings/categories` ทำ initial management read และ protected-route error handling ก่อน compose Category Container `useCategoriesWorkspace` ถือ feature-local reducer ของ create/edit/lifecycle intent กับ ready/pending/recovery และ RHF เป็นเจ้าของ mutable draft ชุดเดียว View/dialogs รับ field bindings, errors, snapshots และ callbacks ผ่าน props เท่านั้น
+
+`lib/api/category.ts` ใช้ generated guards และ safe projection ของ Category response ส่วน API adapter ตรวจ ID/type/state และ exact version ของ mutation เพิ่ม Category conflict projection ใน shared typed error โดยคง Account/Transaction validation เดิม สี/icon สำหรับเขียน derive จาก generated request schema อ่าน legacy appearance ได้โดยไม่แทนค่าเงียบ ๆ ชื่อ trim ตาม Go White_Space แล้ว NFC และนับ Unicode codepoints ส่วน uniqueness เป็นหน้าที่ API
+
+การอ่านหลัง conflict/unknown เปลี่ยน observation แต่ไม่เปลี่ยน base/version/draft การเลือกใช้เวอร์ชันล่าสุดที่คงค่ากรอก หรือการยืนยันแทนค่าฟอร์ม เป็นคนละ action กับ submit ไม่มี automatic mutation replay ชื่อที่พบหรือหมวดที่หายไปไม่ใช่ receipt ของคำขอเดิม Delete รอ API โดยไม่ลบ row แบบ optimistic เพราะ `hasBeenUsed` และ references อาจเปลี่ยนหลังเปิด dialog โดย version เท่าเดิม
+
+Management reads ใช้ `useTransactionViews` เดิม Known same-session success เพิ่ม shared revision แบบ synchronous แม้ Container unmount แล้ว และ invalidate routes เดิมพร้อม Category Settings ส่วน document session revision จาก browser transport ใช้กั้น completion หลัง session reset ไม่มีการเปลี่ยน CSRF bootstrap/abort/retry policy Income/Expense/Transfer intent providers และ lifetime ใต้ authenticated layout คงเดิม ผลตรวจแยกไว้ใน [FT-19B validation](../product/ft-19b-validation.md)
+
 ## Implementation เพิ่มเติมของ FT-11B
 
 IncomeIntentProvider และ ExpenseIntentProvider อยู่ใต้ authenticated App layout โดยใช้ [transaction intent protocol](../../apps/frontend/features/transactions/model/transaction-intent.tsx) ร่วมกัน แต่แยก contexts ตาม operation ไม่ย้าย state เข้า local form และไม่ขยาย lifetime เกิน session/document policy เดิม Server Page อ่าน `searchParams.type` เพื่อ compose Income หรือ Expense Container/View แล้ว initial reads โหลด owner-scoped form preferences จาก Go API; บัญชีล่าสุด/หมวดใช้บ่อย derive จาก committed history จึงไม่เพิ่ม persisted client cache รายละเอียด read policy อยู่ใน [Backend README](../../apps/backend/README.md#form-preferences-สำหรับ-incomeexpense-ft-11b) และผลตรวจใน [FT-11B validation](../product/ft-11b-validation.md)

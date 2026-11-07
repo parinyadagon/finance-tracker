@@ -30,6 +30,10 @@ export function SettingsView({ session, changePasswordAction }: SettingsViewProp
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
+          <CardHeader><CardTitle>หมวดหมู่</CardTitle><CardDescription>จัดการหมวดรายรับ รายจ่าย และหมวดที่เก็บไว้</CardDescription></CardHeader>
+          <CardContent><Link href="/settings/categories" className={buttonVariants({ variant: "outline" })}>จัดการหมวดหมู่</Link></CardContent>
+        </Card>
+        <Card>
           <CardHeader>
             <CardTitle>บัญชีการเงิน</CardTitle>
             <CardDescription>ดู เพิ่ม และแก้บัญชีที่ใช้งาน</CardDescription>
