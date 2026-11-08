@@ -29,6 +29,7 @@
 | ไฟล์ | หน้าที่ |
 |---|---|
 | [app.sh](app.sh) | Bash entrypoint กลางสำหรับ Git Bash บน Windows |
+| [app_test.sh](app_test.sh) | Regression ของ Dev startup failure และ cleanup รันด้วย `bash infra/app_test.sh` โดยใช้ isolated fixtures ใน `.audit/dev-startup/` |
 | [compose.yaml](compose.yaml) | Dev/Preview profiles, PostgreSQL สองชุด, Preview images และ Caddy ร่วมกัน |
 | [Caddyfile](Caddyfile) | HTTPS, HSTS และ same-origin routing ไปยัง Next.js/Go โดยไม่ overwrite CSP/cache policy จาก upstream |
 | [postgres-init.sh](postgres-init.sh) | Provision/rotate runtime และ migrator roles แบบ idempotent โดยไม่สร้าง business tables |
@@ -162,6 +163,7 @@ bash infra/app.sh db-start --mode preview
 | อาการ | วิธีตรวจและแก้ |
 |---|---|
 | `bash` เปิด WSL หรือหา Go/Node/Corepack/Docker ไม่เจอ | เปิด Git Bash แล้วตรวจ `command -v bash go node corepack docker` |
+| ติดตั้ง Frontend ไม่ผ่านด้วย `error: CommandNotFound` ทั้งที่หา `corepack` เจอ | ตรวจ `corepack --version` และ `corepack pnpm --version`; proxy ของ Node version manager อาจมีอยู่แม้ Node รุ่นที่ใช้อยู่ไม่มี Corepack โดย [Node.js 25+ ไม่ bundle Corepack แล้ว](https://nodejs.org/download/release/v25.8.0/docs/api/corepack.html) ให้ติดตั้งใน Node รุ่นปัจจุบันด้วย `npm install --global corepack` ตาม [คู่มือ Corepack](https://github.com/nodejs/corepack#manual-installs) หาก NVM แจ้ง `NVM4306` หลังการติดตั้งที่ตั้งใจไว้ ให้รัน `nvm reshim` เพื่อลงทะเบียน package-manager entrypoints แล้วตรวจสองคำสั่งเดิมก่อนรัน `dev` ใหม่ |
 | Docker Engine unavailable | เปิด Docker Desktop รอ Linux engine พร้อม แล้วเรียก command เดิม |
 | Local port ... is in use | หยุดโปรแกรมเจ้าของพอร์ต; สคริปต์ไม่ยึดหรือเปลี่ยนพอร์ตเอง |
 | Dev runner มีอยู่แล้ว | ใช้ terminal เดิมหรือเรียก `stop-dev` ก่อนเปิดใหม่ |
