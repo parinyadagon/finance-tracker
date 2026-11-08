@@ -346,8 +346,10 @@ start_dev() {
         fi
         fail 'A previous dev lock remains. Run stop-dev to clear an inactive runner before retrying.'
     fi
-    local api_pid='' web_pid='' docker_pid='' tail_pid='' started failed='' air
-    # shellcheck disable=SC2329 # Invoked by the EXIT trap while locals remain in scope.
+    # EXIT can run after errexit has unwound this function's local scope.
+    api_pid='' web_pid='' docker_pid='' tail_pid=''
+    local started failed='' air install_status
+    # shellcheck disable=SC2329 # Invoked by the EXIT trap.
     cleanup_dev() {
         local status=$? cleanup_failed=''
         trap - EXIT INT TERM HUP
@@ -376,7 +378,11 @@ start_dev() {
     printf '%s %s\n' "$$" "$started" > "$lock_dir/owner"
     : > "$lock_dir/children"
     printf '[dev] Installing Frontend dependencies from the lockfile.\n'
-    (cd -- "$web_root" && corepack pnpm install --frozen-lockfile)
+    (cd -- "$web_root" && corepack pnpm install --frozen-lockfile) || {
+        install_status=$?
+        printf '[error] Frontend dependency installation failed (exit %s). Check the error above and Corepack/pnpm setup in infra/README.md.\n' "$install_status" >&2
+        exit "$install_status"
+    }
     [[ ! -e "$lock_dir/stop" ]] || exit 0
     assert_port 8080
     assert_port 3000
@@ -427,7 +433,6 @@ start_dev() {
     if [[ ! -e "$lock_dir/stop" ]]; then
         fail "$failed stopped unexpectedly. See the Dev logs above."
     fi
-    # Run EXIT cleanup while this function's local child job IDs are still in scope.
     exit 0
 }
 
