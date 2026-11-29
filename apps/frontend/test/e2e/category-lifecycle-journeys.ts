@@ -6,14 +6,14 @@ import type { ManagedCategoryResponse } from "@/lib/api/generated/ledger";
 import { CategoryFixture, categoryUI, ensure } from "./category-lifecycle-fixture";
 import { chooseOption } from "./controls";
 
-async function categoryPage(page: Page, category?: ManagedCategoryResponse) {
+export async function categoryPage(page: Page, category?: ManagedCategoryResponse) {
   await page.goto("/settings/categories");
   if (category) {
     await page.getByRole("tab", { name: category.type === "income" ? "รายรับ" : "รายจ่าย", exact: true }).click();
     await page.getByRole("tab", { name: category.archived ? "เก็บไว้" : "ใช้งาน", exact: true }).click();
   }
 }
-async function editMetadata(page: Page, base: ManagedCategoryResponse, name: string, color = base.color, icon = base.icon) {
+export async function editMetadata(page: Page, base: ManagedCategoryResponse, name: string, color = base.color, icon = base.icon) {
   await categoryPage(page, base); await page.getByRole("button", { name: `แก้ไข ${base.name}`, exact: true }).click();
   if (!base.systemDefault) await page.getByLabel("ชื่อหมวด", { exact: true }).fill(name);
   await chooseOption(page, page.getByLabel("สีหมวด", { exact: true }), color); await chooseOption(page, page.getByLabel("ไอคอนหมวด", { exact: true }), icon);
@@ -47,7 +47,8 @@ export async function runCategoryJourneys(fixture: CategoryFixture, page: Page, 
     expect(await fresh(fixture, page, system.id)).toMatchObject({ color: "#2563EB", icon: "sparkles", version: customized.version });
     await categoryPage(page, customized); expect(await page.getByRole("button", { name: "เก็บหมวด อื่น ๆ", exact: true }).count()).toBe(0); expect(await page.getByRole("button", { name: "ลบถาวร อื่น ๆ", exact: true }).count()).toBe(0);
   }
-  const ordinary = initial.find((item) => !item.systemDefault && !item.archived && item.type === "income" && !item.name.startsWith("B19")); ensure(ordinary, "ordinary default");
+  let ordinary = initial.find((item) => !item.systemDefault && item.type === "income" && item.name === "เงินเดือน"); ensure(ordinary, "ordinary default");
+  if (ordinary.archived) { await categoryUI(page, ordinary, "unarchive"); ordinary = await fresh(fixture, page, ordinary.id); expect(ordinary.archived).toBe(false); fixture.record("fixture.interrupted-seed-preparation", { exactCanonicalOwnedSeed: true, explicitUnarchive: true, freshStateRead: true }, "fixture-isolation"); }
   await categoryUI(page, ordinary, "archive"); await categoryUI(page, await fresh(fixture, page, ordinary.id), "unarchive");
   fixture.record("TC-B03.system-and-seeded", { bothOtherCustomized: true, reentryPreserves: true, ordinarySeededArchiveUnarchive: true });
   const used = await fixture.category(page, "ใช้แล้ว"), unused = await fixture.category(page, "ไม่ใช้");
@@ -132,7 +133,7 @@ async function verifyArchivedDrafts(fixture: CategoryFixture, page: Page, remote
   fixture.record("TC-B11.transfer-adjustment-controls", { transferNoCategory: true, reconciliationNoCategory: true, adjustmentEditNoCategory: true, expenseChoicesCorrectType: true, detailedRegressionEvidence: "full Vitest suite" });
 }
 
-async function verifyPresentation(fixture: CategoryFixture, page: Page, category: ManagedCategoryResponse) {
+export async function verifyPresentation(fixture: CategoryFixture, page: Page, category: ManagedCategoryResponse) {
   await categoryPage(page, category);
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize(viewport); await page.getByRole("button", { name: theme === "light" ? "ใช้ธีมสว่าง" : "ใช้ธีมมืด", exact: true }).click();

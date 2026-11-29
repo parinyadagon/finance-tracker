@@ -1,5 +1,7 @@
 # Backend
 
+[FT-19C validation](../../docs/product/ft-19c-validation.md) บันทึก focused PostgreSQL, full local checks/Linux race และผลรวม C-owned HTTPS/browser/API/SQL ที่ตรวจจริง โดยแยก Budget runtime, remote CI และ owner acceptance ที่ยังรอ
+
 FT-19A เพิ่ม Category lifecycle Backend/API และ management reads แล้ว รายละเอียด contract และขอบเขตหลักฐานอยู่ใน [FT-19A validation](../../docs/product/ft-19a-validation.md) ส่วน Category UI, ผลรวม B/C และ Budget ยังไม่อยู่ในงานนี้
 
 ## Category lifecycle และ management reads (FT-19A)

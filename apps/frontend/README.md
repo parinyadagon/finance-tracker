@@ -1,5 +1,7 @@
 # Frontend
 
+[FT-19C validation](../../docs/product/ft-19c-validation.md) บันทึก two-owner C-owned browser/API/SQL proof, retained resume, exact ledger/archived-reference regressions และ viewport/keyboard checks พร้อมข้อจำกัดและ owner acceptance ที่ยังรอ
+
 FT-19B เพิ่ม `/settings/categories` จาก Settings สำหรับหมวดรายรับ/รายจ่ายและ active/archived พร้อม Create, Edit, Archive, Unarchive และ Delete ตาม eligibility ของ API หมวดระบบ `อื่น ๆ` แก้สี/icon ได้ ส่วนหมวดเริ่มต้นทั่วไปใช้ lifecycle ตามปกติ `useCategoriesWorkspace` ถือ reducer ของ intent/recovery และ RHF draft หนึ่งชุด ส่วน View/dialogs รับ props ไม่มี API calls ใช้ generated Category validators และ write choices จาก generated JSON schema ชื่อ mirror Go White_Space/NFC/codepoints โดย API ตรวจ Unicode uniqueness อีกครั้ง ผลตรวจและข้อจำกัดอยู่ใน [FT-19B validation](../../docs/product/ft-19b-validation.md)
 
 Category conflict/unknown outcome แยกการอ่านล่าสุด การเลือกใช้เวอร์ชันล่าสุด และการกดส่งคำขอใหม่ ค่าที่กรอกไม่หายเมื่ออ่านหรือได้ 422/409 ไม่มี automatic replay หรือ receipt ของ Category การลบไม่เอา row ออกก่อนรู้ผล Known success ใช้ shared confirmed revision/invalidation เดิม รวม `/settings/categories` โดยคง transaction intent providers และ archived-original edit เดิม

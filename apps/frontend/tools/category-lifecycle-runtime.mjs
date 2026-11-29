@@ -23,15 +23,18 @@ function sourceBinding() {
   return hash.digest("hex");
 }
 const args = process.argv.slice(2);
+const namespaceIndex = args.indexOf("--namespace");
+const namespace = namespaceIndex < 0 ? "FT19B" : args[namespaceIndex + 1];
+if (!["FT19B", "FT19C"].includes(namespace)) throw new Error("Unsupported Category proof namespace");
 const argument = (name) => { const index = args.indexOf(name); if (index < 0 || !args[index + 1]) throw new Error(`FT19B requires ${name}`); return resolve(args[index + 1]); };
 const output = argument("--output");
 const sourceCommit = run("git", ["rev-parse", "HEAD"]), productionInputHash = sourceBinding();
 let result;
 if (args.includes("--capture")) {
-  result = { namespace: "FT19B", runtimeRoot: root, sourceCommit, productionInputHash, capturedAt: new Date().toISOString() };
+  result = { namespace, runtimeRoot: root, sourceCommit, productionInputHash, capturedAt: new Date().toISOString() };
 } else {
   const before = JSON.parse(readFileSync(argument("--before"), "utf8"));
-  if (before.namespace !== "FT19B" || canonical(before.runtimeRoot) !== canonical(root) || before.productionInputHash !== productionInputHash) throw new Error("FT19B production inputs changed across Preview build");
+  if (before.namespace !== namespace || canonical(before.runtimeRoot) !== canonical(root) || before.productionInputHash !== productionInputHash) throw new Error(`${namespace} production inputs changed across Preview build`);
   const project = "finance-tracker-backend", configFile = resolve(root, "infra/compose.yaml"), services = [];
   for (const service of ["postgres-preview", "api-preview", "web-preview", "caddy"]) {
     const container = run("docker", ["ps", "--filter", `label=com.docker.compose.project=${project}`, "--filter", `label=com.docker.compose.service=${service}`, "--format", "{{.ID}}"]);
